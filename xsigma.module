@@ -1,0 +1,23 @@
+NAME
+  QUARISMA::Date
+LIBRARY_NAME
+  Date
+SPDX_LICENSE_IDENTIFIER
+  BSD-3-Clause
+SPDX_COPYRIGHT_TEXT
+  Copyright (c) Gauss Green
+DESCRIPTION
+  The base QUARISMA library
+GROUPS
+  StandAlone
+DEPENDS 
+  QUARISMA::Core
+  QUARISMA::Serialization
+  QUARISMA::Vectorization
+OPTIONAL_DEPENDS
+  QUARISMA::magicenum
+TEST_DEPENDS
+  QUARISMA::TestingUtil
+  QUARISMA::TestingCore
+  QUARISMA::Market
+INCLUDE_MARSHAL
