@@ -1,0 +1,533 @@
+/*
+ * Quarisma: High-Performance Quantitative Library
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ *
+ * This file is part of Quarisma and is licensed under a dual-license model:
+ *
+ *   - Open-source License (GPLv3):
+ *       Free for personal, academic, and research use under the terms of
+ *       the GNU General Public License v3.0 or later.
+ *
+ *   - Commercial License:
+ *       A commercial license is required for proprietary, closed-source,
+ *       or SaaS usage. Contact us to obtain a commercial agreement.
+ *
+ * Contact: licensing@quarisma.co.uk
+ * Website: https://www.quarisma.co.uk
+ */
+
+#include "common/macros.h"
+#include "common/pointer.h"
+#include "date/calendar.h"
+#include "date/datetime.h"
+#include "date/datetime_helper.h"
+#include "date/day_count_convention.h"
+#include "date/year_month_day.h"
+#include "serialization_round_trip.h"
+#include "quarismaTest.h"
+
+using namespace quarisma;
+
+// ============================================================================
+// COMPREHENSIVE TESTS FOR DAY COUNT CONVENTION CLASS
+// ============================================================================
+
+// Test constructor and basic functionality
+QUARISMATEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
+{
+    QUARISMA_LOG_INFO("Testing day_count_convention constructor and basic functionality...");
+
+    // Test default constructor (should default to ACT_365)
+    {
+        day_count_convention default_conv;
+        datetime             from = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to   = year_month_day(2023, 12, 31).to_datetime();
+
+        double fraction = default_conv.fraction(from, to);
+        EXPECT_GT(fraction, 0.0);
+        EXPECT_LT(fraction, 1.1);  // Should be close to 1 year
+
+        // Test holiday_list accessor
+        EXPECT_TRUE(default_conv.holiday_list() == nullptr);
+
+        QUARISMA_LOG_INFO("Default constructor test passed");
+    }
+
+    // Test constructor with enum only
+    {
+        day_count_convention act_360_conv(day_count_convention_enum::ACT_360);
+        datetime             from = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to   = year_month_day(2023, 12, 31).to_datetime();
+
+        double fraction = act_360_conv.fraction(from, to);
+        EXPECT_GT(fraction, 0.0);
+        EXPECT_TRUE(act_360_conv.holiday_list() == nullptr);
+
+        QUARISMA_LOG_INFO("Enum-only constructor test passed");
+    }
+
+    // Test constructor with calendar
+    {
+        auto                 cal = util::make_ptr_const<calendar>();
+        day_count_convention conv_with_cal(day_count_convention_enum::ACT_365, cal);
+
+        EXPECT_TRUE(conv_with_cal.holiday_list() != nullptr);
+        EXPECT_EQ(conv_with_cal.holiday_list(), cal);
+
+        QUARISMA_LOG_INFO("Constructor with calendar test passed");
+    }
+}
+
+// Test ACT/365 convention
+QUARISMATEST_VOID(DayCountConventionTest, ACT_365_Convention)
+{
+    QUARISMA_LOG_INFO("Testing ACT/365 day count convention...");
+
+    day_count_convention conv(day_count_convention_enum::ACT_365);
+
+    // Test exact one year
+    datetime from     = year_month_day(2023, 1, 1).to_datetime();
+    datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    double   fraction = conv.fraction(from, to);
+
+    // Should be exactly 365/365 = 1.0 for non-leap year
+    EXPECT_NEAR(fraction, 1.0, 1e-10);
+
+    // Test leap year
+    from     = year_month_day(2024, 1, 1).to_datetime();
+    to       = year_month_day(2025, 1, 1).to_datetime();
+    fraction = conv.fraction(from, to);
+
+    // Should be 366/365 for leap year
+    EXPECT_NEAR(fraction, 366.0 / 365.0, 1e-10);
+
+    // Test partial year
+    from     = year_month_day(2023, 1, 1).to_datetime();
+    to       = year_month_day(2023, 7, 1).to_datetime();
+    fraction = conv.fraction(from, to);
+
+    // Should be approximately 0.5 (half year)
+    EXPECT_GT(fraction, 0.45);
+    EXPECT_LT(fraction, 0.55);
+
+    QUARISMA_LOG_INFO("ACT/365 convention test passed");
+}
+
+// Test ACT/360 convention
+QUARISMATEST_VOID(DayCountConventionTest, ACT_360_Convention)
+{
+    QUARISMA_LOG_INFO("Testing ACT/360 day count convention...");
+
+    day_count_convention conv(day_count_convention_enum::ACT_360);
+
+    // Test exact one year
+    datetime from     = year_month_day(2023, 1, 1).to_datetime();
+    datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    double   fraction = conv.fraction(from, to);
+
+    // Should be 365/360 for non-leap year
+    EXPECT_NEAR(fraction, 365.0 / 360.0, 1e-10);
+
+    // Test leap year
+    from     = year_month_day(2024, 1, 1).to_datetime();
+    to       = year_month_day(2025, 1, 1).to_datetime();
+    fraction = conv.fraction(from, to);
+
+    // Should be 366/360 for leap year
+    EXPECT_NEAR(fraction, 366.0 / 360.0, 1e-10);
+
+    QUARISMA_LOG_INFO("ACT/360 convention test passed");
+}
+
+// Test ACT/ACT convention
+QUARISMATEST_VOID(DayCountConventionTest, ACT_ACT_Convention)
+{
+    QUARISMA_LOG_INFO("Testing ACT/ACT day count convention...");
+
+    day_count_convention conv(day_count_convention_enum::ACT_ACT);
+
+    // Test exact one year (non-leap)
+    datetime from     = year_month_day(2023, 1, 1).to_datetime();
+    datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    double   fraction = conv.fraction(from, to);
+
+    // ACT/ACT should be close to 1.0 for one year, but may not be exactly 1.0
+    EXPECT_GT(fraction, 0.99);
+    EXPECT_LT(fraction, 1.01);
+
+    // Test exact one year (leap)
+    from     = year_month_day(2024, 1, 1).to_datetime();
+    to       = year_month_day(2025, 1, 1).to_datetime();
+    fraction = conv.fraction(from, to);
+
+    // ACT/ACT should be close to 1.0 for one year
+    EXPECT_GT(fraction, 0.99);
+    EXPECT_LT(fraction, 1.01);
+
+    // Test partial year within same year
+    from     = year_month_day(2023, 1, 1).to_datetime();
+    to       = year_month_day(2023, 7, 1).to_datetime();
+    fraction = conv.fraction(from, to);
+
+    // Should be approximately 0.5 (half year) - ACT/ACT uses actual days
+    EXPECT_GT(fraction, 0.45);
+    EXPECT_LT(fraction, 0.55);
+
+    QUARISMA_LOG_INFO("ACT/ACT convention test passed");
+}
+
+// Test 30/360 conventions
+QUARISMATEST_VOID(DayCountConventionTest, B_30_360_Conventions)
+{
+    QUARISMA_LOG_INFO("Testing 30/360 day count conventions...");
+
+    // Test B_30_360 (US/Bond basis)
+    {
+        day_count_convention conv(day_count_convention_enum::B_30_360);
+
+        // Test exact one year
+        datetime from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime to       = year_month_day(2024, 1, 1).to_datetime();
+        double   fraction = conv.fraction(from, to);
+
+        // Should be exactly 360/360 = 1.0
+        EXPECT_NEAR(fraction, 1.0, 1e-10);
+
+        // Test month-end dates (31st to 31st)
+        from     = year_month_day(2023, 1, 31).to_datetime();
+        to       = year_month_day(2023, 3, 31).to_datetime();
+        fraction = conv.fraction(from, to);
+
+        // Should be 60/360 (30 days for Feb + 30 days for Mar)
+        EXPECT_NEAR(fraction, 60.0 / 360.0, 1e-10);
+
+        QUARISMA_LOG_INFO("B_30_360 convention test passed");
+    }
+
+    // Test B_30E_360 (European basis)
+    {
+        day_count_convention conv(day_count_convention_enum::B_30E_360);
+
+        datetime from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime to       = year_month_day(2024, 1, 1).to_datetime();
+        double   fraction = conv.fraction(from, to);
+
+        // Should be exactly 360/360 = 1.0
+        EXPECT_NEAR(fraction, 1.0, 1e-10);
+
+        QUARISMA_LOG_INFO("B_30E_360 convention test passed");
+    }
+}
+
+// Test BUS/252 convention (requires calendar)
+QUARISMATEST_VOID(DayCountConventionTest, BUS_252_Convention)
+{
+    QUARISMA_LOG_INFO("Testing BUS/252 day count convention...");
+
+    // Create calendar with some holidays
+    std::vector<datetime> holidays = {
+        year_month_day(2023, 7, 4).to_datetime(),   // Independence Day
+        year_month_day(2023, 12, 25).to_datetime()  // Christmas
+    };
+    auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
+
+    day_count_convention conv(day_count_convention_enum::BUS_252, cal);
+
+    // Test that calendar is properly set
+    EXPECT_TRUE(conv.holiday_list() != nullptr);
+    EXPECT_EQ(conv.holiday_list(), cal);
+
+    // Test business day calculation
+    datetime from     = year_month_day(2023, 1, 2).to_datetime();  // Monday
+    datetime to       = year_month_day(2023, 1, 6).to_datetime();  // Friday
+    double   fraction = conv.fraction(from, to);
+
+    // Should be 4 business days / 252
+    EXPECT_NEAR(fraction, 4.0 / 252.0, 1e-10);
+
+    // Test over weekend
+    from     = year_month_day(2023, 1, 6).to_datetime();  // Friday
+    to       = year_month_day(2023, 1, 9).to_datetime();  // Monday
+    fraction = conv.fraction(from, to);
+
+    // Should be 1 business day / 252 (weekend doesn't count)
+    EXPECT_NEAR(fraction, 1.0 / 252.0, 1e-10);
+
+    QUARISMA_LOG_INFO("BUS/252 convention test passed");
+}
+
+// Test other specialized conventions
+QUARISMATEST_VOID(DayCountConventionTest, SpecializedConventions)
+{
+    QUARISMA_LOG_INFO("Testing specialized day count conventions...");
+
+    // Test ACT/364
+    {
+        day_count_convention conv(day_count_convention_enum::ACT_364);
+        datetime             from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to       = year_month_day(2024, 1, 1).to_datetime();
+        double               fraction = conv.fraction(from, to);
+
+        // Should be 365/364 for non-leap year
+        EXPECT_NEAR(fraction, 365.0 / 364.0, 1e-10);
+
+        QUARISMA_LOG_INFO("ACT/364 convention test passed");
+    }
+
+    // Test ACT/365.25
+    {
+        day_count_convention conv(day_count_convention_enum::ACT_365_25);
+        datetime             from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to       = year_month_day(2024, 1, 1).to_datetime();
+        double               fraction = conv.fraction(from, to);
+
+        // Should be 365/365.25 for non-leap year
+        EXPECT_NEAR(fraction, 365.0 / 365.25, 1e-10);
+
+        QUARISMA_LOG_INFO("ACT/365.25 convention test passed");
+    }
+
+    // Test B_1_1 (always returns 1)
+    {
+        day_count_convention conv(day_count_convention_enum::B_1_1);
+        datetime             from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to       = year_month_day(2023, 6, 1).to_datetime();
+        double               fraction = conv.fraction(from, to);
+
+        // Should always be 1.0
+        EXPECT_NEAR(fraction, 1.0, 1e-10);
+
+        QUARISMA_LOG_INFO("B_1_1 convention test passed");
+    }
+
+    // Test B_1_2 (always returns 0.5)
+    {
+        day_count_convention conv(day_count_convention_enum::B_1_2);
+        datetime             from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime             to       = year_month_day(2023, 6, 1).to_datetime();
+        double               fraction = conv.fraction(from, to);
+
+        // Should always be 0.5
+        EXPECT_NEAR(fraction, 0.5, 1e-10);
+
+        QUARISMA_LOG_INFO("B_1_2 convention test passed");
+    }
+}
+
+// Test edge cases and boundary conditions
+QUARISMATEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
+{
+    QUARISMA_LOG_INFO("Testing edge cases and boundary conditions...");
+
+    day_count_convention conv(day_count_convention_enum::ACT_365);
+
+    // Test same date (should return 0)
+    {
+        datetime same_date = year_month_day(2023, 6, 15).to_datetime();
+        double   fraction  = conv.fraction(same_date, same_date);
+        EXPECT_NEAR(fraction, 0.0, 1e-10);
+
+        QUARISMA_LOG_INFO("Same date test passed");
+    }
+
+    // Test reverse dates (negative result)
+    {
+        datetime from     = year_month_day(2023, 12, 31).to_datetime();
+        datetime to       = year_month_day(2023, 1, 1).to_datetime();
+        double   fraction = conv.fraction(from, to);
+        EXPECT_LT(fraction, 0.0);
+
+        QUARISMA_LOG_INFO("Reverse dates test passed");
+    }
+
+    // Test leap year boundary (Feb 28/29)
+    {
+        // Non-leap year
+        datetime from     = year_month_day(2023, 2, 28).to_datetime();
+        datetime to       = year_month_day(2023, 3, 1).to_datetime();
+        double   fraction = conv.fraction(from, to);
+        EXPECT_NEAR(fraction, 1.0 / 365.0, 1e-10);
+
+        // Leap year
+        from     = year_month_day(2024, 2, 28).to_datetime();
+        to       = year_month_day(2024, 3, 1).to_datetime();
+        fraction = conv.fraction(from, to);
+        EXPECT_NEAR(fraction, 2.0 / 365.0, 1e-10);  // 2 days in leap year
+
+        QUARISMA_LOG_INFO("Leap year boundary test passed");
+    }
+
+    // Test month-end dates for 30/360
+    {
+        day_count_convention conv_30_360(day_count_convention_enum::B_30_360);
+
+        // Test 31st to 31st (should be adjusted to 30th)
+        datetime from     = year_month_day(2023, 1, 31).to_datetime();
+        datetime to       = year_month_day(2023, 3, 31).to_datetime();
+        double   fraction = conv_30_360.fraction(from, to);
+
+        // Should be 60 days (30 for Feb + 30 for Mar) / 360
+        EXPECT_NEAR(fraction, 60.0 / 360.0, 1e-10);
+
+        QUARISMA_LOG_INFO("Month-end adjustment test passed");
+    }
+}
+
+// Test ACT/29 convention (special leap year handling)
+QUARISMATEST_VOID(DayCountConventionTest, ACT_29_Convention)
+{
+    QUARISMA_LOG_INFO("Testing ACT/29 day count convention...");
+
+    day_count_convention conv(day_count_convention_enum::ACT_29);
+
+    // Test non-leap year
+    {
+        datetime from     = year_month_day(2023, 1, 1).to_datetime();
+        datetime to       = year_month_day(2023, 12, 31).to_datetime();
+        double   fraction = conv.fraction(from, to);
+
+        // Should use 365 as denominator for non-leap year
+        double expected = 364.0 / 365.0;  // 364 days between Jan 1 and Dec 31
+        EXPECT_NEAR(fraction, expected, 1e-10);
+
+        QUARISMA_LOG_INFO("ACT/29 non-leap year test passed");
+    }
+
+    // Test leap year with Feb 29 included
+    {
+        datetime from     = year_month_day(2024, 2, 1).to_datetime();
+        datetime to       = year_month_day(2024, 3, 1).to_datetime();
+        double   fraction = conv.fraction(from, to);
+
+        // Should use 366 as denominator when Feb 29 is included
+        double expected = 29.0 / 366.0;  // 29 days in February 2024
+        EXPECT_NEAR(fraction, expected, 1e-10);
+
+        QUARISMA_LOG_INFO("ACT/29 leap year test passed");
+    }
+}
+
+// Test serialization functionality
+QUARISMATEST_VOID(DayCountConventionTest, SerializationTests)
+{
+    QUARISMA_LOG_INFO("Testing day_count_convention serialization...");
+
+    // Test serialization without calendar
+    {
+        auto original =
+            util::make_ptr_mutable<day_count_convention>(day_count_convention_enum::ACT_365);
+
+        // Test JSON serialization
+        auto json_deserialized =
+            tester_helper::json_round_trip(original, "day_count_convention_act365.json");
+
+        // Test binary serialization
+        auto binary_deserialized =
+            tester_helper::binary_round_trip(original, "day_count_convention_act365.bin");
+
+        // Test functionality after deserialization
+        datetime from = year_month_day(2023, 1, 1).to_datetime();
+        datetime to   = year_month_day(2023, 12, 31).to_datetime();
+
+        EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
+        EXPECT_NEAR(original->fraction(from, to), binary_deserialized->fraction(from, to), 1e-10);
+
+        QUARISMA_LOG_INFO("Serialization without calendar test passed");
+    }
+
+    // Test serialization with calendar
+    {
+        std::vector<datetime> holidays = {year_month_day(2023, 7, 4).to_datetime()};
+        auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
+
+        auto original =
+            util::make_ptr_mutable<day_count_convention>(day_count_convention_enum::BUS_252, cal);
+
+        // Test JSON serialization
+        auto json_deserialized =
+            tester_helper::json_round_trip(original, "day_count_convention_bus252.json");
+
+        // Test binary serialization
+        auto binary_deserialized =
+            tester_helper::binary_round_trip(original, "day_count_convention_bus252.bin");
+
+        // Test functionality after deserialization
+        datetime from = year_month_day(2023, 1, 2).to_datetime();  // Monday
+        datetime to   = year_month_day(2023, 1, 6).to_datetime();  // Friday
+
+        EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
+        EXPECT_NEAR(original->fraction(from, to), binary_deserialized->fraction(from, to), 1e-10);
+
+        // Test that calendar is preserved
+        EXPECT_TRUE(json_deserialized->holiday_list() != nullptr);
+        EXPECT_TRUE(binary_deserialized->holiday_list() != nullptr);
+
+        QUARISMA_LOG_INFO("Serialization with calendar test passed");
+    }
+
+    // Test serialization of different convention types
+    {
+        std::vector<day_count_convention_enum> conventions = {
+            day_count_convention_enum::ACT_360,
+            day_count_convention_enum::ACT_ACT,
+            day_count_convention_enum::B_30_360,
+            day_count_convention_enum::B_30E_360,
+            day_count_convention_enum::ACT_364,
+            day_count_convention_enum::B_1_1};
+
+        for (auto conv_type : conventions)
+        {
+            auto original = util::make_ptr_mutable<day_count_convention>(conv_type);
+
+            std::string json_filename =
+                "day_count_convention_" + std::to_string(static_cast<int>(conv_type)) + ".json";
+            std::string bin_filename =
+                "day_count_convention_" + std::to_string(static_cast<int>(conv_type)) + ".bin";
+
+            auto json_deserialized   = tester_helper::json_round_trip(original, json_filename);
+            auto binary_deserialized = tester_helper::binary_round_trip(original, bin_filename);
+
+            // Test basic functionality
+            datetime from = year_month_day(2023, 1, 1).to_datetime();
+            datetime to   = year_month_day(2023, 6, 1).to_datetime();
+
+            EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
+            EXPECT_NEAR(
+                original->fraction(from, to), binary_deserialized->fraction(from, to), 1e-10);
+        }
+
+        QUARISMA_LOG_INFO("Multiple convention types serialization test passed");
+    }
+}
+
+// Main test function that runs all day count convention tests
+QUARISMATEST(Util, DayCountConvention)
+{
+    START_LOG_TO_FILE_NAME(day_count_convention);
+
+    QUARISMA_LOG_INFO("Starting comprehensive day_count_convention tests...");
+
+    // Basic functionality tests
+    QUARISMATEST_CALL(DayCountConventionTest, ConstructorAndBasicFunctionality)
+
+    // Convention-specific tests
+    QUARISMATEST_CALL(DayCountConventionTest, ACT_365_Convention)
+    QUARISMATEST_CALL(DayCountConventionTest, ACT_360_Convention)
+    QUARISMATEST_CALL(DayCountConventionTest, ACT_ACT_Convention)
+    QUARISMATEST_CALL(DayCountConventionTest, B_30_360_Conventions)
+    QUARISMATEST_CALL(DayCountConventionTest, BUS_252_Convention)
+    QUARISMATEST_CALL(DayCountConventionTest, SpecializedConventions)
+    QUARISMATEST_CALL(DayCountConventionTest, ACT_29_Convention)
+
+    // Edge cases and boundary conditions
+    QUARISMATEST_CALL(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
+
+    // Serialization tests
+    QUARISMATEST_CALL(DayCountConventionTest, SerializationTests)
+
+    QUARISMA_LOG_INFO("All day_count_convention tests completed successfully!");
+
+    END_LOG_TO_FILE_NAME(day_count_convention);
+    END_TEST();
+}

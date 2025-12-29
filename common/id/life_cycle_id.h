@@ -1,0 +1,63 @@
+/*
+ * Quarisma: High-Performance Quantitative Library
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ *
+ * This file is part of Quarisma and is licensed under a dual-license model:
+ *
+ *   - Open-source License (GPLv3):
+ *       Free for personal, academic, and research use under the terms of
+ *       the GNU General Public License v3.0 or later.
+ *
+ *   - Commercial License:
+ *       A commercial license is required for proprietary, closed-source,
+ *       or SaaS usage. Contact us to obtain a commercial agreement.
+ *
+ * Contact: licensing@quarisma.co.uk
+ * Website: https://www.quarisma.co.uk
+ */
+
+#pragma once
+
+#include <cstddef>
+#include <string>
+
+#include "UtilModule.h"
+#include "common/id/object_data_id.h"
+
+namespace quarisma
+{
+class UTIL_VISIBILITY life_cycle_id : public object_data_id
+{
+public:
+    ~life_cycle_id() override = default;
+
+    std::string to_string() const override = 0;
+
+protected:
+    life_cycle_id() = default;
+};
+}  // namespace quarisma
+
+namespace std
+{
+template <>
+struct equal_to<quarisma::ptr_const<quarisma::life_cycle_id>>
+{
+    bool operator()(
+        const quarisma::ptr_const<quarisma::life_cycle_id>& lhs,
+        const quarisma::ptr_const<quarisma::life_cycle_id>& rhs) const noexcept
+    {
+        return *lhs == *rhs;
+    }
+};
+
+template <>
+struct hash<quarisma::ptr_const<quarisma::life_cycle_id>>
+{
+    size_t operator()(const quarisma::ptr_const<quarisma::life_cycle_id>& rhs) const noexcept
+    {
+        return rhs->hash();
+    }
+};
+}  // namespace std
