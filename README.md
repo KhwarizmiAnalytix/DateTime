@@ -1,4 +1,4 @@
-# Quarisma Date and Util Libraries
+# DateTime
 
 ![C++17](https://img.shields.io/badge/C++-17-blue.svg?style=flat&logo=c%2B%2B)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
