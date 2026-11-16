@@ -1,35 +1,57 @@
-file(
-  GLOB_RECURSE sources
-  LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.c" "${CMAKE_CURRENT_SOURCE_DIR}/date/*.cxx")
-
-file(
-  GLOB_RECURSE headers
-  LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.inl" "${CMAKE_CURRENT_SOURCE_DIR}/date/*.h")
-
-file(
-  GLOB_RECURSE templates
-  LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.hxx")
-file(
-  GLOB_RECURSE wrap_headers
-  LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.h")
-
-list(FILTER sources EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/Testing")
-list(FILTER headers EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/Testing")
-
-quarisma_module_add_module(
-  QUARISMA::Date
-  SOURCES ${sources}
-  HEADERS ${headers}
-  TEMPLATES ${templates}
-  WRAP_HEADERS ${wrap_headers})
-
-quarisma_module_compile_features(QUARISMA::Date PUBLIC cxx_std_${QUARISMA_CXX_STANDARD})
-quarisma_module_create_filters("${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(Date PROPERTIES CXX_INCLUDE_WHAT_YOU_USE "${INCLUDE_WHAT_YOU_USE}")
-if(CLANG_TIDY_FOUND)
-  quarisma_module_enable_clang_tidy(Date)
+cmake_minimum_required(VERSION 3.20)
+project(DateTime VERSION 1.0.0 DESCRIPTION "Date and calendar utilities" LANGUAGES CXX)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+include(CTest)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Cmake")
+option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+option(DATETIME_ENABLE_TESTING "Build DateTime tests" ${BUILD_TESTING})
+option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
+option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
+option(DATETIME_ENABLE_COVERAGE "Enable coverage instrumentation" OFF)
+option(DATETIME_ENABLE_CLANGTIDY "Enable clang-tidy" OFF)
+option(DATETIME_ENABLE_CACHE "Enable compiler caching" ON)
+option(DATETIME_ENABLE_LTO "Enable interprocedural optimization" OFF)
+set(DATETIME_CXX_STANDARD 20 CACHE STRING "C++ standard: 17, 20, or 23")
+set_property(CACHE DATETIME_CXX_STANDARD PROPERTY STRINGS 17 20 23)
+if(NOT DATETIME_CXX_STANDARD MATCHES "^(17|20|23)$")
+  message(FATAL_ERROR "DATETIME_CXX_STANDARD must be 17, 20, or 23")
 endif()
+set(DATETIME_SANITIZER_TYPE "address,undefined" CACHE STRING "Clang/GCC sanitizer list")
+include(DateTimeDependencies)
+datetime_setup_dependencies()
+file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+add_library(DateTime ${datetime_sources} ${datetime_headers})
+add_library(DateTime::DateTime ALIAS DateTime)
+target_compile_features(DateTime PUBLIC cxx_std_${DATETIME_CXX_STANDARD})
+set_target_properties(DateTime PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON VERSION 1.0.0 SOVERSION 1)
+target_include_directories(DateTime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(DateTime PUBLIC)
+if(BUILD_SHARED_LIBS)
+  target_compile_definitions(DateTime PRIVATE DATETIME_BUILDING_DLL)
+  target_compile_definitions(DateTime PUBLIC DATETIME_SHARED_DEFINE)
+else()
+  target_compile_definitions(DateTime PUBLIC DATETIME_STATIC_DEFINE)
+endif()
+include(DateTimeOptions)
+datetime_apply_options(DateTime)
+install(TARGETS DateTime EXPORT DateTimeTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+configure_package_config_file(Cmake/DateTimeConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake" INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake" VERSION 1.0.0 COMPATIBILITY SameMajorVersion)
+install(EXPORT DateTimeTargets FILE DateTimeTargets.cmake NAMESPACE DateTime:: DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake" DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
+if(DATETIME_ENABLE_TESTING)
+  enable_testing()
+  add_subdirectory(Testing/Cxx)
+endif()
+if(DATETIME_ENABLE_EXAMPLES)
+  add_subdirectory(Examples/FindPackageExample)
+endif()
+message(STATUS "DateTime configuration")
+message("  C++ standard        : ${DATETIME_CXX_STANDARD}")
+message("  Shared libraries    : ${BUILD_SHARED_LIBS}")
+message("  Testing             : ${DATETIME_ENABLE_TESTING}")
+message("  Sanitizers          : ${DATETIME_ENABLE_SANITIZER}")
+message("  Coverage            : ${DATETIME_ENABLE_COVERAGE}")

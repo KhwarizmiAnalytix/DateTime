@@ -13,7 +13,7 @@ Developed and maintained by [QuarismAnalytix](https://github.com/QuarismAnalytix
 - Modern C++17 date and time handling
 - Optimized for financial calculations
 - Cross-platform compatibility
-- Integration with Quarisma quantitative analysis ecosystem
+- Integration with Datetime quantitative analysis ecosystem
 - Util calendars, business day conventions, schedules, and holiday generation
 - Util pricing models, term structures, and common data containers
 
@@ -24,12 +24,12 @@ under `Util/`, including its tests and original Git history:
 
 ```text
 CMakeLists.txt       Date module definition
-xsigma.module       QUARISMA::Date metadata
+xsigma.module       DATETIME::Date metadata
 date/               Date implementation
 Testing/            Date C++ and Python tests
 Util/
   CMakeLists.txt    Util module definition
-  xsigma.module     QUARISMA::Util metadata
+  xsigma.module     DATETIME::Util metadata
   date/             Util date implementation and calendar utilities
   common/           Common utilities and identifiers
   model/            Pricing and volatility models
@@ -44,24 +44,24 @@ are compiled by the Util module definition.
 
 ## Building and testing
 
-These are modules of the parent Quarisma build. Their `CMakeLists.txt` files use
-the parent's `quarisma_module_*` functions and generated module headers; this
+These are modules of the parent Datetime build. Their `CMakeLists.txt` files use
+the parent's `datetime_module_*` functions and generated module headers; this
 repository does not include that build system or its dependencies. Configuring
 this checkout directly with `cmake -S .` is therefore not supported.
 
-Use the parent Quarisma project's module discovery to include both
+Use the parent Datetime project's module discovery to include both
 `xsigma.module` and `Util/xsigma.module`, then build and run the Date and Util
 tests through that project. C++ tests are defined in each module's
 `Testing/Cxx/CMakeLists.txt`; Python tests also require the built
-`quarismamodules` package.
+`datetimemodules` package.
 
 ## Dependencies
 
-- Quarisma::Core
-- Quarisma::Serialization
-- Quarisma::Vectorization
-- Quarisma::Math (Util)
-- Quarisma::Date (Util)
+- Datetime::Core
+- Datetime::Serialization
+- Datetime::Vectorization
+- Datetime::Math (Util)
+- Datetime::Date (Util)
 
 ## Merge history
 

@@ -1,22 +1,18 @@
-file(
-	GLOB_RECURSE test_sources
-	LIST_DIRECTORIES false
-	"${CMAKE_CURRENT_SOURCE_DIR}/Test*.cxx")
-
-set(TestFiles)
-
-foreach(_test_sources IN ITEMS ${test_sources})
-  get_filename_component(file_name "${_test_sources}" NAME)
-  list(APPEND TestFiles "${file_name}")
-endforeach()
-
-if(QUARISMA_GOOGLE_TEST)
-	include(GoogleTest)
-	quarisma_module_gtest_executable(DateCxxTests ${TestFiles})
-    quarisma_module_create_filters("${CMAKE_CURRENT_SOURCE_DIR}")
-else()
-quarisma_add_test_cxx(DateCxxTests tests 
-    NO_DATA NO_VALID NO_OUTPUT
-    ${TestFiles})
-    quarisma_test_cxx_executable(DateCxxTests tests)
+include(DateTimeDependencies)
+datetime_setup_gtest()
+file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp")
+list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestStandalone.cpp")
+add_executable(DateTimeCxxTests ${test_sources} ../serialization_round_trip.cpp)
+target_include_directories(DateTimeCxxTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main)
+if(MSVC)
+  target_compile_options(DateTimeCxxTests PRIVATE /bigobj)
 endif()
+set_target_properties(DateTimeCxxTests PROPERTIES CXX_EXTENSIONS OFF)
+include(GoogleTest)
+set(datetime_test_properties TIMEOUT 120 LABELS "DateTime;Unit")
+if(DATETIME_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/coverage")
+  list(APPEND datetime_test_properties ENVIRONMENT "LLVM_PROFILE_FILE=${CMAKE_BINARY_DIR}/coverage/datetime-%p-%m.profraw")
+endif()
+gtest_discover_tests(DateTimeCxxTests DISCOVERY_MODE PRE_TEST WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}" PROPERTIES ${datetime_test_properties})

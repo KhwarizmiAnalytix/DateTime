@@ -1,0 +1,44 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
+load("@rules_pkg//pkg:install.bzl", "pkg_install")
+load("@rules_pkg//pkg:pkg.bzl", "pkg_tar")
+load("//bazel:datetime.bzl", "datetime_copts")
+load("//bazel:distribution.bzl", "datetime_distribution", "shared_consumer")
+package(default_visibility = ["//visibility:public"])
+filegroup(name = "datetime_hdrs", srcs = glob(["include/**/*.h"]))
+cc_library(
+    name = "datetime_lib",
+    srcs = glob(["src/**/*.cpp"]),
+    hdrs = [":datetime_hdrs"],
+    includes = ["include"],
+    copts = datetime_copts(),
+    defines = select({"//bazel:shared_libs": [], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
+    local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
+    linkstatic = True,
+    deps = ["@nlohmann_json//:json", "@magic_enum//:magic_enum"],
+)
+cc_shared_library(
+    name = "datetime_shared",
+    shared_lib_name = select({"@platforms//os:windows": "DateTime.dll", "@platforms//os:macos": "libDateTime.dylib", "//conditions:default": "libDateTime.so"}),
+    deps = [":datetime_lib"],
+    tags = ["manual"],
+)
+shared_consumer(name = "datetime_dynamic", library = ":datetime_lib", shared = ":datetime_shared", tags = ["manual"])
+alias(name = "DateTime", actual = select({"//bazel:shared_libs": ":datetime_dynamic", "//conditions:default": ":datetime_lib"}))
+datetime_distribution(
+    name = "datetime_distribution",
+    headers = [":datetime_hdrs"],
+    library = select({"//bazel:shared_libs": ":datetime_shared", "//conditions:default": ":datetime_lib"}),
+    implementation = ":datetime_lib",
+    license = "LICENSE",
+    magic_enum = "@magic_enum//:magic_enum",
+    magic_enum_license = "@magic_enum//:LICENSE",
+    json = "@nlohmann_json//:json",
+    third_party_licenses = {"licenses/nlohmann_json.LICENSE": "nlohmann_json.LICENSE"},
+    standard = select({"//bazel:cxx17": "17", "//bazel:cxx23": "23", "//conditions:default": "20"}),
+    shared = select({"//bazel:shared_libs": True, "//conditions:default": False}),
+    windows = select({"@platforms//os:windows": True, "//conditions:default": False}),
+    macos = select({"@platforms//os:macos": True, "//conditions:default": False}),
+)
+pkg_tar(name = "datetime_pkg_tar", srcs = [":datetime_distribution"])
+pkg_install(name = "install", srcs = [":datetime_distribution"])

@@ -1,0 +1,90 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ *
+ * This file is part of Datetime and is licensed under a dual-license model:
+ *
+ *   - Open-source License (GPLv3):
+ *       Free for personal, academic, and research use under the terms of
+ *       the GNU General Public License v3.0 or later.
+ *
+ *   - Commercial License:
+ *       A commercial license is required for proprietary, closed-source,
+ *       or SaaS usage. Contact us to obtain a commercial agreement.
+ *
+ * Contact: licensing@datetime.co.uk
+ * Website: https://www.datetime.co.uk
+ */
+
+#pragma once
+
+namespace datetime
+{
+/**
+ * @enum business_day_convention_enum
+ * @brief Enumeration of business day conventions.
+ */
+enum class business_day_convention_enum : int
+{
+    /**< No adjustment is made. */
+    UNADJUSTED,
+
+    /**< Adjust to the following business day. */
+    FOLLOWING,
+
+    /**< Adjust to the preceding business day. */
+    PRECEDING,
+
+    /**< Adjust to the following business day unless it belongs to the next month, in which case adjust to the preceding business day. */
+    MODIFIED_FOLLOWING,
+
+    /**< Adjust to the preceding business day unless it belongs to the previous month, in which case adjust to the following business day. */
+    MODIFIED_PRECEDING,
+
+    /**< Adjust to the last day of the month. */
+    LAST_DAY,
+
+    /**< Adjust to the first day of the month. */
+    FIRST_DAY,
+
+    /**< Adjust to the last business day of the month. */
+    LAST_BUSINESS_DAY,
+
+    /**< Adjust to the first business day of the month. */
+    FIRST_BUSINESS_DAY,
+
+    /**< Adjust using MODIFIED_FOLLOWING convention except for non business Saturdays, use MODIFIED_PRECEDING. */
+    KOREAN,
+
+    /**< Add 1 day if the date is not a holiday, otherwise adjust PRECEDING. */
+    ISRAELI,
+
+    /**< FX forward (still under development). */
+    FX_FORWARD,
+
+    /**< Adjusted CDS IMM date, i.e., Datebump(date, city, CDS_IMM_ADJ) = DateBump(date, city, IMM_CDS) + 1 day. */
+    CDS_IMM_ADJ,
+
+    INVALID = -1
+};
+
+enum class business_day_imm_enum : int
+{
+    /**< Adjust to the nearest International Monetary Market (IMM) date. */
+    IMM,
+
+    /**< Adjust to the nearest Canadian IMM date. */
+    IMM_CAD,
+
+    /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMM_CDS) = NextIMMDate(date, city). */
+    IMM_CDS,
+
+    /**< Adjust to the nearest Australian IMM date. */
+    IMM_AUD,
+
+    /**< Adjust to the nearest New Zealand IMM date. */
+    IMM_NZD,
+
+};
+}  // namespace datetime
