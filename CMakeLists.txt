@@ -1,21 +1,21 @@
 file(
   GLOB_RECURSE sources
   LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/*.c" "${CMAKE_CURRENT_SOURCE_DIR}/*.cxx")
+  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.c" "${CMAKE_CURRENT_SOURCE_DIR}/date/*.cxx")
 
 file(
   GLOB_RECURSE headers
   LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/*.inl" "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.inl" "${CMAKE_CURRENT_SOURCE_DIR}/date/*.h")
 
 file(
   GLOB_RECURSE templates
   LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/*.hxx")
+  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.hxx")
 file(
   GLOB_RECURSE wrap_headers
   LIST_DIRECTORIES false
-  "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+  "${CMAKE_CURRENT_SOURCE_DIR}/date/*.h")
 
 list(FILTER sources EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/Testing")
 list(FILTER headers EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/Testing")

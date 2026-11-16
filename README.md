@@ -1,10 +1,10 @@
-# Quarisma Date Library
+# Quarisma Date and Util Libraries
 
 ![C++17](https://img.shields.io/badge/C++-17-blue.svg?style=flat&logo=c%2B%2B)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)
 
-A high-performance date and time manipulation library for quantitative analysis and financial computing.
+Date and time manipulation, financial models, and common utilities for quantitative analysis and financial computing, maintained in one repository.
 
 Developed and maintained by [QuarismAnalytix](https://github.com/QuarismAnalytix)
 
@@ -14,29 +14,62 @@ Developed and maintained by [QuarismAnalytix](https://github.com/QuarismAnalytix
 - Optimized for financial calculations
 - Cross-platform compatibility
 - Integration with Quarisma quantitative analysis ecosystem
+- Util calendars, business day conventions, schedules, and holiday generation
+- Util pricing models, term structures, and common data containers
 
-## Installation
+## Repository layout
 
-### Using CMake
+The Date module remains at the repository root. The Util repository is imported
+under `Util/`, including its tests and original Git history:
 
-```cmake
-find_package(QuarismaDate REQUIRED)
-target_link_libraries(your_target PRIVATE Quarisma::Date)
+```text
+CMakeLists.txt       Date module definition
+xsigma.module       QUARISMA::Date metadata
+date/               Date implementation
+Testing/            Date C++ and Python tests
+Util/
+  CMakeLists.txt    Util module definition
+  xsigma.module     QUARISMA::Util metadata
+  date/             Util date implementation and calendar utilities
+  common/           Common utilities and identifiers
+  model/            Pricing and volatility models
+  term_structure/   Term structures
+  Testing/          Util C++, Python, and regression tests
 ```
 
-### Building from Source
+Both modules retain their existing APIs and Python imports. They contain
+different versions of date classes, so their source trees remain separate.
+Date's CMake source search is limited to its own `date/` directory; Util sources
+are compiled by the Util module definition.
 
-```bash
-mkdir build && cd build
-cmake ..
-cmake --build .
-```
+## Building and testing
+
+These are modules of the parent Quarisma build. Their `CMakeLists.txt` files use
+the parent's `quarisma_module_*` functions and generated module headers; this
+repository does not include that build system or its dependencies. Configuring
+this checkout directly with `cmake -S .` is therefore not supported.
+
+Use the parent Quarisma project's module discovery to include both
+`xsigma.module` and `Util/xsigma.module`, then build and run the Date and Util
+tests through that project. C++ tests are defined in each module's
+`Testing/Cxx/CMakeLists.txt`; Python tests also require the built
+`quarismamodules` package.
 
 ## Dependencies
 
 - Quarisma::Core
 - Quarisma::Serialization
 - Quarisma::Vectorization
+- Quarisma::Math (Util)
+- Quarisma::Date (Util)
+
+## Merge history
+
+Util was imported from the local `Util` checkout at commit
+`85799a1` using a Git subtree merge without squashing. Date's original history
+and Util's original history are both ancestors of the merge commit. The source
+repositories are [Date](https://github.com/KhwarizmiAnalytix/Date) and
+[Util](https://github.com/KhwarizmiAnalytix/Util).
 
 ## License
 
