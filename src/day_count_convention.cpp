@@ -36,7 +36,7 @@ enum class dcc_30_360_type : int
     EUROPEAN_PLUS = 2
 };
 
-//https://quant.opengamma.io/Interest-Rate-Instruments-and-Market-Conventions.pdf
+
 DATETIME_NODISCARD double days_between_dates_30_360(
     const datetime& start_date,
     const datetime& end_date,

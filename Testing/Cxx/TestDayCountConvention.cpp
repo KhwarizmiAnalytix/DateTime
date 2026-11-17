@@ -505,7 +505,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
 }
 
 // ============================================================================
-// EXACT-VALUE REGRESSION TESTS (ISDA 2006 and OpenGamma reference values)
+// EXACT-VALUE REGRESSION TESTS (ISDA 2006 reference values)
 // Tests that previously failed or gave loose bounds have precise expected values.
 // ============================================================================
 
@@ -530,7 +530,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
                 181.0 / 365.0, 1e-10)
         << "ACT/ACT ISDA 2023 H1: must use 365-day year for non-leap year";
 
-    // ISDA reference example (OpenGamma paper, §4.16(b)):
+    // ISDA reference example (§4.16(b)):
     // 2003-11-01 → 2004-05-01: 61/365 + 121/366
     EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2003,11,1), D(2004,5,1)),
                 61.0/365.0 + 121.0/366.0, 1e-10)
@@ -643,7 +643,7 @@ DATETIMETEST(Util, DayCountConvention)
     // Edge cases and boundary conditions
     DATETIMETEST_CALL(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
 
-    // Exact-value regression tests (ISDA/OpenGamma reference values)
+    // Exact-value regression tests (ISDA reference values)
     DATETIMETEST_CALL(DayCountConventionTest, ExactValueRegressionTests)
 
     // Serialization tests

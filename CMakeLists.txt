@@ -85,9 +85,7 @@ target_include_directories(
   DateTime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(
-  DateTime PUBLIC nlohmann_json::nlohmann_json magic_enum::magic_enum
-)
+
 if(BUILD_SHARED_LIBS)
   target_compile_definitions(DateTime PRIVATE DATETIME_BUILDING_DLL)
   target_compile_definitions(DateTime PUBLIC DATETIME_SHARED_DEFINE)
@@ -167,6 +165,6 @@ if(Python3_Interpreter_FOUND)
   )
 endif()
 
-install(FILES LICENSE licenses/nlohmann_json.LICENSE.MIT
+install(FILES LICENSE
         DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/DateTime"
 )
