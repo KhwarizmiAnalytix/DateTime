@@ -31,7 +31,7 @@ jobs:
           python-version: '3.12'
       - name: Build and test
         run: >-
-          python Scripts/setup.py config.build.test --build-type=Release
+          python Scripts/setup.py config.build.test --build-dir=build --build-type=Release
           --shared=${{ matrix.shared }} --cxx-standard=${{ matrix.standard }}
       - name: Verify relocated installed consumer
         run: python Testing/CMake/verify_integration.py --build-dir=build
@@ -83,7 +83,7 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           ASAN_OPTIONS: halt_on_error=1:abort_on_error=1
         run: >-
-          python3 Scripts/setup.py config.build.test --compiler=clang
+          python3 Scripts/setup.py config.build.test --build-dir=build --compiler=clang
           --sanitizer=ON --sanitizer-types=${{ matrix.sanitizer }} --cache=OFF
 
   coverage:
@@ -95,7 +95,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang llvm
       - name: Build, test, and collect coverage
         run: >-
-          python3 Scripts/setup.py config.build.test.coverage
+          python3 Scripts/setup.py config.build.test.coverage --build-dir=build
           --compiler=clang --coverage=ON --cache=OFF
       - uses: actions/upload-artifact@v4
         with:
@@ -110,8 +110,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install ruff cmakelang
-      - run: ruff check Scripts Testing/Scripts Testing/CMake
-      - run: ruff format --check Scripts Testing/Scripts Testing/CMake
-      - run: cmake-format --check CMakeLists.txt Cmake/*.cmake Testing/Cxx/CMakeLists.txt Examples/FindPackageExample/CMakeLists.txt
+      - run: python -m pip install -r requirements-lint.txt
+      - name: Run Logging-style lintrunner checks
+        run: >-
+          python Scripts/lint.py --all-files
+          --take CMAKE,CMAKEFORMAT,RUFF,PYFMT,GHA,BAZEL_LINTER
       - run: git diff --check

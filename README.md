@@ -1,75 +1,108 @@
 # DateTime
 
-![C++17](https://img.shields.io/badge/C++-17-blue.svg?style=flat&logo=c%2B%2B)
-![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
-![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)
+DateTime is a standalone C++17/20/23 date, calendar, business-day adjustment,
+tenor, day-count and schedule library. Public headers live in `include/`,
+implementations in `src/`, and standalone GoogleTest tests in `Testing/Cxx/`.
 
-Date and time manipulation, financial models, and common utilities for quantitative analysis and financial computing, maintained in one repository.
+The build follows the Logging repository's design: setup entry points copied from Logging,
+Python helpers under `Scripts/helpers/`, per-target CMake feature modules,
+Bzlmod dependencies, relocatable installed packages, and lintrunner adapters.
+DateTime keeps its own `datetime` namespace and `DateTime::DateTime` CMake target.
 
-Developed and maintained by [QuarismAnalytix](https://github.com/QuarismAnalytix)
+## CMake
 
-## Features
-
-- Modern C++17 date and time handling
-- Optimized for financial calculations
-- Cross-platform compatibility
-- Integration with Datetime quantitative analysis ecosystem
-- Util calendars, business day conventions, schedules, and holiday generation
-- Util pricing models, term structures, and common data containers
-
-## Repository layout
-
-The Date module remains at the repository root. The Util repository is imported
-under `Util/`, including its tests and original Git history:
-
-```text
-CMakeLists.txt       Date module definition
-xsigma.module       DATETIME::Date metadata
-date/               Date implementation
-Testing/            Date C++ and Python tests
-Util/
-  CMakeLists.txt    Util module definition
-  xsigma.module     DATETIME::Util metadata
-  date/             Util date implementation and calendar utilities
-  common/           Common utilities and identifiers
-  model/            Pricing and volatility models
-  term_structure/   Term structures
-  Testing/          Util C++, Python, and regression tests
+```sh
+python3 Scripts/setup.py --help
+python3 Scripts/setup.py config.build.test.release.ninja.clang
+python3 Scripts/setup.py config.build.test --shared=OFF --build-dir=build-static
+python3 Scripts/setup.py config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto
 ```
 
-Both modules retain their existing APIs and Python imports. They contain
-different versions of date classes, so their source trees remain separate.
-Date's CMake source search is limited to its own `date/` directory; Util sources
-are compiled by the Util module definition.
+Named options override dotted shortcuts. C++ standard shortcuts are `cxx17`,
+`cxx20` and `cxx23`; `--parallel` and `--jobs` select the build concurrency.
+`CMakePresets.json` also provides debug, release, static, asan and coverage presets.
+Like Logging, bare dotted commands use Release/Ninja/Clang and create
+`build_ninja` with feature suffixes. Use `--build-dir=build` to retain the
+previous explicit directory. Executables go under `bin/` and libraries under `lib/`
+in the selected build directory.
 
-## Building and testing
+Like Logging, LTO modes are `off`, `thin`, `full`, `ipo` and `auto`:
+`--lto-mode=thin` selects ThinLTO with Clang. Coverage and sanitizers take
+precedence and explicitly skip LTO to keep instrumented profiles usable.
+Compiler caches are per target: `--cache-backend=none|auto|ccache|sccache|buildcache`.
+ICECC takes launcher precedence; verify SCCACHE separately with
+`config.build.test.sccache` and a separate `--build-dir`.
 
-These are modules of the parent Datetime build. Their `CMakeLists.txt` files use
-the parent's `datetime_module_*` functions and generated module headers; this
-repository does not include that build system or its dependencies. Configuring
-this checkout directly with `cmake -S .` is therefore not supported.
+After moving a checkout, CMake caches contain obsolete absolute paths. Either
+select a fresh `--build-dir`, or preserve the old build and recreate it:
 
-Use the parent Datetime project's module discovery to include both
-`xsigma.module` and `Util/xsigma.module`, then build and run the Date and Util
-tests through that project. C++ tests are defined in each module's
-`Testing/Cxx/CMakeLists.txt`; Python tests also require the built
-`datetimemodules` package.
+```sh
+python3 Scripts/setup.py cleanbuild.config.build.test
+```
 
-## Dependencies
+`cleanbuild` renames a recognized CMake build directory to a timestamped
+backup under `.build-backups/`. It refuses source directories and directories without `CMakeCache.txt`.
+Dry runs never move or write files.
 
-- Datetime::Core
-- Datetime::Serialization
-- Datetime::Vectorization
-- Datetime::Math (Util)
-- Datetime::Date (Util)
+## Installed and embedded consumers
 
-## Merge history
+```sh
+python3 Scripts/setup.py install --build-dir=build_ninja --install-prefix=/tmp/datetime-install
+python3 Testing/CMake/verify_integration.py --build-dir=build_ninja
+```
 
-Util was imported from the local `Util` checkout at commit
-`85799a1` using a Git subtree merge without squashing. Date's original history
-and Util's original history are both ancestors of the merge commit. The source
-repositories are [Date](https://github.com/KhwarizmiAnalytix/Date) and
-[Util](https://github.com/KhwarizmiAnalytix/Util).
+Use `find_package(DateTime 1.0 CONFIG REQUIRED)` and link `DateTime::DateTime`.
+`add_subdirectory(path/to/DateTime)` exposes the same target and leaves the parent
+project identity intact. Embedded tests are off by default; enable
+`DATETIME_ENABLE_TESTING` when needed. Dependencies remain pinned in
+`Cmake/DateTimeDependencies.cmake` and `MODULE.bazel`.
+
+## Bazel
+
+```sh
+python3 Scripts/setup_bazel.py --help
+python3 Scripts/setup_bazel.py build.test.release.clang --batch --output-root=/tmp/datetime-bazel
+python3 Scripts/setup_bazel.py build.test.shared.cxx23 --target=//Testing/Cxx:DateTimeCxxTests
+python3 Scripts/setup_bazel.py build --target=//:datetime_pkg_tar
+```
+
+`--target` may be repeated. Compiler selection uses Bazel repository environment
+flags so its C++ toolchain follows the requested compiler. Lockfiles default to
+`error`, matching Logging; intentional dependency updates use
+`config --lockfile-mode=update`. Output-root convenience links stay under that
+output root. `//:DateTime` selects static/shared linkage, and
+`//:datetime_consumer_test` verifies the public API independently of the unit suite.
+`coverage` uses Bazel's LCOV support; The copied CMake workflow uses Logging's optional `coverage-tool` package for
+coverage reporting; install it before using the `coverage` token. Bazel coverage
+uses Logging's LLVM-native collection and LCOV validation.
+
+## Linting
+
+DateTime uses Logging's `.lintrunner.toml` and `lint_tool.adapters` approach.
+Install the pinned tooling in a virtual environment:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements-lint.txt
+python3 Scripts/lint.py --init
+python3 Scripts/lint.py --all-files --take CMAKE,CMAKEFORMAT,RUFF,PYFMT,GHA,BAZEL_LINTER
+python3 Scripts/lint.py --take CLANGFORMAT,CLANGTIDY src/datetime.cpp
+```
+
+On Windows activate `.venv\Scripts\activate` instead. Lintrunner defaults to
+changed files; `--all-files` checks the complete configured scope.
+`--apply-patches` explicitly applies formatter suggestions. C++ formatting uses
+this repository's `.clang-format`, and clang-tidy uses the compilation database.
+CMake, Python, Bazel, workflows, and whitespace have their own adapters.
+The `lint` and `lint-init` actions are also available from either setup script;
+CMake exposes `datetime_lint`. Generated files, dependencies, and preserved
+external/legacy tests are excluded. CI runs the build-tool and script checks;
+C++ linting can report existing source-style findings.
+
+`Testing/Integration/` and `Testing/LegacyPython/` retain external Market/PDE and
+parent Python-binding tests. They require those dependencies and are separate
+from the standalone unit suite.
 
 ## License
 

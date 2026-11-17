@@ -1,0 +1,58 @@
+include_guard(GLOBAL)
+include(CheckIPOSupported)
+include(CheckCXXCompilerFlag)
+
+function(datetime_target_apply_lto target)
+  if(NOT DATETIME_LTO_MODE MATCHES "^(off|thin|full|ipo|auto)$")
+    message(
+      FATAL_ERROR "DATETIME_LTO_MODE must be off, thin, full, ipo, or auto"
+    )
+  endif()
+  if(DATETIME_LTO_MODE STREQUAL "off")
+    return()
+  endif()
+  # Match Logging: instrumentation takes precedence over optimization.
+  if(DATETIME_ENABLE_COVERAGE OR DATETIME_ENABLE_SANITIZER)
+    message(
+      STATUS "${target}: LTO skipped (coverage/sanitizer instrumentation)"
+    )
+    return()
+  endif()
+  # IPO selects the compiler's archiver as well as the compile/link flags.
+  # System ar can silently omit LLVM bitcode members from static-library
+  # indexes.
+  check_ipo_supported(RESULT supported OUTPUT error LANGUAGES CXX)
+  if(NOT supported)
+    message(FATAL_ERROR "LTO is unavailable: ${error}")
+  endif()
+  set_property(TARGET ${target} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+  set(mode "${DATETIME_LTO_MODE}")
+  if(mode STREQUAL "auto")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+      set(mode thin)
+    else()
+      set(mode ipo)
+    endif()
+  endif()
+  if(mode STREQUAL "thin")
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR MSVC)
+      message(
+        FATAL_ERROR
+          "ThinLTO requires Clang with its GNU-style driver; use DATETIME_LTO_MODE=ipo for this compiler"
+      )
+    endif()
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    check_cxx_compiler_flag("-flto=thin" DATETIME_HAS_THIN_LTO)
+    if(NOT DATETIME_HAS_THIN_LTO)
+      message(FATAL_ERROR "ThinLTO is unavailable")
+    endif()
+    target_compile_options(${target} PRIVATE -flto=thin)
+    target_link_options(${target} PRIVATE -flto=thin)
+  elseif(mode STREQUAL "full" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+         AND NOT MSVC
+  )
+    target_compile_options(${target} PRIVATE -flto=full)
+    target_link_options(${target} PRIVATE -flto=full)
+
+  endif()
+endfunction()

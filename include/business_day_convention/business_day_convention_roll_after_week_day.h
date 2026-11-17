@@ -100,12 +100,12 @@ private:
      * While months may have fewer than 31 days, the validation allows
      * the full range since the adjust() method handles month-specific limits.
      */
-    void validate() const;
+    void validate_rule() const;
 
     /**
      * @brief Initialization method called during construction.
      */
-    void initialize() { validate(); }
+    void initialize_rule() { validate_rule(); }
 
     /**
      * @brief Default constructor for serialization support.

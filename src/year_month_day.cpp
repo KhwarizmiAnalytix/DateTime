@@ -136,8 +136,7 @@ year_month_day::year_month_day(std::string_view str, const datetime& ref_date)  
     case 5:  //"MonYY"
         day   = 1;
         month = find_index(str.substr(0, 3));
-        DATETIME_CHECK(
-            month != static_cast<size_t>(-1), "Invalid month abbreviation in date string");
+        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
         DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
         year =
             100 * (year_month_day(ref_date).year / 100) + parse_component(str.substr(3, 2), "Year");
@@ -146,16 +145,14 @@ year_month_day::year_month_day(std::string_view str, const datetime& ref_date)  
     case 7:  //"MonYYYY"
         day   = 1;
         month = find_index(str.substr(0, 3));
-        DATETIME_CHECK(
-            month != static_cast<size_t>(-1), "Invalid month abbreviation in date string");
+        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
         year = parse_component(str.substr(3, 4), "Year");
         DATETIME_CHECK(year >= 1900 && year <= 3000, "Year must be between 1900 and 3000");
         break;
     case 9:  //"DDMonYYYY"
         day   = parse_component(str.substr(0, 2), "day");
         month = find_index(str.substr(2, 3));
-        DATETIME_CHECK(
-            month != static_cast<size_t>(-1), "Invalid month abbreviation in date string");
+        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
         year = parse_component(str.substr(5, 4), "Year");
         DATETIME_CHECK(year >= 1900 && year <= 3000, "Year must be between 1900 and 3000");
         DATETIME_CHECK(day >= 1 && day <= 31, "Day must be between 1 and 31");
@@ -227,7 +224,7 @@ void year_month_day::normalize() noexcept
 // Moves the date to the nth occurrence of a specific weekday in the month.
 year_month_day year_month_day::nth_week_day_of_month(int n, week_day_enum day_of_week) const
 {
-    DATETIME_CHECK_DEBUG(n != 0 && (n >= -4 || n <= 4));
+    DATETIME_CHECK_DEBUG(n != 0 && (n >= -4 && n <= 4));
 
     auto mdy = *this;
 
@@ -376,7 +373,7 @@ std::string year_month_day::to_string(iso_date_enum format) const
 std::string year_month_day::to_string(std::string_view format) const
 {
     std::ostringstream oss;
-    oss.fill('0');
+    oss << std::setfill('0');
 
     std::string adjusted_format(format.data(), format.size());
     std::regex  time_pattern("(%[Hh]):([a-zA-Z]+):(%[Ss])");
@@ -408,7 +405,6 @@ std::string year_month_day::to_string(std::string_view format) const
                 break;
             case 'b':
                 oss << std::setw(3) << std::setfill('0') << months[month - 1];
-                break;
                 break;
             default:
                 oss << '%' << adjusted_format[i + 1];

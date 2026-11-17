@@ -415,10 +415,7 @@ schedule::schedule(const ptr_const<schedule_parameters>& parameters, unsigned ou
 
 //-----------------------------------------------------------------------------
 void schedule::generate_unadjusted_grid(
-    std::vector<datetime>& output,
-    const datetime&        from,
-    const datetime&        to,
-    const tenor&           period) noexcept
+    std::vector<datetime>& output, const datetime& from, const datetime& to, const tenor& period)
 {
     DATETIME_CHECK_DEBUG(
         from <= to, "start date ", from.to_string(), " is after end date ", to.to_string());
@@ -435,11 +432,10 @@ void schedule::generate_unadjusted_grid(
 }
 
 //-----------------------------------------------------------------------------
-void schedule::generate_unadjusted_grid(
-    std::vector<datetime>& output,
-    const datetime&        from,
-    const datetime&        to,
-    business_day_imm_enum  period) noexcept
+void schedule::generate_unadjusted_grid(std::vector<datetime>& output,
+    const datetime&                                            from,
+    const datetime&                                            to,
+    business_day_imm_enum                                      period)
 {
     DATETIME_CHECK_DEBUG(
         from < to, "start date ", from.to_string(), " is after end date ", to.to_string());
@@ -456,10 +452,9 @@ void schedule::generate_unadjusted_grid(
 }
 
 //-----------------------------------------------------------------------------
-void schedule::adjust_grid(
-    std::vector<datetime>&         output,
-    const business_day_convention& adjustment,
-    accrual_convention_enum        accrual_convention) noexcept
+void schedule::adjust_grid(std::vector<datetime>& output,
+    const business_day_convention&                adjustment,
+    accrual_convention_enum                       accrual_convention)
 {
     DATETIME_CHECK_DEBUG(
         accrual_convention != accrual_convention_enum::UNADJUSTED &&
@@ -488,12 +483,11 @@ void schedule::adjust_grid(
 }
 
 //-----------------------------------------------------------------------------
-void schedule::generate_payement_grid(
-    std::vector<datetime>&         output,
-    const std::vector<datetime>&   adjusted_grid,
-    const business_day_convention& payement_adjustment,
-    const tenor&                   payment_delay,
-    bool                           pay_in_advance) noexcept
+void schedule::generate_payement_grid(std::vector<datetime>& output,
+    const std::vector<datetime>&                             adjusted_grid,
+    const business_day_convention&                           payement_adjustment,
+    const tenor&                                             payment_delay,
+    bool                                                     pay_in_advance)
 {
     const size_t shift = pay_in_advance ? 0 : 1;
     if (!output.empty())

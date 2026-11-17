@@ -95,7 +95,7 @@ protected:
      * This specifies which day of the week the adjusted date should fall on.
      * All derived classes use this value to determine their specific adjustment logic.
      */
-    week_day_enum weekday_;
+    week_day_enum weekday_ = week_day_enum::INVALID;
 
     /**
      * @brief Default constructor for serialization support.

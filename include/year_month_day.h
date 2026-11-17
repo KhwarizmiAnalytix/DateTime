@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cassert>
+
 #include <array>
 #include <charconv>
 #include <cstddef>
@@ -51,15 +53,15 @@ public:
      * @param d The datetime object to convert from
      * @throws Debug assertion if the resulting month or day values are invalid
      *
-     * @note This constructor is noexcept but contains debug assertions that may
+     * @note This constructor is noexcept and contains debug assertions that may
      *       terminate the program in debug builds if the datetime is invalid.
      */
-    year_month_day(const datetime& d) noexcept : year(0), month(0), day(0)
+    year_month_day(const datetime& d) noexcept : month(0), day(0), year(0)
     {
         datetime_helper::julian_date_to_dmy(static_cast<int>(d.serial()), day, month, year);
 
-        DATETIME_CHECK_DEBUG(month > 0 && month < 13, "wrong month", month);
-        DATETIME_CHECK_DEBUG(day > 0 && day <= month_length(), "wrong day", day);
+        assert(month > 0 && month < 13);
+        assert(day > 0 && day <= month_length());
     }
 
     /**
@@ -75,7 +77,7 @@ public:
      * @note This constructor does not validate the date. Invalid dates like
      *       February 30th will be accepted but should be normalized.
      */
-    year_month_day(int y, int m, int d) noexcept : year(y), month(m), day(d) {}
+    year_month_day(int y, int m, int d) noexcept : month(m), day(d), year(y) {}
 
     /**
      * @brief Constructs a year_month_day from a string representation.

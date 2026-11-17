@@ -14,7 +14,7 @@ namespace datetime
 {
 class DATETIME_EXPORT future_convention
 {
-    future_convention_type convention_type_;
+    future_convention_type convention_type_ = future_convention_type{};
     std::string            date_expression_code_;
 
 public:

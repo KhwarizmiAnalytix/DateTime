@@ -32,7 +32,7 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
     int n, week_day_enum weekday)
     : business_day_convention_weekday(weekday), n_(n)
 {
-    validate();
+    validate_rule();
 }
 
 //-----------------------------------------------------------------------------
@@ -95,7 +95,7 @@ datetime business_day_convention_roll_nth_weekday::adjust(const datetime& base_d
 }
 
 //-----------------------------------------------------------------------------
-void business_day_convention_roll_nth_weekday::validate() const
+void business_day_convention_roll_nth_weekday::validate_rule() const
 {
     // Call parent validation for weekday
     business_day_convention_weekday::validate();

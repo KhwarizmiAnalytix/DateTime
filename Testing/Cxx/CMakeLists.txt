@@ -1,18 +1,53 @@
 include(DateTimeDependencies)
 datetime_setup_gtest()
-file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp")
+file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp"
+)
 list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestStandalone.cpp")
 add_executable(DateTimeCxxTests ${test_sources} ../serialization_round_trip.cpp)
-target_include_directories(DateTimeCxxTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_link_libraries(DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main)
+target_include_directories(
+  DateTimeCxxTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.."
+)
+target_link_libraries(
+  DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main
+)
 if(MSVC)
   target_compile_options(DateTimeCxxTests PRIVATE /bigobj)
 endif()
 set_target_properties(DateTimeCxxTests PROPERTIES CXX_EXTENSIONS OFF)
+set_target_properties(
+  DateTimeCxxTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                              "${CMAKE_CURRENT_BINARY_DIR}/../../bin"
+)
+datetime_target_apply_cache(DateTimeCxxTests)
+datetime_target_apply_lto(DateTimeCxxTests)
 include(GoogleTest)
-set(datetime_test_properties TIMEOUT 120 LABELS "DateTime;Unit")
+set(datetime_test_properties TIMEOUT 120)
 if(DATETIME_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/coverage")
-  list(APPEND datetime_test_properties ENVIRONMENT "LLVM_PROFILE_FILE=${CMAKE_BINARY_DIR}/coverage/datetime-%p-%m.profraw")
+  list(APPEND datetime_test_properties ENVIRONMENT
+       "LLVM_PROFILE_FILE=${CMAKE_BINARY_DIR}/coverage/datetime-%p-%m.profraw"
+  )
 endif()
-gtest_discover_tests(DateTimeCxxTests DISCOVERY_MODE PRE_TEST WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}" PROPERTIES ${datetime_test_properties})
+gtest_discover_tests(
+  DateTimeCxxTests DISCOVERY_MODE PRE_TEST
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  PROPERTIES ${datetime_test_properties}
+)
+
+# Apply list-valued labels after discovery so they cannot split the property
+# pairs.
+file(
+  WRITE "${CMAKE_CURRENT_BINARY_DIR}/DateTimeTestLabels.cmake"
+  [=[
+set_tests_properties(
+  ${DateTimeCxxTests_TESTS}
+  PROPERTIES LABELS "DateTime;Unit"
+)
+]=]
+)
+set_property(
+  DIRECTORY APPEND
+  PROPERTY TEST_INCLUDE_FILES
+           "${CMAKE_CURRENT_BINARY_DIR}/DateTimeTestLabels.cmake"
+)

@@ -97,7 +97,7 @@ protected:
      *
      * Calls the parent class validation to ensure the weekday parameter is valid.
      */
-    void initialize() { validate(); }
+    void initialize_rule() { validate(); }
     business_day_convention_roll_last_week_day() = default;
 };
 

@@ -109,3 +109,17 @@ DATETIMETEST(Util, ScheduleSerialization)
     END_LOG_TO_FILE_NAME(ScheduleSerialization);
     END_TEST();
 }
+
+#ifndef NDEBUG
+DATETIMETEST(Util, InvalidScheduleRangeThrows)
+{
+    std::vector<::datetime::datetime> output;
+    const auto                        from = year_month_day(2024, 2, 1).to_datetime();
+    const auto                        to   = year_month_day(2024, 1, 1).to_datetime();
+    EXPECT_THROW(
+        schedule::generate_unadjusted_grid(output, from, to, tenor("1M")), std::runtime_error);
+    EXPECT_THROW(schedule::generate_unadjusted_grid(output, from, to, business_day_imm_enum::IMM),
+        std::runtime_error);
+    EXPECT_TRUE(output.empty());
+}
+#endif

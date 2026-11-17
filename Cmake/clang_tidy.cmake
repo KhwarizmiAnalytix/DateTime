@@ -1,0 +1,13 @@
+include_guard(GLOBAL)
+
+function(datetime_target_apply_clang_tidy target)
+  if(NOT DATETIME_ENABLE_CLANGTIDY)
+    return()
+  endif()
+  find_program(DATETIME_CLANG_TIDY NAMES clang-tidy REQUIRED)
+  set(command "${DATETIME_CLANG_TIDY}")
+  if(DATETIME_ENABLE_FIX)
+    list(APPEND command --fix --fix-errors)
+  endif()
+  set_property(TARGET ${target} PROPERTY CXX_CLANG_TIDY "${command}")
+endfunction()

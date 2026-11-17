@@ -3,11 +3,11 @@
 
 import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tarfile
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,7 +33,17 @@ def main():
         work = Path(directory)
         original = work / "installation-original"
         if args.build_dir:
-            run(["cmake", "--install", args.build_dir.resolve(), "--config", configuration, "--prefix", original])
+            run(
+                [
+                    "cmake",
+                    "--install",
+                    args.build_dir.resolve(),
+                    "--config",
+                    configuration,
+                    "--prefix",
+                    original,
+                ]
+            )
         else:
             original.mkdir()
             with tarfile.open(args.package) as archive:
@@ -43,11 +53,32 @@ def main():
         consumer = work / "consumer"
         shutil.copytree(ROOT / "Examples/FindPackageExample", consumer)
         build = work / "consumer-build"
-        run(["cmake", "-S", consumer, "-B", build, "-DCMAKE_BUILD_TYPE=" + configuration, "-DCMAKE_PREFIX_PATH=" + str(prefix)])
+        run(
+            [
+                "cmake",
+                "-S",
+                consumer,
+                "-B",
+                build,
+                "-DCMAKE_BUILD_TYPE=" + configuration,
+                "-DCMAKE_PREFIX_PATH=" + str(prefix),
+            ]
+        )
         run(["cmake", "--build", build, "--config", configuration])
         environment = dict(os.environ)
         environment["PATH"] = str(prefix / "bin") + os.pathsep + environment.get("PATH", "")
-        run(["ctest", "--test-dir", build, "-C", configuration, "--output-on-failure", "--no-tests=error"], env=environment)
+        run(
+            [
+                "ctest",
+                "--test-dir",
+                build,
+                "-C",
+                configuration,
+                "--output-on-failure",
+                "--no-tests=error",
+            ],
+            env=environment,
+        )
 
 
 if __name__ == "__main__":

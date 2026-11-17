@@ -33,7 +33,7 @@ business_day_convention_roll_before_week_day::business_day_convention_roll_befor
     int month_day, week_day_enum weekday)
     : business_day_convention_weekday(weekday), month_day_(month_day)
 {
-    validate();
+    validate_rule();
 }
 
 //-----------------------------------------------------------------------------
@@ -90,7 +90,7 @@ datetime business_day_convention_roll_before_week_day::adjust(const datetime& ba
 }
 
 //-----------------------------------------------------------------------------
-void business_day_convention_roll_before_week_day::validate() const
+void business_day_convention_roll_before_week_day::validate_rule() const
 {
     // Call parent validation for weekday
     business_day_convention_weekday::validate();

@@ -56,29 +56,25 @@ public:
 
     DATETIME_API schedule(const ptr_const<schedule_parameters>& parameters, unsigned flag);
 
-    DATETIME_API static void generate_unadjusted_grid(
-        std::vector<datetime>& output,
-        const datetime&        from,
-        const datetime&        to,
-        const tenor&           period) noexcept;
+    DATETIME_API static void generate_unadjusted_grid(std::vector<datetime>& output,
+        const datetime&                                                      from,
+        const datetime&                                                      to,
+        const tenor&                                                         period);
 
-    DATETIME_API static void generate_unadjusted_grid(
-        std::vector<datetime>& output,
-        const datetime&        from,
-        const datetime&        to,
-        business_day_imm_enum  period) noexcept;
+    DATETIME_API static void generate_unadjusted_grid(std::vector<datetime>& output,
+        const datetime&                                                      from,
+        const datetime&                                                      to,
+        business_day_imm_enum                                                period);
 
-    DATETIME_API static void adjust_grid(
-        std::vector<datetime>&         output,
-        const business_day_convention& adjustment,
-        accrual_convention_enum        accrual_convention) noexcept;
+    DATETIME_API static void adjust_grid(std::vector<datetime>& output,
+        const business_day_convention&                          adjustment,
+        accrual_convention_enum                                 accrual_convention);
 
-    DATETIME_API static void generate_payement_grid(
-        std::vector<datetime>&         output,
-        const std::vector<datetime>&   adjusted_grid,
-        const business_day_convention& payement_adjustment,
-        const tenor&                   payment_delay,
-        bool                           pay_in_advance) noexcept;
+    DATETIME_API static void generate_payement_grid(std::vector<datetime>& output,
+        const std::vector<datetime>&                                       adjusted_grid,
+        const business_day_convention&                                     payement_adjustment,
+        const tenor&                                                       payment_delay,
+        bool                                                               pay_in_advance);
 
     DATETIME_NODISCARD const std::vector<datetime>& accrual_dates() const noexcept
     {

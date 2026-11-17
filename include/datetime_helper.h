@@ -1,6 +1,8 @@
 #include <span>
 #pragma once
 
+#include <cassert>
+
 #include <array>
 #include <cstddef>
 #include <string>
@@ -215,7 +217,7 @@ public:
         bool                  is_week          = true);
 
     DATETIME_NODISCARD DATETIME_API static datetime credit_imm_date(
-        const datetime& d, int months_in_period = 3, int day_of_month = 20) noexcept;
+        const datetime& d, int months_in_period = 3, int day_of_month = 20);
 
 #ifndef __DATETIME_WRAP__
 
@@ -306,14 +308,14 @@ private:
             n_day = is_leap_year(n_year) ? std::min(n_day, 29) : std::min(n_day, 28);
         }
 
-        DATETIME_CHECK_DEBUG(n_month > 0 && n_month < 13, "wrong month", n_month);
-        DATETIME_CHECK_DEBUG(n_day > 0 && n_day < ((n_month == 2) ? 30 : 32), "wrong day", n_day);
+        assert(n_month > 0 && n_month < 13);
+        assert(n_day > 0 && n_day < ((n_month == 2) ? 30 : 32));
     }
 
     DATETIME_NODISCARD static inline int julian_date(int d, int m, int y) noexcept
     {
-        DATETIME_CHECK_DEBUG(d > 0 && d < 32, "wrong day", d);
-        DATETIME_CHECK_DEBUG(m > 0 && m < 13, "wrong month", m);
+        assert(d > 0 && d < 32);
+        assert(m > 0 && m < 13);
         if (m <= 2)
         {
             --y;

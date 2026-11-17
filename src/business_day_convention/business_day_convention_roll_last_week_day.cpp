@@ -32,7 +32,7 @@ business_day_convention_roll_last_week_day::business_day_convention_roll_last_we
     week_day_enum weekday)
     : business_day_convention_weekday(weekday)
 {
-    initialize();
+    initialize_rule();
 }
 
 //-----------------------------------------------------------------------------

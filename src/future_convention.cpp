@@ -61,10 +61,10 @@ datetime future_convention::expiry(
     datetime tmp(ref_date);
     size_t   label_len = period_label.size();
 
-    if (label_len >= 3 &&
-        (period_label.find("IMM") == 0 || period_label.find("FUT") == 0))  //NOLINT
+    if (label_len >= 3 && (period_label.compare(0, 3, "IMM") == 0 ||
+                              period_label.compare(0, 3, "FUT") == 0))  // NOLINT
     {
-        const int period = period_label.find("FUT") == 0 ? 1 : 3;  //NOLINT
+        const int period = period_label.compare(0, 3, "FUT") == 0 ? 1 : 3;  // NOLINT
 
         // Find the first digit position in the string starting from index 3
         auto digit_pos_it   = std::find_if(period_label.begin() + 3, period_label.end(), ::isdigit);
@@ -86,7 +86,7 @@ datetime future_convention::expiry(
         }
         return tmp;
     }
-    else if (label_len >= 3 && period_label.find("SER") == 0)  //NOLINT
+    else if (label_len >= 3 && period_label.compare(0, 3, "SER") == 0)  // NOLINT
     {
         const int num_futs = (label_len == 3) ? 1 : std::stoi(period_label.substr(3));
         for (int i = 0; i < num_futs; ++i)
@@ -97,16 +97,14 @@ datetime future_convention::expiry(
         }
         return tmp;
     }
-    else if (period_label.back() == 'i' && period_label.find('x') != std::string::npos)  //NOLINT
+    else if (!period_label.empty() && period_label.back() == 'i' &&
+             period_label.find('x') != std::string::npos)  // NOLINT
     {
         // e.g. "3x6i"
         std::vector<std::string> exp_tenor;
         size_t                   x_pos = period_label.find('x');  //NOLINT
-        if (x_pos != std::string::npos)
-        {
-            exp_tenor.push_back(period_label.substr(0, x_pos));
-            exp_tenor.push_back(period_label.substr(x_pos + 1));
-        }
+        exp_tenor.push_back(period_label.substr(0, x_pos));
+        exp_tenor.push_back(period_label.substr(x_pos + 1));
 
         if (exp_tenor.size() == 2)
         {
@@ -1013,7 +1011,9 @@ datetime future_convention::future_date_for_month_year(
             return expiry;
         }
         else
-            throw;
+        {
+            DATETIME_THROW("Unsupported futures delivery convention");
+        }
     }
 
     return datetime();

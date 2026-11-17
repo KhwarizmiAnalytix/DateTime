@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:pkg.bzl", "pkg_tar")
@@ -12,7 +12,7 @@ cc_library(
     hdrs = [":datetime_hdrs"],
     includes = ["include"],
     copts = datetime_copts(),
-    defines = select({"//bazel:shared_libs": [], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
+    defines = select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
     linkstatic = True,
     deps = ["@nlohmann_json//:json", "@magic_enum//:magic_enum"],
@@ -34,7 +34,7 @@ datetime_distribution(
     magic_enum = "@magic_enum//:magic_enum",
     magic_enum_license = "@magic_enum//:LICENSE",
     json = "@nlohmann_json//:json",
-    third_party_licenses = {"licenses/nlohmann_json.LICENSE": "nlohmann_json.LICENSE"},
+    third_party_licenses = {"licenses/nlohmann_json.LICENSE.MIT": "nlohmann_json.LICENSE"},
     standard = select({"//bazel:cxx17": "17", "//bazel:cxx23": "23", "//conditions:default": "20"}),
     shared = select({"//bazel:shared_libs": True, "//conditions:default": False}),
     windows = select({"@platforms//os:windows": True, "//conditions:default": False}),
@@ -42,3 +42,11 @@ datetime_distribution(
 )
 pkg_tar(name = "datetime_pkg_tar", srcs = [":datetime_distribution"])
 pkg_install(name = "install", srcs = [":datetime_distribution"])
+
+# Compile and run the same installed-package example against the Bazel target.
+cc_test(
+    name = "datetime_consumer_test",
+    srcs = ["Examples/FindPackageExample/main.cpp"],
+    copts = datetime_copts(),
+    deps = [":DateTime"],
+)

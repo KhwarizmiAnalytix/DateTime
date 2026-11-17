@@ -461,3 +461,15 @@ DATETIMETEST(Date, MonthDayYear)
     DATETIMETEST_CALL(MonthDayYearTest, CreditIMMDate)
     END_TEST();
 }
+
+#ifndef NDEBUG
+DATETIMETEST(MonthDayYearTest, RejectsOutOfRangeWeekdayOccurrence)
+{
+    const year_month_day date(2024, 1, 1);
+    EXPECT_THROW(date.nth_week_day_of_month(0, week_day_enum::MONDAY), std::runtime_error);
+    EXPECT_THROW(date.nth_week_day_of_month(-5, week_day_enum::MONDAY), std::runtime_error);
+    EXPECT_THROW(date.nth_week_day_of_month(5, week_day_enum::MONDAY), std::runtime_error);
+    EXPECT_NO_THROW(date.nth_week_day_of_month(-4, week_day_enum::MONDAY));
+    EXPECT_NO_THROW(date.nth_week_day_of_month(4, week_day_enum::MONDAY));
+}
+#endif

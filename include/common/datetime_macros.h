@@ -461,11 +461,11 @@ inline std::string make_msg(const Args&... args)
 #define DATETIME_CHECK_DEBUG(cond, ...)                                                            \
     do                                                                                             \
     {                                                                                              \
-        DATETIME_CHECK(cond, ##__VA_ARGS__);                                                       \
+        DATETIME_CHECK(cond, __VA_ARGS__);                                                         \
     } while (0)
 #endif
 
-#define DATETIME_CHECK_VALUE(cond, ...) DATETIME_CHECK(cond, ##__VA_ARGS__)
+#define DATETIME_CHECK_VALUE(cond, ...) DATETIME_CHECK(cond, __VA_ARGS__)
 
 // No-op stubs for optional serialization support
 #ifndef DATETIME_SERIALIZATION_METHODES

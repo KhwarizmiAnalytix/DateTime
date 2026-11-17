@@ -1,47 +1,134 @@
 cmake_minimum_required(VERSION 3.20)
-project(DateTime VERSION 1.0.0 DESCRIPTION "Date and calendar utilities" LANGUAGES CXX)
+# Standalone and add_subdirectory consumers share the same exported target.
+set(DATETIME_VERSION 1.0.0)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  project(
+    DateTime
+    VERSION ${DATETIME_VERSION}
+    DESCRIPTION "Date and calendar utilities"
+    LANGUAGES CXX
+  )
+  set(DATETIME_STANDALONE ON)
+  include(CTest)
+else()
+  set(DATETIME_STANDALONE OFF)
+endif()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
-include(CTest)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Cmake")
-option(BUILD_SHARED_LIBS "Build shared libraries" ON)
-option(DATETIME_ENABLE_TESTING "Build DateTime tests" ${BUILD_TESTING})
+if(DATETIME_STANDALONE)
+  option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+  set(datetime_testing_default "${BUILD_TESTING}")
+else()
+  set(datetime_testing_default OFF)
+endif()
+option(DATETIME_ENABLE_TESTING "Build DateTime tests"
+       ${datetime_testing_default}
+)
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
 option(DATETIME_ENABLE_COVERAGE "Enable coverage instrumentation" OFF)
 option(DATETIME_ENABLE_CLANGTIDY "Enable clang-tidy" OFF)
+option(DATETIME_ENABLE_FIX "Apply clang-tidy fixes (explicit opt-in)" OFF)
+option(DATETIME_ENABLE_IWYU "Enable include-what-you-use" OFF)
 option(DATETIME_ENABLE_CACHE "Enable compiler caching" ON)
+option(DATETIME_ENABLE_ICECC "Enable Icecream distributed compiler" OFF)
 option(DATETIME_ENABLE_LTO "Enable interprocedural optimization" OFF)
+set(DATETIME_CACHE_BACKEND "auto"
+    CACHE STRING
+          "Compiler cache backend: none, auto, ccache, sccache, buildcache"
+)
+set_property(
+  CACHE DATETIME_CACHE_BACKEND PROPERTY STRINGS none auto ccache sccache
+                                        buildcache
+)
+if(DATETIME_ENABLE_LTO)
+  set(datetime_lto_default auto)
+else()
+  set(datetime_lto_default off)
+endif()
+set(DATETIME_LTO_MODE "${datetime_lto_default}"
+    CACHE STRING "LTO mode: off, thin, full, ipo, auto"
+)
+set_property(CACHE DATETIME_LTO_MODE PROPERTY STRINGS off thin full ipo auto)
+mark_as_advanced(
+  DATETIME_ENABLE_CACHE DATETIME_CACHE_BACKEND DATETIME_ENABLE_ICECC
+  DATETIME_ENABLE_CLANGTIDY DATETIME_ENABLE_FIX DATETIME_ENABLE_IWYU
+)
 set(DATETIME_CXX_STANDARD 20 CACHE STRING "C++ standard: 17, 20, or 23")
 set_property(CACHE DATETIME_CXX_STANDARD PROPERTY STRINGS 17 20 23)
 if(NOT DATETIME_CXX_STANDARD MATCHES "^(17|20|23)$")
   message(FATAL_ERROR "DATETIME_CXX_STANDARD must be 17, 20, or 23")
 endif()
-set(DATETIME_SANITIZER_TYPE "address,undefined" CACHE STRING "Clang/GCC sanitizer list")
+set(DATETIME_SANITIZER_TYPE "address,undefined"
+    CACHE STRING "Clang/GCC sanitizer list"
+)
 include(DateTimeDependencies)
 datetime_setup_dependencies()
-file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+)
+file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
+)
 add_library(DateTime ${datetime_sources} ${datetime_headers})
 add_library(DateTime::DateTime ALIAS DateTime)
 target_compile_features(DateTime PUBLIC cxx_std_${DATETIME_CXX_STANDARD})
-set_target_properties(DateTime PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON VERSION 1.0.0 SOVERSION 1)
-target_include_directories(DateTime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_link_libraries(DateTime PUBLIC)
+set_target_properties(
+  DateTime
+  PROPERTIES CXX_EXTENSIONS OFF
+             POSITION_INDEPENDENT_CODE ON
+             VERSION 1.0.0
+             SOVERSION 1
+)
+target_include_directories(
+  DateTime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+target_link_libraries(
+  DateTime PUBLIC nlohmann_json::nlohmann_json magic_enum::magic_enum
+)
 if(BUILD_SHARED_LIBS)
   target_compile_definitions(DateTime PRIVATE DATETIME_BUILDING_DLL)
   target_compile_definitions(DateTime PUBLIC DATETIME_SHARED_DEFINE)
 else()
   target_compile_definitions(DateTime PUBLIC DATETIME_STATIC_DEFINE)
 endif()
+set_target_properties(
+  DateTime
+  PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib"
+             ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib"
+)
 include(DateTimeOptions)
 datetime_apply_options(DateTime)
-install(TARGETS DateTime EXPORT DateTimeTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(
+  TARGETS DateTime
+  EXPORT DateTimeTargets
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-configure_package_config_file(Cmake/DateTimeConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake" INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
-write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake" VERSION 1.0.0 COMPATIBILITY SameMajorVersion)
-install(EXPORT DateTimeTargets FILE DateTimeTargets.cmake NAMESPACE DateTime:: DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake" DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime")
+configure_package_config_file(
+  Cmake/DateTimeConfig.cmake.in
+  "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake"
+  INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
+)
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake"
+  VERSION ${DATETIME_VERSION} COMPATIBILITY SameMajorVersion
+)
+install(
+  EXPORT DateTimeTargets
+  FILE DateTimeTargets.cmake
+  NAMESPACE DateTime::
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
+)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake"
+              "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake"
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
+)
 if(DATETIME_ENABLE_TESTING)
   enable_testing()
   add_subdirectory(Testing/Cxx)
@@ -55,3 +142,31 @@ message("  Shared libraries    : ${BUILD_SHARED_LIBS}")
 message("  Testing             : ${DATETIME_ENABLE_TESTING}")
 message("  Sanitizers          : ${DATETIME_ENABLE_SANITIZER}")
 message("  Coverage            : ${DATETIME_ENABLE_COVERAGE}")
+message("  Clang-tidy          : ${DATETIME_ENABLE_CLANGTIDY}")
+message("  IWYU                : ${DATETIME_ENABLE_IWYU}")
+message(
+  "  Cache               : ${DATETIME_ENABLE_CACHE} (${DATETIME_CACHE_BACKEND})"
+)
+message("  Icecc               : ${DATETIME_ENABLE_ICECC}")
+message("  LTO mode            : ${DATETIME_LTO_MODE}")
+if(NOT DATETIME_LTO_MODE STREQUAL "off" AND (DATETIME_ENABLE_COVERAGE
+                                             OR DATETIME_ENABLE_SANITIZER)
+)
+  message("  LTO effective       : off (coverage/sanitizer instrumentation)")
+endif()
+
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_custom_target(
+    datetime_lint
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Scripts/lint.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Run DateTime lintrunner checks"
+    VERBATIM
+  )
+endif()
+
+install(FILES LICENSE licenses/nlohmann_json.LICENSE.MIT
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/DateTime"
+)

@@ -238,8 +238,7 @@ datetime datetime_helper::next_imm_date(
 
 //-----------------------------------------------------------------------------
 // Returns Credit IMM dates based on the given start date, number of periods, and day of the month.
-datetime datetime_helper::credit_imm_date(
-    const datetime& d, int months_in_period, int day_of_month) noexcept
+datetime datetime_helper::credit_imm_date(const datetime& d, int months_in_period, int day_of_month)
 {
     int year;
     int month;

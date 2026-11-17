@@ -38,3 +38,15 @@ __pycache__/
 
 .lintbin/
 .dmypy.json
+
+# Local development tools and preserved relocated build trees
+.venv/
+.lintrunner-cache/
+.ruff_cache/
+.mypy_cache/
+build.backup-*/
+
+.build-backups/
+
+# Logs emitted by the copied Logging setup pipeline
+logs/

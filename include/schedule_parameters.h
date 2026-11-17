@@ -85,9 +85,9 @@ private:
     datetime                     effective_date_;
     datetime                     maturity_date_;
     tenor                        frequency_;
-    business_day_convention_enum business_day_convention_;
+    business_day_convention_enum business_day_convention_ = business_day_convention_enum::INVALID;
     ptr_const<calendar>          holiday_list_;
-    day_count_convention_enum    basis_;
+    day_count_convention_enum    basis_ = day_count_convention_enum::INVALID;
     ptr_const<stub>              stub_info_;
 
     datetime first_roll_date_ = datetime();

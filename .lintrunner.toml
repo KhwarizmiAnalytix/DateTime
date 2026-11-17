@@ -1,0 +1,178 @@
+# DateTime uses the same lintrunner/lint-tool adapters as Logging.
+# Install requirements-lint.txt, then run python3 Scripts/lint.py --init.
+
+[[linter]]
+
+code = 'CLANGFORMAT'
+include_patterns = [
+    'include/**/*.h',
+    'include/**/*.hpp',
+    'include/**/*.hxx',
+    'include/**/*.cpp',
+    'include/**/*.cxx',
+    'include/**/*.c',
+    'Testing/**/*.h',
+    'Testing/**/*.cpp',
+    'Tests/**/*.h',
+    'Tests/**/*.cpp',
+    'src/**/*.h',
+    'src/**/*.cpp',
+    'Examples/**/*.cpp',
+]
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+init_command = ['python3', 'Scripts/lintrunner_init_clang_format.py', '--dry-run={{DRYRUN}}']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.clangformat_linter',
+    '--binary=.lintbin/clang-format',
+    '--',
+    '@{{PATHSFILE}}',
+]
+is_formatter = true
+
+[[linter]]
+
+code = 'CLANGTIDY'
+include_patterns = ['src/**/*.cpp']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.clangtidy_linter',
+    '--binary=clang-tidy',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'CMAKE'
+include_patterns = ['CMakeLists.txt', '**/CMakeLists.txt', '**/*.cmake', '**/*.cmake.in']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.cmake_linter',
+    '--config=.cmake-lint',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'CMAKEFORMAT'
+include_patterns = ['CMakeLists.txt', '**/CMakeLists.txt', '**/*.cmake', '**/*.cmake.in']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.cmake_format_linter',
+    '--config=.cmake-format.yaml',
+    '--',
+    '@{{PATHSFILE}}',
+]
+is_formatter = true
+
+[[linter]]
+
+code = 'RUFF'
+include_patterns = ['Scripts/**/*.py', 'Testing/Scripts/**/*.py', 'Testing/CMake/**/*.py']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.ruff_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'PYFMT'
+include_patterns = ['Scripts/**/*.py', 'Testing/Scripts/**/*.py', 'Testing/CMake/**/*.py']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pyfmt_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+is_formatter = true
+
+[[linter]]
+
+code = 'NEWLINE'
+include_patterns = ['**']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.newlines_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+is_formatter = true
+
+[[linter]]
+
+code = 'SPACES'
+include_patterns = ['**']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=[[:blank:]]$',
+    '--linter-name=SPACES',
+    '--error-name=trailing spaces',
+    '--replace-pattern=s/[[:blank:]]+$//',
+    '--error-description=This line has trailing spaces; please remove them.',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'TABS'
+include_patterns = ['**']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=	',
+    '--linter-name=TABS',
+    '--error-name=tabs in code',
+    '--replace-pattern=s/	/  /g',
+    '--error-description=Please use spaces instead of tabs.',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'GHA'
+include_patterns = ['.github/workflows/**/*.yml', '.github/workflows/**/*.yaml']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.gha_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+
+code = 'BAZEL_LINTER'
+include_patterns = ['BUILD', 'BUILD.bazel', '**/BUILD.bazel', 'MODULE.bazel', '**/*.bzl']
+exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.bazel_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
