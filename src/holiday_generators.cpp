@@ -20,6 +20,7 @@
 #include "holiday_generators.h"
 
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 
 #include "calendar.h"
@@ -47,14 +48,6 @@ datetime weekend_adjust(const datetime& date)
         return date + 1;  // Monday
     }
     return date;
-}
-
-// Helper to add years to a date while keeping month and day the same
-datetime add_years(const datetime& date, int years_to_add)
-{
-    // This is a simplification - a proper implementation would handle
-    // month/day validation (e.g., Feb 29 in non-leap years)
-    return date + (years_to_add * 365);
 }
 
 // Helper to determine lunar new year (Chinese New Year)
@@ -709,23 +702,6 @@ public:
         return holidays;
     }
 
-    static std::vector<datetime> canada_holidays(int year)
-    {
-        std::vector<datetime> holidays = toronto_stock_exchange_holidays(year);
-
-        datetime d = year_month_day(year, 11, 11);  // Remembrance Day
-        if (d.week_day() == week_day_enum::SATURDAY || d.week_day() == week_day_enum::SUNDAY)
-        {
-            while (std::find(holidays.begin(), holidays.end(), d) != holidays.end())
-            {
-                d = d + 1;  // Move to the next day
-            }
-        }
-        holidays.emplace_back(d);
-
-        return holidays;
-    }
-
     static std::vector<datetime> tokyo_stock_exchange_holidays(int year)
     {
         std::vector<datetime> holidays;
@@ -781,9 +757,7 @@ public:
             {
                 vernal_equinox_day = 21;
             }
-            else if (
-                year >= 2020 && year <= 2030 && year != 2019 && year != 2022 && year != 2023 &&
-                year != 2027)
+            else if (year >= 2020)
             {
                 // All other years in the range 2020-2030 have equinox on the 20th
                 vernal_equinox_day = 20;
@@ -890,7 +864,7 @@ public:
             {
                 autumnal_equinox_day = 22;
             }
-            else if (year >= 2019 && year <= 2030 && year != 2020 && year != 2024 && year != 2028)
+            else if (year >= 2019 && year != 2020 && year != 2024 && year != 2028)
             {
                 // All other years in the range 2019-2030 have equinox on the 23rd
                 autumnal_equinox_day = 23;
@@ -993,10 +967,8 @@ public:
         }
 
         // Add all additional holidays
-        for (const auto& holiday : additional_holidays)
-        {
-            holidays.push_back(holiday);
-        }
+        std::copy(
+            additional_holidays.begin(), additional_holidays.end(), std::back_inserter(holidays));
 
         holidays.push_back(year_month_day(year, 12, 31));
 

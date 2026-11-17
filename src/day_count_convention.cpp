@@ -197,8 +197,6 @@ double day_count_convention::days_between_dates(
     {
         year_month_day start(start_date);
         year_month_day end(end_date);
-        int            d_jan1 = 1;
-        int            m_jan1 = 1;
         double         res    = 0.;
 
         int y1 = start.year;
@@ -208,7 +206,7 @@ double day_count_convention::days_between_dates(
 
         if (y1 != y2)
         {
-            begin_year = year_month_day(y1 + 1, m_jan1, d_jan1);
+            begin_year = year_month_day(y1 + 1, 1, 1);
             res        = (begin_year.to_datetime().as_float() - start_date.as_float()) /
                   num_days_year(start);
 
@@ -219,7 +217,7 @@ double day_count_convention::days_between_dates(
                 y1++;
             }
 
-            begin_year = begin_year = year_month_day(y2, m_jan1, d_jan1);
+            begin_year = year_month_day(y2, 1, 1);
 
             res += (end_date.as_float() - begin_year.to_datetime().as_float()) / num_days_year(end);
         }

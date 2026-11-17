@@ -106,14 +106,11 @@ datetime future_convention::expiry(
         exp_tenor.push_back(period_label.substr(0, x_pos));
         exp_tenor.push_back(period_label.substr(x_pos + 1));
 
-        if (exp_tenor.size() == 2)
-        {
-            month_day_year exp_dt(ref_date);
-            exp_dt.month += std::stoi(exp_tenor[0]);
-            exp_dt.day = 1;
+        month_day_year exp_dt(ref_date);
+        exp_dt.month += std::stoi(exp_tenor[0]);
+        exp_dt.day = 1;
 
-            return expiry(exp_dt.to_datetime(), 1, future_date_type::FDT_EXPIRY);
-        }
+        return expiry(exp_dt.to_datetime(), 1, future_date_type::FDT_EXPIRY);
     }
     return datetime();
 }
@@ -860,49 +857,6 @@ datetime future_convention::future_date_for_month_year(
             //std::string name = date_expression_code_;
             //std::string type = std::string("FutConv");
 
-            std::vector<std::string> fallback;
-            switch (date_type)
-            {
-            case future_date_type::FDT_EXPIRY:
-            {
-                fallback = {std::string("EXPIRY"), std::string("LTD")};
-                break;
-            }
-            case future_date_type::FDT_LAST_TRADING:
-            {
-                fallback = {std::string("LTD"), std::string("EXPIRY")};
-                break;
-            }
-            case future_date_type::FDT_FIRST_DELIVERY:
-            {
-                fallback = {std::string("FDD"), std::string("EXPIRY"), std::string("LTD")};
-                break;
-            }
-            case future_date_type::FDT_FIRST_NOTICE:
-            {
-                fallback = {
-                    std::string("FND"),
-                    std::string("FDD"),
-                    std::string("Expiry"),
-                    std::string("LTD")};
-                break;
-            }
-            default:
-                DATETIME_THROW("error");
-            }
-#if 0
-
-
-
-                for (auto s : fallback)
-                {
-                    if (dateexpr::relDateExists(date_expression_code_, type, s))
-                    {
-                        return dateexpr::evalRelDate(
-                            month_day_year(y, m, 1).end_of_month(), date_expression_code_, type, s);
-                    }
-                }
-#endif  // 0
             DATETIME_THROW("error");
         }
 

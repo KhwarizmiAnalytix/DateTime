@@ -7,6 +7,7 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <numeric>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -67,49 +68,13 @@ size_t find_index(std::string_view month)
     return static_cast<size_t>(-1);
 }
 
-//-----------------------------------------------------------------------------
-size_t append_int(char* buffer, int value, int width)
-{
-    char* end      = buffer + width;
-    auto [ptr, ec] = std::to_chars(buffer, end, value);
-    std::fill(buffer, ptr, '0');
-    return width;
-}
-
-//-----------------------------------------------------------------------------
-size_t append_month(char* buffer, int month)
-{
-    std::memcpy(buffer, months[month - 1], 3);
-    return 3;
-}
-
-//-----------------------------------------------------------------------------
-size_t append_ampm(char* buffer, int hour)
-{
-    if (hour < 12)
-    {
-        buffer[0] = 'A';
-        buffer[1] = 'M';
-    }
-    else
-    {
-        buffer[0] = 'P';
-        buffer[1] = 'M';
-    }
-    return 2;
-}
-//-----------------------------------------------------------------------------
 // Converts a string to an integer, returning -1 if the string is not numeric.
 DATETIME_NODISCARD std::optional<int> string_view_to_int(std::string_view str)
 {
     if (std::all_of(str.cbegin(), str.cend(), [](char c) { return std::isdigit(c) != 0; }))
     {
-        int n = 0;
-        for (char c : str)
-        {
-            n = n * 10 + (c - '0');
-        }
-        return n;
+        return std::accumulate(
+            str.cbegin(), str.cend(), 0, [](int value, char c) { return value * 10 + (c - '0'); });
     }
     return std::nullopt;
 }
