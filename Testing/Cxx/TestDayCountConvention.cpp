@@ -22,6 +22,8 @@
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "day_count_convention.h"
+#include "schedule.h"
+#include "tenor.h"
 #include "year_month_day.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
@@ -502,6 +504,123 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
 #endif  // Serialization not available
 }
 
+// ============================================================================
+// EXACT-VALUE REGRESSION TESTS (ISDA 2006 and OpenGamma reference values)
+// Tests that previously failed or gave loose bounds have precise expected values.
+// ============================================================================
+
+DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
+{
+    // Helper: build a datetime from y/m/d
+    auto D = [](int y, int m, int d) {
+        return year_month_day(y, m, d).to_datetime();
+    };
+    auto dcc = [](day_count_convention_enum e) {
+        return day_count_convention(e);
+    };
+
+    // --- ACT/ACT ISDA (ISDA 2006 §4.16(b)) ---
+    // 2024-01-01 → 2024-07-01: 182 days in leap year 366 → 182/366
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2024,1,1), D(2024,7,1)),
+                182.0 / 366.0, 1e-10)
+        << "ACT/ACT ISDA 2024 H1: must use 366-day year for leap year";
+
+    // 2023-01-01 → 2023-07-01: 181 days in non-leap year 365 → 181/365
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2023,1,1), D(2023,7,1)),
+                181.0 / 365.0, 1e-10)
+        << "ACT/ACT ISDA 2023 H1: must use 365-day year for non-leap year";
+
+    // ISDA reference example (OpenGamma paper, §4.16(b)):
+    // 2003-11-01 → 2004-05-01: 61/365 + 121/366
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2003,11,1), D(2004,5,1)),
+                61.0/365.0 + 121.0/366.0, 1e-10)
+        << "ACT/ACT ISDA cross-year with leap year";
+
+    // Reversed dates must return the negation
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2024,7,1), D(2024,1,1)),
+                -(182.0 / 366.0), 1e-10)
+        << "ACT/ACT reversed must return negative fraction";
+
+    // --- NL/365 (No-Leap): Feb-29 not counted ---
+    // 2024-02-01 → 2024-03-01: 29 calendar days, minus 1 (Feb-29) = 28 days / 365
+    EXPECT_NEAR(dcc(day_count_convention_enum::NL_365).fraction(D(2024,2,1), D(2024,3,1)),
+                28.0 / 365.0, 1e-10)
+        << "NL/365: Feb-29 must not be counted";
+
+    // 2023-02-01 → 2023-03-01: 28 calendar days, no Feb-29 → 28/365
+    EXPECT_NEAR(dcc(day_count_convention_enum::NL_365).fraction(D(2023,2,1), D(2023,3,1)),
+                28.0 / 365.0, 1e-10)
+        << "NL/365: non-leap year must give same result as leap year";
+
+    // --- ACT/365A: denominator 366 when Feb-29 is in the period ---
+    // 2024-01-01 → 2024-04-01: 91 days, contains Feb-29 → 91/366
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_365_A).fraction(D(2024,1,1), D(2024,4,1)),
+                91.0 / 366.0, 1e-10)
+        << "ACT/365A: must use 366 when Feb-29 falls in the period";
+
+    // 2024-03-01 → 2024-04-01: 31 days, Feb-29 not in period → 31/365
+    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_365_A).fraction(D(2024,3,1), D(2024,4,1)),
+                31.0 / 365.0, 1e-10)
+        << "ACT/365A: must use 365 when Feb-29 is not in the period";
+
+    // --- add_tenor month-end clamping ---
+    // Jan-31 + 1M = Feb-29 (not Mar-01/02)
+    EXPECT_EQ(datetime_helper::add_tenor(D(2024,1,31), tenor(1, tenor_unit_enum::MONTH)),
+              D(2024,2,29))
+        << "Jan-31 + 1M must clamp to Feb-29 in a leap year";
+
+    // Jan-31 + 1M in non-leap year = Feb-28
+    EXPECT_EQ(datetime_helper::add_tenor(D(2023,1,31), tenor(1, tenor_unit_enum::MONTH)),
+              D(2023,2,28))
+        << "Jan-31 + 1M must clamp to Feb-28 in a non-leap year";
+
+    // Mar-31 - 1M = Feb-29
+    EXPECT_EQ(datetime_helper::add_tenor(D(2024,3,31), tenor(1, tenor_unit_enum::MONTH), -1),
+              D(2024,2,29))
+        << "Mar-31 - 1M must clamp to Feb-29 in a leap year";
+
+    // Feb-29 + 1Y = Feb-28 (non-leap target)
+    EXPECT_EQ(datetime_helper::add_tenor(D(2024,2,29), tenor(1, tenor_unit_enum::YEAR)),
+              D(2025,2,28))
+        << "Feb-29 + 1Y must clamp to Feb-28 in non-leap target year";
+
+    // Jan-31 + 2M = Mar-31 (anchor-based: not stepping from Feb-29 to get Mar-29)
+    EXPECT_EQ(datetime_helper::add_tenor(D(2024,1,31), tenor(1, tenor_unit_enum::MONTH), 2),
+              D(2024,3,31))
+        << "Jan-31 + 2M must be Mar-31 (anchor-based)";
+
+    // --- schedule: EOM propagation ---
+    {
+        std::vector<::datetime::datetime> g;
+        schedule::generate_unadjusted_grid(g, D(2024,1,31), D(2024,7,31),
+                                           tenor(1, tenor_unit_enum::MONTH));
+        ASSERT_EQ(g.size(), 7u) << "1M grid Jan-31→Jul-31 must have 7 dates";
+        EXPECT_EQ(g[0], D(2024,1,31));
+        EXPECT_EQ(g[1], D(2024,2,29)) << "k=1: Feb EOM in leap year";
+        EXPECT_EQ(g[2], D(2024,3,31)) << "k=2: anchor-based, not stepped from Feb-29";
+        EXPECT_EQ(g[3], D(2024,4,30)) << "k=3: Apr EOM";
+        EXPECT_EQ(g[4], D(2024,5,31)) << "k=4";
+        EXPECT_EQ(g[5], D(2024,6,30)) << "k=5: Jun EOM";
+        EXPECT_EQ(g[6], D(2024,7,31)) << "k=6: endpoint";
+    }
+
+    // --- number_of_business_days: (a,b] convention ---
+    {
+        calendar w(weekend_type_enum::SATURDAY_SUNDAY, {});
+        // Wed 2024-08-21 → Mon 2024-08-26: Thu+Fri = 2 business days (Sat+Sun excluded)
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,26)), 3)
+            << "Wed→Mon: Thu, Fri, Mon = 3 business days";
+        // Wed → Fri: Thu, Fri = 2
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,23)), 2);
+        // Sat → Mon: Sun (skip), Mon = 1
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,24), D(2024,8,26)), 1);
+        // Mon → Mon (1 week): 5 business days
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,19), D(2024,8,26)), 5);
+        // Negation symmetry
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,26), D(2024,8,19)), -5);
+    }
+}
+
 // Main test function that runs all day count convention tests
 DATETIMETEST(Util, DayCountConvention)
 {
@@ -523,6 +642,9 @@ DATETIMETEST(Util, DayCountConvention)
 
     // Edge cases and boundary conditions
     DATETIMETEST_CALL(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
+
+    // Exact-value regression tests (ISDA/OpenGamma reference values)
+    DATETIMETEST_CALL(DayCountConventionTest, ExactValueRegressionTests)
 
     // Serialization tests
     // DATETIMETEST_CALL(DayCountConventionTest, SerializationTests)  // Serialization not available

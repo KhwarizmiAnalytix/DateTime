@@ -63,6 +63,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     switch (meth)
     {
     case dcc_30_360_type::EUROPEAN_PLUS:
+        // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 rolls to 1st of next month.
         if (d2 == 31)
         {
             d2 = 1;
@@ -76,6 +77,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         }
         break;
     case dcc_30_360_type::US:
+        // US 30/360: only set d2=30 when d1 was already set to 30 (i.e. d1 was 31).
         if (d1 == 30 && d2 == 31)
         {
             d2 = 30;
@@ -87,14 +89,15 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 
     if (eom)
     {
-        if (mdy2.month == 2 && mdy1.month == 2)
-        {
-            if (d1 == mdy2.month_length() && d2 == mdy1.month_length())
-            {
-                d1 = 30;
-                d2 = 30;
-            };
-        }
+        // EOM rule applies when start is last day of February.
+        // 30E+/360 (ISDA §4.16(g)): if d1 is last day of February, treat as 30.
+        // Also: if d2 is last day of February, treat as 30.
+        bool d1_is_feb_eom = (mdy1.month == 2 && mdy1.day == mdy1.month_length());
+        bool d2_is_feb_eom = (mdy2.month == 2 && mdy2.day == mdy2.month_length());
+        if (d1_is_feb_eom) { d1 = 30;
+}
+        if (d2_is_feb_eom) { d2 = 30;
+}
     }
 
     auto nDays = (double)(y2 - y1) * 360.0 + (double)(m2 - m1) * 30.0 + (double)d2 - (double)d1;
@@ -115,7 +118,15 @@ day_count_convention::day_count_convention(
 };
 
 //-----------------------------------------------------------------------------
-void day_count_convention::validate() const {};
+void day_count_convention::validate() const
+{
+    if (type_ == day_count_convention_enum::BUS_252)
+    {
+        DATETIME_CHECK(
+            calendar_ != nullptr,
+            "A calendar must be provided for the BUS/252 day count convention");
+    }
+}
 
 //-----------------------------------------------------------------------------
 void day_count_convention::initialize()
@@ -175,7 +186,8 @@ void day_count_convention::initialize()
 
 inline int num_days_year(const year_month_day& d)
 {
-    return datetime_helper::is_leap_year(d.year) ? 365 : 366;
+    // leap years have 366 calendar days; non-leap years have 365
+    return datetime_helper::is_leap_year(d.year) ? 366 : 365;
 }
 
 double day_count_convention::days_between_dates(
@@ -190,11 +202,20 @@ double day_count_convention::days_between_dates(
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
 
     case day_count_convention_enum::B_30E_360:
-    case day_count_convention_enum::B_30G_360:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN);
+
+    case day_count_convention_enum::B_30G_360:
+        // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 becomes d2=1, m2 advances; EOM Feb rule.
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_PLUS, /*eom=*/true);
 
     case day_count_convention_enum::ACT_ACT:
     {
+        // Handle reversed dates: compute forward then negate, consistent with ACT/365 sign.
+        if (start_date > end_date)
+        {
+            return -days_between_dates(end_date, start_date);
+        }
+
         year_month_day start(start_date);
         year_month_day end(end_date);
         double         res    = 0.;
@@ -211,7 +232,7 @@ double day_count_convention::days_between_dates(
                   num_days_year(start);
 
             y1++;
-            while (y1 != y2)
+            while (y1 < y2)  // was != y2 — safe now that start <= end
             {
                 res += 1;
                 y1++;
@@ -260,14 +281,65 @@ double day_count_convention::days_between_dates(
     }
     case day_count_convention_enum::ACT_360:
     case day_count_convention_enum::ACT_365:
-    case day_count_convention_enum::ACT_365_A:
     case day_count_convention_enum::ACT_3656:
     case day_count_convention_enum::ACT_365_25:
     case day_count_convention_enum::ACT_364:
     case day_count_convention_enum::ACT_1230D:
     case day_count_convention_enum::FIXED_360:
-    case day_count_convention_enum::NL_365:
         return (end_date.as_float() - start_date.as_float());
+
+    case day_count_convention_enum::NL_365:
+    {
+        // NL/365 (No-Leap): actual days excluding any Feb-29 that falls in (start, end].
+        double days = end_date.as_float() - start_date.as_float();
+        year_month_day s(start_date < end_date ? start_date : end_date);
+        year_month_day e(start_date < end_date ? end_date   : start_date);
+        // Check all Feb-29s in the period.
+        for (int y = s.year; y <= e.year; ++y)
+        {
+            if (datetime_helper::is_leap_year(y))
+            {
+                datetime feb29 = year_month_day(y, 2, 29).to_datetime();
+                if (feb29 > start_date && feb29 <= end_date)
+                {
+                    days -= 1.0;
+                }
+                else if (feb29 > end_date && feb29 <= start_date)
+                {
+                    days += 1.0;  // reversed period: negate the exclusion
+                }
+            }
+        }
+        return days;
+    }
+
+    case day_count_convention_enum::ACT_365_A:
+    {
+        // ACT/365A (Actual/365A): denominator is 366 if Feb-29 falls in the period,
+        // otherwise 365.  This is different from plain ACT/365F.
+        // Returned value is actual days; fraction() divides by denominator_.
+        // We override denominator_ dynamically here by returning pre-divided result.
+        double actual = end_date.as_float() - start_date.as_float();
+        const datetime& lo = start_date < end_date ? start_date : end_date;
+        const datetime& hi = start_date < end_date ? end_date   : start_date;
+        year_month_day  lo_y(lo);
+        year_month_day  hi_y(hi);
+        double denom = 365.0;
+        for (int y = lo_y.year; y <= hi_y.year && denom == 365.0; ++y)
+        {
+            if (datetime_helper::is_leap_year(y))
+            {
+                datetime feb29 = year_month_day(y, 2, 29).to_datetime();
+                if (feb29 > lo && feb29 <= hi)
+                {
+                    denom = 366.0;
+                }
+            }
+        }
+        // Return pre-divided so fraction() (which divides by denominator_=365) gets
+        // the right answer: actual/denom = (actual/denom * 365) / 365.
+        return actual * (365.0 / denom);
+    }
 
     case day_count_convention_enum::BUS_252:
         return (double)(calendar_->number_of_business_days(start_date, end_date));

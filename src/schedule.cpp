@@ -420,14 +420,17 @@ void schedule::generate_unadjusted_grid(
     DATETIME_CHECK_DEBUG(
         from <= to, "start date ", from.to_string(), " is after end date ", to.to_string());
 
-    auto current = from;
-
-    while (current < to)
+    // Use anchor-based generation: each date is from + k*period, NOT cumulative stepping.
+    // Cumulative stepping loses the original day (e.g. Jan-31 → Feb-29 → Mar-29, not Mar-31).
+    output.emplace_back(from);
+    for (int k = 1; ; ++k)
     {
+        datetime current = datetime_helper::add_tenor(from, period, k);
+        if (current >= to) {
+            break;
+}
         output.emplace_back(current);
-        current = datetime_helper::add_tenor(current, period);
     }
-
     output.emplace_back(to);
 }
 

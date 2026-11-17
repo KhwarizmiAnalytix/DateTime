@@ -226,12 +226,6 @@ datetime calendar::add_business_days(const datetime& from, int number_of_busines
     const auto direction = number_of_business_days > 0 ? 1 : -1;
 
     auto from_date = from;
-    if (!is_business_day(from_date))
-    {
-        from_date = number_of_business_days > 0 ? next_business_day(from_date)
-                                                : previous_business_day(from_date);
-        number_of_business_days -= direction;
-    }
 
     if (abs(number_of_business_days) < 7)
     {
@@ -244,6 +238,13 @@ datetime calendar::add_business_days(const datetime& from, int number_of_busines
             {
                 ++actualBusinessDays;
             }
+        }
+        // For the (a,b] convention: when stepping backward from a non-business day
+        // the nth bday landed on is the open lower bound—go one extra step so it
+        // falls inside the half-open interval (from_date, original_from].
+        if (direction < 0 && !is_business_day(from))
+        {
+            from_date += direction;
         }
         return from_date;
     }
@@ -347,96 +348,77 @@ datetime calendar::previous_business_day(const datetime& date) const
 //-----------------------------------------------------------------------------
 int calendar::number_of_business_days(const datetime& from_date, const datetime& to_date) const
 {
-    // Handle case when dates are equal
+    // Convention: half-open interval (from_date, to_date] — from_date excluded, to_date included.
+    // This is the standard for accrual day counts (BUS/252) and matches add_business_days.
     if (from_date == to_date)
     {
         return 0;
-    }  // Fast calculation for empty calendar with no weekends
+    }
+
+    // Always compute ascending; negate for descending.
+    if (from_date > to_date)
+    {
+        return -number_of_business_days(to_date, from_date);
+    }
+
+    // Fast path: no holidays, no weekends — every calendar day is a business day.
     if (dates_.empty() && !use_weekends_)
     {
         return static_cast<int>(to_date.as_float() - from_date.as_float());
     }
 
-    bool ascending    = from_date < to_date;
-    int  business_day = 0;
+    // Closed interval [a, b] = (from_date, to_date] where a = from_date + 1.
+    const datetime a(from_date.as_float() + 1.0);
+    const datetime b = to_date;
 
-    auto from = from_date;
-    if (!is_business_day(from))
+    if (a > b)
     {
-        from = ascending ? next_business_day(from_date) : previous_business_day(from_date);
-        ++business_day;
+        return 0;
     }
 
-    auto to = to_date;
-    if (!is_business_day(to))
+    int total_days = static_cast<int>(b.as_float() - a.as_float()) + 1;
+    int count      = 0;
+
+    if (!use_weekends_)
     {
-        to = ascending ? previous_business_day(to_date) : next_business_day(to_date);
-        ++business_day;
-    }
-
-    const auto start = ascending ? from : to;
-    const auto end   = ascending ? to : from;
-
-    if (end.as_float() - start.as_float() >= 7.0)
-    {
-        auto       temp      = end;
-        const auto start_day = start.week_day();
-        while (temp.week_day() != start_day)
-        {
-            --temp;
-            if (is_business_day(temp))
-            {
-                ++business_day;
-            }
-        }
-
-        business_day += (static_cast<int>(temp.as_float() - start.as_float()) / 7) *
-                        number_of_business_days_per_week_;
-
-        auto lower = std::upper_bound(dates_.begin(), dates_.end(), start);  // First element >= m
-        auto upper = std::upper_bound(dates_.begin(), dates_.end(), temp);   // First element > n
-
-        int holiday_to_exclude = 0;
-
-        //temp was already counted
-        if (use_weekends_)
-        {
-            for (auto itr = lower; itr != upper; ++itr)
-            {
-                if (is_weekend(*itr) || *itr == temp)
-                {
-                    ++holiday_to_exclude;
-                }
-            }
-        }
-        else
-        {
-            for (auto itr = lower; itr != upper; ++itr)
-            {
-                if (*itr == temp)
-                {
-                    ++holiday_to_exclude;
-                    break;
-                }
-            }
-        }
-
-        business_day -= std::distance(lower, upper) - holiday_to_exclude;
+        // No weekend rule: all calendar days count before holiday subtraction.
+        count = total_days;
     }
     else
     {
-        datetime temp = start;
-        while (temp < end)
+        // Week-based fast path: each complete 7-day span contains exactly
+        // number_of_business_days_per_week_ business days.
+        int complete_weeks = total_days / 7;
+        int partial        = total_days % 7;
+
+        count = complete_weeks * number_of_business_days_per_week_;
+
+        // Count business days in the remaining partial week starting at a.
+        for (int i = 0; i < partial; ++i)
         {
-            ++temp;
-            if (is_business_day(temp))
+            if (!is_weekend(datetime(a.as_float() + i)))
             {
-                ++business_day;
+                ++count;
             }
         }
     }
 
-    return ascending ? business_day : -business_day;
+    // Subtract holidays in [a, b].  A holiday on a weekend day was already not counted
+    // by the weekend logic, so only subtract weekday holidays.
+    if (!dates_.empty())
+    {
+        auto lower = std::lower_bound(dates_.begin(), dates_.end(), a);
+        auto upper = std::upper_bound(dates_.begin(), dates_.end(), b);
+        for (auto itr = lower; itr != upper; ++itr)
+        {
+            if (!use_weekends_ || !is_weekend(*itr))
+            {
+                --count;
+            }
+        }
+    }
+
+    return count;
 }
 
 //-----------------------------------------------------------------------------

@@ -177,10 +177,10 @@ DATETIMETEST(Date, DatetimeHelper)
         auto leap_feb29 = ::datetime::year_month_day(2024, 2, 29).to_datetime();
         auto year_later = ::datetime::datetime_helper::add_tenor(leap_feb29, ::datetime::tenor("12M"));
         ::datetime::year_month_day result_leap(year_later);
-        //fixme:
+        // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025
         EXPECT_EQ(result_leap.year, 2025);
-        EXPECT_EQ(result_leap.month, 3);  //02
-        EXPECT_EQ(result_leap.day, 1);    // Should normalize to Feb 28 in non-leap year
+        EXPECT_EQ(result_leap.month, 2);
+        EXPECT_EQ(result_leap.day, 28);
     }
 
     // Test weekend detection with various weekend types

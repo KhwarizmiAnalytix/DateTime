@@ -52,9 +52,23 @@ datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multi
         DATETIME_CHECK_DEBUG(
             tmp.year + n / 12 >= 1900 && tmp.year + n / 12 <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
-        tmp.year += n / 12;
+        tmp.year  += n / 12;
         tmp.month += n % 12;
-        tmp.normalize();
+        // Normalize month overflow/underflow only — do NOT overflow day into next month.
+        // Clamp day to end-of-month instead (EOM convention: Jan-31 + 1M = Feb-28/29).
+        if (tmp.month > 12)
+        {
+            tmp.year += (tmp.month - 1) / 12;
+            tmp.month = (tmp.month - 1) % 12 + 1;
+        }
+        else if (tmp.month < 1)
+        {
+            int deficit = 1 - tmp.month;
+            tmp.year  -= (deficit + 11) / 12;
+            tmp.month  = 12 - (deficit - 1) % 12;
+        }
+        // Clamp day to month length (e.g. Jan-31 + 1M → Feb-28, not Mar-01)
+        tmp.day = std::min(tmp.day, tmp.month_length());
         return tmp.to_datetime();
     }
     case tenor_unit_enum::DAY:
@@ -76,6 +90,8 @@ datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multi
             tmp.year + n >= 1900 && tmp.year + n <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
         tmp.year += n;
+        // Clamp Feb-29 to Feb-28 when target year is not a leap year
+        tmp.day = std::min(tmp.day, tmp.month_length());
         return tmp.to_datetime();
     }
 
