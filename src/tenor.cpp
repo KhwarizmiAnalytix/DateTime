@@ -37,7 +37,7 @@ static constexpr std::array<char, 5> UNIT_CHARS = {'d', 'b', 'w', 'm', 'y'};
 static const std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>
     FREQUENCY_TO_TENOR = {
         {frequency_enum::ANNUAL, {tenor_unit_enum::YEAR, 1}},
-        {frequency_enum::SEMI_ANNUAL, {tenor_unit_enum::MONTH, 6}},
+        {frequency_enum::SEMIANNUAL, {tenor_unit_enum::MONTH, 6}},
         {frequency_enum::FOURMONTHLY, {tenor_unit_enum::MONTH, 4}},
         {frequency_enum::QUARTERLY, {tenor_unit_enum::MONTH, 3}},
         {frequency_enum::BIMONTHLY, {tenor_unit_enum::MONTH, 2}},
@@ -60,7 +60,7 @@ static const std::unordered_map<std::pair<int, tenor_unit_enum>, std::string> SP
     {{3, tenor_unit_enum::MONTH}, "QUARTERLY"},
     {{4, tenor_unit_enum::MONTH}, "FOURMONTHLY"},
     {{4, tenor_unit_enum::WEEK}, "FOURWEEKLY"},
-    {{6, tenor_unit_enum::MONTH}, "SEMI_ANNUAL"},*/
+    {{6, tenor_unit_enum::MONTH}, "SEMIANNUAL"},*/
 };
 
 static const std::unordered_map<std::string_view, std::pair<tenor_unit_enum, int>> KNOWN_TENORS = {
@@ -79,7 +79,7 @@ static const std::unordered_map<std::string_view, std::pair<tenor_unit_enum, int
     {"2B", {tenor_unit_enum::BUSINESS_DAY, 2}},
     {"2b", {tenor_unit_enum::BUSINESS_DAY, 2}},
     {"ANNUAL", {tenor_unit_enum::YEAR, 1}},
-    {"SEMI_ANNUAL", {tenor_unit_enum::MONTH, 6}},
+    {"SEMIANNUAL", {tenor_unit_enum::MONTH, 6}},
     {"EVERY_FOURTH_MONTH", {tenor_unit_enum::MONTH, 4}},
     {"QUARTERLY", {tenor_unit_enum::MONTH, 3}},
     {"BIMONTHLY", {tenor_unit_enum::MONTH, 2}},

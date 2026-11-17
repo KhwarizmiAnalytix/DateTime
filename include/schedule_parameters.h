@@ -116,7 +116,7 @@ private:
     bool                    use_eom_rule_       = false;
     size_t                  rolling_day_        = 0;
     size_t                  week_of_month_      = 0;
-    week_day_enum           day_of_week_        = week_day_enum::INVALID;
+    std::chrono::weekday           day_of_week_        = invalid_weekday;
     bool                    ignore_leap_years_  = false;
 
     // Initialize method for serialization

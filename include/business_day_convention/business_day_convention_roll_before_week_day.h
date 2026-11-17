@@ -56,7 +56,7 @@ public:
      * @param weekday The target day of the week to find on or before the month_day
      *
      * @throws std::invalid_argument if month_day is not in the range [1, 31]
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      *
      * @note If month_day exceeds the number of days in a particular month,
      *       the adjustment will use the last valid day of that month as the upper bound
@@ -66,12 +66,12 @@ public:
      * - month_day=20, weekday=MONDAY: Monday on or before the 20th
      * - month_day=31, weekday=WEDNESDAY: Wednesday on or before the last day of the month
      */
-    DATETIME_API business_day_convention_roll_before_week_day(int month_day, week_day_enum weekday);
+    DATETIME_API business_day_convention_roll_before_week_day(int month_day, std::chrono::weekday weekday);
 
 private:
     // Default constructor for serialization
     business_day_convention_roll_before_week_day()
-        : business_day_convention_weekday(week_day_enum::INVALID), month_day_(-1)
+        : business_day_convention_weekday(invalid_weekday), month_day_(-1)
     {
     }
 

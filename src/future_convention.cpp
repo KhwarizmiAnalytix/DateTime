@@ -10,7 +10,6 @@
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "day_count_convention.h"
-#include "month_day_year.h"
 #include "tenor.h"
 
 namespace datetime
@@ -107,11 +106,10 @@ datetime future_convention::expiry(
         exp_tenor.push_back(period_label.substr(0, x_pos));
         exp_tenor.push_back(period_label.substr(x_pos + 1));
 
-        month_day_year exp_dt(ref_date);
-        exp_dt.month += std::stoi(exp_tenor[0]);
-        exp_dt.day = 1;
+        const auto     ref_ymd = ref_date.ymd();
+        const datetime exp_dt(year_of(ref_ymd), month_of(ref_ymd) + std::stoi(exp_tenor[0]), 1);
 
-        return expiry(exp_dt.to_datetime(), 1, future_date_type::FDT_EXPIRY);
+        return expiry(exp_dt, 1, future_date_type::FDT_EXPIRY);
     }
     return datetime();
 }
@@ -201,11 +199,11 @@ datetime future_convention::future_date_for_month_year(
     switch (convention_type_)
     {
     case future_convention_type::IMM:
-        expiry = month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
+        expiry = datetime(y, m, 21).previous_or_same(std::chrono::Wednesday);
         break;
 
     case future_convention_type::IMM_20:
-        expiry = month_day_year(y, m, 20).to_datetime();
+        expiry = datetime(y, m, 20);
         break;
 
     // Last trading day is last (NY) business day of delivery month, settlement following day
@@ -213,12 +211,12 @@ datetime future_convention::future_date_for_month_year(
     case future_convention_type::FFUND:  // SOFRM is same as FedFunds
         hols_str = "NSE";
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
-            expiry = month_day_year(y, m, 1).to_datetime();
+            expiry = datetime(y, m, 1);
         // 1st of month regardless of business holidays/week-ends. fixing for this 1st date will be the last known one (potentially from month before)
         } else
         {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m + 1, 1).to_datetime(),
+                datetime(y, m + 1, 1),
                 -1);  // [Anas]: This should be bumped by -settlelag for the given future, needs refactoring as we don't have access to settlelag
             expiry = calendar(hols_str).add_business_days(
                 expiry, 1);  // this should be settle lag instead of +1.
@@ -231,12 +229,12 @@ datetime future_convention::future_date_for_month_year(
     case future_convention_type::SONIA:
         hols_str = "LDN";
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
-            expiry = month_day_year(y, m, 1).to_datetime();
+            expiry = datetime(y, m, 1);
         // same as FedFunds & SOFR 1M above: 1st of month regardless of business holidays/week-ends. fixing for this 1st date will be the last known one (potentially from month before)
         } else
         {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m + 1, 1).to_datetime(),
+                datetime(y, m + 1, 1),
                 -1);  // [Anas]: This should be bumped by -settlelag for the given future, needs refactoring as we don't have access to settlelag
             expiry = calendar(hols_str).add_business_days(
                 expiry, 1);  // this should be settle lag instead of +1
@@ -250,15 +248,14 @@ datetime future_convention::future_date_for_month_year(
         hols_str = std::string("LDN");
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m, 21).previous_or_same(std::chrono::Wednesday),
                 0);
         } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
-                month_day_year(y, m + 3, 21)
-                    .to_datetime()
-                    .previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m + 3, 21)
+                    .previous_or_same(std::chrono::Wednesday),
                 -1);
             expiry = hol_obj.add_business_days(expiry, 1);
             // [Anas]: This should be settlelag for the given future, needs refactoring
@@ -273,15 +270,14 @@ datetime future_convention::future_date_for_month_year(
         hols_str = std::string("EUR");
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m, 21).previous_or_same(std::chrono::Wednesday),
                 0);
         } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
-                month_day_year(y, m + 3, 21)
-                    .to_datetime()
-                    .previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m + 3, 21)
+                    .previous_or_same(std::chrono::Wednesday),
                 -1);
             expiry = hol_obj.add_business_days(expiry, 1);
         }
@@ -294,15 +290,14 @@ datetime future_convention::future_date_for_month_year(
         hols_str = std::string("TOK");
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m, 21).previous_or_same(std::chrono::Wednesday),
                 0);
         } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
-                month_day_year(y, m + 3, 21)
-                    .to_datetime()
-                    .previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m + 3, 21)
+                    .previous_or_same(std::chrono::Wednesday),
                 -1);
             expiry = hol_obj.add_business_days(expiry, 1);
         }
@@ -320,15 +315,14 @@ datetime future_convention::future_date_for_month_year(
             std::string("NSE");
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
-                month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m, 21).previous_or_same(std::chrono::Wednesday),
                 0);
         } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
-                month_day_year(y, m + 3, 21)
-                    .to_datetime()
-                    .previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m + 3, 21)
+                    .previous_or_same(std::chrono::Wednesday),
                 -1);
             expiry = hol_obj.add_business_days(
                 expiry,
@@ -341,12 +335,12 @@ datetime future_convention::future_date_for_month_year(
     {
         hols_str = "NYT";
         auto imm_wed =
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
+            datetime(y, m, 21).previous_or_same(std::chrono::Wednesday);
         if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(imm_wed, 1);
         } else
         {
-            auto mon_before_imm_wed = imm_wed.previous_or_same(week_day_type::MONDAY);
+            auto mon_before_imm_wed = imm_wed.previous_or_same(std::chrono::Monday);
 
             expiry = calendar(hols_str).add_business_days(
                 mon_before_imm_wed,
@@ -359,19 +353,19 @@ datetime future_convention::future_date_for_month_year(
     // last (ASX) business day of delivery month
     // http://www.asx.com.au/documents/products/30-day-interbank-cash-rate-factsheet.pdf
     case future_convention_type::IB30D:
-        expiry = calendar("ASX").add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1);
+        expiry = calendar("ASX").add_business_days(datetime(y, m + 1, 1), -1);
         break;
 
     // last (HSX) business day of delivery month
     // http://www.hkex.com.hk/eng/prod/drprod/hkifo/fut.htm
     case future_convention_type::HSX:
-        expiry = calendar("HSX").add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -2);
+        expiry = calendar("HSX").add_business_days(datetime(y, m + 1, 1), -2);
         last_trading_lag = 0;
         break;
 
     // https://www.eurexchange.com/blob/1044040/66a52e1419b0b1ad6dc27fd9db041d93/data/2014_11_12_cc_1_history_en.pdf
     case future_convention_type::EONIA:
-        expiry = calendar("EUR").add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1);
+        expiry = calendar("EUR").add_business_days(datetime(y, m + 1, 1), -1);
         break;
 
     // (old webpage: http://www.eurexchange.com/exchange-en/products/int/fix-opt/government-bonds/Options-on-Euro-Bund-Futures/15566)
@@ -379,8 +373,8 @@ datetime future_convention::future_date_for_month_year(
     case future_convention_type::BUND_OPT:
     {
         datetime the_friday = calendar("ERX,NYC")
-                                  .add_business_days(month_day_year(y, m, 1).to_datetime(), -3)
-                                  .previous_or_same(week_day_type::FRIDAY);
+                                  .add_business_days(datetime(y, m, 1), -3)
+                                  .previous_or_same(std::chrono::Friday);
         expiry = calendar("ERX").add_business_days(the_friday, /*0,*/ -1);  // adjust it backwards
         last_trading_lag = 0;
         break;
@@ -415,19 +409,16 @@ datetime future_convention::future_date_for_month_year(
             which_week = 5;
 }
         {
-            month_day_year date_prev_month =
-                calendar("ERX,NYC").add_business_days(month_day_year(y, m, 1).to_datetime(), -1);
-            int            prev_y = date_prev_month.year;
-            int            prev_m = date_prev_month.month;
-            month_day_year the_friday(month_day_year(prev_y, prev_m, 7 * which_week)
-                                          .to_datetime()
-                                          .previous_or_same(week_day_type::FRIDAY));
-            expiry = calendar("ERX").add_business_days(
-                the_friday.to_datetime(), /*0, */ -1);  // adjust it backwards
-            if (the_friday.month != prev_m &&
-                month_day_year(expiry).month != prev_m) {  // but if falls to prev month
-                expiry = calendar("ERX").add_business_days(
-                    the_friday.to_datetime(), 1);  // adjust it forward
+            const auto date_prev_month =
+                calendar("ERX,NYC").add_business_days(datetime(y, m, 1), -1).ymd();
+            const int      prev_y = year_of(date_prev_month);
+            const int      prev_m = month_of(date_prev_month);
+            const datetime the_friday =
+                datetime(prev_y, prev_m, 7 * which_week).previous_or_same(std::chrono::Friday);
+            expiry = calendar("ERX").add_business_days(the_friday, /*0, */ -1);  // adjust it backwards
+            if (month_of(the_friday.ymd()) != prev_m &&
+                month_of(expiry.ymd()) != prev_m) {  // but if falls to prev month
+                expiry = calendar("ERX").add_business_days(the_friday, 1);  // adjust it forward
 }
             last_trading_lag = 0;
             break;
@@ -436,10 +427,10 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/37650311/Options-On-Three-Month-Short-Sterling-Future
     // Friday before the 3rd Wednesday except quarterlies when it's just 3rd Wednesday
     case future_convention_type::STER_OPT:
-        expiry = month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
+        expiry = datetime(y, m, 21).previous_or_same(std::chrono::Wednesday);
         if (m % 3 != 0)  // i.e. not Quarterly - not March/June/Sep/Dec
         {
-            expiry = expiry.previous_or_same(week_day_type::FRIDAY);
+            expiry = expiry.previous_or_same(std::chrono::Friday);
         }
         last_trading_lag = 0;
         break;
@@ -447,14 +438,14 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/38527989/Options-on-Three-Month-Euribor-Futures
     // Friday before the 3rd Wednesday except quarterlies when it's 2 business days before 3rd Wednesday
     case future_convention_type::EUR_OPT:
-        expiry = month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
+        expiry = datetime(y, m, 21).previous_or_same(std::chrono::Wednesday);
         if (m % 3 == 0)  // i.e. Quarterly - March/June/Sep/Dec
         {
             expiry = calendar("ERX").add_business_days(expiry, -2);
         }
         else
         {
-            expiry = expiry.previous_or_same(week_day_type::FRIDAY);
+            expiry = expiry.previous_or_same(std::chrono::Friday);
         }
         last_trading_lag = 0;
         break;
@@ -463,11 +454,10 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/37650332/One-Year-Mid-Curve-Options-On-Short-Sterling-Future
     case future_convention_type::IRMC:
     case future_convention_type::IRMC_CME:
-        expiry = month_day_year(y, m, 21)
-                     .to_datetime()
-                     .previous_or_same(week_day_type::WEDNESDAY)
+        expiry = datetime(y, m, 21)
+                     .previous_or_same(std::chrono::Wednesday)
 
-                     .previous_or_same(week_day_type::FRIDAY);
+                     .previous_or_same(std::chrono::Friday);
         last_trading_lag = 0;
         if (convention_type_ ==
             future_convention_type::IRMC_CME)  // If traded in CME, need to check holiday NYT
@@ -486,7 +476,7 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/37612653/Long-Bund-Future
     case future_convention_type::BUND:
         expiry = calendar("EUR").add_business_days(
-            month_day_year(y, m, 10).to_datetime(), /* 0,*/ 1);  // last trd is -2b
+            datetime(y, m, 10), /* 0,*/ 1);  // last trd is -2b
         is_bond_future   = true;
         last_trading_lag = 2;
         hols_str         = std::string("EUR");
@@ -495,7 +485,7 @@ datetime future_convention::future_date_for_month_year(
     // https://www.ricksblen.co.uk/documents/shared/rates/bond_futures_and_options_sea11.pdf
     // https://www.theice.com/products/37650336/Long-Gilt-Future
     case future_convention_type::GILT:
-        expiry = calendar("LON").add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1);
+        expiry = calendar("LON").add_business_days(datetime(y, m + 1, 1), -1);
         is_bond_future                = true;  // last trd is -2b
         last_trading_lag              = 2;
         hols_str                      = std::string("LON");
@@ -508,7 +498,7 @@ datetime future_convention::future_date_for_month_year(
 
     // http://www.jpx.co.jp/english/derivatives/products/jgb/jgbf-options/01.html
     case future_convention_type::JGB_OPT:
-        expiry   = calendar("TOK").add_business_days(month_day_year(y, m, 1).to_datetime(), -1);
+        expiry   = calendar("TOK").add_business_days(datetime(y, m, 1), -1);
         hols_str = std::string("TOK");
         last_trading_lag = 0;  // last bd of month prior
         break;
@@ -516,7 +506,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.jpx.co.jp/english/derivatives/products/jgb/jgb-futures/01.html
     case future_convention_type::JGB:
         expiry = calendar("TOK").add_business_days(
-            month_day_year(y, m, 20).to_datetime(), /*0, */ 1);  // last trd is -5b
+            datetime(y, m, 20), /*0, */ 1);  // last trd is -5b
         is_bond_future   = true;
         last_trading_lag = 5;
         hols_str         = std::string("TOK");
@@ -525,7 +515,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.jpx.co.jp/english/derivatives/products/jgb/mini-jgb-futures/index.html
     case future_convention_type::JGBMini:
         expiry = calendar("TOK").add_business_days(
-            month_day_year(y, m, 20).to_datetime(), 1);  // last trd is -6b
+            datetime(y, m, 20), 1);  // last trd is -6b
         is_cash_settled  = true;
         last_trading_lag = 6;
         hols_str         = std::string("TOK");
@@ -534,7 +524,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.bursamalaysia.com/market/derivatives/products/financial-derivatives/3-year-malaysian-government-securities-futures-3-fmg3/
     case future_convention_type::IMM_FMG:
         expiry = calendar("KUL").add_business_days(
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY), 0);
+            datetime(y, m, 21).previous_or_same(std::chrono::Wednesday), 0);
         is_cash_settled  = true;
         last_trading_lag = 0;
         hols_str         = std::string("KUL");
@@ -543,7 +533,7 @@ datetime future_convention::future_date_for_month_year(
     // https://sgxfutures.com/cme/products/products.aspx?view=FNS_02010&typ=FuturesProducts=NLKTR
     case future_convention_type::KTB:
         expiry = calendar("SEO").add_business_days(
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::TUESDAY),
+            datetime(y, m, 21).previous_or_same(std::chrono::Tuesday),
             0);  //3rd Tue
         is_cash_settled  = true;
         last_trading_lag = 0;
@@ -553,7 +543,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.tfex.co.th/en/products/5Y-GB-futures-spec.html
     case future_convention_type::IMM_TGB:
         expiry = calendar("BGK").add_business_days(
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY), 0);
+            datetime(y, m, 21).previous_or_same(std::chrono::Wednesday), 0);
         is_cash_settled  = true;
         last_trading_lag = 0;
         hols_str         = std::string("BGK");
@@ -562,7 +552,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.cmegroup.com/trading/interest-rates/files/IR-170_US_Treasury_FO_Fact_Card.pdf
     case future_convention_type::UST:
         expiry = calendar(holiday_code(convention_type_))
-                     .add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1);
+                     .add_business_days(datetime(y, m + 1, 1), -1);
         is_bond_future                = true;
         last_trading_lag              = 7;
         hols_str                      = holiday_code(convention_type_);
@@ -574,7 +564,7 @@ datetime future_convention::future_date_for_month_year(
     {
         calendar cme(holiday_code(convention_type_));
         expiry = cme.add_business_days(
-            cme.add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1), 3);
+            cme.add_business_days(datetime(y, m + 1, 1), -1), 3);
         is_bond_future                = true;
         last_trading_lag              = 3;
         hols_str                      = holiday_code(convention_type_);
@@ -587,8 +577,8 @@ datetime future_convention::future_date_for_month_year(
     {
         calendar cme(holiday_code(convention_type_));
         expiry = cme.add_business_days(
-            cme.add_business_days(month_day_year(y, m, 1).to_datetime(), -3)
-                .previous_or_same(week_day_type::FRIDAY),
+            cme.add_business_days(datetime(y, m, 1), -3)
+                .previous_or_same(std::chrono::Friday),
             -1);
         last_trading_lag = 3;
         hols_str         = holiday_code(convention_type_);
@@ -632,7 +622,7 @@ datetime future_convention::future_date_for_month_year(
 
         case future_convention_type::UST_OPT_1WE:
         {
-            //expiry = month_day_year( y, m, 7 ).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
+            //expiry = datetime( y, m, 7 ).previous_or_same(std::chrono::Wednesday);
             expiry           = nextWeeklyOptionDate(1, y, m, 3);
             last_trading_lag = 0;
             break;
@@ -696,7 +686,7 @@ datetime future_convention::future_date_for_month_year(
     case future_convention_type::IMM_CAD:
         expiry = calendar("TOR").add_business_days(
             calendar("LDN").add_business_days(
-                month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
+                datetime(y, m, 21).previous_or_same(std::chrono::Wednesday),
                 -2),
             /*0,*/
             -1);
@@ -708,7 +698,7 @@ datetime future_convention::future_date_for_month_year(
     {
         calendar tor("TOR");
         expiry = tor.add_business_days(
-            tor.add_business_days(month_day_year(y, m + 1, 1).to_datetime(), -1), -7);
+            tor.add_business_days(datetime(y, m + 1, 1), -1), -7);
         is_bond_future                = true;
         hols_str                      = std::string("TOR");
         last_trading_lag              = 0;
@@ -722,7 +712,7 @@ datetime future_convention::future_date_for_month_year(
     {
         calendar erx("ERX");
         expiry = erx.add_business_days(
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::FRIDAY), -1);
+            datetime(y, m, 21).previous_or_same(std::chrono::Friday), -1);
         is_cash_settled = true;
         break;
     }
@@ -731,7 +721,7 @@ datetime future_convention::future_date_for_month_year(
     // http://www.asx.com.au/documents/products/90-Day-bank-bill-futures-factsheet.pdf
     case future_convention_type::IMM_AUD:
         expiry = calendar("SYD").add_business_days(
-            month_day_year(y, m, 14).to_datetime().previous_or_same(week_day_type::FRIDAY), -1);
+            datetime(y, m, 14).previous_or_same(std::chrono::Friday), -1);
         hols_str         = std::string("SYD");
         last_trading_lag = 1;
         is_bond_future   = true;
@@ -740,7 +730,7 @@ datetime future_convention::future_date_for_month_year(
     // AUD TSY futures
     //http://www.asx.com.au/documents/products/3-and-10-year-treasury-bond-futures-factsheet.pdf
     case future_convention_type::IMM_AUD_15:
-        expiry = calendar("SYD").add_business_days(month_day_year(y, m, 15).to_datetime(), 1);
+        expiry = calendar("SYD").add_business_days(datetime(y, m, 15), 1);
         // This is cash settled, so we don't treat it as a bond future for these purposes
         is_cash_settled  = true;
         last_trading_lag = 0;
@@ -750,14 +740,14 @@ datetime future_convention::future_date_for_month_year(
     // http://www.asx.com.au/documents/products/90-day-nz-bank-bill-factsheet.pdf
     case future_convention_type::IMM_NZD:
         expiry = calendar("ACK,WEL").add_business_days(
-            month_day_year(y, m, 9).to_datetime().next_or_same(week_day_type::WEDNESDAY), 1);
+            datetime(y, m, 9).next_or_same(std::chrono::Wednesday), 1);
         // This is cash settled, so we don't treat it as a bond future for these purposes
         break;
 
     // 3rd Friday; for most EQ futures
     // http://www.cmegroup.com/confluence/display/EPICSANDBOX/Standard+and+Poors+500+Futures
     case future_convention_type::_3FRI:
-        expiry = month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::FRIDAY);
+        expiry = datetime(y, m, 21).previous_or_same(std::chrono::Friday);
         last_trading_lag = 0;  // for SP 500 options one can trade until Friday's open.
         // Not looked at this for now... so will just error if asked for anything except expiry.
         // Feel free to extend this if you know more about equity futures than I do.
@@ -765,7 +755,7 @@ datetime future_convention::future_date_for_month_year(
 
     // 2nd Friday; for some EQ futures
     case future_convention_type::_2FRI:
-        expiry = month_day_year(y, m, 14).to_datetime().previous_or_same(week_day_type::FRIDAY);
+        expiry = datetime(y, m, 14).previous_or_same(std::chrono::Friday);
         last_trading_lag = 1;  // for Nikkei 225, currently the only contract on this
         // Not looked at this for now... so will just error if asked for anything except expiry.
         // Feel free to extend this if you know more about equity futures than I do.
@@ -773,25 +763,25 @@ datetime future_convention::future_date_for_month_year(
 
     // 1st Friday; NFP
     case future_convention_type::_1FRI:
-        expiry = month_day_year(y, m, 7).to_datetime().previous_or_same(week_day_type::FRIDAY);
+        expiry = datetime(y, m, 7).previous_or_same(std::chrono::Friday);
         // Not looked at this for now... so will just error if asked for anything except expiry.
         // Feel free to extend this if you know more about equity futures than I do.
         break;
 
     // 2nd Thursday; for some EQ Futures (.KS200)
     case future_convention_type::_2THU:
-        expiry = month_day_year(y, m, 14).to_datetime().previous_or_same(week_day_type::THURSDAY);
+        expiry = datetime(y, m, 14).previous_or_same(std::chrono::Thursday);
         break;
 
     // 3rd Thursday; for some EQ Futures (like SPI)
     // https://www.asx.com.au/products/index-derivatives/asx-index-futures-contract-specifications.htm#spi futures
     case future_convention_type::_3THU:
-        expiry = month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::THURSDAY);
+        expiry = datetime(y, m, 21).previous_or_same(std::chrono::Thursday);
         break;
 
     case future_convention_type::TOTEM:
         expiry = calendar(std::string("LON,NYC"))
-                     .add_business_days(month_day_year(y, m + 1, 0).to_datetime(), -1);
+                     .add_business_days(datetime(y, m + 1, 0), -1);
         break;
 
     case future_convention_type::B:
@@ -801,13 +791,13 @@ datetime future_convention::future_date_for_month_year(
         calendar hols("LDN");
 
         // Brent changed expiry rules on the March 2016 contract
-        if (month_day_year(y, m, 1).to_datetime() >= month_day_year(2016, 3, 1).to_datetime()) {
+        if (datetime(y, m, 1) >= datetime(2016, 3, 1)) {
             // last bd of the month, penultimate bd of month for dec last trading
             expiry =
-                hols.add_business_days(month_day_year(y, m - 1, 1).to_datetime(), m == 2 ? -2 : -1);
+                hols.add_business_days(datetime(y, m - 1, 1), m == 2 ? -2 : -1);
         } else {
             expiry = hols.add_business_days(
-                hols.add_business_days(month_day_year(y, m, 1).to_datetime() - 15, -1), -1);
+                hols.add_business_days(datetime(y, m, 1) - 15, -1), -1);
 }
 
         if (convention_type_ == future_convention_type::B_OPT) {
@@ -818,22 +808,22 @@ datetime future_convention::future_date_for_month_year(
 
     case future_convention_type::SOM:
         is_cash_settled = true;
-        expiry          = month_day_year(y, m, 1).to_datetime();
+        expiry          = datetime(y, m, 1);
         break;
 
     case future_convention_type::SOQ:
         is_cash_settled = true;
-        expiry          = month_day_year(y, 3 * int((m - 1) / 3) + 1, 1).to_datetime();
+        expiry          = datetime(y, 3 * int((m - 1) / 3) + 1, 1);
         break;
 
     case future_convention_type::EOM:
         is_cash_settled = true;
-        expiry          = month_day_year(y, m, 1).end_of_month().to_datetime();
+        expiry          = datetime(end_of_month(make_ymd(y, m, 1)));
         break;
 
     case future_convention_type::EOQ:
         is_cash_settled = true;
-        expiry = month_day_year(y, 3 * int((m - 1) / 3 + 1), 1).end_of_month().to_datetime();
+        expiry = datetime(end_of_month(make_ymd(y, 3 * int((m - 1) / 3 + 1), 1)));
         break;
 
     case future_convention_type::BMF_DOL:
@@ -842,7 +832,7 @@ datetime future_convention::future_date_for_month_year(
         last_trading_lag = 1;  // last trading day is 1b before the expiry
         hols_str         = std::string("BRL");
         calendar hols(hols_str);
-        expiry = hols.add_business_days(month_day_year(y, m, 1).to_datetime(), 0);
+        expiry = hols.add_business_days(datetime(y, m, 1), 0);
         break;
     }
     case future_convention_type::DAP:
@@ -850,12 +840,12 @@ datetime future_convention::future_date_for_month_year(
         last_trading_lag = 1;  // last trading day is 1b before the expiry
         hols_str         = std::string("BRL");
         calendar hols(hols_str);
-        expiry = hols.add_business_days(month_day_year(y, m, 15).to_datetime(), 0);
+        expiry = hols.add_business_days(datetime(y, m, 15), 0);
         break;
     }
 
     case future_convention_type::NONE:
-        expiry = month_day_year(y, m, 1).end_of_month().to_datetime();
+        expiry = datetime(end_of_month(make_ymd(y, m, 1)));
         break;
 
     case future_convention_type::DATEEXPR:
@@ -875,7 +865,7 @@ datetime future_convention::future_date_for_month_year(
     {
         calendar bej("BEJ");
         expiry = bej.add_business_days(
-            month_day_year(y, m, 14).to_datetime().previous_or_same(week_day_type::FRIDAY), 3);
+            datetime(y, m, 14).previous_or_same(std::chrono::Friday), 3);
         is_bond_future   = true;
         is_cash_settled  = true;
         hols_str         = "BEJ";
@@ -890,8 +880,8 @@ datetime future_convention::future_date_for_month_year(
         hols_str = std::string("BOM");
         calendar bom(hols_str);
         expiry = bom.add_business_days(
-            month_day_year(y, m, 1).end_of_month().to_datetime().previous_or_same(
-                week_day_type::THURSDAY),
+            datetime(end_of_month(make_ymd(y, m, 1))).previous_or_same(
+                std::chrono::Thursday),
             -1);
         is_cash_settled  = true;
         is_bond_future   = true;
@@ -907,7 +897,7 @@ datetime future_convention::future_date_for_month_year(
         hols_str = std::string("SGP");
         calendar sgp(hols_str);
         expiry = sgp.add_business_days(
-            month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::THURSDAY),
+            datetime(y, m, 21).previous_or_same(std::chrono::Thursday),
             /*-2,*/
             0);
         is_cash_settled  = true;
@@ -920,8 +910,8 @@ datetime future_convention::future_date_for_month_year(
     {  // 2 business days prior to the last business day of the contract expiry month
         hols_str = std::string("SGP");
         calendar             sgp(hols_str);
-        const month_day_year nxt_mnth_start(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1);
-        expiry           = sgp.add_business_days(nxt_mnth_start.to_datetime(), -3);
+        const datetime nxt_mnth_start(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1);
+        expiry           = sgp.add_business_days(nxt_mnth_start, -3);
         is_cash_settled  = true;
         last_trading_lag = 0;  // last trading day is same as expiry
         break;
@@ -932,7 +922,7 @@ datetime future_convention::future_date_for_month_year(
     {
         hols_str = std::string("SGP");
         calendar sgp(hols_str);
-        expiry           = sgp.add_business_days(month_day_year(y, m, 21).to_datetime(), -1 /*,0*/);
+        expiry           = sgp.add_business_days(datetime(y, m, 21), -1 /*,0*/);
         is_cash_settled  = true;
         last_trading_lag = 0;  // last trading day is same as expiry
         break;
@@ -962,7 +952,7 @@ datetime future_convention::future_date_for_month_year(
             if (first_deliv_is_first_of_month)
             {
                 return calendar(hols_str).add_business_days(
-                    month_day_year(y, m, 1).to_datetime(), 1);
+                    datetime(y, m, 1), 1);
             }
             else if (first_deliv_lag != 0 && !hols_str.empty())
             {

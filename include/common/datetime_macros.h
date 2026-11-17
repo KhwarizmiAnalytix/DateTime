@@ -25,7 +25,7 @@
 // Export macros: common/datetime_export.h (DATETIME_API, DATETIME_VISIBILITY, etc.).
 
 // ============================================================================
-// Minimum compiler version (DateTime targets C++17+)
+// Minimum compiler version (DateTime targets C++20+)
 // ============================================================================
 #if defined(_MSC_VER) && _MSC_VER < 1910
 #error DATETIME requires MSVC++ 15.0 (Visual Studio 2017) or newer for C++17 support

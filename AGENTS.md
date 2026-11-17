@@ -1,6 +1,6 @@
 # DateTime engineering guidance
 
-DateTime is a standalone C++17/20/23 library. Public headers live in `include/`,
+DateTime is a standalone C++20/23 library (dates are `std::chrono` based). Public headers live in `include/`,
 implementations in `src/`, and unit tests in `Testing/Cxx/`. Preserve the
 `datetime` namespace and public API names. Use `DATETIME_API` for exported
 functions and the repository's formatter configuration for C++.

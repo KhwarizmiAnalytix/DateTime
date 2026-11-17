@@ -35,7 +35,7 @@ datetime_distribution(
     magic_enum_license = "@magic_enum//:LICENSE",
     json = "@nlohmann_json//:json",
     third_party_licenses = {"licenses/nlohmann_json.LICENSE.MIT": "nlohmann_json.LICENSE"},
-    standard = select({"//bazel:cxx17": "17", "//bazel:cxx23": "23", "//conditions:default": "20"}),
+    standard = select({"//bazel:cxx23": "23", "//conditions:default": "20"}),
     shared = select({"//bazel:shared_libs": True, "//conditions:default": False}),
     windows = select({"@platforms//os:windows": True, "//conditions:default": False}),
     macos = select({"@platforms//os:macos": True, "//conditions:default": False}),

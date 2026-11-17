@@ -55,14 +55,14 @@ public:
      *
      * @param weekday The target day of the week to find the last occurrence of
      *
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      *
      * Examples:
      * - weekday=FRIDAY: Last Friday of the month
      * - weekday=MONDAY: Last Monday of the month
      * - weekday=WEDNESDAY: Last Wednesday of the month
      */
-    DATETIME_API business_day_convention_roll_last_week_day(week_day_enum weekday);
+    DATETIME_API business_day_convention_roll_last_week_day(std::chrono::weekday weekday);
 
     /**
      * @brief Returns the date of the last specified day of the week of the month of the base date.

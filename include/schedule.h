@@ -30,7 +30,6 @@
 #include "schedule_parameters.h"
 #include "stub.h"
 #include "tenor.h"
-#include "year_month_day.h"
 
 namespace datetime
 {

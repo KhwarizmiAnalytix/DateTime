@@ -21,65 +21,94 @@
 #include "schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_roll_after_week_day.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "calendar.h"
 #include "datetime_helper.h"
 #include "day_count_convention.h"
 #include "stub.h"
+#include "datetime.h"
 
 namespace datetime
 {
 namespace
 {
-datetime add_tenor(const datetime& d, business_day_imm_enum imm, int multiplier = 1)
+constexpr int cds_roll_day = 20;
+
+// Day-of-month rule that defines each IMM date family.
+const business_day_convention& imm_rule(business_day_imm_enum imm)
 {
-    int n = 3 * multiplier;
+    // 3rd Wednesday (CME/ICE, Montreal)
+    static const business_day_convention_roll_nth_weekday third_wednesday(3, std::chrono::Wednesday);
+    // 2nd Friday (ASX)
+    static const business_day_convention_roll_nth_weekday second_friday(2, std::chrono::Friday);
+    // First Wednesday on or after the 9th (NZFE)
+    static const business_day_convention_roll_after_week_day wednesday_after_9th(9, std::chrono::Wednesday);
+    // 20th of the month (CDS)
+    static const business_day_convention_roll_day twentieth(cds_roll_day, false);
+
     switch (imm)
     {
     case business_day_imm_enum::IMM:
     case business_day_imm_enum::IMM_CAD:
-        return datetime_helper::next_imm_date(d, n);
-
+        return third_wednesday;
     case business_day_imm_enum::IMM_AUD:
-        return datetime_helper::next_imm_date(d, n, week_day_enum::FRIDAY, 2);
-
+        return second_friday;
     case business_day_imm_enum::IMM_NZD:
-        return datetime_helper::next_imm_date(d, n, week_day_enum::WEDNESDAY, 9, false);
-
+        return wednesday_after_9th;
     case business_day_imm_enum::IMM_CDS:
-        return datetime_helper::credit_imm_date(d, n);
-
+        return twentieth;
     default:
         DATETIME_THROW("error");
     }
+}
+
+// Next IMM date, with roll months every 3 * multiplier months.
+// Futures IMM: the IMM date of the first roll month strictly after the month of d.
+// CDS: the first CDS roll date strictly after d.
+datetime add_tenor(const datetime& d, business_day_imm_enum imm, int multiplier = 1)
+{
+    const int  months_in_period = 3 * multiplier;
+    const auto ymd              = d.ymd();
+    const int  month            = month_of(ymd);
+
+    const bool before_cds_roll_in_roll_month = imm == business_day_imm_enum::IMM_CDS &&
+                                               month % months_in_period == 0 &&
+                                               day_of(ymd) < cds_roll_day;
+
+    const int roll_month = before_cds_roll_in_roll_month
+                               ? month
+                               : (month / months_in_period + 1) * months_in_period;
+
+    return imm_rule(imm).adjust(datetime(year_of(ymd), roll_month, 1));
 }
 int number_of_periods(const tenor& frequency, const datetime& from, const datetime& to)
 {
     if (frequency.is_month_based_interval())
     {
-        year_month_day to_d(to);
-        year_month_day from_d(from);
+        const auto to_d   = to.ymd();
+        const auto from_d = from.ymd();
 
         if (frequency.unit() == tenor_unit_enum::MONTH)
         {
-            return static_cast<int>(
-                (12 * (to_d.year - from_d.year) + to_d.month - from_d.month) / frequency.n());
+            return (12 * (year_of(to_d) - year_of(from_d)) + month_of(to_d) - month_of(from_d)) /
+                   frequency.n();
         }
 
         if (frequency.unit() == tenor_unit_enum::YEAR)
         {
-            return static_cast<int>((to_d.year - from_d.year) / frequency.n());
+            return (year_of(to_d) - year_of(from_d)) / frequency.n();
         }
     }
 
-    return static_cast<int>((to.as_float() - from.as_float()) / frequency.days(true).value());
+    return (to - from).count() / frequency.days(true).value();
 }
 
 ptr_unique_const<business_day_convention> business_day_convention_rule(
     bool          use_eom_rule,
     size_t        week_of_month,
-    week_day_enum day_of_week,
+    std::chrono::weekday day_of_week,
     size_t        rolling_day,
     bool          ignore_leap_years)
 {
@@ -88,7 +117,7 @@ ptr_unique_const<business_day_convention> business_day_convention_rule(
         return ::datetime::util::make_ptr_unique_const<business_day_convention_from_convention>(
             business_day_convention_enum::LAST_DAY);
     }
-    if (week_of_month > 0 && day_of_week != week_day_enum::INVALID)
+    if (week_of_month > 0 && day_of_week.ok())
     {
         return ::datetime::util::make_ptr_unique_const<business_day_convention_roll_nth_weekday>(
             week_of_month, day_of_week);
@@ -198,7 +227,7 @@ schedule::schedule(const ptr_const<schedule_parameters>& parameters, unsigned ou
     if (parameters->use_imm_rule_ && first_roll_date_adjusted.invalid())
     {
         first_roll_date_adjusted = add_tenor(
-            parameters->effective_date_ - 1.0,
+            parameters->effective_date_ - 1,
             parameters->imm_,
             parameters->frequency_.months().value() / 3);
     }

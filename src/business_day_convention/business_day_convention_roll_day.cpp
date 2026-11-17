@@ -19,8 +19,11 @@
 
 #include "business_day_convention/business_day_convention_roll_day.h"
 
+#include <algorithm>
+#include <chrono>
+
 #include "datetime_helper.h"
-#include "year_month_day.h"
+#include "datetime.h"
 
 namespace datetime
 {
@@ -42,28 +45,15 @@ datetime business_day_convention_roll_day::adjust(const datetime& base_date) con
     DATETIME_CHECK_DEBUG(
         roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: ", roll_day_);
 
-    year_month_day ymd(base_date);
+    const auto ymd = base_date.ymd();
 
-    // Get the number of days in the target month
-    int days_in_month = ymd.month_length();
-
-    // Handle special case for February in leap years when ignore_leap_years is true
-    if (ignore_leap_years_ && ymd.month == 2 && datetime_helper::is_leap_year(ymd.year))
-    {
-        // Force February to have 28 days even in leap years
-        days_in_month = 28;
-    }
-
-    // Clamp the roll day to the valid range for this month
-    int target_day = std::min(roll_day_, days_in_month);
+    // Clamp the roll day to the month length (February has 28 days if ignore_leap_years_)
+    const int target_day = std::min(roll_day_, month_length(ymd, ignore_leap_years_));
 
     DATETIME_CHECK_DEBUG(
         target_day >= 1, "Target day calculation resulted in invalid day: ", target_day);
 
-    // Create the adjusted date with the same year and month, but new day
-    year_month_day adjusted_ymd(ymd.year, ymd.month, target_day);
-
-    return adjusted_ymd.to_datetime();
+    return ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(target_day)};
 }
 
 //-----------------------------------------------------------------------------

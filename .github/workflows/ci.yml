@@ -19,7 +19,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         shared: [ON, OFF]
-        standard: [17, 20]
+        standard: [20]
         include:
           - os: ubuntu-latest
             shared: ON

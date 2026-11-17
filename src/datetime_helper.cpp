@@ -1,6 +1,8 @@
 #include "common/datetime_macros.h"
-#include <span>
 #include "datetime_helper.h"
+
+#include <chrono>
+#include <span>
 
 #include <algorithm>
 #include <array>
@@ -17,7 +19,6 @@
 #include "common/constants.h"
 #include "datetime.h"
 #include "tenor.h"
-#include "year_month_day.h"
 
 namespace datetime
 {
@@ -48,64 +49,40 @@ datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multi
     {
     case tenor_unit_enum::MONTH:
     {
-        year_month_day tmp(d);
+        const auto ymd = d.ymd();
         DATETIME_CHECK_DEBUG(
-            tmp.year + n / 12 >= 1900 && tmp.year + n / 12 <= 3000,
+            year_of(ymd) + n / 12 >= 1900 && year_of(ymd) + n / 12 <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
-        tmp.year  += n / 12;
-        tmp.month += n % 12;
-        // Normalize month overflow/underflow only — do NOT overflow day into next month.
-        // Clamp day to end-of-month instead (EOM convention: Jan-31 + 1M = Feb-28/29).
-        if (tmp.month > 12)
-        {
-            tmp.year += (tmp.month - 1) / 12;
-            tmp.month = (tmp.month - 1) % 12 + 1;
-        }
-        else if (tmp.month < 1)
-        {
-            int deficit = 1 - tmp.month;
-            tmp.year  -= (deficit + 11) / 12;
-            tmp.month  = 12 - (deficit - 1) % 12;
-        }
-        // Clamp day to month length (e.g. Jan-31 + 1M → Feb-28, not Mar-01)
-        tmp.day = std::min(tmp.day, tmp.month_length());
-        return tmp.to_datetime();
+        // Clamp day to month length (EOM convention: Jan-31 + 1M = Feb-28/29, not Mar-01)
+        const auto ym = ymd.year() / ymd.month() + std::chrono::months{n};
+        return datetime{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
     }
     case tenor_unit_enum::DAY:
         DATETIME_CHECK_DEBUG(
-            d.as_float() + n >= 0 && d.as_float() + n <= 1000000,
+            d.serial() + n >= 0 && d.serial() + n <= 1000000,
             "Resulting date would be outside valid range");
-        return {d + static_cast<double>(n)};
+        return d + n;
 
     case tenor_unit_enum::WEEK:
         DATETIME_CHECK_DEBUG(
-            d.as_float() + 7.0 * n >= 0 && d.as_float() + 7.0 * n <= 1000000,
+            d.serial() + 7 * n >= 0 && d.serial() + 7 * n <= 1000000,
             "Resulting date would be outside valid range");
-        return {d + 7.0 * static_cast<double>(n)};
+        return d + std::chrono::weeks{n};
 
     case tenor_unit_enum::YEAR:
     {
-        year_month_day tmp(d);
+        const auto ymd = d.ymd();
         DATETIME_CHECK_DEBUG(
-            tmp.year + n >= 1900 && tmp.year + n <= 3000,
+            year_of(ymd) + n >= 1900 && year_of(ymd) + n <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
-        tmp.year += n;
         // Clamp Feb-29 to Feb-28 when target year is not a leap year
-        tmp.day = std::min(tmp.day, tmp.month_length());
-        return tmp.to_datetime();
+        const auto ym = (ymd.year() + std::chrono::years{n}) / ymd.month();
+        return datetime{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
     }
 
     default:
         DATETIME_THROW("error");
     }
-}
-
-//-----------------------------------------------------------------------------
-// Adds a tenor to a given date based on the tenor unit.
-datetime datetime_helper::add_imm_tenor(const datetime& d, int multiplier)
-{
-    int n = 3 * multiplier;
-    return datetime_helper::next_imm_date(d, n);
 }
 
 //-----------------------------------------------------------------------------
@@ -162,142 +139,6 @@ bool datetime_helper::is_date(const std::string& str)
     }
 
     return false;
-}
-
-//-----------------------------------------------------------------------------
-// Computes a date forward or backward based on IMM dates.
-datetime datetime_helper::nearst_imm_dates(
-    const datetime&       start_date,
-    int                   months_in_period,
-    week_day_enum day_of_week,
-    int                   n,
-    bool                  is_week)
-{
-    DATETIME_CHECK_DEBUG(!start_date.invalid(), "Start date is invalid");
-    DATETIME_CHECK_DEBUG(
-        months_in_period > 0 && months_in_period <= 12,
-        "Months in period must be between 1 and 12");
-    DATETIME_CHECK_DEBUG(
-        static_cast<int>(day_of_week) >= 1 && static_cast<int>(day_of_week) <= 7,
-        "Day of week must be between 1 (Monday) and 7 (Sunday)");
-    DATETIME_CHECK_DEBUG(n >= 1 && n <= 31, "Day parameter must be between 1 and 31");
-
-    year_month_day mdy_up(start_date);
-
-    // Set the month to the next possible IMM month
-    mdy_up.month = ((mdy_up.month - 1) / months_in_period + 1) * months_in_period;
-    mdy_up.normalize();
-
-    if (is_week)
-    {
-        DATETIME_CHECK_DEBUG(
-            n >= 1 && n <= 5, "Week number must be between 1 and 5 for weekly IMM dates");
-        // Update the day to the required day_of_week
-        mdy_up = mdy_up.nth_week_day_of_month(n, day_of_week);
-    }
-    else
-    {
-        mdy_up = mdy_up.on_or_after_weekday(n, day_of_week);
-    }
-
-    auto d_up = mdy_up.to_datetime();
-
-    auto mdy_low = mdy_up;
-    mdy_low.month -= months_in_period;
-    mdy_low.normalize();
-
-    // Update the day to the required day_of_week
-    if (is_week)
-    {
-        // Update the day to the required day_of_week
-        mdy_low = mdy_low.nth_week_day_of_month(n, day_of_week);
-    }
-    else
-    {
-        mdy_low = mdy_low.on_or_after_weekday(n, day_of_week);
-    }
-
-    auto d_low = mdy_low.to_datetime();
-
-    return start_date.as_float() - d_low.as_float() > d_up.as_float() - start_date.as_float()
-               ? d_up
-               : d_low;
-}
-
-//-----------------------------------------------------------------------------
-// Computes a date forward or backward based on IMM dates.
-datetime datetime_helper::next_imm_date(
-    const datetime&       start_date,
-    int                   months_in_period,
-    week_day_enum day_of_week,
-    int                   n,
-    bool                  is_week)
-{
-    year_month_day mdy_up(start_date);
-
-    // Set the month to the next possible IMM month
-    mdy_up.month = (mdy_up.month / months_in_period + 1) * months_in_period;
-    mdy_up.normalize();
-
-    if (is_week)
-    {
-        // Update the day to the required day_of_week
-        mdy_up = mdy_up.nth_week_day_of_month(n, day_of_week);
-    }
-    else
-    {
-        mdy_up = mdy_up.on_or_after_weekday(n, day_of_week);
-    }
-
-    return mdy_up.to_datetime();
-}
-
-//-----------------------------------------------------------------------------
-// Returns Credit IMM dates based on the given start date, number of periods, and day of the month.
-datetime datetime_helper::credit_imm_date(const datetime& d, int months_in_period, int day_of_month)
-{
-    int year;
-    int month;
-    int day;
-
-    datetime_helper::julian_date_to_dmy(static_cast<int>(d.serial()), day, month, year);
-
-    DATETIME_CHECK_DEBUG(day > 0 && day < 32, "wrong day", day);
-    DATETIME_CHECK_DEBUG(month > 0 && month < 13, "wrong month", month);
-
-    // Adjust to the next possible IMM month
-    if (month % months_in_period != 0 ||
-        (day > day_of_month || (day == day_of_month && d.day_fraction() > 0)))
-    {
-        month = ((month - 1) / months_in_period + 1) * months_in_period;
-        if (month > 12)
-        {
-            year += month / 12;
-            month %= 12;
-            if (month == 0)
-            {
-                month = 12;
-                year--;
-            }
-        }
-    }
-
-    // Adjust year if month overflows
-    if (month > 12)
-    {
-        year += month / 12;
-        month %= 12;
-        if (month == 0)
-        {
-            month = 12;
-            year--;
-        }
-    }
-
-    // Create new datetime object
-    return datetime{
-        static_cast<double>(datetime_helper::julian_date(day_of_month, month, year)) +
-        d.day_fraction()};
 }
 
 //-----------------------------------------------------------------------------
@@ -408,7 +249,7 @@ size_t datetime_helper::date_offset(
 
     DATETIME_CHECK_DEBUG(model_dates.size() > offset, "Offset out of bounds");
 
-    return (left && t.as_float() < model_dates[offset].as_float()) ? offset - 1 : offset;*/
+    return (left && t < model_dates[offset]) ? offset - 1 : offset;*/
 
     if (t <= model_dates.front())
     {
@@ -427,7 +268,7 @@ size_t datetime_helper::date_offset(
 
         DATETIME_CHECK_DEBUG(model_dates.size() > offset, " offset out of bounds");
 
-        return t.as_float() >= model_dates[offset].as_float() ? offset : offset - 1;
+        return t >= model_dates[offset] ? offset : offset - 1;
     }
 
     auto offset = static_cast<size_t>(
@@ -435,16 +276,16 @@ size_t datetime_helper::date_offset(
 
     DATETIME_CHECK_DEBUG(model_dates.size() > offset, " offset out of bounds");
 
-    return t.as_float() <= model_dates[offset].as_float() ? offset : offset + 1;
+    return t <= model_dates[offset] ? offset : offset + 1;
 }
 
 //-----------------------------------------------------------------------------
 std::pair<datetime, datetime> datetime_helper::date_bracket(
     const datetime& d, const tenor& frequency, int day_of_month)
 {
-    year_month_day mdy(d);
-    const auto     month = mdy.month;
-    const auto     year  = mdy.year;
+    const auto mdy   = d.ymd();
+    const auto month = month_of(mdy);
+    const auto year  = year_of(mdy);
     int            startMonth;
     int            endMonth;
 
@@ -486,11 +327,10 @@ std::pair<datetime, datetime> datetime_helper::date_bracket(
         DATETIME_THROW("error");
     }
 
-    datetime startDate = year_month_day(year, startMonth, day_of_month).to_datetime();
-    datetime endDate =
-        day_of_month == 1
-            ? year_month_day(year, endMonth, day_of_month).end_of_month().to_datetime()
-            : year_month_day(year, endMonth, day_of_month - 1).to_datetime();
+    const datetime startDate(year, startMonth, day_of_month);
+    const datetime endDate = day_of_month == 1
+                                 ? datetime{end_of_month(make_ymd(year, endMonth, 1))}
+                                 : datetime{year, endMonth, day_of_month - 1};
 
     return std::make_pair(startDate, endDate);
 }

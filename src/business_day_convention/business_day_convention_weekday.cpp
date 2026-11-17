@@ -19,7 +19,7 @@
 
 #include "business_day_convention/business_day_convention_weekday.h"
 
-#include "year_month_day.h"
+#include "datetime.h"
 
 namespace datetime
 {
@@ -28,7 +28,7 @@ namespace datetime
 business_day_convention_weekday::~business_day_convention_weekday() = default;
 
 //-----------------------------------------------------------------------------
-business_day_convention_weekday::business_day_convention_weekday(week_day_enum weekday)
+business_day_convention_weekday::business_day_convention_weekday(std::chrono::weekday weekday)
     : weekday_(weekday)
 {
 }
@@ -37,13 +37,6 @@ business_day_convention_weekday::business_day_convention_weekday(week_day_enum w
 void business_day_convention_weekday::validate() const
 {
     DATETIME_CHECK(
-        weekday_ != week_day_enum::INVALID,
-        "Weekday cannot be INVALID - must specify a valid day of the week");
-
-    DATETIME_CHECK(
-        static_cast<int>(weekday_) >= static_cast<int>(week_day_enum::MONDAY) &&
-            static_cast<int>(weekday_) <= static_cast<int>(week_day_enum::SUNDAY),
-        "Weekday must be between MONDAY and SUNDAY, got: ",
-        static_cast<int>(weekday_));
+        weekday_.ok(), "Weekday must be a valid day of the week (Monday to Sunday)");
 }
 }  // namespace datetime

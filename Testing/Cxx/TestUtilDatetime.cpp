@@ -15,22 +15,21 @@ DATETIMETEST(Util, Datetime)
     ::datetime::datetime d(data);
 
     EXPECT_EQ(d.serial(), 40258);
-    EXPECT_EQ(d.as_float(), data);
-    EXPECT_EQ(d.day_fraction(), 0.25);
+    EXPECT_EQ(d.as_float(), 40258.0);  // time of day is not represented
 
     DATETIME_LOGF(INFO, "date : %s", d.to_string().c_str());
 
-    d = data;
-    d += 1.5;
-    EXPECT_EQ(d.as_float(), data + 1.5);
+    d = ::datetime::datetime(40258);
+    d += 1;
+    EXPECT_EQ(d.serial(), 40259);
 
     ++d;
-    EXPECT_EQ(d.as_float(), data + 2.5);
+    EXPECT_EQ(d.serial(), 40260);
 
     --d;
-    EXPECT_EQ(d.as_float(), data + 1.5);
+    EXPECT_EQ(d.serial(), 40259);
 
-    double x = static_cast<double>(d);
+    double x = d.as_float();
 
     ::datetime::datetime rhs(x - 5.);
     ::datetime::datetime lhs(x + 5.);

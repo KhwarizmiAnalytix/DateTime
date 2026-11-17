@@ -23,7 +23,7 @@
 #include "day_count_convention.h"
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
-#include "year_month_day.h"
+#include "datetime.h"
 #include "ir/common/future_convention.h"
 #include "ir/common/swap_convention.h"
 #include "util/flat_hash.h"

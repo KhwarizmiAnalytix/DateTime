@@ -28,21 +28,21 @@ business_day_convention_roll_same_week_day::~business_day_convention_roll_same_w
 
 //-----------------------------------------------------------------------------
 business_day_convention_roll_same_week_day::business_day_convention_roll_same_week_day(
-    week_day_enum weekday)
+    std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday)
 {
-    DATETIME_CHECK(weekday_ != week_day_enum::INVALID, "Weekday cannot be INVALID");
+    DATETIME_CHECK(weekday_.ok(), "Weekday cannot be INVALID");
 }
 
 //-----------------------------------------------------------------------------
 datetime business_day_convention_roll_same_week_day::adjust(const datetime& base_date) const
 {
     DATETIME_CHECK_DEBUG(
-        weekday_ != week_day_enum::INVALID, "Weekday must be valid for same week adjustment");
+        weekday_.ok(), "Weekday must be valid for same week adjustment");
 
     // Calculate the difference between the target weekday and the base date's weekday
-    int target_weekday_int = static_cast<int>(weekday_);
-    int base_weekday_int   = static_cast<int>(base_date.week_day());
+    int target_weekday_int = static_cast<int>(weekday_.iso_encoding());
+    int base_weekday_int   = static_cast<int>(base_date.weekday().iso_encoding());
 
     // Calculate the offset needed to reach the target weekday
     int weekday_offset = target_weekday_int - base_weekday_int;
@@ -52,11 +52,11 @@ datetime business_day_convention_roll_same_week_day::adjust(const datetime& base
 
     // Validate that we got the correct weekday
     DATETIME_CHECK_DEBUG(
-        result.week_day() == weekday_,
+        result.weekday() == weekday_,
         "Result weekday mismatch - expected ",
-        static_cast<int>(weekday_),
+        static_cast<int>(weekday_.iso_encoding()),
         " but got ",
-        static_cast<int>(result.week_day()));
+        static_cast<int>(result.weekday().iso_encoding()));
 
     // Validate that the result is within the same week (within 6 days of the base date)
     int days_difference = std::abs(weekday_offset);

@@ -7,7 +7,6 @@
 #include "common/datetime_macros.h"
 #include "datetime.h"
 #include "datetime_enums.h"
-#include "month_day_year.h"
 #include "tenor.h"
 
 namespace datetime

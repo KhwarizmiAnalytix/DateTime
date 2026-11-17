@@ -29,7 +29,6 @@
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "tenor.h"
-#include "year_month_day.h"
 
 namespace datetime
 {
@@ -215,7 +214,7 @@ datetime calendar::add_business_days(const datetime& from, int number_of_busines
 {
     if (dates_.empty() && !use_weekends_)
     {
-        return datetime{from.as_float() + static_cast<double>(number_of_business_days)};
+        return from + number_of_business_days;
     }
 
     if (number_of_business_days == 0)
@@ -364,11 +363,11 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
     // Fast path: no holidays, no weekends — every calendar day is a business day.
     if (dates_.empty() && !use_weekends_)
     {
-        return static_cast<int>(to_date.as_float() - from_date.as_float());
+        return (to_date - from_date).count();
     }
 
     // Closed interval [a, b] = (from_date, to_date] where a = from_date + 1.
-    const datetime a(from_date.as_float() + 1.0);
+    const datetime a = from_date + 1;
     const datetime b = to_date;
 
     if (a > b)
@@ -376,7 +375,7 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
         return 0;
     }
 
-    int total_days = static_cast<int>(b.as_float() - a.as_float()) + 1;
+    int total_days = (b - a).count() + 1;
     int count      = 0;
 
     if (!use_weekends_)
@@ -396,7 +395,7 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
         // Count business days in the remaining partial week starting at a.
         for (int i = 0; i < partial; ++i)
         {
-            if (!is_weekend(datetime(a.as_float() + i)))
+            if (!is_weekend(a + i))
             {
                 ++count;
             }
@@ -424,8 +423,8 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
 //-----------------------------------------------------------------------------
 int calendar::number_of_business_days_in_year(int year) const
 {
-    const datetime startOfYear(year_month_day(year - 1, 12, 31).to_datetime());
-    const datetime endOfYear(year_month_day(year, 12, 31).to_datetime());
+    const datetime startOfYear(year - 1, 12, 31);
+    const datetime endOfYear(year, 12, 31);
 
     return number_of_business_days(startOfYear, endOfYear);
 };

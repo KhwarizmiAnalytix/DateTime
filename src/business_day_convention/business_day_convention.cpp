@@ -22,7 +22,7 @@
 #include "calendar.h"
 #include "datetime_helper.h"
 #include "tenor.h"
-#include "year_month_day.h"
+#include "datetime.h"
 
 namespace datetime
 {
@@ -34,10 +34,6 @@ business_day_convention::~business_day_convention() = default;
 datetime business_day_convention::advance(
     const datetime& d, const tenor& t, bool end_of_month) const
 {
-    DATETIME_CHECK_DEBUG(
-        t.n() >= 0 || t.unit() != tenor_unit_enum::BUSINESS_DAY,
-        "Negative business day tenors are not supported");
-
     // Handle zero tenor - just apply adjustment to the base date
     if (t.n() == 0)
     {
@@ -75,11 +71,9 @@ datetime business_day_convention::advance(
     if (end_of_month && (t.unit() == tenor_unit_enum::MONTH || t.unit() == tenor_unit_enum::YEAR))
     {
         // If the original date was end-of-month, try to preserve that characteristic
-        year_month_day ymd_orig(d);
-        if (ymd_orig.is_end_of_month())
+        if (is_end_of_month(d.ymd()))
         {
-            year_month_day ymd_new(d1);
-            d1 = ymd_new.end_of_month().to_datetime();
+            d1 = ::datetime::end_of_month(d1.ymd());
         }
     }
 

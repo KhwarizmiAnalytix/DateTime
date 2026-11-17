@@ -1,6 +1,6 @@
 # DateTime
 
-DateTime is a standalone C++17/20/23 date, calendar, business-day adjustment,
+DateTime is a standalone C++20/23 date, calendar, business-day adjustment,
 tenor, day-count and schedule library. Public headers live in `include/`,
 implementations in `src/`, and standalone GoogleTest tests in `Testing/Cxx/`.
 
@@ -18,8 +18,8 @@ python3 Scripts/setup.py config.build.test --shared=OFF --build-dir=build-static
 python3 Scripts/setup.py config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto
 ```
 
-Named options override dotted shortcuts. C++ standard shortcuts are `cxx17`,
-`cxx20` and `cxx23`; `--parallel` and `--jobs` select the build concurrency.
+Named options override dotted shortcuts. C++ standard shortcuts are `cxx20`
+and `cxx23` (C++17 is not supported: dates use `std::chrono` calendar types); `--parallel` and `--jobs` select the build concurrency.
 `CMakePresets.json` also provides debug, release, static, asan and coverage presets.
 Like Logging, bare dotted commands use Release/Ninja/Clang and create
 `build_ninja` with feature suffixes. Use `--build-dir=build` to retain the

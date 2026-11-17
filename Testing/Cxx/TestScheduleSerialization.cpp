@@ -29,7 +29,6 @@
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
 #include "tenor.h"
-#include "year_month_day.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -39,8 +38,8 @@ DATETIMETEST(Util, ScheduleSerialization)
     START_LOG_TO_FILE_NAME(ScheduleSerialization);
 
     // Create a schedule_parameters object
-    ::datetime::datetime effective_date = year_month_day(2023, 2, 3).to_datetime();
-    ::datetime::datetime maturity_date  = year_month_day(2033, 2, 3).to_datetime();
+    ::datetime::datetime effective_date = ::datetime::datetime(2023, 2, 3);
+    ::datetime::datetime maturity_date  = ::datetime::datetime(2033, 2, 3);
 
     const auto& params = schedule_parameters_builder()
                              .with_frequency(tenor("6M"))
@@ -114,8 +113,8 @@ DATETIMETEST(Util, ScheduleSerialization)
 DATETIMETEST(Util, InvalidScheduleRangeThrows)
 {
     std::vector<::datetime::datetime> output;
-    const auto                        from = year_month_day(2024, 2, 1).to_datetime();
-    const auto                        to   = year_month_day(2024, 1, 1).to_datetime();
+    const auto                        from = ::datetime::datetime(2024, 2, 1);
+    const auto                        to   = ::datetime::datetime(2024, 1, 1);
     EXPECT_THROW(
         schedule::generate_unadjusted_grid(output, from, to, tenor("1M")), std::runtime_error);
     EXPECT_THROW(schedule::generate_unadjusted_grid(output, from, to, business_day_imm_enum::IMM),
@@ -123,3 +122,41 @@ DATETIMETEST(Util, InvalidScheduleRangeThrows)
     EXPECT_TRUE(output.empty());
 }
 #endif
+
+DATETIMETEST(Util, ImmGrids)
+{
+    using ::datetime::datetime;
+    const datetime from(2021, 1, 8);
+    const datetime to(2021, 12, 31);
+
+    auto grid = [&](business_day_imm_enum imm)
+    {
+        std::vector<datetime> output;
+        schedule::generate_unadjusted_grid(output, from, to, imm);
+        return output;
+    };
+
+    // 3rd Wednesday of Mar/Jun/Sep/Dec
+    EXPECT_EQ(
+        grid(business_day_imm_enum::IMM),
+        (std::vector<datetime>{
+            from, {2021, 3, 17}, {2021, 6, 16}, {2021, 9, 15}, {2021, 12, 15}, to}));
+
+    // 2nd Friday
+    EXPECT_EQ(
+        grid(business_day_imm_enum::IMM_AUD),
+        (std::vector<datetime>{
+            from, {2021, 3, 12}, {2021, 6, 11}, {2021, 9, 10}, {2021, 12, 10}, to}));
+
+    // First Wednesday on or after the 9th
+    EXPECT_EQ(
+        grid(business_day_imm_enum::IMM_NZD),
+        (std::vector<datetime>{
+            from, {2021, 3, 10}, {2021, 6, 9}, {2021, 9, 15}, {2021, 12, 15}, to}));
+
+    // CDS: 20th of the roll month; each step moves strictly forward
+    EXPECT_EQ(
+        grid(business_day_imm_enum::IMM_CDS),
+        (std::vector<datetime>{
+            from, {2021, 3, 20}, {2021, 6, 20}, {2021, 9, 20}, {2021, 12, 20}, to}));
+}

@@ -52,7 +52,7 @@ public:
      * @param month_day The target day of the month (1-31) that serves as the lower bound
      * @param weekday The target day of the week to find on or after the month_day
      * @throws std::invalid_argument if month_day is not in the range [1, 31]
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      * @note If month_day exceeds the number of days in a particular month,
      *       the adjustment will use the last valid day of that month as the lower bound
      * Examples:
@@ -60,12 +60,12 @@ public:
      * - month_day=15, weekday=FRIDAY: Friday on or after the 15th
      * - month_day=25, weekday=WEDNESDAY: Wednesday on or after the 25th
      */
-    DATETIME_API business_day_convention_roll_after_week_day(int month_day, week_day_enum weekday);
+    DATETIME_API business_day_convention_roll_after_week_day(int month_day, std::chrono::weekday weekday);
 
 private:
     // Default constructor for serialization
     business_day_convention_roll_after_week_day()
-        : business_day_convention_weekday(week_day_enum::INVALID), month_day_(-1)
+        : business_day_convention_weekday(invalid_weekday), month_day_(-1)
     {
     }
 

@@ -56,14 +56,14 @@ public:
      *
      * @param weekday The target day of the week within the same week as the base date
      *
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      *
      * Examples:
      * - weekday=MONDAY: Monday of the same week as the base date
      * - weekday=FRIDAY: Friday of the same week as the base date
      * - weekday=WEDNESDAY: Wednesday of the same week as the base date
      */
-    DATETIME_API business_day_convention_roll_same_week_day(week_day_enum weekday);
+    DATETIME_API business_day_convention_roll_same_week_day(std::chrono::weekday weekday);
 
     /**
      * @brief Returns the date of the specified day of the week that is in the same week as the base date.

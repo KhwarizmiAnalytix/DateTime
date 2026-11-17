@@ -31,7 +31,6 @@
 #include "datetime_enums.h"
 #include "datetime_helper.h"
 #include "tenor.h"
-#include "year_month_day.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
 
@@ -43,22 +42,22 @@ DATETIMETEST_VOID(CalendarConstructorTest, OptionalDatesParameter)
     // Test with only use_weekends parameter
     calendar weekend_only(weekend_type_enum::SATURDAY_SUNDAY);
     EXPECT_EQ(
-        weekend_only.is_business_day(year_month_day(2025, 4, 23).to_datetime()),
+        weekend_only.is_business_day(::datetime::datetime(2025, 4, 23)),
         true);  // Wednesday
     EXPECT_EQ(
-        weekend_only.is_business_day(year_month_day(2025, 4, 26).to_datetime()),
+        weekend_only.is_business_day(::datetime::datetime(2025, 4, 26)),
         false);  // Saturday
 
     // Test with both use_weekends and dates parameters
     std::vector<::datetime::datetime> holidays{
-        year_month_day(2025, 4, 23).to_datetime()  // Make Wednesday a holiday
+        ::datetime::datetime(2025, 4, 23)  // Make Wednesday a holiday
     };
     calendar with_holidays(weekend_type_enum::SATURDAY_SUNDAY, holidays);
     EXPECT_EQ(
-        with_holidays.is_business_day(year_month_day(2025, 4, 23).to_datetime()),
+        with_holidays.is_business_day(::datetime::datetime(2025, 4, 23)),
         false);  // Holiday
     EXPECT_EQ(
-        with_holidays.is_business_day(year_month_day(2025, 4, 24).to_datetime()),
+        with_holidays.is_business_day(::datetime::datetime(2025, 4, 24)),
         true);  // Thursday
 }
 
@@ -66,10 +65,10 @@ DATETIMETEST_VOID(CalendarConstructorTest, MergesCalendars)
 {
     // Create two calendars with different holidays
     std::vector<::datetime::datetime> holidays1{
-        year_month_day(2025, 4, 23).to_datetime()  // Wednesday
+        ::datetime::datetime(2025, 4, 23)  // Wednesday
     };
     std::vector<::datetime::datetime> holidays2{
-        year_month_day(2025, 4, 24).to_datetime()  // Thursday
+        ::datetime::datetime(2025, 4, 24)  // Thursday
     };
 
     auto cal1 = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays1);
@@ -80,34 +79,33 @@ DATETIMETEST_VOID(CalendarConstructorTest, MergesCalendars)
 
     // Test that merged calendar respects holidays from both calendars
     EXPECT_EQ(
-        merged_cal.is_business_day(year_month_day(2025, 4, 23).to_datetime()),
+        merged_cal.is_business_day(::datetime::datetime(2025, 4, 23)),
         false);  // Holiday from cal1
     EXPECT_EQ(
-        merged_cal.is_business_day(year_month_day(2025, 4, 24).to_datetime()),
+        merged_cal.is_business_day(::datetime::datetime(2025, 4, 24)),
         false);  // Holiday from cal2
     EXPECT_EQ(
-        merged_cal.is_business_day(year_month_day(2025, 4, 25).to_datetime()),
+        merged_cal.is_business_day(::datetime::datetime(2025, 4, 25)),
         true);  // Not a holiday
 
     // Test that weekend handling is taken from either calendar (should honor weekends since cal1 uses weekends)
     EXPECT_EQ(
-        merged_cal.is_business_day(year_month_day(2025, 4, 26).to_datetime()), false);  // Saturday
+        merged_cal.is_business_day(::datetime::datetime(2025, 4, 26)), false);  // Saturday
 }
 
 // Tests for business_day_convention_sequence
 DATETIMETEST_VOID(DateAdjustmentSequenceTest, AppliesAllAdjustments)
 {
     business_day_convention_roll_day         roll_adj(15, false);
-    business_day_convention_roll_nth_weekday nth_weekday_adj(2, ::datetime::week_day_enum::WEDNESDAY);
+    business_day_convention_roll_nth_weekday nth_weekday_adj(2, std::chrono::Wednesday);
 
     business_day_convention_sequence adj_seq(
         {std::make_shared<business_day_convention_roll_day>(roll_adj),
          std::make_shared<business_day_convention_roll_nth_weekday>(nth_weekday_adj)});
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 27).to_datetime();
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 27);
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 12)
-            .to_datetime();  // Second adjustment moves the date to 2nd Wednesday
+        ::datetime::datetime(2023, 7, 12);  // Second adjustment moves the date to 2nd Wednesday
     EXPECT_EQ(adj_seq.adjust(base_date), expected_date);
 }
 
@@ -123,13 +121,13 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FollowsBusinessDayConvention
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 4).to_datetime()});
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 4)});
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::FOLLOWING, std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 4).to_datetime();  // A holiday
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 4);  // A holiday
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 5).to_datetime();  // Next business day after holiday
+        ::datetime::datetime(2023, 7, 5);  // Next business day after holiday
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -137,15 +135,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedFollowingAdjustsWith
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 31).to_datetime()});
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 31)});
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_FOLLOWING,
         std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 30).to_datetime();  // Day before a holiday
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 30);  // Day before a holiday
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 28)
-            .to_datetime();  // Adjust to previous business day to stay in the same month
+        ::datetime::datetime(2023, 7, 28);  // Adjust to previous business day to stay in the same month
     auto result = adj.adjust(base_date);
     EXPECT_EQ(result, expected_date);
 }
@@ -154,7 +151,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, UnadjustedReturnsSameDate)
 {
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::UNADJUSTED, nullptr);
-    ::datetime::datetime base_date = year_month_day(2023, 7, 4).to_datetime();
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 4);
     auto     result    = adj.adjust(base_date);
     EXPECT_EQ(result, base_date);
 }
@@ -163,9 +160,9 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, UnadjustedReturnsSameDate)
 DATETIMETEST_VOID(DateAdjustmentRollDayTest, AdjustsToSpecifiedDayOfMonth)
 {
     business_day_convention_roll_day roll_adj(15, false);
-    ::datetime::datetime                         base_date = year_month_day(2023, 7, 27).to_datetime();
+    ::datetime::datetime                         base_date = ::datetime::datetime(2023, 7, 27);
     ::datetime::datetime                         expected_date =
-        year_month_day(2023, 7, 15).to_datetime();  // Adjust to 15th day of the month
+        ::datetime::datetime(2023, 7, 15);  // Adjust to 15th day of the month
     EXPECT_EQ(roll_adj.adjust(base_date), expected_date);
 }
 
@@ -173,34 +170,34 @@ DATETIMETEST_VOID(DateAdjustmentRollDayTest, HandlesEndOfMonthProperly)
 {
     business_day_convention_roll_day roll_adj(31, false);
     ::datetime::datetime                         base_date =
-        year_month_day(2023, 2, 10).to_datetime();  // February 2023, which is not a leap year
+        ::datetime::datetime(2023, 2, 10);  // February 2023, which is not a leap year
     ::datetime::datetime expected_date =
-        year_month_day(2023, 2, 28).to_datetime();  // Adjust to last day of February
+        ::datetime::datetime(2023, 2, 28);  // Adjust to last day of February
     EXPECT_EQ(roll_adj.adjust(base_date), expected_date);
 }
 
 // Tests for business_day_convention_roll_nth_weekday
 DATETIMETEST_VOID(DateAdjustmentRollNthWeekdayTest, AdjustsToNthWeekday)
 {
-    business_day_convention_roll_nth_weekday nth_weekday_adj(2, ::datetime::week_day_enum::WEDNESDAY);
-    ::datetime::datetime base_date = year_month_day(2023, 7, 1).to_datetime();  // July 2023
+    business_day_convention_roll_nth_weekday nth_weekday_adj(2, std::chrono::Wednesday);
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 1);  // July 2023
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 12).to_datetime();  // 2nd Wednesday in July 2023
+        ::datetime::datetime(2023, 7, 12);  // 2nd Wednesday in July 2023
     EXPECT_EQ(nth_weekday_adj.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollNthWeekdayTest, ThrowsExceptionForInvalidNthWeekday)
 {
-    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(8, ::datetime::week_day_enum::WEDNESDAY));
+    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(8, std::chrono::Wednesday));
 }
 
 // Tests for business_day_convention_roll_last_week_day
 DATETIMETEST_VOID(DateAdjustmentRollLastWeekDayTest, AdjustsToLastWeekdayOfMonth)
 {
-    business_day_convention_roll_last_week_day last_weekday_adj(::datetime::week_day_enum::WEDNESDAY);
-    ::datetime::datetime base_date = year_month_day(2023, 7, 1).to_datetime();  // July 2023
+    business_day_convention_roll_last_week_day last_weekday_adj(std::chrono::Wednesday);
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 1);  // July 2023
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 26).to_datetime();  // Last Wednesday in July 2023
+        ::datetime::datetime(2023, 7, 26);  // Last Wednesday in July 2023
     EXPECT_EQ(last_weekday_adj.adjust(base_date), expected_date);
 }
 
@@ -208,9 +205,9 @@ DATETIMETEST_VOID(DateAdjustmentRollLastWeekDayTest, AdjustsToLastWeekdayOfMonth
 DATETIMETEST_VOID(DateAdjustmentRollBeforeWeekDayTest, AdjustsToOnOrBeforeWeekday)
 {
     business_day_convention_roll_before_week_day before_adj(
-        27, ::datetime::week_day_enum::MONDAY);  // Adjust to Monday on or before 27th
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 27).to_datetime();  // A Thursday
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 24).to_datetime();  // Monday before the 27th
+        27, std::chrono::Monday);  // Adjust to Monday on or before 27th
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 27);  // A Thursday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 24);  // Monday before the 27th
     EXPECT_EQ(before_adj.adjust(base_date), expected_date);
 }
 
@@ -218,9 +215,9 @@ DATETIMETEST_VOID(DateAdjustmentRollBeforeWeekDayTest, AdjustsToOnOrBeforeWeekda
 DATETIMETEST_VOID(DateAdjustmentRollAfterWeekDayTest, AdjustsToOnOrAfterWeekday)
 {
     business_day_convention_roll_after_week_day after_adj(
-        27, ::datetime::week_day_enum::MONDAY);  // Adjust to Monday on or after 27th
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 27).to_datetime();  // A Thursday
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 31).to_datetime();  // Monday after the 27th
+        27, std::chrono::Monday);  // Adjust to Monday on or after 27th
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 27);  // A Thursday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 31);  // Monday after the 27th
     EXPECT_EQ(after_adj.adjust(base_date), expected_date);
 }
 
@@ -228,9 +225,9 @@ DATETIMETEST_VOID(DateAdjustmentRollAfterWeekDayTest, AdjustsToOnOrAfterWeekday)
 DATETIMETEST_VOID(DateAdjustmentRollSameWeekDayTest, AdjustsToSameWeekWeekday)
 {
     business_day_convention_roll_same_week_day same_week_adj(
-        ::datetime::week_day_enum::MONDAY);  // Adjust to the same week Monday
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 27).to_datetime();  // A Thursday
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 24).to_datetime();  // Monday of the same week
+        std::chrono::Monday);  // Adjust to the same week Monday
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 27);  // A Thursday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 24);  // Monday of the same week
     EXPECT_EQ(same_week_adj.adjust(base_date), expected_date);
 }
 
@@ -241,12 +238,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 3).to_datetime()});  // Monday holiday
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 3)});  // Monday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::PRECEDING, std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 3).to_datetime();   // Monday holiday
-    ::datetime::datetime expected_date = year_month_day(2023, 6, 30).to_datetime();  // Previous Friday
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 3);   // Monday holiday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 6, 30);  // Previous Friday
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -254,14 +251,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedPrecedingStaysInSame
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 3).to_datetime()});  // First Monday of month
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 3)});  // First Monday of month
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_PRECEDING,
         std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 3).to_datetime();  // First Monday (holiday)
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 3);  // First Monday (holiday)
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 4).to_datetime();  // Next Tuesday (stay in month)
+        ::datetime::datetime(2023, 7, 4);  // Next Tuesday (stay in month)
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -270,8 +267,8 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastDayAdjustment)
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::LAST_DAY, nullptr);
 
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // Mid-month
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 31).to_datetime();  // Last day of July
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // Mid-month
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 31);  // Last day of July
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -280,8 +277,8 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstDayAdjustment)
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::FIRST_DAY, nullptr);
 
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // Mid-month
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 1).to_datetime();   // First day of July
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // Mid-month
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 1);   // First day of July
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -289,17 +286,17 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstDayAdjustment)
 DATETIMETEST_VOID(DateAdjustmentRollDayTest, HandlesLeapYearFebruary)
 {
     business_day_convention_roll_day roll_adj(29, false);            // Don't ignore leap years
-    ::datetime::datetime base_date = year_month_day(2024, 2, 10).to_datetime();  // February 2024 (leap year)
-    ::datetime::datetime expected_date = year_month_day(2024, 2, 29).to_datetime();  // Feb 29th in leap year
+    ::datetime::datetime base_date = ::datetime::datetime(2024, 2, 10);  // February 2024 (leap year)
+    ::datetime::datetime expected_date = ::datetime::datetime(2024, 2, 29);  // Feb 29th in leap year
     EXPECT_EQ(roll_adj.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollDayTest, IgnoresLeapYearWhenRequested)
 {
     business_day_convention_roll_day roll_adj(29, true);             // Ignore leap years
-    ::datetime::datetime base_date = year_month_day(2024, 2, 10).to_datetime();  // February 2024 (leap year)
+    ::datetime::datetime base_date = ::datetime::datetime(2024, 2, 10);  // February 2024 (leap year)
     ::datetime::datetime expected_date =
-        year_month_day(2024, 2, 28).to_datetime();  // Feb 28th even in leap year
+        ::datetime::datetime(2024, 2, 28);  // Feb 28th even in leap year
     EXPECT_EQ(roll_adj.adjust(base_date), expected_date);
 }
 
@@ -312,44 +309,44 @@ DATETIMETEST_VOID(DateAdjustmentRollDayTest, ThrowsExceptionForInvalidDay)
 // Tests for business_day_convention_roll_nth_weekday edge cases
 DATETIMETEST_VOID(DateAdjustmentRollNthWeekdayTest, HandlesFirstWeekdayOfMonth)
 {
-    business_day_convention_roll_nth_weekday first_monday(1, ::datetime::week_day_enum::MONDAY);
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // July 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 3).to_datetime();  // First Monday in July 2023
+    business_day_convention_roll_nth_weekday first_monday(1, std::chrono::Monday);
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // July 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 3);  // First Monday in July 2023
     EXPECT_EQ(first_monday.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollNthWeekdayTest, HandlesFourthWeekdayOfMonth)
 {
-    business_day_convention_roll_nth_weekday fourth_friday(4, ::datetime::week_day_enum::FRIDAY);
-    ::datetime::datetime base_date = year_month_day(2023, 7, 15).to_datetime();  // July 2023
+    business_day_convention_roll_nth_weekday fourth_friday(4, std::chrono::Friday);
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 15);  // July 2023
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 28).to_datetime();  // Fourth Friday in July 2023
+        ::datetime::datetime(2023, 7, 28);  // Fourth Friday in July 2023
     EXPECT_EQ(fourth_friday.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollNthWeekdayTest, ThrowsForNonExistentFifthWeekday)
 {
-    business_day_convention_roll_nth_weekday fifth_tuesday(5, ::datetime::week_day_enum::TUESDAY);
+    business_day_convention_roll_nth_weekday fifth_tuesday(5, std::chrono::Tuesday);
     ::datetime::datetime                                 base_date =
-        year_month_day(2023, 2, 15).to_datetime();      // February 2023 (only 4 Tuesdays)
+        ::datetime::datetime(2023, 2, 15);      // February 2023 (only 4 Tuesdays)
     ASSERT_ANY_THROW(fifth_tuesday.adjust(base_date));  // Should throw - no 5th Tuesday in Feb 2023
 }
 
 // Tests for business_day_convention_roll_last_week_day edge cases
 DATETIMETEST_VOID(DateAdjustmentRollLastWeekDayTest, HandlesShortMonth)
 {
-    business_day_convention_roll_last_week_day last_friday(::datetime::week_day_enum::FRIDAY);
-    ::datetime::datetime base_date     = year_month_day(2023, 2, 15).to_datetime();  // February 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 2, 24).to_datetime();  // Last Friday in Feb 2023
+    business_day_convention_roll_last_week_day last_friday(std::chrono::Friday);
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 2, 15);  // February 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 2, 24);  // Last Friday in Feb 2023
     EXPECT_EQ(last_friday.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollLastWeekDayTest, HandlesLeapYearFebruary)
 {
-    business_day_convention_roll_last_week_day last_wednesday(::datetime::week_day_enum::WEDNESDAY);
-    ::datetime::datetime base_date = year_month_day(2024, 2, 15).to_datetime();  // February 2024 (leap year)
+    business_day_convention_roll_last_week_day last_wednesday(std::chrono::Wednesday);
+    ::datetime::datetime base_date = ::datetime::datetime(2024, 2, 15);  // February 2024 (leap year)
     ::datetime::datetime expected_date =
-        year_month_day(2024, 2, 28).to_datetime();  // Last Wednesday in Feb 2024
+        ::datetime::datetime(2024, 2, 28);  // Last Wednesday in Feb 2024
     EXPECT_EQ(last_wednesday.adjust(base_date), expected_date);
 }
 
@@ -357,18 +354,18 @@ DATETIMETEST_VOID(DateAdjustmentRollLastWeekDayTest, HandlesLeapYearFebruary)
 DATETIMETEST_VOID(DateAdjustmentRollBeforeWeekDayTest, HandlesExactMatch)
 {
     business_day_convention_roll_before_week_day before_adj(
-        24, ::datetime::week_day_enum::MONDAY);                              // Monday on or before 24th
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // July 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 24).to_datetime();  // 24th is a Monday
+        24, std::chrono::Monday);                              // Monday on or before 24th
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // July 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 24);  // 24th is a Monday
     EXPECT_EQ(before_adj.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollBeforeWeekDayTest, HandlesEndOfMonth)
 {
     business_day_convention_roll_before_week_day before_adj(
-        31, ::datetime::week_day_enum::TUESDAY);  // Tuesday on or before 31st
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // July 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 25).to_datetime();  // Tuesday before July 31st
+        31, std::chrono::Tuesday);  // Tuesday on or before 31st
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // July 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 25);  // Tuesday before July 31st
     EXPECT_EQ(before_adj.adjust(base_date), expected_date);
 }
 
@@ -376,35 +373,35 @@ DATETIMETEST_VOID(DateAdjustmentRollBeforeWeekDayTest, HandlesEndOfMonth)
 DATETIMETEST_VOID(DateAdjustmentRollAfterWeekDayTest, HandlesExactMatch)
 {
     business_day_convention_roll_after_week_day after_adj(
-        31, ::datetime::week_day_enum::MONDAY);                              // Monday on or after 31st
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 15).to_datetime();  // July 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 31).to_datetime();  // 31st is a Monday
+        31, std::chrono::Monday);                              // Monday on or after 31st
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 15);  // July 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 31);  // 31st is a Monday
     EXPECT_EQ(after_adj.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollAfterWeekDayTest, SpillsToNextMonth)
 {
     business_day_convention_roll_after_week_day after_adj(
-        30, ::datetime::week_day_enum::TUESDAY);                             // Tuesday on or after 30th
-    ::datetime::datetime base_date     = year_month_day(2023, 6, 15).to_datetime();  // June 2023
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 4).to_datetime();   // First Tuesday in July
+        30, std::chrono::Tuesday);                             // Tuesday on or after 30th
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 6, 15);  // June 2023
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 4);   // First Tuesday in July
     EXPECT_EQ(after_adj.adjust(base_date), expected_date);
 }
 
 // Tests for business_day_convention_roll_same_week_day edge cases
 DATETIMETEST_VOID(DateAdjustmentRollSameWeekDayTest, HandlesWeekendToWeekday)
 {
-    business_day_convention_roll_same_week_day same_week_adj(::datetime::week_day_enum::FRIDAY);
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 23).to_datetime();  // Sunday
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 21).to_datetime();  // Friday of same week
+    business_day_convention_roll_same_week_day same_week_adj(std::chrono::Friday);
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 23);  // Sunday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 21);  // Friday of same week
     EXPECT_EQ(same_week_adj.adjust(base_date), expected_date);
 }
 
 DATETIMETEST_VOID(DateAdjustmentRollSameWeekDayTest, HandlesForwardAdjustment)
 {
-    business_day_convention_roll_same_week_day same_week_adj(::datetime::week_day_enum::SATURDAY);
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 24).to_datetime();  // Monday
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 29).to_datetime();  // Saturday of same week
+    business_day_convention_roll_same_week_day same_week_adj(std::chrono::Saturday);
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 24);  // Monday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 29);  // Saturday of same week
     EXPECT_EQ(same_week_adj.adjust(base_date), expected_date);
 }
 
@@ -415,8 +412,8 @@ DATETIMETEST_VOID(DateAdjustmentSequenceTest, HandlesSingleAdjustment)
     business_day_convention_sequence adj_seq(
         {std::make_shared<business_day_convention_roll_day>(roll_adj)});
 
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 27).to_datetime();
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 15).to_datetime();
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 27);
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 15);
     EXPECT_EQ(adj_seq.adjust(base_date), expected_date);
 }
 
@@ -424,24 +421,24 @@ DATETIMETEST_VOID(DateAdjustmentSequenceTest, HandlesComplexSequence)
 {
     // Create a complex sequence: roll to 15th, then to 2nd Wednesday, then to same week Friday
     business_day_convention_roll_day           roll_adj(15, false);
-    business_day_convention_roll_nth_weekday   nth_adj(2, ::datetime::week_day_enum::WEDNESDAY);
-    business_day_convention_roll_same_week_day same_week_adj(::datetime::week_day_enum::FRIDAY);
+    business_day_convention_roll_nth_weekday   nth_adj(2, std::chrono::Wednesday);
+    business_day_convention_roll_same_week_day same_week_adj(std::chrono::Friday);
 
     business_day_convention_sequence adj_seq(
         {std::make_shared<business_day_convention_roll_day>(roll_adj),
          std::make_shared<business_day_convention_roll_nth_weekday>(nth_adj),
          std::make_shared<business_day_convention_roll_same_week_day>(same_week_adj)});
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 27).to_datetime();
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 27);
     // Expected: 2023-07-15 -> 2023-07-12 (2nd Wed) -> 2023-07-14 (Fri of same week)
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 14).to_datetime();
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 14);
     EXPECT_EQ(adj_seq.adjust(base_date), expected_date);
 }
 
 // Tests for validation and error handling
 DATETIMETEST_VOID(DateAdjustmentValidationTest, WeekdayValidation)
 {
-    week_day_enum invalid_day = ::datetime::week_day_enum::INVALID;
+    std::chrono::weekday invalid_day = invalid_weekday;
     ASSERT_ANY_THROW(business_day_convention_roll_same_week_day object(invalid_day));
     ASSERT_ANY_THROW(business_day_convention_roll_last_week_day object(invalid_day));
 }
@@ -449,18 +446,18 @@ DATETIMETEST_VOID(DateAdjustmentValidationTest, WeekdayValidation)
 DATETIMETEST_VOID(DateAdjustmentValidationTest, MonthDayValidation)
 {
     ASSERT_ANY_THROW(
-        business_day_convention_roll_before_week_day(0, ::datetime::week_day_enum::MONDAY));
+        business_day_convention_roll_before_week_day(0, std::chrono::Monday));
     ASSERT_ANY_THROW(
-        business_day_convention_roll_before_week_day(32, ::datetime::week_day_enum::MONDAY));
-    ASSERT_ANY_THROW(business_day_convention_roll_after_week_day(0, ::datetime::week_day_enum::MONDAY));
+        business_day_convention_roll_before_week_day(32, std::chrono::Monday));
+    ASSERT_ANY_THROW(business_day_convention_roll_after_week_day(0, std::chrono::Monday));
     ASSERT_ANY_THROW(
-        business_day_convention_roll_after_week_day(32, ::datetime::week_day_enum::MONDAY));
+        business_day_convention_roll_after_week_day(32, std::chrono::Monday));
 }
 
 DATETIMETEST_VOID(DateAdjustmentValidationTest, NthWeekdayValidation)
 {
-    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(0, ::datetime::week_day_enum::MONDAY));
-    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(8, ::datetime::week_day_enum::MONDAY));
+    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(0, std::chrono::Monday));
+    ASSERT_ANY_THROW(business_day_convention_roll_nth_weekday(8, std::chrono::Monday));
 }
 
 // Tests for business_day_convention_from_convention with calendar requirements
@@ -480,7 +477,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjus
     // UNADJUSTED should work without a calendar
     business_day_convention_from_convention unadj(
         ::datetime::business_day_convention_enum::UNADJUSTED, nullptr);
-    ::datetime::datetime base_date = year_month_day(2023, 7, 15).to_datetime();
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 15);
     EXPECT_EQ(unadj.adjust(base_date), base_date);  // Should return unchanged
 }
 
@@ -489,14 +486,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 31).to_datetime()});  // Last day is holiday
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 31)});  // Last day is holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY,
         std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 15).to_datetime();  // Mid-month
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 15);  // Mid-month
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 28).to_datetime();  // Last business day (Friday)
+        ::datetime::datetime(2023, 7, 28);  // Last business day (Friday)
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -505,14 +502,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::datetime>{
-            year_month_day(2023, 7, 3).to_datetime()});  // First Monday is holiday
+            ::datetime::datetime(2023, 7, 3)});  // First Monday is holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::FIRST_BUSINESS_DAY,
         std::make_shared<calendar>(holidays));
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 15).to_datetime();  // Mid-month
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 15);  // Mid-month
     ::datetime::datetime expected_date =
-        year_month_day(2023, 7, 4).to_datetime();  // First business day (Tuesday)
+        ::datetime::datetime(2023, 7, 4);  // First business day (Tuesday)
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -520,13 +517,13 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 31).to_datetime()});  // Monday holiday
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 31)});  // Monday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::KOREAN, std::make_shared<calendar>(holidays));
 
     // Test with a Saturday (should use MODIFIED_PRECEDING for non-business Saturdays)
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 29).to_datetime();  // Saturday
-    ::datetime::datetime expected_date = year_month_day(2023, 8, 1).to_datetime();   // Previous Friday
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 29);  // Saturday
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 8, 1);   // Previous Friday
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
@@ -534,18 +531,18 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
 {
     calendar holidays(
         weekend_type_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::datetime>{year_month_day(2023, 7, 4).to_datetime()});  // Tuesday holiday
+        std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 4)});  // Tuesday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::ISRAELI, std::make_shared<calendar>(holidays));
 
     // Test with a business day (should add 1 day)
-    ::datetime::datetime base_date     = year_month_day(2023, 7, 5).to_datetime();  // Wednesday (business day)
-    ::datetime::datetime expected_date = year_month_day(2023, 7, 5).to_datetime();  // Next day (Thursday)
+    ::datetime::datetime base_date     = ::datetime::datetime(2023, 7, 5);  // Wednesday (business day)
+    ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 5);  // Next day (Thursday)
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 
     // Test with a holiday (should use PRECEDING)
-    ::datetime::datetime holiday_date       = year_month_day(2023, 7, 4).to_datetime();  // Tuesday holiday
-    ::datetime::datetime expected_preceding = year_month_day(2023, 7, 3).to_datetime();  // Previous Monday
+    ::datetime::datetime holiday_date       = ::datetime::datetime(2023, 7, 4);  // Tuesday holiday
+    ::datetime::datetime expected_preceding = ::datetime::datetime(2023, 7, 3);  // Previous Monday
     EXPECT_EQ(adj.adjust(holiday_date), expected_preceding);
 }
 
@@ -572,14 +569,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleC
     business_day_convention_from_convention last_day(
         ::datetime::business_day_convention_enum::LAST_DAY, nullptr);
 
-    ::datetime::datetime base_date = year_month_day(2023, 7, 15).to_datetime();
+    ::datetime::datetime base_date = ::datetime::datetime(2023, 7, 15);
 
     // Test FIRST_DAY
-    ::datetime::datetime expected_first = year_month_day(2023, 7, 1).to_datetime();
+    ::datetime::datetime expected_first = ::datetime::datetime(2023, 7, 1);
     EXPECT_EQ(first_day.adjust(base_date), expected_first);
 
     // Test LAST_DAY
-    ::datetime::datetime expected_last = year_month_day(2023, 7, 31).to_datetime();
+    ::datetime::datetime expected_last = ::datetime::datetime(2023, 7, 31);
     EXPECT_EQ(last_day.adjust(base_date), expected_last);
 }
 
@@ -594,12 +591,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrec
         std::make_shared<calendar>(holidays));
 
     // July 31, 2023 is a Monday - should stay the same
-    ::datetime::datetime end_of_month = year_month_day(2023, 7, 31).to_datetime();
+    ::datetime::datetime end_of_month = ::datetime::datetime(2023, 7, 31);
     EXPECT_EQ(mod_following.adjust(end_of_month), end_of_month);
 
     // July 30, 2023 is a Sunday - should go to July 31 (stay in same month)
-    ::datetime::datetime sunday_end      = year_month_day(2023, 7, 30).to_datetime();
-    ::datetime::datetime expected_monday = year_month_day(2023, 7, 31).to_datetime();
+    ::datetime::datetime sunday_end      = ::datetime::datetime(2023, 7, 30);
+    ::datetime::datetime expected_monday = ::datetime::datetime(2023, 7, 31);
     EXPECT_EQ(mod_following.adjust(sunday_end), expected_monday);
 }
 
@@ -611,13 +608,13 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
         std::make_shared<calendar>(holidays));
 
     // Test leap year February (2024)
-    ::datetime::datetime leap_feb           = year_month_day(2024, 2, 15).to_datetime();
-    ::datetime::datetime expected_last_bday = year_month_day(2024, 2, 29).to_datetime();  // Feb 29 is Thursday
+    ::datetime::datetime leap_feb           = ::datetime::datetime(2024, 2, 15);
+    ::datetime::datetime expected_last_bday = ::datetime::datetime(2024, 2, 29);  // Feb 29 is Thursday
     EXPECT_EQ(last_bday.adjust(leap_feb), expected_last_bday);
 
     // Test non-leap year February (2023)
-    ::datetime::datetime non_leap_feb      = year_month_day(2023, 2, 15).to_datetime();
-    ::datetime::datetime expected_non_leap = year_month_day(2023, 2, 28).to_datetime();  // Feb 28 is Tuesday
+    ::datetime::datetime non_leap_feb      = ::datetime::datetime(2023, 2, 15);
+    ::datetime::datetime expected_non_leap = ::datetime::datetime(2023, 2, 28);  // Feb 28 is Tuesday
     EXPECT_EQ(last_bday.adjust(non_leap_feb), expected_non_leap);
 }
 
@@ -645,7 +642,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, FromConvention)
             original, "business_day_convention_from_convention_unadjusted.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 15).to_datetime();
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 15);
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
 
@@ -656,7 +653,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, FromConvention)
     {
         calendar holidays(
             weekend_type_enum::SATURDAY_SUNDAY,
-            std::vector<::datetime::datetime>{year_month_day(2023, 7, 4).to_datetime()});
+            std::vector<::datetime::datetime>{::datetime::datetime(2023, 7, 4)});
 
         auto original = util::make_ptr_mutable<business_day_convention_from_convention>(
             business_day_convention_enum::FOLLOWING, std::make_shared<calendar>(holidays));
@@ -670,8 +667,8 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, FromConvention)
             original, "business_day_convention_from_convention_following.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime holiday_date  = year_month_day(2023, 7, 4).to_datetime();  // Holiday
-        ::datetime::datetime expected_date = year_month_day(2023, 7, 5).to_datetime();  // Next business day
+        ::datetime::datetime holiday_date  = ::datetime::datetime(2023, 7, 4);  // Holiday
+        ::datetime::datetime expected_date = ::datetime::datetime(2023, 7, 5);  // Next business day
 
         EXPECT_EQ(original->adjust(holiday_date), json_deserialized->adjust(holiday_date));
         EXPECT_EQ(original->adjust(holiday_date), binary_deserialized->adjust(holiday_date));
@@ -699,7 +696,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollDay)
             tester_helper::binary_round_trip(original, "business_day_convention_roll_day_15.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 27).to_datetime();
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 27);
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -721,7 +718,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollDay)
             original, "business_day_convention_roll_day_29_ignore_leap.bin");
 
         // Test functionality after deserialization with leap year
-        ::datetime::datetime leap_feb = year_month_day(2024, 2, 10).to_datetime();  // February 2024 (leap year)
+        ::datetime::datetime leap_feb = ::datetime::datetime(2024, 2, 10);  // February 2024 (leap year)
 
         EXPECT_EQ(original->adjust(leap_feb), json_deserialized->adjust(leap_feb));
         EXPECT_EQ(original->adjust(leap_feb), binary_deserialized->adjust(leap_feb));
@@ -738,7 +735,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollNthWeekday)
     // Test 2nd Wednesday
     {
         auto original = util::make_ptr_mutable<business_day_convention_roll_nth_weekday>(
-            2, week_day_enum::WEDNESDAY);
+            2, std::chrono::Wednesday);
 
         // Test JSON serialization
         auto json_deserialized = tester_helper::json_round_trip(
@@ -749,7 +746,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollNthWeekday)
             original, "business_day_convention_roll_nth_weekday_2nd_wed.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 1).to_datetime();  // July 2023
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 1);  // July 2023
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -766,7 +763,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollLastWeekDay)
     // Test last Wednesday
     {
         auto original = util::make_ptr_mutable<business_day_convention_roll_last_week_day>(
-            week_day_enum::WEDNESDAY);
+            std::chrono::Wednesday);
 
         // Test JSON serialization
         auto json_deserialized = tester_helper::json_round_trip(
@@ -777,7 +774,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollLastWeekDay)
             original, "business_day_convention_roll_last_week_day_wed.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 1).to_datetime();  // July 2023
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 1);  // July 2023
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -794,14 +791,14 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollBeforeWeekDay)
     // Test Monday on or before 27th
     {
         auto original = util::make_ptr_mutable<business_day_convention_roll_before_week_day>(
-            27, week_day_enum::MONDAY);
+            27, std::chrono::Monday);
         auto json_deserialized = tester_helper::json_round_trip(
             original, "business_day_convention_roll_before_week_day_mon_27.json");
         auto binary_deserialized = tester_helper::binary_round_trip(
             original, "business_day_convention_roll_before_week_day_mon_27.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 27).to_datetime();  // Thursday
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 27);  // Thursday
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -818,14 +815,14 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollAfterWeekDay)
     // Test Monday on or after 27th
     {
         auto original = util::make_ptr_mutable<business_day_convention_roll_after_week_day>(
-            27, week_day_enum::MONDAY);
+            27, std::chrono::Monday);
         auto json_deserialized = tester_helper::json_round_trip(
             original, "business_day_convention_roll_after_week_day_mon_27.json");
         auto binary_deserialized = tester_helper::binary_round_trip(
             original, "business_day_convention_roll_after_week_day_mon_27.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 27).to_datetime();  // Thursday
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 27);  // Thursday
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -841,7 +838,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollSameWeekDay)
     // Test Monday of same week
     {
         auto original =
-            util::make_ptr_const<business_day_convention_roll_same_week_day>(week_day_enum::MONDAY);
+            util::make_ptr_const<business_day_convention_roll_same_week_day>(std::chrono::Monday);
 
         // Test JSON serialization
         auto json_deserialized = tester_helper::json_round_trip(
@@ -849,7 +846,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollSameWeekDay)
         auto binary_deserialized = tester_helper::binary_round_trip(
             original, "business_day_convention_roll_same_week_day_mon.bin");
 
-        auto test_date = year_month_day(2023, 7, 27).to_datetime();  // Thursday
+        auto test_date = ::datetime::datetime(2023, 7, 27);  // Thursday
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
         DATETIME_LOG_INFO("Monday of same week test passed");
@@ -858,14 +855,14 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, RollSameWeekDay)
     // Test Friday of same week
     {
         auto original =
-            util::make_ptr_const<business_day_convention_roll_same_week_day>(week_day_enum::FRIDAY);
+            util::make_ptr_const<business_day_convention_roll_same_week_day>(std::chrono::Friday);
 
         // Test JSON serialization
         auto json_deserialized = tester_helper::json_round_trip(
             original, "business_day_convention_roll_same_week_day_fri.json");
         auto binary_deserialized = tester_helper::binary_round_trip(
             original, "business_day_convention_roll_same_week_day_fri.bin");
-        ::datetime::datetime test_date = year_month_day(2023, 7, 23).to_datetime();  // Sunday
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 23);  // Sunday
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
         DATETIME_LOG_INFO("Friday of same week test passed");
@@ -880,7 +877,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, Sequence)
     // Test simple sequence with two adjustments
     {
         business_day_convention_roll_day         roll_adj(15, false);
-        business_day_convention_roll_nth_weekday nth_weekday_adj(2, week_day_enum::WEDNESDAY);
+        business_day_convention_roll_nth_weekday nth_weekday_adj(2, std::chrono::Wednesday);
 
         auto original = util::make_ptr_const<business_day_convention_sequence>(
             std::vector<ptr_const<business_day_convention>>{
@@ -894,7 +891,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, Sequence)
             original, "business_day_convention_sequence_2_adjustments.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime test_date = year_month_day(2023, 7, 27).to_datetime();  // Thursday
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 27);  // Thursday
 
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
@@ -916,7 +913,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, Sequence)
             original, "business_day_convention_sequence_unadjusted.json");
         auto binary_deserialized = tester_helper::binary_round_trip(
             original, "business_day_convention_sequence_unadjusted.bin");
-        ::datetime::datetime test_date = year_month_day(2023, 7, 27).to_datetime();  // Thursday
+        ::datetime::datetime test_date = ::datetime::datetime(2023, 7, 27);  // Thursday
         EXPECT_EQ(original->adjust(test_date), json_deserialized->adjust(test_date));
         EXPECT_EQ(original->adjust(test_date), binary_deserialized->adjust(test_date));
         DATETIME_LOG_INFO("Sequence with UNADJUSTED test passed");

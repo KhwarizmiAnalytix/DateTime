@@ -57,7 +57,7 @@ public:
      * @param weekday The target day of the week
      *
      * @throws std::invalid_argument if n is not in the range [1, 5]
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      *
      * @note While n can be up to 5, not all months have 5 occurrences of every weekday.
      *       The adjust() method will validate that the nth occurrence exists for the
@@ -68,7 +68,7 @@ public:
      * - n=3, weekday=FRIDAY: Third Friday of the month
      * - n=2, weekday=WEDNESDAY: Second Wednesday of the month
      */
-    DATETIME_API business_day_convention_roll_nth_weekday(int n, week_day_enum weekday);
+    DATETIME_API business_day_convention_roll_nth_weekday(int n, std::chrono::weekday weekday);
 
 private:
 public:

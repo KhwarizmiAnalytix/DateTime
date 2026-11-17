@@ -14,7 +14,7 @@ namespace datetime
 class datetime;
 enum class frequency_type : int
 {
-    INVALID = -1, ANNUAL = 0, SEMI_ANNUAL = 1, FOURMONTHLY = 2, QUARTERLY = 3,
+    INVALID = -1, ANNUAL = 0, SEMIANNUAL = 1, FOURMONTHLY = 2, QUARTERLY = 3,
     BIMONTHLY = 4, MONTHLY = 5, FOURWEEKLY = 6, BIWEEKLY = 7, WEEKLY = 8, DAILY = 9
 };
 
@@ -208,7 +208,7 @@ private:
     static frequency_enum convert_frequency(frequency_type value)
     {
         constexpr std::array<frequency_enum, 10> values = {
-            frequency_enum::ANNUAL, frequency_enum::SEMI_ANNUAL, frequency_enum::FOURMONTHLY,
+            frequency_enum::ANNUAL, frequency_enum::SEMIANNUAL, frequency_enum::FOURMONTHLY,
             frequency_enum::QUARTERLY, frequency_enum::BIMONTHLY, frequency_enum::MONTHLY,
             frequency_enum::FOURWEEKLY, frequency_enum::BIWEEKLY, frequency_enum::WEEKLY,
             frequency_enum::DAILY};

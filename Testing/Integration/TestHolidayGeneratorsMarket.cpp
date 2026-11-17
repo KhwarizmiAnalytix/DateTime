@@ -26,8 +26,8 @@
 #include "common/currency_mapping_config.h"
 #include "calendar.h"
 #include "datetime.h"
+#include "datetime_helper.h"
 #include "holiday_generators.h"
-#include "year_month_day.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -418,7 +418,7 @@ void test_holidays_list_function()
             datetime dt = year_month_day(start_year, month, day).to_datetime();
 
             // Skip weekends
-            if (dt.week_day() == week_day_enum::SATURDAY || dt.week_day() == week_day_enum::SUNDAY)
+            if (dt.weekday() == std::chrono::Saturday || dt.weekday() == std::chrono::Sunday)
             {
                 continue;
             }

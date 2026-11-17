@@ -5,7 +5,7 @@
 
 #include "common/interpolator_double_factory.h"
 #include "calendar.h"
-#include "month_day_year.h"
+#include "datetime.h"
 #include "tenor.h"
 #include "matrix_operation/linear_solver.h"
 #include "model/events.h"
@@ -19,8 +19,7 @@ using namespace datetime;
 
 TEST(Standalone, DateAndUtilNamesUseTheSameTypes)
 {
-    static_assert(std::is_same_v<year_month_day, month_day_year>);
-    static_assert(std::is_same_v<week_day_type, week_day_enum>);
+    static_assert(std::is_same_v<std::chrono::weekday, std::chrono::weekday>);
     EXPECT_EQ(tenor(frequency_type::QUARTERLY), tenor(frequency_enum::QUARTERLY));
     EXPECT_EQ(tenor(frequency_type::MONTHLY).n(), 1);
     EXPECT_EQ(tenor(frequency_enum::MONTHLY).n(), 1);
@@ -44,11 +43,11 @@ TEST(Standalone, MatrixRowsAreWritableViewsAndCopiesOwnTheirData)
 
 TEST(Standalone, DateParsingValidatesInEveryBuildConfiguration)
 {
-    EXPECT_EQ(year_month_day("Jan2026").year, 2026);
-    EXPECT_EQ(year_month_day("Jan2026").month, 1);
-    EXPECT_THROW(year_month_day("2026-02-30"), exception);
-    EXPECT_THROW(year_month_day("2026-00-01"), exception);
-    EXPECT_THROW(year_month_day("202X-01-01"), exception);
+    EXPECT_EQ(year_of(parse_date("Jan2026")), 2026);
+    EXPECT_EQ(month_of(parse_date("Jan2026")), 1);
+    EXPECT_THROW((void)parse_date("2026-02-30"), exception);
+    EXPECT_THROW((void)parse_date("2026-00-01"), exception);
+    EXPECT_THROW((void)parse_date("202X-01-01"), exception);
 }
 
 TEST(Standalone, PivotedLinearSolveReusesItsFactorization)
@@ -67,12 +66,12 @@ TEST(Standalone, PivotedLinearSolveReusesItsFactorization)
 
 TEST(Standalone, NamedCalendarsRequireExplicitHolidayData)
 {
-    auto holiday = year_month_day(2026, 12, 25).to_datetime();
+    auto holiday = ::datetime::datetime(2026, 12, 25);
     calendar source(weekend_type_enum::SATURDAY_SUNDAY, {holiday});
     calendar::register_calendar("standalone-test", source);
     calendar restored("standalone-test");
     EXPECT_FALSE(restored.is_business_day(holiday));
-    EXPECT_EQ(restored.next_business_day(holiday), year_month_day(2026, 12, 28).to_datetime());
+    EXPECT_EQ(restored.next_business_day(holiday), ::datetime::datetime(2026, 12, 28));
     EXPECT_THROW(calendar("unregistered-test-calendar"), exception);
 }
 

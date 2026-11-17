@@ -19,7 +19,7 @@
 
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 
-#include "year_month_day.h"
+#include "datetime.h"
 
 namespace datetime
 {
@@ -29,7 +29,7 @@ business_day_convention_roll_nth_weekday::~business_day_convention_roll_nth_week
 
 //-----------------------------------------------------------------------------
 business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekday(
-    int n, week_day_enum weekday)
+    int n, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), n_(n)
 {
     validate_rule();
@@ -40,58 +40,24 @@ datetime business_day_convention_roll_nth_weekday::adjust(const datetime& base_d
 {
     DATETIME_CHECK_DEBUG(n_ >= 1 && n_ <= 5, "n must be between 1 and 5 (inclusive), got: ", n_);
     DATETIME_CHECK_DEBUG(
-        weekday_ != week_day_enum::INVALID, "Weekday must be valid for nth weekday adjustment");
+        weekday_.ok(), "Weekday must be valid for nth weekday adjustment");
 
-    year_month_day ymd(base_date);
+    const auto ymd = base_date.ymd();
+    const auto nth = ymd.year() / ymd.month() /
+                     weekday_[static_cast<unsigned>(n_)];
 
-    // Start from the first day of the month
-    year_month_day first_of_month(ymd.year, ymd.month, 1);
-    datetime       first_day = first_of_month.to_datetime();
-
-    // Find the first occurrence of the target weekday in the month
-    int           days_to_add   = 0;
-    week_day_enum first_weekday = first_day.week_day();
-
-    // Calculate how many days to add to get from the first day to the first occurrence of target weekday
-    int target_weekday_int = static_cast<int>(weekday_);
-    int first_weekday_int  = static_cast<int>(first_weekday);
-
-    if (target_weekday_int >= first_weekday_int)
-    {
-        days_to_add = target_weekday_int - first_weekday_int;
-    }
-    else
-    {
-        days_to_add = 7 - (first_weekday_int - target_weekday_int);
-    }
-
-    // Add additional weeks to get to the nth occurrence
-    days_to_add += (n_ - 1) * 7;
-
-    datetime result = first_day + days_to_add;
-
-    // Validate that the result is still in the same month
-    year_month_day result_ymd(result);
     DATETIME_CHECK(
-        result_ymd.month == ymd.month && result_ymd.year == ymd.year,
+        nth.ok(),
         "The ",
         n_,
         "th ",
-        static_cast<int>(weekday_),
+        static_cast<int>(weekday_.iso_encoding()),
         " does not exist in month ",
-        ymd.month,
+        month_of(ymd),
         " of year ",
-        ymd.year);
+        year_of(ymd));
 
-    // Double-check that we got the right weekday
-    DATETIME_CHECK_DEBUG(
-        result.week_day() == weekday_,
-        "Result weekday mismatch - expected ",
-        static_cast<int>(weekday_),
-        " but got ",
-        static_cast<int>(result.week_day()));
-
-    return result;
+    return std::chrono::sys_days{nth};
 }
 
 //-----------------------------------------------------------------------------

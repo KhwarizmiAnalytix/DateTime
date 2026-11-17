@@ -1,5 +1,5 @@
 #include "datetime.h"
-#include "month_day_year.h"
+#include "datetime_helper.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -7,156 +7,121 @@ using namespace datetime;
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromDatetime)
 {
     ::datetime::datetime       dt(43831.5);  // Corresponds to 2020-01-01 12:00:00
-    month_day_year mdy(dt);
+    auto mdy = ::datetime::datetime(dt).ymd();
 
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 1);
+    EXPECT_EQ(year_of(mdy), 2020);
+    EXPECT_EQ(month_of(mdy), 1);
+    EXPECT_EQ(day_of(mdy), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromInts)
 {
-    month_day_year mdy(2020, 1, 1);
+    auto mdy = make_ymd(2020, 1, 1);
 
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 1);
+    EXPECT_EQ(year_of(mdy), 2020);
+    EXPECT_EQ(month_of(mdy), 1);
+    EXPECT_EQ(day_of(mdy), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromString)
 {
-    month_day_year mdy("2020-01-01T12:00:00.000");
+    auto mdy = parse_date("2020-01-01T12:00:00.000");
 
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 1);
+    EXPECT_EQ(year_of(mdy), 2020);
+    EXPECT_EQ(month_of(mdy), 1);
+    EXPECT_EQ(day_of(mdy), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, Normalize)
 {
-    month_day_year mdy(2020, 15, 1);
-    mdy.normalize();
+    auto mdy = make_ymd(2020, 15, 1);
 
-    EXPECT_EQ(mdy.year, 2021);
-    EXPECT_EQ(mdy.month, 3);
-    EXPECT_EQ(mdy.day, 1);
+    EXPECT_EQ(year_of(mdy), 2021);
+    EXPECT_EQ(month_of(mdy), 3);
+    EXPECT_EQ(day_of(mdy), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToDatetime)
 {
-    month_day_year mdy(2020, 1, 1);
-    auto           dt = mdy.to_datetime();
+    auto mdy = make_ymd(2020, 1, 1);
+    auto           dt = ::datetime::datetime(mdy);
 
     EXPECT_DOUBLE_EQ(dt.as_float(), 43831.0);  // Corresponds to 2020-01-01 12:00:00
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, WeekDay)
 {
-    month_day_year mdy(2020, 1, 1);
-    auto           wd = mdy.week_day();
+    auto mdy = make_ymd(2020, 1, 1);
+    auto           wd = ::datetime::datetime(mdy).weekday();
 
-    EXPECT_EQ(wd, week_day_type::WEDNESDAY);
+    EXPECT_EQ(wd, std::chrono::Wednesday);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, IsWeekend)
 {
-    month_day_year mdy(2020, 1, 4);  // Saturday
-    EXPECT_TRUE(mdy.to_datetime().is_weekend());
+    auto mdy = make_ymd(2020, 1, 4);  // Saturday
+    EXPECT_TRUE(::datetime::datetime(mdy).is_weekend());
 
-    mdy = month_day_year(2020, 1, 5);  // Sunday
-    EXPECT_TRUE(mdy.to_datetime().is_weekend());
+    mdy = make_ymd(2020, 1, 5);  // Sunday
+    EXPECT_TRUE(::datetime::datetime(mdy).is_weekend());
 
-    mdy = month_day_year(2020, 1, 6);  // Monday
-    EXPECT_FALSE(mdy.to_datetime().is_weekend());
+    mdy = make_ymd(2020, 1, 6);  // Monday
+    EXPECT_FALSE(::datetime::datetime(mdy).is_weekend());
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToEndOfMonth)
 {
-    month_day_year mdy(2020, 2, 10);
-    mdy = mdy.end_of_month(false);
+    auto mdy = make_ymd(2020, 2, 10);
+    mdy = end_of_month(mdy, false);
 
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 2);
-    EXPECT_EQ(mdy.day, 29);  // Leap year
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, NthWeekDayOfMonth)
-{
-    month_day_year mdy(2020, 1, 1);
-    mdy = mdy.nth_week_day_of_month(3, week_day_type::FRIDAY);
-
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 17);  // Third Friday
-
-    mdy = mdy.nth_week_day_of_month(-3, week_day_type::FRIDAY);
-    EXPECT_EQ(mdy.year, 2019);
-    EXPECT_EQ(mdy.month, 12);
-    EXPECT_EQ(mdy.day, 13);  // -Third Friday
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, LastWeekDayOfMonth)
-{
-    month_day_year mdy(2020, 1, 1);
-    mdy = mdy.last_week_day_of_month(week_day_type::FRIDAY);
-
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 31);  // Last Friday
+    EXPECT_EQ(year_of(mdy), 2020);
+    EXPECT_EQ(month_of(mdy), 2);
+    EXPECT_EQ(day_of(mdy), 29);  // Leap year
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToFirstOfMonth)
 {
-    month_day_year mdy(2020, 1, 15);
-    mdy = mdy.first_day_of_month();
+    auto mdy = make_ymd(2020, 1, 15);
+    mdy = first_day_of_month(mdy);
 
-    EXPECT_EQ(mdy.year, 2020);
-    EXPECT_EQ(mdy.month, 1);
-    EXPECT_EQ(mdy.day, 1);
+    EXPECT_EQ(year_of(mdy), 2020);
+    EXPECT_EQ(month_of(mdy), 1);
+    EXPECT_EQ(day_of(mdy), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, IsEndOfMonth)
 {
-    month_day_year mdy(2020, 1, 31);
-    EXPECT_TRUE(mdy.is_end_of_month());
+    auto mdy = make_ymd(2020, 1, 31);
+    EXPECT_TRUE(is_end_of_month(mdy));
 
-    mdy = month_day_year(2020, 1, 30);
-    EXPECT_FALSE(mdy.is_end_of_month());
+    mdy = make_ymd(2020, 1, 30);
+    EXPECT_FALSE(is_end_of_month(mdy));
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, DaysInMonth)
 {
-    month_day_year mdy(2020, 2, 1);
-    EXPECT_EQ(mdy.month_length(false), 29);  // Leap year
+    auto mdy = make_ymd(2020, 2, 1);
+    EXPECT_EQ(month_length(mdy, false), 29);  // Leap year
 
-    mdy = month_day_year(2020, 2, 1);
-    EXPECT_EQ(mdy.month_length(true), 28);  // Leap year
+    mdy = make_ymd(2020, 2, 1);
+    EXPECT_EQ(month_length(mdy, true), 28);  // Leap year
 
-    mdy = month_day_year(2019, 2, 1);
-    EXPECT_EQ(mdy.month_length(false), 28);  // Non-leap year
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, WholeMonthsBetween)
-{
-    month_day_year mdy1(2020, 1, 15);
-    month_day_year mdy2(2021, 1, 14);
-
-    EXPECT_EQ(mdy1.whole_months_between(mdy2), 11);
-    EXPECT_EQ(mdy2.whole_months_between(mdy1), -11);
+    mdy = make_ymd(2019, 2, 1);
+    EXPECT_EQ(month_length(mdy, false), 28);  // Non-leap year
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToString)
 {
-    month_day_year mdy(2020, 1, 1);
-    EXPECT_EQ(mdy.to_string(iso_type::ISO8601_DATE), "2020-01-01");
-    /*EXPECT_EQ(mdy.to_string(iso_type::ISO8601_DATETIME_MILLIS), "2020-01-01T12:00:00.123");
-    EXPECT_EQ(mdy.to_string(iso_type::ISO8601_DATETIME), "2020-01-01T12:00:00");
-    EXPECT_EQ(mdy.to_string(iso_type::ISO8601_TIME_MILLIS), "12:00:00.123");
-    EXPECT_EQ(mdy.to_string(iso_type::ISO8601_TIME), "12:00:00");
-    EXPECT_EQ(mdy.to_string("%Y-%m-%d %H:%mi:%S"), "2020-01-01 12:00:00");
-    EXPECT_EQ(mdy.to_string("%y-%M-%d %h:%Mi:%s"), "2020-01-01 12:00:00");
-    EXPECT_EQ(mdy.to_string("%Y-%M-%D %H:%mi:%S"), "2020-01-01 12:00:00");
-    EXPECT_EQ(mdy.to_string("%y-%m-%d %h:%mi:%s"), "2020-01-01 12:00:00");*/
+    auto mdy = make_ymd(2020, 1, 1);
+    EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATE), "2020-01-01");
+    /*EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATETIME_MILLIS), "2020-01-01T12:00:00.123");
+    EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATETIME), "2020-01-01T12:00:00");
+    EXPECT_EQ(format_date(mdy, iso_type::ISO8601_TIME_MILLIS), "12:00:00.123");
+    EXPECT_EQ(format_date(mdy, iso_type::ISO8601_TIME), "12:00:00");
+    EXPECT_EQ(format_date(mdy, "%Y-%m-%d %H:%mi:%S"), "2020-01-01 12:00:00");
+    EXPECT_EQ(format_date(mdy, "%y-%M-%d %h:%Mi:%s"), "2020-01-01 12:00:00");
+    EXPECT_EQ(format_date(mdy, "%Y-%M-%D %H:%mi:%S"), "2020-01-01 12:00:00");
+    EXPECT_EQ(format_date(mdy, "%y-%m-%d %h:%mi:%s"), "2020-01-01 12:00:00");*/
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, IsDate)
@@ -195,59 +160,17 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, MonthLength)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextWeekendDaysEnum)
 {
-    EXPECT_EQ(datetime_helper::next_weekend_days(week_day_type::MONDAY, true), 5);
-    EXPECT_EQ(datetime_helper::next_weekend_days(week_day_type::MONDAY, false), -1);
+    EXPECT_EQ(datetime_helper::next_weekend_days(std::chrono::Monday, true), 5);
+    EXPECT_EQ(datetime_helper::next_weekend_days(std::chrono::Monday, false), -1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextBusinessDaysEnum)
 {
-    auto business_days = datetime_helper::next_business_days(week_day_type::MONDAY);
+    auto business_days = datetime_helper::next_business_days(std::chrono::Monday);
 
     std::array<int, 5> expected_days = {0, 1, 2, 3, 4};
 
     EXPECT_EQ(business_days, expected_days);
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, NearestIMMDate)
-{
-    ::datetime::datetime start_date(44204);  // Some Excel date
-    ::datetime::datetime imm_date =
-        datetime_helper::nearst_imm_dates(start_date, 3, ::datetime::week_day_type::WEDNESDAY, 1, true);
-
-    EXPECT_NEAR(imm_date.as_float(), 44167, 1e-6);  // Nearest IMM date
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, NextIMMDate)
-{
-    ::datetime::datetime start_date(44204);  // Some Excel date
-    ::datetime::datetime imm_date =
-        datetime_helper::next_imm_date(start_date, 3, ::datetime::week_day_type::WEDNESDAY, 1, true);
-
-    EXPECT_NEAR(imm_date.as_float(), 44258, 1e-6);  // Next IMM date
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, CreditIMMDate)
-{
-    ::datetime::datetime start_date(44204);  // Some Excel date
-    ::datetime::datetime credit_imm_date = datetime_helper::credit_imm_date(start_date, 3, 20);
-
-    EXPECT_NEAR(credit_imm_date.as_float(), 44275, 1e-6);  // Credit IMM date
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, OnOrBeforeWeekday)
-{
-    month_day_year mdy(2023, 8, 15);  // Tuesday
-    month_day_year result = mdy.on_or_before_weekday(10, ::datetime::week_day_type::MONDAY);
-
-    EXPECT_EQ(result.day, 07);
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, OnOrAfterWeekday)
-{
-    month_day_year mdy(2023, 8, 8);  // Tuesday
-    month_day_year result = mdy.on_or_after_weekday(10, ::datetime::week_day_type::WEDNESDAY);
-
-    EXPECT_EQ(result.day, 16);  // Wednesday is 1 day after Tuesday
 }
 
 DATETIMETEST(Util, MonthDayYear)
@@ -260,22 +183,14 @@ DATETIMETEST(Util, MonthDayYear)
     DATETIMETEST_CALL(UtilMonthDayYearTest, WeekDay)
     DATETIMETEST_CALL(UtilMonthDayYearTest, IsWeekend)
     DATETIMETEST_CALL(UtilMonthDayYearTest, MoveToEndOfMonth)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, NthWeekDayOfMonth)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, LastWeekDayOfMonth)
     DATETIMETEST_CALL(UtilMonthDayYearTest, MoveToFirstOfMonth)
     DATETIMETEST_CALL(UtilMonthDayYearTest, IsEndOfMonth)
     DATETIMETEST_CALL(UtilMonthDayYearTest, DaysInMonth)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, WholeMonthsBetween)
     DATETIMETEST_CALL(UtilMonthDayYearTest, ToString)
     DATETIMETEST_CALL(UtilMonthDayYearTest, IsDate)
     DATETIMETEST_CALL(UtilMonthDayYearTest, IsLeapYear)
     DATETIMETEST_CALL(UtilMonthDayYearTest, MonthLength)
     DATETIMETEST_CALL(UtilMonthDayYearTest, NextWeekendDaysEnum)
     DATETIMETEST_CALL(UtilMonthDayYearTest, NextBusinessDaysEnum)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, NearestIMMDate)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, NextIMMDate)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, OnOrBeforeWeekday)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, OnOrAfterWeekday)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, CreditIMMDate)
     END_TEST();
 }

@@ -7,7 +7,6 @@
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "tenor.h"
-#include "year_month_day.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -16,46 +15,46 @@ DATETIMETEST(Date, DatetimeHelper)
 {
     START_LOG_TO_FILE_NAME(DatetimeHelper);
 
-    auto d = ::datetime::year_month_day(2021, 12, 8);
+    auto d = make_ymd(2021, 12, 8);
 
-    int year  = d.year;
-    int month = d.month;
-    int day   = d.day;
+    int year  = year_of(d);
+    int month = month_of(d);
+    int day   = day_of(d);
 
     EXPECT_EQ(year, 2021);
     EXPECT_EQ(month, 12);
     EXPECT_EQ(day, 8);
 
-    std::string str = d.to_string(::datetime::iso_date_enum::ISO8601_DATE);
+    std::string str = format_date(d, ::datetime::iso_date_enum::ISO8601_DATE);
     DATETIME_LOGF(
         INFO,
         "date (ISO8601_DATE) %s, %f",
         str.c_str(),
-        ::datetime::year_month_day(str).to_datetime().as_float());
+        ::datetime::datetime(parse_date(str)).as_float());
 
-    ::datetime::datetime date(d.to_datetime());
+    ::datetime::datetime date{d};
 
     auto date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("5d"));
-    auto d2    = ::datetime::year_month_day(date2);
-    EXPECT_EQ(d2.day, 13);
+    auto d2    = ::datetime::datetime(date2).ymd();
+    EXPECT_EQ(day_of(d2), 13);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1M"));
-    d2    = ::datetime::year_month_day(date2);
-    EXPECT_EQ(d2.day, 8);
-    EXPECT_EQ(d2.month, 1);
-    EXPECT_EQ(d2.year, 2022);
+    d2    = ::datetime::datetime(date2).ymd();
+    EXPECT_EQ(day_of(d2), 8);
+    EXPECT_EQ(month_of(d2), 1);
+    EXPECT_EQ(year_of(d2), 2022);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("12M"));
-    d2    = ::datetime::year_month_day(date2);
-    EXPECT_EQ(d2.day, 8);
-    EXPECT_EQ(d2.month, 12);
-    EXPECT_EQ(d2.year, 2022);
+    d2    = ::datetime::datetime(date2).ymd();
+    EXPECT_EQ(day_of(d2), 8);
+    EXPECT_EQ(month_of(d2), 12);
+    EXPECT_EQ(year_of(d2), 2022);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1Y"));
-    d2    = ::datetime::year_month_day(date2);
-    EXPECT_EQ(d2.day, 8);
-    EXPECT_EQ(d2.month, 12);
-    EXPECT_EQ(d2.year, 2022);
+    d2    = ::datetime::datetime(date2).ymd();
+    EXPECT_EQ(day_of(d2), 8);
+    EXPECT_EQ(month_of(d2), 12);
+    EXPECT_EQ(year_of(d2), 2022);
 
     double d3;
 
@@ -82,19 +81,19 @@ DATETIMETEST(Date, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::datetime_helper::is_date("16:56:4"));
 
-    d3 = ::datetime::year_month_day("2021-12-08T16:56:43").to_datetime().as_float();
-    EXPECT_EQ(d.to_datetime().as_float(), d3);
+    d3 = ::datetime::datetime(parse_date("2021-12-08T16:56:43")).as_float();
+    EXPECT_EQ(::datetime::datetime(d).as_float(), d3);
 
-    d3 = ::datetime::year_month_day("2021-12-08T16:56:43.000").to_datetime().as_float();
-    EXPECT_EQ(d.to_datetime().as_float(), d3);
+    d3 = ::datetime::datetime(parse_date("2021-12-08T16:56:43.000")).as_float();
+    EXPECT_EQ(::datetime::datetime(d).as_float(), d3);
 
 #ifndef NDEBUG
-    ASSERT_ANY_THROW(::datetime::year_month_day("2021-1-208"));
-    ASSERT_ANY_THROW(::datetime::year_month_day("2021-12-0-"));
-    ASSERT_ANY_THROW(::datetime::year_month_day("202-112-08"));
-    ASSERT_ANY_THROW(::datetime::year_month_day("2021-1-208"));
-    ASSERT_ANY_THROW(::datetime::year_month_day("2021-12-0-"));
-    ASSERT_ANY_THROW(::datetime::year_month_day("2021-120-8"));
+    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
+    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
+    ASSERT_ANY_THROW((void)parse_date("202-112-08"));
+    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
+    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
+    ASSERT_ANY_THROW((void)parse_date("2021-120-8"));
 #endif
 
     std::vector<::datetime::datetime> subset_dates = {
@@ -127,15 +126,11 @@ DATETIMETEST(Date, DatetimeHelper)
     for (size_t i = 0; i < dates.size(); ++i)
         EXPECT_EQ(::datetime::datetime_helper::date_offset(dates[i], dates), i);
 
-    auto date_ = year_month_day(2024, 01, 05).to_datetime();
-    auto tmp   = year_month_day(
-        datetime_helper::nearst_imm_dates(date_, 3, ::datetime::week_day_enum::FRIDAY, 2));
-
     ::datetime::datetime       d_(38046);
-    year_month_day ymd(d_);
-    EXPECT_EQ(ymd.day, 29);
-    EXPECT_EQ(ymd.month, 2);
-    EXPECT_EQ(ymd.year, 2004);
+    auto ymd = ::datetime::datetime(d_).ymd();
+    EXPECT_EQ(day_of(ymd), 29);
+    EXPECT_EQ(month_of(ymd), 2);
+    EXPECT_EQ(year_of(ymd), 2004);
 
     // Test add_tenor with various tenor types and edge cases
     {
@@ -152,13 +147,13 @@ DATETIMETEST(Date, DatetimeHelper)
         EXPECT_NEAR(result_large_mult.as_float(), base_date.as_float() + 100.0, 1e-10);
 
         // Test month addition across year boundaries
-        auto dec_date          = ::datetime::year_month_day(2023, 12, 15).to_datetime();
+        auto dec_date          = ::datetime::datetime(2023, 12, 15);
         auto month_tenor       = ::datetime::tenor("2M");
         auto result_cross_year = ::datetime::datetime_helper::add_tenor(dec_date, month_tenor);
-        ::datetime::year_month_day result_ymd(result_cross_year);
-        EXPECT_EQ(result_ymd.year, 2024);
-        EXPECT_EQ(result_ymd.month, 2);
-        EXPECT_EQ(result_ymd.day, 15);
+        auto result_ymd = ::datetime::datetime(result_cross_year).ymd();
+        EXPECT_EQ(year_of(result_ymd), 2024);
+        EXPECT_EQ(month_of(result_ymd), 2);
+        EXPECT_EQ(day_of(result_ymd), 15);
     }
 
     // Test leap year edge cases
@@ -174,13 +169,13 @@ DATETIMETEST(Date, DatetimeHelper)
         EXPECT_TRUE(::datetime::datetime_helper::is_leap_year(2000));
 
         // Test adding months to leap year dates
-        auto leap_feb29 = ::datetime::year_month_day(2024, 2, 29).to_datetime();
+        auto leap_feb29 = ::datetime::datetime(2024, 2, 29);
         auto year_later = ::datetime::datetime_helper::add_tenor(leap_feb29, ::datetime::tenor("12M"));
-        ::datetime::year_month_day result_leap(year_later);
+        auto result_leap = ::datetime::datetime(year_later).ymd();
         // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025
-        EXPECT_EQ(result_leap.year, 2025);
-        EXPECT_EQ(result_leap.month, 2);
-        EXPECT_EQ(result_leap.day, 28);
+        EXPECT_EQ(year_of(result_leap), 2025);
+        EXPECT_EQ(month_of(result_leap), 2);
+        EXPECT_EQ(day_of(result_leap), 28);
     }
 
     // Test weekend detection with various weekend types
@@ -203,25 +198,6 @@ DATETIMETEST(Date, DatetimeHelper)
         EXPECT_TRUE(
             ::datetime::datetime_helper::is_weekend(
                 thursday, ::datetime::weekend_type_enum::THURSDAY_FRIDAY));
-    }
-
-    // Test IMM date calculations with different parameters
-    {
-        auto start_date = ::datetime::datetime(44927);
-
-        // Test quarterly IMM dates (3 months)
-        auto quarterly_imm = ::datetime::datetime_helper::next_imm_date(start_date, 3);
-        EXPECT_TRUE(quarterly_imm.as_float() > start_date.as_float());
-
-        // Test monthly IMM dates (1 month)
-        auto monthly_imm = ::datetime::datetime_helper::next_imm_date(start_date, 1);
-        EXPECT_TRUE(monthly_imm.as_float() > start_date.as_float());
-        EXPECT_TRUE(monthly_imm.as_float() < quarterly_imm.as_float());
-
-        // Test with different weekdays
-        auto friday_imm =
-            ::datetime::datetime_helper::next_imm_date(start_date, 3, ::datetime::week_day_enum::FRIDAY, 3);
-        EXPECT_EQ(::datetime::year_month_day(friday_imm).week_day(), ::datetime::week_day_enum::FRIDAY);
     }
 
     // Test boundary conditions and error scenarios

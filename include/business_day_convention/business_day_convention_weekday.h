@@ -70,11 +70,11 @@ protected:
      *
      * @param weekday The target day of the week for the adjustment
      *
-     * @throws std::invalid_argument if weekday is not a valid week_day_enum value
+     * @throws std::invalid_argument if weekday is not a valid std::chrono::weekday value
      *
      * @note This constructor is protected since this is an abstract base class
      */
-    DATETIME_API business_day_convention_weekday(week_day_enum weekday);
+    DATETIME_API business_day_convention_weekday(std::chrono::weekday weekday);
 
     /**
      * @brief Validates that the weekday parameter is valid.
@@ -95,7 +95,7 @@ protected:
      * This specifies which day of the week the adjusted date should fall on.
      * All derived classes use this value to determine their specific adjustment logic.
      */
-    week_day_enum weekday_ = week_day_enum::INVALID;
+    std::chrono::weekday weekday_ = invalid_weekday;
 
     /**
      * @brief Default constructor for serialization support.

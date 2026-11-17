@@ -23,7 +23,7 @@
 // for DATETIME_SERIAL...
 #include "calendar.h"                // for calendar
 #include "datetime.h"                // for datetime
-#include "year_month_day.h"
+#include "datetime_helper.h"         // for datetime_helper
 
 namespace datetime
 {
@@ -43,17 +43,17 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     dcc_30_360_type meth,
     bool            eom = false) noexcept
 {
-    year_month_day mdy1(start_date);
-    year_month_day mdy2(end_date);
+    const auto mdy1 = start_date.ymd();
+    const auto mdy2 = end_date.ymd();
 
-    auto y1 = mdy1.year;
-    auto y2 = mdy2.year;
-    auto m1 = mdy1.month;
-    auto m2 = mdy2.month;
+    const int y1 = year_of(mdy1);
+    const int y2 = year_of(mdy2);
+    const int m1 = month_of(mdy1);
+    int       m2 = month_of(mdy2);
 
     // Adjust days to account for 30/360 rule
-    auto d1 = mdy1.day;
-    auto d2 = mdy2.day;
+    int d1 = day_of(mdy1);
+    int d2 = day_of(mdy2);
 
     if (d1 == 31)
     {
@@ -92,8 +92,8 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         // EOM rule applies when start is last day of February.
         // 30E+/360 (ISDA §4.16(g)): if d1 is last day of February, treat as 30.
         // Also: if d2 is last day of February, treat as 30.
-        bool d1_is_feb_eom = (mdy1.month == 2 && mdy1.day == mdy1.month_length());
-        bool d2_is_feb_eom = (mdy2.month == 2 && mdy2.day == mdy2.month_length());
+        bool d1_is_feb_eom = (month_of(mdy1) == 2 && is_end_of_month(mdy1));
+        bool d2_is_feb_eom = (month_of(mdy2) == 2 && is_end_of_month(mdy2));
         if (d1_is_feb_eom) { d1 = 30;
 }
         if (d2_is_feb_eom) { d2 = 30;
@@ -184,10 +184,16 @@ void day_count_convention::initialize()
     }
 }
 
-inline int num_days_year(const year_month_day& d)
+inline int num_days_year(const std::chrono::year_month_day& d)
 {
     // leap years have 366 calendar days; non-leap years have 365
-    return datetime_helper::is_leap_year(d.year) ? 366 : 365;
+    return d.year().is_leap() ? 366 : 365;
+}
+
+// Signed day count between two dates as a double.
+inline double days_between(const datetime& from, const datetime& to)
+{
+    return static_cast<double>((to - from).count());
 }
 
 double day_count_convention::days_between_dates(
@@ -216,20 +222,16 @@ double day_count_convention::days_between_dates(
             return -days_between_dates(end_date, start_date);
         }
 
-        year_month_day start(start_date);
-        year_month_day end(end_date);
-        double         res    = 0.;
+        const auto start = start_date.ymd();
+        const auto end   = end_date.ymd();
+        double     res   = 0.;
 
-        int y1 = start.year;
-        int y2 = end.year;
-
-        year_month_day begin_year;
+        int y1 = year_of(start);
+        int y2 = year_of(end);
 
         if (y1 != y2)
         {
-            begin_year = year_month_day(y1 + 1, 1, 1);
-            res        = (begin_year.to_datetime().as_float() - start_date.as_float()) /
-                  num_days_year(start);
+            res = days_between(start_date, datetime(y1 + 1, 1, 1)) / num_days_year(start);
 
             y1++;
             while (y1 < y2)  // was != y2 — safe now that start <= end
@@ -238,41 +240,38 @@ double day_count_convention::days_between_dates(
                 y1++;
             }
 
-            begin_year = year_month_day(y2, 1, 1);
-
-            res += (end_date.as_float() - begin_year.to_datetime().as_float()) / num_days_year(end);
+            res += days_between(datetime(y2, 1, 1), end_date) / num_days_year(end);
         }
         else
         {
-            res = (end_date.as_float() - start_date.as_float()) / num_days_year(start);
+            res = days_between(start_date, end_date) / num_days_year(start);
         }
         return res;
     }
     case day_count_convention_enum::ACT_29:
     {
-        const auto     days = end_date - start_date;
-        year_month_day mdy1(start_date);
-        year_month_day mdy2(end_date);
+        const double days = days_between(start_date, end_date);
+        const auto   mdy1 = start_date.ymd();
+        const auto   mdy2 = end_date.ymd();
 
         int year = 0;
 
-        if (datetime_helper::is_leap_year(mdy2.year))
+        if (mdy2.year().is_leap())
         {
-            year = mdy2.year;
+            year = year_of(mdy2);
         }
 
-        if (datetime_helper::is_leap_year(mdy1.year))
+        if (mdy1.year().is_leap())
         {
-            year = mdy1.year;
+            year = year_of(mdy1);
         }
 
         double base = 365.0;
         if (year != 0)
         {
-            year_month_day feb29(year, 2, 29);
+            const datetime feb29(year, 2, 29);
 
-            if (feb29.to_datetime() >= mdy1.to_datetime() &&
-                feb29.to_datetime() <= mdy2.to_datetime())
+            if (feb29 >= start_date && feb29 <= end_date)
             {
                 base = 366.0;
             }
@@ -286,20 +285,20 @@ double day_count_convention::days_between_dates(
     case day_count_convention_enum::ACT_364:
     case day_count_convention_enum::ACT_1230D:
     case day_count_convention_enum::FIXED_360:
-        return (end_date.as_float() - start_date.as_float());
+        return days_between(start_date, end_date);
 
     case day_count_convention_enum::NL_365:
     {
         // NL/365 (No-Leap): actual days excluding any Feb-29 that falls in (start, end].
-        double days = end_date.as_float() - start_date.as_float();
-        year_month_day s(start_date < end_date ? start_date : end_date);
-        year_month_day e(start_date < end_date ? end_date   : start_date);
+        double     days = days_between(start_date, end_date);
+        const auto s    = (start_date < end_date ? start_date : end_date).ymd();
+        const auto e    = (start_date < end_date ? end_date : start_date).ymd();
         // Check all Feb-29s in the period.
-        for (int y = s.year; y <= e.year; ++y)
+        for (int y = year_of(s); y <= year_of(e); ++y)
         {
             if (datetime_helper::is_leap_year(y))
             {
-                datetime feb29 = year_month_day(y, 2, 29).to_datetime();
+                const datetime feb29(y, 2, 29);
                 if (feb29 > start_date && feb29 <= end_date)
                 {
                     days -= 1.0;
@@ -319,17 +318,15 @@ double day_count_convention::days_between_dates(
         // otherwise 365.  This is different from plain ACT/365F.
         // Returned value is actual days; fraction() divides by denominator_.
         // We override denominator_ dynamically here by returning pre-divided result.
-        double actual = end_date.as_float() - start_date.as_float();
-        const datetime& lo = start_date < end_date ? start_date : end_date;
-        const datetime& hi = start_date < end_date ? end_date   : start_date;
-        year_month_day  lo_y(lo);
-        year_month_day  hi_y(hi);
-        double denom = 365.0;
-        for (int y = lo_y.year; y <= hi_y.year && denom == 365.0; ++y)
+        double          actual = days_between(start_date, end_date);
+        const datetime& lo     = start_date < end_date ? start_date : end_date;
+        const datetime& hi     = start_date < end_date ? end_date : start_date;
+        double          denom  = 365.0;
+        for (int y = year_of(lo.ymd()); y <= year_of(hi.ymd()) && denom == 365.0; ++y)
         {
             if (datetime_helper::is_leap_year(y))
             {
-                datetime feb29 = year_month_day(y, 2, 29).to_datetime();
+                const datetime feb29(y, 2, 29);
                 if (feb29 > lo && feb29 <= hi)
                 {
                     denom = 366.0;

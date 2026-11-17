@@ -24,7 +24,6 @@
 #include "day_count_convention.h"
 #include "schedule.h"
 #include "tenor.h"
-#include "year_month_day.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
 
@@ -42,8 +41,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
     // Test default constructor (should default to ACT_365)
     {
         day_count_convention default_conv;
-        ::datetime::datetime             from = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to   = year_month_day(2023, 12, 31).to_datetime();
+        ::datetime::datetime             from = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to   = ::datetime::datetime(2023, 12, 31);
 
         double fraction = default_conv.fraction(from, to);
         EXPECT_GT(fraction, 0.0);
@@ -58,8 +57,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
     // Test constructor with enum only
     {
         day_count_convention act_360_conv(day_count_convention_enum::ACT_360);
-        ::datetime::datetime             from = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to   = year_month_day(2023, 12, 31).to_datetime();
+        ::datetime::datetime             from = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to   = ::datetime::datetime(2023, 12, 31);
 
         double fraction = act_360_conv.fraction(from, to);
         EXPECT_GT(fraction, 0.0);
@@ -88,24 +87,24 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_365_Convention)
     day_count_convention conv(day_count_convention_enum::ACT_365);
 
     // Test exact one year
-    ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-    ::datetime::datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+    ::datetime::datetime to       = ::datetime::datetime(2024, 1, 1);
     double   fraction = conv.fraction(from, to);
 
     // Should be exactly 365/365 = 1.0 for non-leap year
     EXPECT_NEAR(fraction, 1.0, 1e-10);
 
     // Test leap year
-    from     = year_month_day(2024, 1, 1).to_datetime();
-    to       = year_month_day(2025, 1, 1).to_datetime();
+    from     = ::datetime::datetime(2024, 1, 1);
+    to       = ::datetime::datetime(2025, 1, 1);
     fraction = conv.fraction(from, to);
 
     // Should be 366/365 for leap year
     EXPECT_NEAR(fraction, 366.0 / 365.0, 1e-10);
 
     // Test partial year
-    from     = year_month_day(2023, 1, 1).to_datetime();
-    to       = year_month_day(2023, 7, 1).to_datetime();
+    from     = ::datetime::datetime(2023, 1, 1);
+    to       = ::datetime::datetime(2023, 7, 1);
     fraction = conv.fraction(from, to);
 
     // Should be approximately 0.5 (half year)
@@ -123,16 +122,16 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_360_Convention)
     day_count_convention conv(day_count_convention_enum::ACT_360);
 
     // Test exact one year
-    ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-    ::datetime::datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+    ::datetime::datetime to       = ::datetime::datetime(2024, 1, 1);
     double   fraction = conv.fraction(from, to);
 
     // Should be 365/360 for non-leap year
     EXPECT_NEAR(fraction, 365.0 / 360.0, 1e-10);
 
     // Test leap year
-    from     = year_month_day(2024, 1, 1).to_datetime();
-    to       = year_month_day(2025, 1, 1).to_datetime();
+    from     = ::datetime::datetime(2024, 1, 1);
+    to       = ::datetime::datetime(2025, 1, 1);
     fraction = conv.fraction(from, to);
 
     // Should be 366/360 for leap year
@@ -149,8 +148,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_ACT_Convention)
     day_count_convention conv(day_count_convention_enum::ACT_ACT);
 
     // Test exact one year (non-leap)
-    ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-    ::datetime::datetime to       = year_month_day(2024, 1, 1).to_datetime();
+    ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+    ::datetime::datetime to       = ::datetime::datetime(2024, 1, 1);
     double   fraction = conv.fraction(from, to);
 
     // ACT/ACT should be close to 1.0 for one year, but may not be exactly 1.0
@@ -158,8 +157,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_ACT_Convention)
     EXPECT_LT(fraction, 1.01);
 
     // Test exact one year (leap)
-    from     = year_month_day(2024, 1, 1).to_datetime();
-    to       = year_month_day(2025, 1, 1).to_datetime();
+    from     = ::datetime::datetime(2024, 1, 1);
+    to       = ::datetime::datetime(2025, 1, 1);
     fraction = conv.fraction(from, to);
 
     // ACT/ACT should be close to 1.0 for one year
@@ -167,8 +166,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_ACT_Convention)
     EXPECT_LT(fraction, 1.01);
 
     // Test partial year within same year
-    from     = year_month_day(2023, 1, 1).to_datetime();
-    to       = year_month_day(2023, 7, 1).to_datetime();
+    from     = ::datetime::datetime(2023, 1, 1);
+    to       = ::datetime::datetime(2023, 7, 1);
     fraction = conv.fraction(from, to);
 
     // Should be approximately 0.5 (half year) - ACT/ACT uses actual days
@@ -188,16 +187,16 @@ DATETIMETEST_VOID(DayCountConventionTest, B_30_360_Conventions)
         day_count_convention conv(day_count_convention_enum::B_30_360);
 
         // Test exact one year
-        ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime to       = year_month_day(2024, 1, 1).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime to       = ::datetime::datetime(2024, 1, 1);
         double   fraction = conv.fraction(from, to);
 
         // Should be exactly 360/360 = 1.0
         EXPECT_NEAR(fraction, 1.0, 1e-10);
 
         // Test month-end dates (31st to 31st)
-        from     = year_month_day(2023, 1, 31).to_datetime();
-        to       = year_month_day(2023, 3, 31).to_datetime();
+        from     = ::datetime::datetime(2023, 1, 31);
+        to       = ::datetime::datetime(2023, 3, 31);
         fraction = conv.fraction(from, to);
 
         // Should be 60/360 (30 days for Feb + 30 days for Mar)
@@ -210,8 +209,8 @@ DATETIMETEST_VOID(DayCountConventionTest, B_30_360_Conventions)
     {
         day_count_convention conv(day_count_convention_enum::B_30E_360);
 
-        ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime to       = year_month_day(2024, 1, 1).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime to       = ::datetime::datetime(2024, 1, 1);
         double   fraction = conv.fraction(from, to);
 
         // Should be exactly 360/360 = 1.0
@@ -228,8 +227,8 @@ DATETIMETEST_VOID(DayCountConventionTest, BUS_252_Convention)
 
     // Create calendar with some holidays
     std::vector<::datetime::datetime> holidays = {
-        year_month_day(2023, 7, 4).to_datetime(),   // Independence Day
-        year_month_day(2023, 12, 25).to_datetime()  // Christmas
+        ::datetime::datetime(2023, 7, 4),   // Independence Day
+        ::datetime::datetime(2023, 12, 25)  // Christmas
     };
     auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
 
@@ -240,16 +239,16 @@ DATETIMETEST_VOID(DayCountConventionTest, BUS_252_Convention)
     EXPECT_EQ(conv.holiday_list(), cal);
 
     // Test business day calculation
-    ::datetime::datetime from     = year_month_day(2023, 1, 2).to_datetime();  // Monday
-    ::datetime::datetime to       = year_month_day(2023, 1, 6).to_datetime();  // Friday
+    ::datetime::datetime from     = ::datetime::datetime(2023, 1, 2);  // Monday
+    ::datetime::datetime to       = ::datetime::datetime(2023, 1, 6);  // Friday
     double   fraction = conv.fraction(from, to);
 
     // Should be 4 business days / 252
     EXPECT_NEAR(fraction, 4.0 / 252.0, 1e-10);
 
     // Test over weekend
-    from     = year_month_day(2023, 1, 6).to_datetime();  // Friday
-    to       = year_month_day(2023, 1, 9).to_datetime();  // Monday
+    from     = ::datetime::datetime(2023, 1, 6);  // Friday
+    to       = ::datetime::datetime(2023, 1, 9);  // Monday
     fraction = conv.fraction(from, to);
 
     // Should be 1 business day / 252 (weekend doesn't count)
@@ -266,8 +265,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
     // Test ACT/364
     {
         day_count_convention conv(day_count_convention_enum::ACT_364);
-        ::datetime::datetime             from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to       = year_month_day(2024, 1, 1).to_datetime();
+        ::datetime::datetime             from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to       = ::datetime::datetime(2024, 1, 1);
         double               fraction = conv.fraction(from, to);
 
         // Should be 365/364 for non-leap year
@@ -279,8 +278,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
     // Test ACT/365.25
     {
         day_count_convention conv(day_count_convention_enum::ACT_365_25);
-        ::datetime::datetime             from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to       = year_month_day(2024, 1, 1).to_datetime();
+        ::datetime::datetime             from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to       = ::datetime::datetime(2024, 1, 1);
         double               fraction = conv.fraction(from, to);
 
         // Should be 365/365.25 for non-leap year
@@ -292,8 +291,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
     // Test B_1_1 (always returns 1)
     {
         day_count_convention conv(day_count_convention_enum::B_1_1);
-        ::datetime::datetime             from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to       = year_month_day(2023, 6, 1).to_datetime();
+        ::datetime::datetime             from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to       = ::datetime::datetime(2023, 6, 1);
         double               fraction = conv.fraction(from, to);
 
         // Should always be 1.0
@@ -305,8 +304,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
     // Test B_1_2 (always returns 0.5)
     {
         day_count_convention conv(day_count_convention_enum::B_1_2);
-        ::datetime::datetime             from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime             to       = year_month_day(2023, 6, 1).to_datetime();
+        ::datetime::datetime             from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime             to       = ::datetime::datetime(2023, 6, 1);
         double               fraction = conv.fraction(from, to);
 
         // Should always be 0.5
@@ -325,7 +324,7 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
 
     // Test same date (should return 0)
     {
-        ::datetime::datetime same_date = year_month_day(2023, 6, 15).to_datetime();
+        ::datetime::datetime same_date = ::datetime::datetime(2023, 6, 15);
         double   fraction  = conv.fraction(same_date, same_date);
         EXPECT_NEAR(fraction, 0.0, 1e-10);
 
@@ -334,8 +333,8 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
 
     // Test reverse dates (negative result)
     {
-        ::datetime::datetime from     = year_month_day(2023, 12, 31).to_datetime();
-        ::datetime::datetime to       = year_month_day(2023, 1, 1).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 12, 31);
+        ::datetime::datetime to       = ::datetime::datetime(2023, 1, 1);
         double   fraction = conv.fraction(from, to);
         EXPECT_LT(fraction, 0.0);
 
@@ -345,14 +344,14 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
     // Test leap year boundary (Feb 28/29)
     {
         // Non-leap year
-        ::datetime::datetime from     = year_month_day(2023, 2, 28).to_datetime();
-        ::datetime::datetime to       = year_month_day(2023, 3, 1).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 2, 28);
+        ::datetime::datetime to       = ::datetime::datetime(2023, 3, 1);
         double   fraction = conv.fraction(from, to);
         EXPECT_NEAR(fraction, 1.0 / 365.0, 1e-10);
 
         // Leap year
-        from     = year_month_day(2024, 2, 28).to_datetime();
-        to       = year_month_day(2024, 3, 1).to_datetime();
+        from     = ::datetime::datetime(2024, 2, 28);
+        to       = ::datetime::datetime(2024, 3, 1);
         fraction = conv.fraction(from, to);
         EXPECT_NEAR(fraction, 2.0 / 365.0, 1e-10);  // 2 days in leap year
 
@@ -364,8 +363,8 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
         day_count_convention conv_30_360(day_count_convention_enum::B_30_360);
 
         // Test 31st to 31st (should be adjusted to 30th)
-        ::datetime::datetime from     = year_month_day(2023, 1, 31).to_datetime();
-        ::datetime::datetime to       = year_month_day(2023, 3, 31).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 1, 31);
+        ::datetime::datetime to       = ::datetime::datetime(2023, 3, 31);
         double   fraction = conv_30_360.fraction(from, to);
 
         // Should be 60 days (30 for Feb + 30 for Mar) / 360
@@ -384,8 +383,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_29_Convention)
 
     // Test non-leap year
     {
-        ::datetime::datetime from     = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime to       = year_month_day(2023, 12, 31).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime to       = ::datetime::datetime(2023, 12, 31);
         double   fraction = conv.fraction(from, to);
 
         // Should use 365 as denominator for non-leap year
@@ -397,8 +396,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_29_Convention)
 
     // Test leap year with Feb 29 included
     {
-        ::datetime::datetime from     = year_month_day(2024, 2, 1).to_datetime();
-        ::datetime::datetime to       = year_month_day(2024, 3, 1).to_datetime();
+        ::datetime::datetime from     = ::datetime::datetime(2024, 2, 1);
+        ::datetime::datetime to       = ::datetime::datetime(2024, 3, 1);
         double   fraction = conv.fraction(from, to);
 
         // Should use 366 as denominator when Feb 29 is included
@@ -429,8 +428,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
             tester_helper::binary_round_trip(original, "day_count_convention_act365.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime from = year_month_day(2023, 1, 1).to_datetime();
-        ::datetime::datetime to   = year_month_day(2023, 12, 31).to_datetime();
+        ::datetime::datetime from = ::datetime::datetime(2023, 1, 1);
+        ::datetime::datetime to   = ::datetime::datetime(2023, 12, 31);
 
         EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
         EXPECT_NEAR(original->fraction(from, to), binary_deserialized->fraction(from, to), 1e-10);
@@ -440,7 +439,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
 
     // Test serialization with calendar
     {
-        std::vector<::datetime::datetime> holidays = {year_month_day(2023, 7, 4).to_datetime()};
+        std::vector<::datetime::datetime> holidays = {::datetime::datetime(2023, 7, 4)};
         auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
 
         auto original =
@@ -455,8 +454,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
             tester_helper::binary_round_trip(original, "day_count_convention_bus252.bin");
 
         // Test functionality after deserialization
-        ::datetime::datetime from = year_month_day(2023, 1, 2).to_datetime();  // Monday
-        ::datetime::datetime to   = year_month_day(2023, 1, 6).to_datetime();  // Friday
+        ::datetime::datetime from = ::datetime::datetime(2023, 1, 2);  // Monday
+        ::datetime::datetime to   = ::datetime::datetime(2023, 1, 6);  // Friday
 
         EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
         EXPECT_NEAR(original->fraction(from, to), binary_deserialized->fraction(from, to), 1e-10);
@@ -491,8 +490,8 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
             auto binary_deserialized = tester_helper::binary_round_trip(original, bin_filename);
 
             // Test basic functionality
-            ::datetime::datetime from = year_month_day(2023, 1, 1).to_datetime();
-            ::datetime::datetime to   = year_month_day(2023, 6, 1).to_datetime();
+            ::datetime::datetime from = ::datetime::datetime(2023, 1, 1);
+            ::datetime::datetime to   = ::datetime::datetime(2023, 6, 1);
 
             EXPECT_NEAR(original->fraction(from, to), json_deserialized->fraction(from, to), 1e-10);
             EXPECT_NEAR(
@@ -513,7 +512,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
 {
     // Helper: build a datetime from y/m/d
     auto D = [](int y, int m, int d) {
-        return year_month_day(y, m, d).to_datetime();
+        return ::datetime::datetime(y, m, d);
     };
     auto dcc = [](day_count_convention_enum e) {
         return day_count_convention(e);

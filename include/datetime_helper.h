@@ -1,7 +1,9 @@
-#include <span>
 #pragma once
 
 #include <cassert>
+
+#include <chrono>
+#include <span>
 
 #include <array>
 #include <cstddef>
@@ -48,32 +50,24 @@ class datetime_helper
 
 public:
     DATETIME_NODISCARD static inline constexpr int next_weekend_days(
-        week_day_type day, bool forward_search) noexcept
+        std::chrono::weekday day, bool forward_search) noexcept
     {
-        int index = static_cast<int>(day) - 1;  // Assuming week_day_type is 1-based
+        const auto index = day.iso_encoding() - 1;  // Monday = 0 ... Sunday = 6
         return forward_search ? forward_weekend_days[index] : backward_weekend_days[index];
     }
 
     DATETIME_NODISCARD static constexpr std::array<int, 5> next_business_days(
-        week_day_type day) noexcept
+        std::chrono::weekday day) noexcept
     {
-        switch (day)
-        {
-        case week_day_type::MONDAY:
-            return monday_days;
-        case week_day_type::TUESDAY:
-            return tuesday_days;
-        case week_day_type::WEDNESDAY:
-            return wednesday_days;
-        case week_day_type::THURSDAY:
-            return thursday_days;
-        case week_day_type::FRIDAY:
-            return friday_days;
-        case week_day_type::SATURDAY:
-            return saturday_days;
-        default:  // SUNDAY
-            return sunday_days;
-        }
+        constexpr std::array<std::array<int, 5>, 7> by_weekday = {
+            monday_days,
+            tuesday_days,
+            wednesday_days,
+            thursday_days,
+            friday_days,
+            saturday_days,
+            sunday_days};
+        return by_weekday[day.iso_encoding() - 1];
     }
 
 
@@ -110,7 +104,7 @@ public:
      */
     DATETIME_NODISCARD static inline constexpr bool is_leap_year(long year) noexcept
     {
-        return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        return std::chrono::year{static_cast<int>(year)}.is_leap();
     }
 
     /**
@@ -161,34 +155,34 @@ public:
     DATETIME_NODISCARD static DATETIME_FUNCTION_CONSTEXPR bool is_weekend(
         const datetime& date, weekend_type_enum weekend_type)
     {
-        week_day_enum day = date.week_day();
+        std::chrono::weekday day = date.weekday();
 
         switch (weekend_type)
         {
         case weekend_type_enum::SATURDAY_SUNDAY:
-            return day == week_day_enum::SATURDAY || day == week_day_enum::SUNDAY;
+            return day == std::chrono::Saturday || day == std::chrono::Sunday;
         case weekend_type_enum::NONE:
             return false;
         case weekend_type_enum::FRIDAY_SATURDAY:
-            return day == week_day_enum::FRIDAY || day == week_day_enum::SATURDAY;
+            return day == std::chrono::Friday || day == std::chrono::Saturday;
         case weekend_type_enum::SATURDAY:
-            return day == week_day_enum::SATURDAY;
+            return day == std::chrono::Saturday;
         case weekend_type_enum::SUNDAY:
-            return day == week_day_enum::SUNDAY;
+            return day == std::chrono::Sunday;
         case weekend_type_enum::THURSDAY_FRIDAY:
-            return day == week_day_enum::THURSDAY || day == week_day_enum::FRIDAY;
+            return day == std::chrono::Thursday || day == std::chrono::Friday;
         case weekend_type_enum::FRIDAY_SATURDAY_SUNDAY:
-            return day == week_day_enum::SUNDAY || day == week_day_enum::FRIDAY ||
-                   day == week_day_enum::SATURDAY;
+            return day == std::chrono::Sunday || day == std::chrono::Friday ||
+                   day == std::chrono::Saturday;
         case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY:
-            return day == week_day_enum::THURSDAY || day == week_day_enum::FRIDAY ||
-                   day == week_day_enum::SATURDAY;
+            return day == std::chrono::Thursday || day == std::chrono::Friday ||
+                   day == std::chrono::Saturday;
         case weekend_type_enum::THURSDAY_FRIDAY_SUNDAY:
-            return day == week_day_enum::THURSDAY || day == week_day_enum::FRIDAY ||
-                   day == week_day_enum::SUNDAY;
+            return day == std::chrono::Thursday || day == std::chrono::Friday ||
+                   day == std::chrono::Sunday;
         case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
-            return day == week_day_enum::THURSDAY || day == week_day_enum::FRIDAY ||
-                   day == week_day_enum::SATURDAY || day == week_day_enum::SUNDAY;
+            return day == std::chrono::Thursday || day == std::chrono::Friday ||
+                   day == std::chrono::Saturday || day == std::chrono::Sunday;
         default:
             DATETIME_THROW("error");
         }
@@ -199,30 +193,10 @@ public:
 
     DATETIME_NODISCARD static inline constexpr bool is_same_day(int d, int roll_day) noexcept
     {
-        return julian_date_to_day(d) == roll_day;
+        return static_cast<unsigned>(datetime(d).ymd().day()) == static_cast<unsigned>(roll_day);
     }
 
-    DATETIME_API static datetime nearst_imm_dates(
-        const datetime&       start_date,
-        int                   months_in_period = 3,
-        week_day_enum day_of_week      = week_day_enum::WEDNESDAY,
-        int                   n                = 3,
-        bool                  is_week          = true);
-
-    DATETIME_API static datetime next_imm_date(
-        const datetime&       start_date,
-        int                   months_in_period = 3,
-        week_day_enum day_of_week      = week_day_enum::WEDNESDAY,
-        int                   n                = 3,
-        bool                  is_week          = true);
-
-    DATETIME_NODISCARD DATETIME_API static datetime credit_imm_date(
-        const datetime& d, int months_in_period = 3, int day_of_month = 20);
-
 #ifndef __DATETIME_WRAP__
-
-    DATETIME_NODISCARD DATETIME_API static datetime add_imm_tenor(
-        const datetime& d, int multiplier = 1);
 
     DATETIME_API static void merge_dates(
         const std::vector<datetime>& array1,
@@ -250,79 +224,6 @@ public:
 #endif
 
 private:
-    friend class datetime;
-    friend class year_month_day;
-
     DATETIME_DELETE_CLASS(datetime_helper);
-
-    static constexpr int EXCEL_DAYS_OFFSET  = 2447094;
-    static constexpr int DAYS_OFFSET        = 2415019 + 68569;
-    static constexpr int DAYS_PER_400_YEARS = 146097;
-    static constexpr int DAYS_PER_4_YEARS   = 1461;
-    static constexpr int DAYS_PER_80_MONTHS = 2447;
-
-    static constexpr void JulianToDMY(double Jul, int& d, int& m, int& y)
-    {
-        int l = Jul + 2415020ul;
-        l += 68569l;
-        unsigned long n = (4 * l) / 146097l;
-        l -= (146097l * n + 3) / 4;
-        unsigned long i = (4000 * (l + 1)) / 1461001l;
-        l -= (1461 * i) / 4 - 31;
-        unsigned long j = (80 * l) / 2447;
-
-        d = (l - (2447 * j) / 80);
-        l = j / 11;
-        m = (j + 2 - (12 * l));
-        y = (100 * (n - 49) + i + l);
-    }
-
-    DATETIME_NODISCARD static constexpr int julian_date_to_day(int date) noexcept
-    {
-        int       l = date + DAYS_OFFSET;
-        const int n = (4 * l) / DAYS_PER_400_YEARS;
-        l -= (DAYS_PER_400_YEARS * n + 3) / 4;
-        const int i = (4000 * (l + 1)) / DAYS_PER_4_YEARS / 1000;
-        l           = l - (DAYS_PER_4_YEARS * i) / 4 + 31;
-        const int j = (80 * l) / DAYS_PER_80_MONTHS;
-
-        return l - (DAYS_PER_80_MONTHS * j) / 80;
-    }
-
-    static void julian_date_to_dmy(int serial_date, int& n_day, int& n_month, int& n_year) noexcept
-    {
-        int       l = serial_date + DAYS_OFFSET;
-        const int n = (4 * l) / DAYS_PER_400_YEARS;
-        l -= (DAYS_PER_400_YEARS * n + 3) / 4;
-        const int i = (4000 * (l + 1)) / DAYS_PER_4_YEARS / 1000;
-        l           = l - (DAYS_PER_4_YEARS * i) / 4 + 31;
-        const int j = (80 * l) / DAYS_PER_80_MONTHS;
-
-        n_day   = l - (DAYS_PER_80_MONTHS * j) / 80;
-        l       = j / 11;
-        n_month = j + 2 - time::MONTHS_PER_YEAR * l;
-        n_year  = 100 * (n - 49) + i + l;
-
-        if (n_month == 2)
-        {
-            n_day = is_leap_year(n_year) ? std::min(n_day, 29) : std::min(n_day, 28);
-        }
-
-        assert(n_month > 0 && n_month < 13);
-        assert(n_day > 0 && n_day < ((n_month == 2) ? 30 : 32));
-    }
-
-    DATETIME_NODISCARD static inline int julian_date(int d, int m, int y) noexcept
-    {
-        assert(d > 0 && d < 32);
-        assert(m > 0 && m < 13);
-        if (m <= 2)
-        {
-            --y;
-            m += 12;
-        }
-        return ((1461 * (y + 4800)) >> 2) + ((367 * (m - 2)) / 12) -
-               ((3 * ((y + 4900) / 100)) >> 2) + d - EXCEL_DAYS_OFFSET;
-    }
 };
 }  // namespace datetime

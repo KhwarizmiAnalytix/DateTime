@@ -27,7 +27,6 @@
 #include "datetime.h"
 #include "datetime_enums.h"
 #include "datetime_helper.h"
-#include "year_month_day.h"
 
 namespace datetime
 {
@@ -38,12 +37,12 @@ namespace
 // (Saturday holidays observed on Friday, Sunday holidays observed on Monday)
 datetime weekend_adjust(const datetime& date)
 {
-    auto day = date.week_day();
-    if (day == week_day_enum::SATURDAY)
+    auto day = date.weekday();
+    if (day == std::chrono::Saturday)
     {
         return date - 1;  // Friday
     }
-    else if (day == week_day_enum::SUNDAY)
+    else if (day == std::chrono::Sunday)
     {
         return date + 1;  // Monday
     }
@@ -68,7 +67,7 @@ datetime lunar_new_year(int year)
     auto it = lunar_dates.find(year);
     if (it != lunar_dates.end())
     {
-        return year_month_day(year, it->second.first, it->second.second);
+        return datetime(year, it->second.first, it->second.second);
     }
 
     // Fallback calculation (approximate) for years not in the table
@@ -89,7 +88,7 @@ datetime lunar_new_year(int year)
         month = 1;
     }
 
-    return year_month_day(year, month, std::min(day, 29));
+    return datetime(year, month, std::min(day, 29));
 }
 
 // Helper to determine Diwali date (Indian festival)
@@ -115,12 +114,12 @@ datetime diwali(int year)
     auto it = diwali_dates.find(year);
     if (it != diwali_dates.end())
     {
-        return year_month_day(year, it->second.first, it->second.second);
+        return datetime(year, it->second.first, it->second.second);
     }
 
     // Fallback for years not in the table - very approximate
     // In practice, use a proper astronomical calculation or almanac
-    return year_month_day(year, 11, 1);
+    return datetime(year, 11, 1);
 }
 
 // Helper to determine Vesak day (Buddhist holiday)
@@ -146,12 +145,12 @@ datetime vesak_day(int year)
     auto it = vesak_dates.find(year);
     if (it != vesak_dates.end())
     {
-        return year_month_day(year, it->second.first, it->second.second);
+        return datetime(year, it->second.first, it->second.second);
     }
 
     // Fallback for years not in the table - very approximate
     // In practice, use a proper astronomical calculation or almanac
-    return year_month_day(year, 5, 15);
+    return datetime(year, 5, 15);
 }
 
 // Helper to determine Eid al-Fitr (end of Ramadan)
@@ -176,13 +175,13 @@ datetime eid_al_fitr(int year)
     auto it = eid_dates.find(year);
     if (it != eid_dates.end())
     {
-        return year_month_day(year, it->second.first, it->second.second);
+        return datetime(year, it->second.first, it->second.second);
     }
 
     // Fallback for years not in the table - very approximate
     // In practice, should use proper Islamic calendar calculations
     int      approx_days = (year - 2020) * -10.5;
-    datetime base        = year_month_day(2020, 5, 24);
+    datetime base        = datetime(2020, 5, 24);
     return base + approx_days;
 }
 
@@ -204,21 +203,21 @@ datetime easter_sunday(int year)
     int month = (h + l - 7 * m + 114) / 31;
     int day   = ((h + l - 7 * m + 114) % 31) + 1;
 
-    return year_month_day(year, month, day);
+    return datetime(year, month, day);
 }
 
-datetime nth_weekday(int nth, week_day_enum day_of_week, int month, int year)
+datetime nth_weekday(int nth, std::chrono::weekday day_of_week, int month, int year)
 {
     if (nth == 0) {
         throw std::invalid_argument("nth cannot be zero");
 }
 
     // First day of the month
-    datetime first_day = year_month_day(year, month, 1);
+    datetime first_day = datetime(year, month, 1);
 
     // Find the first occurrence of day_of_week
-    week_day_enum first_day_of_week = first_day.week_day();
-    int           diff = static_cast<int>(day_of_week) - static_cast<int>(first_day_of_week);
+    std::chrono::weekday first_day_of_week = first_day.weekday();
+    int           diff = static_cast<int>(day_of_week.iso_encoding()) - static_cast<int>(first_day_of_week.iso_encoding());
     if (diff < 0) {
         diff += 7;
 }
@@ -241,10 +240,10 @@ datetime nth_weekday(int nth, week_day_enum day_of_week, int month, int year)
         }
 
         int      last_day          = days_in_month[month];
-        datetime last_day_of_month = year_month_day(year, month, last_day);
+        datetime last_day_of_month = datetime(year, month, last_day);
 
         int offset =
-            (static_cast<int>(last_day_of_month.week_day()) - static_cast<int>(day_of_week) + 7) %
+            (static_cast<int>(last_day_of_month.weekday().iso_encoding()) - static_cast<int>(day_of_week.iso_encoding()) + 7) %
             7;
         datetime last_occurrence = last_day_of_month - offset;
 
@@ -263,7 +262,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day (January 1)
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Special NYC closures for various events
@@ -271,93 +270,93 @@ public:
         // President Carter's Funeral
         if (year == 2025)
         {
-            holidays.emplace_back(year_month_day{2025, 1, 9});
+            holidays.emplace_back(datetime{2025, 1, 9});
         }
 
         // President Bush's Funeral
         if (year == 2018)
         {
-            holidays.emplace_back(year_month_day{2018, 12, 5});
+            holidays.emplace_back(datetime{2018, 12, 5});
         }
 
         // Hurricane Sandy
         if (year == 2012)
         {
-            holidays.emplace_back(year_month_day{2012, 10, 29});
-            holidays.emplace_back(year_month_day{2012, 10, 30});
+            holidays.emplace_back(datetime{2012, 10, 29});
+            holidays.emplace_back(datetime{2012, 10, 30});
         }
 
         // President Ford's funeral
         if (year == 2007)
         {
-            holidays.emplace_back(year_month_day{2007, 1, 2});
+            holidays.emplace_back(datetime{2007, 1, 2});
         }
 
         // President Reagan's funeral
         if (year == 2004)
         {
-            holidays.emplace_back(year_month_day{2004, 6, 11});
+            holidays.emplace_back(datetime{2004, 6, 11});
         }
 
         // September 11-14, 2001
         if (year == 2001)
         {
-            holidays.emplace_back(year_month_day{2001, 9, 11});
-            holidays.emplace_back(year_month_day{2001, 9, 12});
-            holidays.emplace_back(year_month_day{2001, 9, 13});
-            holidays.emplace_back(year_month_day{2001, 9, 14});
+            holidays.emplace_back(datetime{2001, 9, 11});
+            holidays.emplace_back(datetime{2001, 9, 12});
+            holidays.emplace_back(datetime{2001, 9, 13});
+            holidays.emplace_back(datetime{2001, 9, 14});
         }
 
         // President Nixon's funeral
         if (year == 1994)
         {
-            holidays.emplace_back(year_month_day{1994, 4, 27});
+            holidays.emplace_back(datetime{1994, 4, 27});
         }
 
         // Hurricane Gloria
         if (year == 1985)
         {
-            holidays.emplace_back(year_month_day{1985, 9, 27});
+            holidays.emplace_back(datetime{1985, 9, 27});
         }
 
         // 1977 Blackout
         if (year == 1977)
         {
-            holidays.emplace_back(year_month_day{1977, 7, 14});
+            holidays.emplace_back(datetime{1977, 7, 14});
         }
 
         // Funeral of former President Lyndon B. Johnson
         if (year == 1973)
         {
-            holidays.emplace_back(year_month_day{1973, 1, 25});
+            holidays.emplace_back(datetime{1973, 1, 25});
         }
 
         // Funeral of former President Harry S. Truman
         if (year == 1972)
         {
-            holidays.emplace_back(year_month_day{1972, 12, 28});
+            holidays.emplace_back(datetime{1972, 12, 28});
         }
 
         // National Day of Participation for the lunar exploration
         if (year == 1969)
         {
-            holidays.emplace_back(year_month_day{1969, 7, 21});
+            holidays.emplace_back(datetime{1969, 7, 21});
 
             // Funeral of former President Eisenhower
-            holidays.emplace_back(year_month_day{1969, 3, 31});
+            holidays.emplace_back(datetime{1969, 3, 31});
 
             // Closed all day - heavy snow
-            holidays.emplace_back(year_month_day{1969, 2, 10});
+            holidays.emplace_back(datetime{1969, 2, 10});
         }
 
         // 1968 special events
         if (year == 1968)
         {
             // Day after Independence Day
-            holidays.emplace_back(year_month_day{1968, 7, 5});
+            holidays.emplace_back(datetime{1968, 7, 5});
 
             // Day of mourning for Martin Luther King Jr.
-            holidays.emplace_back(year_month_day{1968, 4, 9});
+            holidays.emplace_back(datetime{1968, 4, 9});
 
             // Four day week (closed on Wednesdays) - Paperwork Crisis
             // June 12-Dec. 31, 1968 - Wednesdays were holidays
@@ -369,10 +368,10 @@ public:
 
                 for (int d = startDay; d <= daysInMonth; d++)
                 {
-                    datetime dt = year_month_day(1968, m, d);
-                    if (dt.week_day() == week_day_enum::WEDNESDAY)
+                    datetime dt = datetime(1968, m, d);
+                    if (dt.weekday() == std::chrono::Wednesday)
                     {
-                        holidays.emplace_back(year_month_day{1968, m, d});
+                        holidays.emplace_back(datetime{1968, m, d});
                     }
                 }
             }
@@ -381,32 +380,32 @@ public:
         // Funeral of President Kennedy
         if (year == 1963)
         {
-            holidays.emplace_back(year_month_day{1963, 11, 25});
+            holidays.emplace_back(datetime{1963, 11, 25});
         }
 
         // Day before Decoration Day
         if (year == 1961)
         {
-            holidays.emplace_back(year_month_day{1961, 5, 29});
+            holidays.emplace_back(datetime{1961, 5, 29});
         }
 
         // Day after Christmas
         if (year == 1958)
         {
-            holidays.emplace_back(year_month_day{1958, 12, 26});
+            holidays.emplace_back(datetime{1958, 12, 26});
         }
 
         // Christmas Eve in specific years
         if (year == 1954 || year == 1956 || year == 1965)
         {
-            holidays.emplace_back(year_month_day{year, 12, 24});
+            holidays.emplace_back(datetime{year, 12, 24});
         }
 
         // Martin Luther King Jr. Day (third Monday in January)
-        holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 1, year));
+        holidays.push_back(nth_weekday(3, std::chrono::Monday, 1, year));
 
         // Presidents Day (third Monday in February)
-        holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 2, year));
+        holidays.push_back(nth_weekday(3, std::chrono::Monday, 2, year));
 
         // Good Friday (if requested - not a federal holiday but observed in financial markets)
         if (include_good_friday)
@@ -416,27 +415,27 @@ public:
         }
 
         // Memorial Day (last Monday in May)
-        holidays.push_back(nth_weekday(-1, week_day_enum::MONDAY, 5, year));
+        holidays.push_back(nth_weekday(-1, std::chrono::Monday, 5, year));
 
         // Juneteenth (June 19) - added in 2021
         if (year >= 2022)
         {
-            datetime juneteenth = year_month_day(year, 6, 19);
+            datetime juneteenth = datetime(year, 6, 19);
             holidays.push_back(weekend_adjust(juneteenth));
         }
 
         // Independence Day (July 4)
-        datetime independence_day = year_month_day(year, 7, 4);
+        datetime independence_day = datetime(year, 7, 4);
         holidays.push_back(weekend_adjust(independence_day));
 
         // Labor Day (first Monday in September)
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 9, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 9, year));
 
         // Thanksgiving Day (fourth Thursday in November)
-        holidays.push_back(nth_weekday(4, week_day_enum::THURSDAY, 11, year));
+        holidays.push_back(nth_weekday(4, std::chrono::Thursday, 11, year));
 
         // Christmas (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         return holidays;
@@ -448,15 +447,15 @@ public:
 
         if (year % 4 == 0)
         {  // Presidential election years
-            datetime inauguration_day = year_month_day(year, 1, 20);
+            datetime inauguration_day = datetime(year, 1, 20);
             holidays.push_back(weekend_adjust(inauguration_day));
         }
 
         // Columbus Day (second Monday in October)
-        holidays.push_back(nth_weekday(2, week_day_enum::MONDAY, 10, year));
+        holidays.push_back(nth_weekday(2, std::chrono::Monday, 10, year));
 
         // Veterans Day (November 11)
-        datetime veterans_day = year_month_day(year, 11, 11);
+        datetime veterans_day = datetime(year, 11, 11);
         holidays.push_back(weekend_adjust(veterans_day));
 
         return holidays;
@@ -467,14 +466,14 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        datetime new_years = year_month_day(year, 1, 1);
-        if (new_years.week_day() == week_day_enum::SATURDAY)
+        datetime new_years = datetime(year, 1, 1);
+        if (new_years.weekday() == std::chrono::Saturday)
         {
-            holidays.push_back(year_month_day(year, 1, 3));  // Monday after
+            holidays.push_back(datetime(year, 1, 3));  // Monday after
         }
-        else if (new_years.week_day() == week_day_enum::SUNDAY)
+        else if (new_years.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 1, 2));  // Monday after
+            holidays.push_back(datetime(year, 1, 2));  // Monday after
         }
         else
         {
@@ -492,33 +491,33 @@ public:
         if (year == 2002)
         {
             // Golden Jubilee of Queen Elizabeth II
-            holidays.push_back(year_month_day(2002, 6, 3));  // Special bank holiday
-            holidays.push_back(year_month_day(2002, 6, 4));  // Spring Bank Holiday moved
+            holidays.push_back(datetime(2002, 6, 3));  // Special bank holiday
+            holidays.push_back(datetime(2002, 6, 4));  // Spring Bank Holiday moved
         }
         else if (year == 2011)
         {
             // Royal Wedding of Prince William and Catherine Middleton
-            holidays.push_back(year_month_day(2011, 4, 29));
+            holidays.push_back(datetime(2011, 4, 29));
         }
         else if (year == 2012)
         {
             // Diamond Jubilee of Queen Elizabeth II
-            holidays.push_back(year_month_day(2012, 6, 4));  // Special bank holiday
-            holidays.push_back(year_month_day(2012, 6, 5));  // Spring Bank Holiday moved
+            holidays.push_back(datetime(2012, 6, 4));  // Special bank holiday
+            holidays.push_back(datetime(2012, 6, 5));  // Spring Bank Holiday moved
         }
         else if (year == 2022)
         {
             // Platinum Jubilee of Queen Elizabeth II
-            holidays.push_back(year_month_day(2022, 6, 2));  // Special bank holiday
-            holidays.push_back(year_month_day(2022, 6, 3));  // Spring Bank Holiday moved
+            holidays.push_back(datetime(2022, 6, 2));  // Special bank holiday
+            holidays.push_back(datetime(2022, 6, 3));  // Spring Bank Holiday moved
 
             // State Funeral of Queen Elizabeth II
-            holidays.push_back(year_month_day(2022, 9, 19));
+            holidays.push_back(datetime(2022, 9, 19));
         }
         else if (year == 2023)
         {
             // Coronation of King Charles III
-            holidays.push_back(year_month_day(2023, 5, 8));
+            holidays.push_back(datetime(2023, 5, 8));
         }
 
         // Early May Bank Holiday (first Monday in May)
@@ -526,36 +525,36 @@ public:
         // In 2020, moved to May 8 for VE day 75th anniversary
         if (year == 1995 || year == 2020)
         {
-            holidays.push_back(year_month_day(year, 5, 8));  // VE Day Anniversary
+            holidays.push_back(datetime(year, 5, 8));  // VE Day Anniversary
         }
         else
         {
             // First Monday in May for regular years
-            holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 5, year));
+            holidays.push_back(nth_weekday(1, std::chrono::Monday, 5, year));
         }
 
         // Spring Bank Holiday (last Monday in May)
         // Skip in years with special Jubilee holidays (2002, 2012, 2022)
         if (year != 2002 && year != 2012 && year != 2022)
         {
-            holidays.push_back(nth_weekday(-1, week_day_enum::MONDAY, 5, year));
+            holidays.push_back(nth_weekday(-1, std::chrono::Monday, 5, year));
         }
 
         // Summer Bank Holiday (last Monday in August)
-        holidays.push_back(nth_weekday(-1, week_day_enum::MONDAY, 8, year));
+        holidays.push_back(nth_weekday(-1, std::chrono::Monday, 8, year));
 
         // Christmas Day
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         bool     christmas_is_weekend =
-            (christmas.week_day() == week_day_enum::SATURDAY ||
-             christmas.week_day() == week_day_enum::SUNDAY);
-        if (christmas.week_day() == week_day_enum::SATURDAY)
+            (christmas.weekday() == std::chrono::Saturday ||
+             christmas.weekday() == std::chrono::Sunday);
+        if (christmas.weekday() == std::chrono::Saturday)
         {
-            holidays.push_back(year_month_day(year, 12, 27));  // Monday after
+            holidays.push_back(datetime(year, 12, 27));  // Monday after
         }
-        else if (christmas.week_day() == week_day_enum::SUNDAY)
+        else if (christmas.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 12, 26));  // Monday after
+            holidays.push_back(datetime(year, 12, 26));  // Monday after
         }
         else
         {
@@ -563,15 +562,15 @@ public:
         }
 
         // Boxing Day
-        datetime boxing_day = year_month_day(year, 12, 26);
-        if (boxing_day.week_day() == week_day_enum::SATURDAY ||
-            boxing_day.week_day() == week_day_enum::SUNDAY)
+        datetime boxing_day = datetime(year, 12, 26);
+        if (boxing_day.weekday() == std::chrono::Saturday ||
+            boxing_day.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 12, 28));  // Monday after
+            holidays.push_back(datetime(year, 12, 28));  // Monday after
         }
         else if (christmas_is_weekend)
         {
-            holidays.push_back(year_month_day(year, 12, 27));  // Tuesday after
+            holidays.push_back(datetime(year, 12, 27));  // Tuesday after
         }
         else
         {
@@ -581,7 +580,7 @@ public:
         // Millennium Bank Holiday
         if (year == 1999)
         {
-            holidays.push_back(year_month_day(1999, 12, 31));  // Millennium Eve
+            holidays.push_back(datetime(1999, 12, 31));  // Millennium Eve
         }
 
         return holidays;
@@ -593,14 +592,14 @@ public:
         std::vector<datetime> base_holidays;
 
         // New Year's Day
-        base_holidays.push_back(year_month_day(year, 1, 1));
+        base_holidays.push_back(datetime(year, 1, 1));
 
         // Family Day (third Monday in February)
         // Only observed since 2008 in Ontario
         if (year >= 2008)
         {
             // Already falls on a Monday, so no weekend adjustment needed
-            holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 2, year));
+            holidays.push_back(nth_weekday(3, std::chrono::Monday, 2, year));
         }
 
         // Good Friday
@@ -610,8 +609,8 @@ public:
 
         // Victoria Day (Monday before May 25)
         // Already falls on a Monday, so no weekend adjustment needed
-        datetime victoria_day = year_month_day(year, 5, 25);
-        int      days_before  = (static_cast<int>(victoria_day.week_day()) + 6) % 7;
+        datetime victoria_day = datetime(year, 5, 25);
+        int      days_before  = (static_cast<int>(victoria_day.weekday().iso_encoding()) + 6) % 7;
         if (days_before == 0)
         {
             days_before = 7;
@@ -619,34 +618,34 @@ public:
         holidays.push_back(victoria_day - days_before);
 
         // Canada Day (July 1)
-        base_holidays.push_back(year_month_day(year, 7, 1));
+        base_holidays.push_back(datetime(year, 7, 1));
 
         // Civic Holiday (first Monday in August)
         // Already falls on a Monday, so no weekend adjustment needed
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 8, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 8, year));
 
         // Labour Day (first Monday in September)
         // Already falls on a Monday, so no weekend adjustment needed
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 9, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 9, year));
 
         // Thanksgiving Day (second Monday in October)
         // Already falls on a Monday, so no weekend adjustment needed
-        holidays.push_back(nth_weekday(2, week_day_enum::MONDAY, 10, year));
+        holidays.push_back(nth_weekday(2, std::chrono::Monday, 10, year));
 
         // Note: Remembrance Day (November 11) is NOT observed as a holiday by the TSX
 
         // Christmas Day
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         bool     christmas_is_weekend =
-            (christmas.week_day() == week_day_enum::SATURDAY ||
-             christmas.week_day() == week_day_enum::SUNDAY);
-        if (christmas.week_day() == week_day_enum::SATURDAY)
+            (christmas.weekday() == std::chrono::Saturday ||
+             christmas.weekday() == std::chrono::Sunday);
+        if (christmas.weekday() == std::chrono::Saturday)
         {
-            holidays.push_back(year_month_day(year, 12, 27));  // Monday after
+            holidays.push_back(datetime(year, 12, 27));  // Monday after
         }
-        else if (christmas.week_day() == week_day_enum::SUNDAY)
+        else if (christmas.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 12, 26));  // Monday after
+            holidays.push_back(datetime(year, 12, 26));  // Monday after
         }
         else
         {
@@ -654,15 +653,15 @@ public:
         }
 
         // Boxing Day
-        datetime boxing_day = year_month_day(year, 12, 26);
-        if (boxing_day.week_day() == week_day_enum::SATURDAY ||
-            boxing_day.week_day() == week_day_enum::SUNDAY)
+        datetime boxing_day = datetime(year, 12, 26);
+        if (boxing_day.weekday() == std::chrono::Saturday ||
+            boxing_day.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 12, 28));  // Monday after
+            holidays.push_back(datetime(year, 12, 28));  // Monday after
         }
         else if (christmas_is_weekend)
         {
-            holidays.push_back(year_month_day(year, 12, 27));  // Tuesday after
+            holidays.push_back(datetime(year, 12, 27));  // Tuesday after
         }
         else
         {
@@ -673,15 +672,15 @@ public:
         // the exchange will be closed on the following business day
         for (const auto& holiday : base_holidays)
         {
-            if (holiday.week_day() == week_day_enum::SATURDAY ||
-                holiday.week_day() == week_day_enum::SUNDAY)
+            if (holiday.weekday() == std::chrono::Saturday ||
+                holiday.weekday() == std::chrono::Sunday)
             {
                 // Find the next business day
                 datetime next_day = holiday;
 
                 // Skip to Monday if it's a weekend
-                while (next_day.week_day() == week_day_enum::SATURDAY ||
-                       next_day.week_day() == week_day_enum::SUNDAY)
+                while (next_day.weekday() == std::chrono::Saturday ||
+                       next_day.weekday() == std::chrono::Sunday)
                 {
                     next_day = next_day + 1;
                 }
@@ -709,11 +708,11 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // January 2nd and 3rd are also holidays in Japan
-        holidays.push_back(year_month_day(year, 1, 2));
-        holidays.push_back(year_month_day(year, 1, 3));
+        holidays.push_back(datetime(year, 1, 2));
+        holidays.push_back(datetime(year, 1, 3));
 
         // Note: December 31 is not a holiday in Japan, but the Tokyo Stock Exchange
         // typically has a shortened trading session on this day
@@ -722,27 +721,27 @@ public:
         if (year >= 2000)
         {
             // Second Monday in January (Happy Monday system)
-            holidays.push_back(nth_weekday(2, week_day_enum::MONDAY, 1, year));
+            holidays.push_back(nth_weekday(2, std::chrono::Monday, 1, year));
         }
         else
         {
             // Fixed date of January 15th before 2000
-            holidays.push_back(year_month_day(year, 1, 15));
+            holidays.push_back(datetime(year, 1, 15));
         }
 
         // National Foundation Day
-        holidays.push_back(year_month_day(year, 2, 11));
+        holidays.push_back(datetime(year, 2, 11));
 
         // Emperor's Birthday
         if (year >= 2020)
         {
             // Emperor Naruhito's birthday
-            holidays.push_back(year_month_day(year, 2, 23));
+            holidays.push_back(datetime(year, 2, 23));
         }
         else if (year >= 1989 && year <= 2018)
         {
             // Emperor Akihito's birthday (not a holiday in 2019 due to transition)
-            holidays.push_back(year_month_day(year, 12, 23));
+            holidays.push_back(datetime(year, 12, 23));
         }
 
         // More accurate calculation for equinox days
@@ -787,20 +786,20 @@ public:
             vernal_equinox_day = exact_vernal_equinox_time + moving_amount - number_of_leap_years;
         }
 
-        holidays.push_back(year_month_day(year, 3, vernal_equinox_day));
+        holidays.push_back(datetime(year, 3, vernal_equinox_day));
 
         // April 29 is a holiday in Japan
         // From 1989-2006 it was Greenery Day, from 2007 it became Showa Day
         // The date is the same, only the name changed
-        holidays.push_back(year_month_day(year, 4, 29));
+        holidays.push_back(datetime(year, 4, 29));
 
         // Constitution Memorial Day
-        holidays.push_back(year_month_day(year, 5, 3));
+        holidays.push_back(datetime(year, 5, 3));
 
         // Greenery Day (moved from April 29 to May 4 in 2007)
         if (year >= 2007)
         {
-            holidays.push_back(year_month_day(year, 5, 4));
+            holidays.push_back(datetime(year, 5, 4));
         }
         else if (year >= 1986)
         {
@@ -809,52 +808,52 @@ public:
         }
 
         // Children's Day
-        holidays.push_back(year_month_day(year, 5, 5));
+        holidays.push_back(datetime(year, 5, 5));
 
         // Marine Day (third Monday in July from 2003, except for Olympic years)
         if (year == 2020)
         {
             // Special date for Tokyo Olympics
-            holidays.push_back(year_month_day(2020, 7, 23));
+            holidays.push_back(datetime(2020, 7, 23));
         }
         else if (year == 2021)
         {
             // Special date for Tokyo Olympics (postponed)
-            holidays.push_back(year_month_day(2021, 7, 22));
+            holidays.push_back(datetime(2021, 7, 22));
         }
         else if (year >= 2003)
         {
-            holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 7, year));
+            holidays.push_back(nth_weekday(3, std::chrono::Monday, 7, year));
         }
         else if (year >= 1996)
         {
-            holidays.push_back(year_month_day(year, 7, 20));
+            holidays.push_back(datetime(year, 7, 20));
         }
 
         // Mountain Day (August 11) - added in 2016, except for Olympic years
         if (year == 2020)
         {
             // Special date for Tokyo Olympics
-            holidays.push_back(year_month_day(2020, 8, 10));
+            holidays.push_back(datetime(2020, 8, 10));
         }
         else if (year == 2021)
         {
             // Special date for Tokyo Olympics (postponed)
-            holidays.push_back(year_month_day(2021, 8, 9));
+            holidays.push_back(datetime(2021, 8, 9));
         }
         else if (year >= 2016)
         {
-            holidays.push_back(year_month_day(year, 8, 11));
+            holidays.push_back(datetime(year, 8, 11));
         }
 
         // Respect for the Aged Day
         if (year >= 2003)
         {
-            holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 9, year));
+            holidays.push_back(nth_weekday(3, std::chrono::Monday, 9, year));
         }
         else if (year >= 1966)
         {
-            holidays.push_back(year_month_day(year, 9, 15));
+            holidays.push_back(datetime(year, 9, 15));
         }
 
         // Autumnal Equinox Day (around September 22-23, varies)
@@ -895,40 +894,40 @@ public:
                 exact_autumnal_equinox_time + moving_amount - number_of_leap_years;
         }
 
-        holidays.push_back(year_month_day(year, 9, autumnal_equinox_day));
+        holidays.push_back(datetime(year, 9, autumnal_equinox_day));
 
         // Sports Day / Health and Sports Day
         if (year == 2020)
         {
             // Special date for Tokyo Olympics
-            holidays.push_back(year_month_day(2020, 7, 24));
+            holidays.push_back(datetime(2020, 7, 24));
         }
         else if (year == 2021)
         {
             // Special date for Tokyo Olympics (postponed)
-            holidays.push_back(year_month_day(2021, 7, 23));
+            holidays.push_back(datetime(2021, 7, 23));
         }
         else if (year >= 2000)
         {
-            holidays.push_back(nth_weekday(2, week_day_enum::MONDAY, 10, year));
+            holidays.push_back(nth_weekday(2, std::chrono::Monday, 10, year));
         }
         else if (year >= 1966)
         {
-            holidays.push_back(year_month_day(year, 10, 10));
+            holidays.push_back(datetime(year, 10, 10));
         }
 
         // Culture Day
-        holidays.push_back(year_month_day(year, 11, 3));
+        holidays.push_back(datetime(year, 11, 3));
 
         // Labor Thanksgiving Day
-        holidays.push_back(year_month_day(year, 11, 23));
+        holidays.push_back(datetime(year, 11, 23));
 
         // Special holidays for imperial succession
         if (year == 2019)
         {
             // Emperor Naruhito's enthronement
-            holidays.push_back(year_month_day(2019, 5, 1));    // Accession Day
-            holidays.push_back(year_month_day(2019, 10, 22));  // Enthronement Ceremony
+            holidays.push_back(datetime(2019, 5, 1));    // Accession Day
+            holidays.push_back(datetime(2019, 10, 22));  // Enthronement Ceremony
         }
 
         // Sort holidays chronologically
@@ -940,7 +939,7 @@ public:
         std::vector<datetime> additional_holidays;
         for (const auto& holiday : holidays)
         {
-            if (holiday.week_day() == week_day_enum::SUNDAY)
+            if (holiday.weekday() == std::chrono::Sunday)
             {
                 // Find the next business day (which might not be Monday if Monday is already a holiday)
                 datetime next_day = holiday + 1;  // Start with Monday
@@ -962,7 +961,7 @@ public:
             const datetime& next    = holidays[i + 1];
 
             // If there's exactly one day between holidays
-            if (next - current == 2)
+            if (next - current == std::chrono::days{2})
             {
                 additional_holidays.push_back(current + 1);
             }
@@ -972,7 +971,7 @@ public:
         std::copy(
             additional_holidays.begin(), additional_holidays.end(), std::back_inserter(holidays));
 
-        holidays.push_back(year_month_day(year, 12, 31));
+        holidays.push_back(datetime(year, 12, 31));
 
         return holidays;
     }
@@ -982,7 +981,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Good Friday
         datetime easter = easter_sunday(year);
@@ -992,19 +991,19 @@ public:
         holidays.push_back(easter + 1);
 
         // Labor Day (May 1)
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         // Day of Goodwill / Boxing Day
-        holidays.push_back(year_month_day(year, 12, 26));
+        holidays.push_back(datetime(year, 12, 26));
 
         // Special year-end holidays for specific years
         if (year == 1998 || year == 1999 || year == 2001)
         {
             // December 31st was a TARGET holiday in 1998, 1999, and 2001
-            holidays.push_back(year_month_day(year, 12, 31));
+            holidays.push_back(datetime(year, 12, 31));
         }
 
         return holidays;
@@ -1015,11 +1014,11 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Australia Day (January 26)
-        datetime australia_day = year_month_day(year, 1, 26);
+        datetime australia_day = datetime(year, 1, 26);
         holidays.push_back(weekend_adjust(australia_day));
 
         // Good Friday
@@ -1030,21 +1029,21 @@ public:
         holidays.push_back(easter + 1);
 
         // Anzac Day (April 25)
-        datetime anzac_day = year_month_day(year, 4, 25);
+        datetime anzac_day = datetime(year, 4, 25);
         holidays.push_back(anzac_day);  // No weekend adjustment typically for Anzac Day
 
         // Queen's/King's Birthday (second Monday in June)
-        holidays.push_back(nth_weekday(2, week_day_enum::MONDAY, 6, year));
+        holidays.push_back(nth_weekday(2, std::chrono::Monday, 6, year));
 
         // Labor Day (first Monday in October)
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 10, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 10, year));
 
         // Christmas Day
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         // Boxing Day
-        datetime boxing_day = year_month_day(year, 12, 26);
+        datetime boxing_day = datetime(year, 12, 26);
         holidays.push_back(weekend_adjust(boxing_day));
 
         return holidays;
@@ -1055,10 +1054,10 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Berchtold's Day (January 2)
-        holidays.push_back(year_month_day(year, 1, 2));
+        holidays.push_back(datetime(year, 1, 2));
 
         // Good Friday
         datetime easter = easter_sunday(year);
@@ -1068,7 +1067,7 @@ public:
         holidays.push_back(easter + 1);
 
         // Labor Day (May 1)
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Ascension Day (39 days after Easter)
         holidays.push_back(easter + 39);
@@ -1077,13 +1076,13 @@ public:
         holidays.push_back(easter + 50);
 
         // Swiss National Day (August 1)
-        holidays.push_back(year_month_day(year, 8, 1));
+        holidays.push_back(datetime(year, 8, 1));
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         // St. Stephen's Day (December 26)
-        holidays.push_back(year_month_day(year, 12, 26));
+        holidays.push_back(datetime(year, 12, 26));
 
         return holidays;
     }
@@ -1093,10 +1092,10 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Epiphany (January 6)
-        holidays.push_back(year_month_day(year, 1, 6));
+        holidays.push_back(datetime(year, 1, 6));
 
         // Good Friday
         datetime easter = easter_sunday(year);
@@ -1106,36 +1105,36 @@ public:
         holidays.push_back(easter + 1);
 
         // Labor Day (May 1)
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Ascension Day (39 days after Easter)
         holidays.push_back(easter + 39);
 
         // National Day (June 6)
-        holidays.push_back(year_month_day(year, 6, 6));
+        holidays.push_back(datetime(year, 6, 6));
 
         // Midsummer Eve (Friday between June 19-25)
         int midsummer_day = 19;
-        while (year_month_day(year, 6, midsummer_day).week_day() != week_day_enum::FRIDAY)
+        while (datetime(year, 6, midsummer_day).weekday() != std::chrono::Friday)
         {
             ++midsummer_day;
         }
-        holidays.push_back(year_month_day(year, 6, midsummer_day));
+        holidays.push_back(datetime(year, 6, midsummer_day));
 
         // All Saints' Day (Saturday between Oct 31 and Nov 6)
-        holidays.push_back(year_month_day(year, 11, 1));
+        holidays.push_back(datetime(year, 11, 1));
 
         // Christmas Eve (December 24)
-        holidays.push_back(year_month_day(year, 12, 24));
+        holidays.push_back(datetime(year, 12, 24));
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         // Boxing Day
-        holidays.push_back(year_month_day(year, 12, 26));
+        holidays.push_back(datetime(year, 12, 26));
 
         // New Year's Eve (December 31)
-        holidays.push_back(year_month_day(year, 12, 31));
+        holidays.push_back(datetime(year, 12, 31));
 
         return holidays;
     }
@@ -1145,7 +1144,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Maundy Thursday
         datetime easter = easter_sunday(year);
@@ -1161,10 +1160,10 @@ public:
         holidays.push_back(easter + 1);
 
         // Labor Day (May 1)
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Constitution Day (May 17)
-        holidays.push_back(year_month_day(year, 5, 17));
+        holidays.push_back(datetime(year, 5, 17));
 
         // Ascension Day (39 days after Easter)
         holidays.push_back(easter + 39);
@@ -1176,16 +1175,16 @@ public:
         holidays.push_back(easter + 50);
 
         // Christmas Eve (December 24)
-        holidays.push_back(year_month_day(year, 12, 24));
+        holidays.push_back(datetime(year, 12, 24));
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         // Boxing Day
-        holidays.push_back(year_month_day(year, 12, 26));
+        holidays.push_back(datetime(year, 12, 26));
 
         // New Year's Eve (December 31)
-        holidays.push_back(year_month_day(year, 12, 31));
+        holidays.push_back(datetime(year, 12, 31));
 
         return holidays;
     }
@@ -1195,7 +1194,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Maundy Thursday
         datetime easter = easter_sunday(year);
@@ -1223,19 +1222,19 @@ public:
         holidays.push_back(easter + 50);
 
         // Constitution Day (June 5)
-        holidays.push_back(year_month_day(year, 6, 5));
+        holidays.push_back(datetime(year, 6, 5));
 
         // Christmas Eve (December 24)
-        holidays.push_back(year_month_day(year, 12, 24));
+        holidays.push_back(datetime(year, 12, 24));
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         // Boxing Day
-        holidays.push_back(year_month_day(year, 12, 26));
+        holidays.push_back(datetime(year, 12, 26));
 
         // New Year's Eve (December 31)
-        holidays.push_back(year_month_day(year, 12, 31));
+        holidays.push_back(datetime(year, 12, 31));
 
         return holidays;
     }
@@ -1245,21 +1244,21 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day (Jan 1)
-        datetime new_years          = year_month_day(year, 1, 1);
+        datetime new_years          = datetime(year, 1, 1);
         datetime observed_new_years = weekend_adjust(new_years);
         holidays.push_back(observed_new_years);
 
         // Day after New Year's Day (Jan 2)
-        datetime day_after_new_years = year_month_day(year, 1, 2);
+        datetime day_after_new_years = datetime(year, 1, 2);
 
         // If Jan 1 is a weekend, Jan 2 is observed on the following Tuesday
-        if (new_years.week_day() == week_day_enum::SATURDAY)
+        if (new_years.weekday() == std::chrono::Saturday)
         {
-            holidays.push_back(year_month_day(year, 1, 3));  // Tuesday
+            holidays.push_back(datetime(year, 1, 3));  // Tuesday
         }
-        else if (new_years.week_day() == week_day_enum::SUNDAY)
+        else if (new_years.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 1, 4));  // Tuesday
+            holidays.push_back(datetime(year, 1, 4));  // Tuesday
         }
         else
         {
@@ -1267,7 +1266,7 @@ public:
         }
 
         // Waitangi Day (Feb 6)
-        datetime waitangi_day = year_month_day(year, 2, 6);
+        datetime waitangi_day = datetime(year, 2, 6);
         holidays.push_back(weekend_adjust(waitangi_day));
 
         // Good Friday
@@ -1278,11 +1277,11 @@ public:
         holidays.push_back(easter + 1);
 
         // ANZAC Day (Apr 25)
-        datetime anzac_day = year_month_day(year, 4, 25);
+        datetime anzac_day = datetime(year, 4, 25);
         holidays.push_back(weekend_adjust(anzac_day));
 
         // Queen's/King's Birthday (first Monday in June)
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 6, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 6, year));
 
         // Matariki (indigenous New Year, late June/early July, variable)
         // Only celebrated as a national holiday since 2022
@@ -1292,38 +1291,38 @@ public:
             // Approximate date - would need a proper lunar calendar calculation
             // These are rough approximations
             if (year == 2022) {
-                holidays.push_back(year_month_day(2022, 6, 24));
+                holidays.push_back(datetime(2022, 6, 24));
             } else if (year == 2023) {
-                holidays.push_back(year_month_day(2023, 7, 14));
+                holidays.push_back(datetime(2023, 7, 14));
             } else if (year == 2024) {
-                holidays.push_back(year_month_day(2024, 6, 28));
+                holidays.push_back(datetime(2024, 6, 28));
             } else if (year == 2025) {
-                holidays.push_back(year_month_day(2025, 6, 20));
+                holidays.push_back(datetime(2025, 6, 20));
             } else if (year == 2026) {
-                holidays.push_back(year_month_day(2026, 7, 10));
+                holidays.push_back(datetime(2026, 7, 10));
             } else {
-                holidays.push_back(year_month_day(year, 6, 28));  // Approximation for future years
+                holidays.push_back(datetime(year, 6, 28));  // Approximation for future years
 }
         }
 
         // Labor Day (4th Monday in October)
-        holidays.push_back(nth_weekday(4, week_day_enum::MONDAY, 10, year));
+        holidays.push_back(nth_weekday(4, std::chrono::Monday, 10, year));
 
         // Christmas Day (Dec 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         // Boxing Day (Dec 26)
-        datetime boxing_day = year_month_day(year, 12, 26);
+        datetime boxing_day = datetime(year, 12, 26);
 
         // If Christmas is on a weekend, Boxing Day is observed on the following Tuesday
-        if (christmas.week_day() == week_day_enum::SATURDAY)
+        if (christmas.weekday() == std::chrono::Saturday)
         {
-            holidays.push_back(year_month_day(year, 12, 28));  // Tuesday after Christmas
+            holidays.push_back(datetime(year, 12, 28));  // Tuesday after Christmas
         }
-        else if (christmas.week_day() == week_day_enum::SUNDAY)
+        else if (christmas.weekday() == std::chrono::Sunday)
         {
-            holidays.push_back(year_month_day(year, 12, 27));  // Tuesday after Christmas
+            holidays.push_back(datetime(year, 12, 27));  // Tuesday after Christmas
         }
         else
         {
@@ -1338,7 +1337,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Chinese New Year (1st & 2nd days)
@@ -1351,7 +1350,7 @@ public:
         holidays.push_back(easter - 2);
 
         // Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Vesak Day (variable, usually May-June)
@@ -1361,7 +1360,7 @@ public:
         holidays.push_back(weekend_adjust(eid_al_fitr(year)));
 
         // National Day (August 9)
-        datetime national_day = year_month_day(year, 8, 9);
+        datetime national_day = datetime(year, 8, 9);
         holidays.push_back(weekend_adjust(national_day));
 
         // Hari Raya Haji (variable, roughly 70 days after Hari Raya Puasa)
@@ -1371,7 +1370,7 @@ public:
         holidays.push_back(weekend_adjust(diwali(year)));
 
         // Christmas Day (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         return holidays;
@@ -1382,7 +1381,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Chinese New Year (1st, 2nd, 3rd days)
@@ -1402,10 +1401,10 @@ public:
         holidays.push_back(easter + 1);
 
         // Ching Ming Festival (April 4 or 5)
-        holidays.push_back(year_month_day(year, 4, (year % 4 == 0) ? 4 : 5));
+        holidays.push_back(datetime(year, 4, (year % 4 == 0) ? 4 : 5));
 
         // Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Birthday of Buddha (variable, usually May)
@@ -1413,30 +1412,30 @@ public:
 
         // Tuen Ng Festival (Dragon Boat Festival, 5th day of 5th lunar month)
         // Approximate calculation
-        holidays.push_back(year_month_day(year, 6, 18));  // This is approximate
+        holidays.push_back(datetime(year, 6, 18));  // This is approximate
 
         // Hong Kong SAR Establishment Day (July 1)
-        datetime establishment_day = year_month_day(year, 7, 1);
+        datetime establishment_day = datetime(year, 7, 1);
         holidays.push_back(weekend_adjust(establishment_day));
 
         // Mid-Autumn Festival (15th day of 8th lunar month)
         // Approximate calculation
-        holidays.push_back(year_month_day(year, 9, 15));  // This is approximate
+        holidays.push_back(datetime(year, 9, 15));  // This is approximate
 
         // National Day (October 1)
-        datetime national_day = year_month_day(year, 10, 1);
+        datetime national_day = datetime(year, 10, 1);
         holidays.push_back(weekend_adjust(national_day));
 
         // Chung Yeung Festival (9th day of 9th lunar month)
         // Approximate calculation
-        holidays.push_back(year_month_day(year, 10, 14));  // This is approximate
+        holidays.push_back(datetime(year, 10, 14));  // This is approximate
 
         // Christmas Day (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         // Boxing Day (December 26)
-        datetime boxing_day = year_month_day(year, 12, 26);
+        datetime boxing_day = datetime(year, 12, 26);
         holidays.push_back(weekend_adjust(boxing_day));
 
         return holidays;
@@ -1447,7 +1446,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Carnival Monday and Tuesday (47 and 46 days before Easter)
@@ -1459,34 +1458,34 @@ public:
         holidays.push_back(easter - 2);
 
         // Tiradentes Day (April 21)
-        datetime tiradentes = year_month_day(year, 4, 21);
+        datetime tiradentes = datetime(year, 4, 21);
         holidays.push_back(weekend_adjust(tiradentes));
 
         // Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Corpus Christi (60 days after Easter)
         holidays.push_back(easter + 60);
 
         // Independence Day (September 7)
-        datetime independence_day = year_month_day(year, 9, 7);
+        datetime independence_day = datetime(year, 9, 7);
         holidays.push_back(weekend_adjust(independence_day));
 
         // Our Lady of Aparecida (October 12)
-        datetime aparecida = year_month_day(year, 10, 12);
+        datetime aparecida = datetime(year, 10, 12);
         holidays.push_back(weekend_adjust(aparecida));
 
         // All Souls' Day (November 2)
-        datetime all_souls = year_month_day(year, 11, 2);
+        datetime all_souls = datetime(year, 11, 2);
         holidays.push_back(weekend_adjust(all_souls));
 
         // Republic Proclamation Day (November 15)
-        datetime republic_day = year_month_day(year, 11, 15);
+        datetime republic_day = datetime(year, 11, 15);
         holidays.push_back(weekend_adjust(republic_day));
 
         // Christmas Day (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         return holidays;
@@ -1499,31 +1498,31 @@ public:
         // New Year's Holidays (January 1-8)
         for (int day = 1; day <= 8; ++day)
         {
-            holidays.push_back(year_month_day(year, 1, day));
+            holidays.push_back(datetime(year, 1, day));
         }
 
         // Defender of the Fatherland Day (February 23)
-        datetime defender_day = year_month_day(year, 2, 23);
+        datetime defender_day = datetime(year, 2, 23);
         holidays.push_back(weekend_adjust(defender_day));
 
         // International Women's Day (March 8)
-        datetime womens_day = year_month_day(year, 3, 8);
+        datetime womens_day = datetime(year, 3, 8);
         holidays.push_back(weekend_adjust(womens_day));
 
         // Spring and Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Victory Day (May 9)
-        datetime victory_day = year_month_day(year, 5, 9);
+        datetime victory_day = datetime(year, 5, 9);
         holidays.push_back(weekend_adjust(victory_day));
 
         // Russia Day (June 12)
-        datetime russia_day = year_month_day(year, 6, 12);
+        datetime russia_day = datetime(year, 6, 12);
         holidays.push_back(weekend_adjust(russia_day));
 
         // Unity Day (November 4)
-        datetime unity_day = year_month_day(year, 11, 4);
+        datetime unity_day = datetime(year, 11, 4);
         holidays.push_back(weekend_adjust(unity_day));
 
         return holidays;
@@ -1534,38 +1533,38 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day (January 1)
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Constitution Day (First Monday of February)
-        holidays.push_back(nth_weekday(1, week_day_enum::MONDAY, 2, year));
+        holidays.push_back(nth_weekday(1, std::chrono::Monday, 2, year));
 
         // Benito Juárez's Birthday (Third Monday of March)
-        holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 3, year));
+        holidays.push_back(nth_weekday(3, std::chrono::Monday, 3, year));
 
         // Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Independence Day (September 16)
-        datetime independence_day = year_month_day(year, 9, 16);
+        datetime independence_day = datetime(year, 9, 16);
         holidays.push_back(weekend_adjust(independence_day));
 
         // Revolution Day (Third Monday of November)
-        holidays.push_back(nth_weekday(3, week_day_enum::MONDAY, 11, year));
+        holidays.push_back(nth_weekday(3, std::chrono::Monday, 11, year));
 
         // Change of Federal Government (December 1, every 6 years)
         if (year % 6 == 0)
         {
-            holidays.push_back(year_month_day(year, 12, 1));
+            holidays.push_back(datetime(year, 12, 1));
         }
 
         // Christmas Day (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         // Bank Holiday (December 12 - Our Lady of Guadalupe)
-        holidays.push_back(year_month_day(year, 12, 12));
+        holidays.push_back(datetime(year, 12, 12));
 
         return holidays;
     }
@@ -1575,11 +1574,11 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day (January 1)
-        datetime new_years = year_month_day(year, 1, 1);
+        datetime new_years = datetime(year, 1, 1);
         holidays.push_back(weekend_adjust(new_years));
 
         // Human Rights Day (March 21)
-        datetime human_rights = year_month_day(year, 3, 21);
+        datetime human_rights = datetime(year, 3, 21);
         holidays.push_back(weekend_adjust(human_rights));
 
         // Good Friday
@@ -1590,35 +1589,35 @@ public:
         holidays.push_back(easter + 1);
 
         // Freedom Day (April 27)
-        datetime freedom_day = year_month_day(year, 4, 27);
+        datetime freedom_day = datetime(year, 4, 27);
         holidays.push_back(weekend_adjust(freedom_day));
 
         // Labor Day (May 1)
-        datetime labor_day = year_month_day(year, 5, 1);
+        datetime labor_day = datetime(year, 5, 1);
         holidays.push_back(weekend_adjust(labor_day));
 
         // Youth Day (June 16)
-        datetime youth_day = year_month_day(year, 6, 16);
+        datetime youth_day = datetime(year, 6, 16);
         holidays.push_back(weekend_adjust(youth_day));
 
         // National Women's Day (August 9)
-        datetime womens_day = year_month_day(year, 8, 9);
+        datetime womens_day = datetime(year, 8, 9);
         holidays.push_back(weekend_adjust(womens_day));
 
         // Heritage Day (September 24)
-        datetime heritage_day = year_month_day(year, 9, 24);
+        datetime heritage_day = datetime(year, 9, 24);
         holidays.push_back(weekend_adjust(heritage_day));
 
         // Day of Reconciliation (December 16)
-        datetime reconciliation_day = year_month_day(year, 12, 16);
+        datetime reconciliation_day = datetime(year, 12, 16);
         holidays.push_back(weekend_adjust(reconciliation_day));
 
         // Christmas Day (December 25)
-        datetime christmas = year_month_day(year, 12, 25);
+        datetime christmas = datetime(year, 12, 25);
         holidays.push_back(weekend_adjust(christmas));
 
         // Day of Goodwill (December 26)
-        datetime goodwill = year_month_day(year, 12, 26);
+        datetime goodwill = datetime(year, 12, 26);
         holidays.push_back(weekend_adjust(goodwill));
 
         return holidays;
@@ -1629,28 +1628,28 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // National Sovereignty and Children's Day (April 23)
-        holidays.push_back(year_month_day(year, 4, 23));
+        holidays.push_back(datetime(year, 4, 23));
 
         // Labor and Solidarity Day (May 1)
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Commemoration of Atatürk, Youth and Sports Day (May 19)
-        holidays.push_back(year_month_day(year, 5, 19));
+        holidays.push_back(datetime(year, 5, 19));
 
         // Democracy and National Unity Day (July 15) - added in 2017
         if (year >= 2017)
         {
-            holidays.push_back(year_month_day(year, 7, 15));
+            holidays.push_back(datetime(year, 7, 15));
         }
 
         // Victory Day (August 30)
-        holidays.push_back(year_month_day(year, 8, 30));
+        holidays.push_back(datetime(year, 8, 30));
 
         // Republic Day (October 29)
-        holidays.push_back(year_month_day(year, 10, 29));
+        holidays.push_back(datetime(year, 10, 29));
 
         // Ramadan Feast (variable dates based on Islamic calendar)
         // Approximate - use actual Islamic calendar calculation in production
@@ -1675,7 +1674,7 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Lunar New Year (Seollal) - 3 days
         datetime lunar_ny = lunar_new_year(year);
@@ -1684,44 +1683,44 @@ public:
         holidays.push_back(lunar_ny + 1);
 
         // Independence Movement Day
-        holidays.push_back(year_month_day(year, 3, 1));
+        holidays.push_back(datetime(year, 3, 1));
 
         // Buddha's Birthday (8th day of 4th lunar month)
         // Approximate - would need lunar calendar calculation
-        holidays.push_back(year_month_day(year, 5, 8));  // Approximate date
+        holidays.push_back(datetime(year, 5, 8));  // Approximate date
 
         // Children's Day
-        holidays.push_back(year_month_day(year, 5, 5));
+        holidays.push_back(datetime(year, 5, 5));
 
         // Memorial Day
-        holidays.push_back(year_month_day(year, 6, 6));
+        holidays.push_back(datetime(year, 6, 6));
 
         // Constitution Day (before 2008, now a working day)
         if (year < 2008)
         {
-            holidays.push_back(year_month_day(year, 7, 17));
+            holidays.push_back(datetime(year, 7, 17));
         }
 
         // Liberation Day
-        holidays.push_back(year_month_day(year, 8, 15));
+        holidays.push_back(datetime(year, 8, 15));
 
         // Chuseok (Korean Thanksgiving) - 3 days
         // Approximate - would need lunar calendar calculation
-        holidays.push_back(year_month_day(year, 9, 15));  // Approximate center date
-        holidays.push_back(year_month_day(year, 9, 14));
-        holidays.push_back(year_month_day(year, 9, 16));
+        holidays.push_back(datetime(year, 9, 15));  // Approximate center date
+        holidays.push_back(datetime(year, 9, 14));
+        holidays.push_back(datetime(year, 9, 16));
 
         // National Foundation Day
-        holidays.push_back(year_month_day(year, 10, 3));
+        holidays.push_back(datetime(year, 10, 3));
 
         // Hangul Day (since 2013)
         if (year >= 2013)
         {
-            holidays.push_back(year_month_day(year, 10, 9));
+            holidays.push_back(datetime(year, 10, 9));
         }
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         return holidays;
     }
@@ -1731,20 +1730,20 @@ public:
         std::vector<datetime> holidays;
 
         // New Year's Day
-        holidays.push_back(year_month_day(year, 1, 1));
+        holidays.push_back(datetime(year, 1, 1));
 
         // Chinese New Year
         holidays.push_back(lunar_new_year(year));
 
         // Hindu Day of Silence (Nyepi) - approximate, varies
-        holidays.push_back(year_month_day(year, 3, 14));  // Approximate date
+        holidays.push_back(datetime(year, 3, 14));  // Approximate date
 
         // Good Friday
         datetime easter = easter_sunday(year);
         holidays.push_back(easter - 2);
 
         // Labor Day
-        holidays.push_back(year_month_day(year, 5, 1));
+        holidays.push_back(datetime(year, 5, 1));
 
         // Ascension Day of Jesus Christ (40 days after Easter)
         holidays.push_back(easter + 39);
@@ -1755,7 +1754,7 @@ public:
         // Pancasila Day (since 2017)
         if (year >= 2017)
         {
-            holidays.push_back(year_month_day(year, 6, 1));
+            holidays.push_back(datetime(year, 6, 1));
         }
 
         // Eid al-Fitr (End of Ramadan) - variable, usually 2 days
@@ -1764,7 +1763,7 @@ public:
         holidays.push_back(eid + 1);
 
         // Independence Day
-        holidays.push_back(year_month_day(year, 8, 17));
+        holidays.push_back(datetime(year, 8, 17));
 
         // Eid al-Adha (Feast of Sacrifice) - variable
         holidays.push_back(eid_al_fitr(year) + 70);
@@ -1778,7 +1777,7 @@ public:
         holidays.push_back(eid_al_fitr(year) + 100);  // Very approximate
 
         // Christmas Day
-        holidays.push_back(year_month_day(year, 12, 25));
+        holidays.push_back(datetime(year, 12, 25));
 
         return holidays;
     }
@@ -1788,12 +1787,12 @@ public:
         std::vector<datetime> holidays;
 
         // Saudi National Day (September 23)
-        holidays.push_back(year_month_day(year, 9, 23));
+        holidays.push_back(datetime(year, 9, 23));
 
         // Founding Day (February 22) - since 2022
         if (year >= 2022)
         {
-            holidays.push_back(year_month_day(year, 2, 22));
+            holidays.push_back(datetime(year, 2, 22));
         }
 
         // Eid al-Fitr (End of Ramadan) - variable, usually 4 days

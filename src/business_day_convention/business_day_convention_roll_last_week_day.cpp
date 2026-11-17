@@ -19,7 +19,9 @@
 
 #include "business_day_convention/business_day_convention_roll_last_week_day.h"
 
-#include "year_month_day.h"
+#include <chrono>
+
+#include "datetime.h"
 
 namespace datetime
 {
@@ -29,7 +31,7 @@ business_day_convention_roll_last_week_day::~business_day_convention_roll_last_w
 
 //-----------------------------------------------------------------------------
 business_day_convention_roll_last_week_day::business_day_convention_roll_last_week_day(
-    week_day_enum weekday)
+    std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday)
 {
     initialize_rule();
@@ -39,48 +41,11 @@ business_day_convention_roll_last_week_day::business_day_convention_roll_last_we
 datetime business_day_convention_roll_last_week_day::adjust(const datetime& base_date) const
 {
     DATETIME_CHECK_DEBUG(
-        weekday_ != week_day_enum::INVALID, "Weekday must be valid for last weekday adjustment");
+        weekday_.ok(), "Weekday must be valid for last weekday adjustment");
 
-    year_month_day ymd(base_date);
-
-    // Start from the last day of the month
-    year_month_day last_of_month = ymd.end_of_month();
-    datetime       last_day      = last_of_month.to_datetime();
-
-    // Work backwards from the last day to find the last occurrence of the target weekday
-    week_day_enum last_weekday = last_day.week_day();
-
-    int days_to_subtract   = 0;
-    int target_weekday_int = static_cast<int>(weekday_);
-    int last_weekday_int   = static_cast<int>(last_weekday);
-
-    // Calculate how many days to subtract to get from the last day to the last occurrence of target weekday
-    if (last_weekday_int >= target_weekday_int)
-    {
-        days_to_subtract = last_weekday_int - target_weekday_int;
-    }
-    else
-    {
-        days_to_subtract = 7 - (target_weekday_int - last_weekday_int);
-    }
-
-    datetime result = last_day - days_to_subtract;
-
-    // Validate that the result is still in the same month
-    year_month_day result_ymd(result);
-    DATETIME_CHECK_DEBUG(
-        result_ymd.month == ymd.month && result_ymd.year == ymd.year,
-        "Last weekday calculation moved outside the target month");
-
-    // Double-check that we got the right weekday
-    DATETIME_CHECK_DEBUG(
-        result.week_day() == weekday_,
-        "Result weekday mismatch - expected ",
-        static_cast<int>(weekday_),
-        " but got ",
-        static_cast<int>(result.week_day()));
-
-    return result;
+    const auto ymd = base_date.ymd();
+    return std::chrono::sys_days{
+        ymd.year() / ymd.month() / std::chrono::weekday_last{weekday_}};
 }
 
 //-----------------------------------------------------------------------------

@@ -24,87 +24,11 @@ enum class iso_date_enum : int
     ISO8601_TIME = 4
 };
 
-/**
- * @enum week_day_enum
- * @brief Enumeration of days of the week.
- */
-enum class week_day_enum : int
-{
-    /**< Monday. */
-    MONDAY = 1,
-
-    /**< Tuesday. */
-    TUESDAY = 2,
-
-    /**< Wednesday. */
-    WEDNESDAY = 3,
-
-    /**< Thursday. */
-    THURSDAY = 4,
-
-    /**< Friday. */
-    FRIDAY = 5,
-
-    /**< Saturday. */
-    SATURDAY = 6,
-
-    /**< Sunday. */
-    SUNDAY = 7,
-
-    /**< Invalid day. */
-    INVALID = -1
-};
-
-/**
- * @enum month_enum
- * @brief Enumeration of months of the year.
- */
-enum class month_enum : int
-{
-    /**< January. */
-    JANUARY = 1,
-
-    /**< February. */
-    FEBRUARY = 2,
-
-    /**< March. */
-    MARCH = 3,
-
-    /**< April. */
-    APRIL = 4,
-
-    /**< May. */
-    MAY = 5,
-
-    /**< June. */
-    JUNE = 6,
-
-    /**< July. */
-    JULY = 7,
-
-    /**< August. */
-    AUGUST = 8,
-
-    /**< September. */
-    SEPTEMBER = 9,
-
-    /**< October. */
-    OCTOBER = 10,
-
-    /**< November. */
-    NOVEMBER = 11,
-
-    /**< December. */
-    DECEMBER = 12,
-
-    INVALID = -1
-};
-
 enum class frequency_enum : int
 {
     INVALID     = -1,
     ANNUAL      = 1,
-    SEMI_ANNUAL = 2,
+    SEMIANNUAL = 2,
     FOURMONTHLY = 3,
     QUARTERLY   = 4,
     BIMONTHLY   = 6,
@@ -282,8 +206,6 @@ enum class weekend_type_enum : int
 namespace datetime
 {
 using iso_type = iso_date_enum;
-using week_day_type = week_day_enum;
-using month_type = month_enum;
 using tenor_unit = tenor_unit_enum;
 enum class business_day_convention_type : int
 {

@@ -21,7 +21,7 @@
 
 #include "calendar.h"
 #include "datetime_helper.h"
-#include "year_month_day.h"
+#include "datetime.h"
 
 namespace datetime
 {
@@ -61,7 +61,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
         auto adjusted = holidays_->next_business_day(d);
 
         // If adjustment moved to next month, use preceding instead to stay in same month
-        if (year_month_day(adjusted).month != year_month_day(d).month)
+        if (adjusted.ymd().month() != d.ymd().month())
         {
             adjusted = holidays_->previous_business_day(d);
         }
@@ -83,7 +83,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
         auto adjusted = holidays_->previous_business_day(d);
 
         // If adjustment moved to previous month, use following instead to stay in same month
-        if (year_month_day(adjusted).month != year_month_day(d).month)
+        if (adjusted.ymd().month() != d.ymd().month())
         {
             adjusted = holidays_->next_business_day(d);
         }
@@ -92,14 +92,12 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
 
     case business_day_convention_enum::LAST_DAY:
     {
-        year_month_day ymd(d);
-        return ymd.end_of_month().to_datetime();
+        return end_of_month(d.ymd());
     }
 
     case business_day_convention_enum::FIRST_DAY:
     {
-        year_month_day ymd(d);
-        return ymd.first_day_of_month().to_datetime();
+        return first_day_of_month(d.ymd());
     }
 
     case business_day_convention_enum::LAST_BUSINESS_DAY:
@@ -108,8 +106,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
             holidays_ != nullptr,
             "Calendar required for LAST_BUSINESS_DAY convention but was not provided");
 
-        year_month_day ymd(d);
-        auto           last_day = ymd.end_of_month().to_datetime();
+        const datetime last_day = end_of_month(d.ymd());
         return holidays_->previous_business_day(last_day);
     }
 
@@ -119,8 +116,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
             holidays_ != nullptr,
             "Calendar required for FIRST_BUSINESS_DAY convention but was not provided");
 
-        year_month_day ymd(d);
-        auto           first_day = ymd.first_day_of_month().to_datetime();
+        const datetime first_day = first_day_of_month(d.ymd());
         return holidays_->next_business_day(first_day);
     }
 
@@ -146,7 +142,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
         auto adjusted = holidays_->next_business_day(d);
 
         // Korean convention: if adjustment results in Saturday, move to preceding business day
-        if (adjusted.week_day() == week_day_enum::SATURDAY)
+        if (adjusted.weekday() == std::chrono::Saturday)
         {
             adjusted = holidays_->previous_business_day(adjusted);
         }

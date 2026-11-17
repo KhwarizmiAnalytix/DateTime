@@ -226,7 +226,7 @@ public:
         return *this;
     }
 
-    schedule_parameters_builder& with_day_of_week(week_day_enum day)
+    schedule_parameters_builder& with_day_of_week(std::chrono::weekday day)
     {
         params_->day_of_week_ = day;
         return *this;
