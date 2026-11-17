@@ -80,8 +80,9 @@ datetime future_convention::expiry(
             // then current contract is expired as of ref date and following contract is desired.
             // But if date_type == future_date_type::FDT_LAST_TRADING and ref_date == last trading date,
             // current contract is still trading through ref_date and is considered "next".
-            if (i || date_type == future_date_type::FDT_EXPIRY)
+            if (i || date_type == future_date_type::FDT_EXPIRY) {
                 ++tmp;
+}
             tmp = expiry(tmp, period, date_type);
         }
         return tmp;
@@ -92,8 +93,9 @@ datetime future_convention::expiry(
         for (int i = 0; i < num_futs; ++i)
         {
             tmp = expiry(++tmp, 1);
-            if (tmp == expiry(tmp, 3))
+            if (tmp == expiry(tmp, 3)) {
                 tmp = expiry(++tmp, 1);
+}
         }
         return tmp;
     }
@@ -211,10 +213,10 @@ datetime future_convention::future_date_for_month_year(
     // https://www.cmegroup.com/trading/interest-rates/files/IR-143_FEDFUNDS_lo_res_web.pdf
     case future_convention_type::FFUND:  // SOFRM is same as FedFunds
         hols_str = "NSE";
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = month_day_year(y, m, 1).to_datetime();
         // 1st of month regardless of business holidays/week-ends. fixing for this 1st date will be the last known one (potentially from month before)
-        else
+        } else
         {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m + 1, 1).to_datetime(),
@@ -229,10 +231,10 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/66380299/One-Month-SONIA-Index-Futures
     case future_convention_type::SONIA:
         hols_str = "LDN";
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = month_day_year(y, m, 1).to_datetime();
         // same as FedFunds & SOFR 1M above: 1st of month regardless of business holidays/week-ends. fixing for this 1st date will be the last known one (potentially from month before)
-        else
+        } else
         {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m + 1, 1).to_datetime(),
@@ -247,11 +249,11 @@ datetime future_convention::future_date_for_month_year(
     // https://www.theice.com/products/68361266/Three-Month-SONIA-Index-Futures/specs
     case future_convention_type::SONIA3M:
         hols_str = std::string("LDN");
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
                 0);
-        else
+        } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
@@ -270,11 +272,11 @@ datetime future_convention::future_date_for_month_year(
     // https://www.cmegroup.com/content/dam/cmegroup/notices/ser/2022/09/SER-9059.pdf
     case future_convention_type::ESTR3M:
         hols_str = std::string("EUR");
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
                 0);
-        else
+        } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
@@ -291,11 +293,11 @@ datetime future_convention::future_date_for_month_year(
     // https://www.tfx.co.jp/en/wholesale/products/tona.html
     case future_convention_type::TONA3M:
         hols_str = std::string("TOK");
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
                 0);
-        else
+        } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
@@ -317,11 +319,11 @@ datetime future_convention::future_date_for_month_year(
             /*GenConfig::instance(m_ref_info_date).useNoHumpSR3Mat() ? std::string("ZZZ")
                                                                               :*/
             std::string("NSE");
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(
                 month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY),
                 0);
-        else
+        } else
         {
             const calendar hol_obj(hols_str);
             expiry = hol_obj.add_business_days(
@@ -341,9 +343,9 @@ datetime future_convention::future_date_for_month_year(
         hols_str = "NYT";
         auto imm_wed =
             month_day_year(y, m, 21).to_datetime().previous_or_same(week_day_type::WEDNESDAY);
-        if (date_type == future_date_type::FDT_FIXING_START_DATE)
+        if (date_type == future_date_type::FDT_FIXING_START_DATE) {
             expiry = calendar(hols_str).add_business_days(imm_wed, 1);
-        else
+        } else
         {
             auto mon_before_imm_wed = imm_wed.previous_or_same(week_day_type::MONDAY);
 
@@ -390,24 +392,29 @@ datetime future_convention::future_date_for_month_year(
     // http://www.eurexchange.com/exchange-en/products/int/fix-opt/government-bonds/4th-Friday-Weekly-Options-on-Euro-Bund-Futures/1701726
     // http://www.eurexchange.com/exchange-en/products/int/fix-opt/government-bonds/5th-Friday-Weekly-Options-on-Euro-Bund-Futures/1701730
     case future_convention_type::BUND_OPT_1W:
-        if (which_week == -1)
+        if (which_week == -1) {
             which_week = 1;
+}
         [[fallthrough]];
     case future_convention_type::BUND_OPT_2W:
-        if (which_week == -1)
+        if (which_week == -1) {
             which_week = 2;
+}
         [[fallthrough]];
     case future_convention_type::BUND_OPT_3W:
-        if (which_week == -1)
+        if (which_week == -1) {
             which_week = 3;
+}
         [[fallthrough]];
     case future_convention_type::BUND_OPT_4W:
-        if (which_week == -1)
+        if (which_week == -1) {
             which_week = 4;
+}
         [[fallthrough]];
     case future_convention_type::BUND_OPT_5W:
-        if (which_week == -1)
+        if (which_week == -1) {
             which_week = 5;
+}
         {
             month_day_year date_prev_month =
                 calendar("ERX,NYC").add_business_days(month_day_year(y, m, 1).to_datetime(), -1);
@@ -419,9 +426,10 @@ datetime future_convention::future_date_for_month_year(
             expiry = calendar("ERX").add_business_days(
                 the_friday.to_datetime(), /*0, */ -1);  // adjust it backwards
             if (the_friday.month != prev_m &&
-                month_day_year(expiry).month != prev_m)  // but if falls to prev month
+                month_day_year(expiry).month != prev_m) {  // but if falls to prev month
                 expiry = calendar("ERX").add_business_days(
                     the_friday.to_datetime(), 1);  // adjust it forward
+}
             last_trading_lag = 0;
             break;
         }
@@ -794,16 +802,18 @@ datetime future_convention::future_date_for_month_year(
         calendar hols("LDN");
 
         // Brent changed expiry rules on the March 2016 contract
-        if (month_day_year(y, m, 1).to_datetime() >= month_day_year(2016, 3, 1).to_datetime())
+        if (month_day_year(y, m, 1).to_datetime() >= month_day_year(2016, 3, 1).to_datetime()) {
             // last bd of the month, penultimate bd of month for dec last trading
             expiry =
                 hols.add_business_days(month_day_year(y, m - 1, 1).to_datetime(), m == 2 ? -2 : -1);
-        else
+        } else {
             expiry = hols.add_business_days(
                 hols.add_business_days(month_day_year(y, m, 1).to_datetime() - 15, -1), -1);
+}
 
-        if (convention_type_ == future_convention_type::B_OPT)
+        if (convention_type_ == future_convention_type::B_OPT) {
             expiry = hols.add_business_days(expiry, -3);
+}
         break;
     }
 
@@ -940,10 +950,11 @@ datetime future_convention::future_date_for_month_year(
     case future_date_type::FDT_LAST_TRADING:
         if (last_trading_lag != -1)
         {
-            if (!hols_str.empty())
+            if (!hols_str.empty()) {
                 return calendar(hols_str).add_business_days(expiry, -last_trading_lag);
-            else
+            } else {
                 return expiry;
+}
         }
         return expiry;
     case future_date_type::FDT_FIRST_DELIVERY:

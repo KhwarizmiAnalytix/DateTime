@@ -209,8 +209,9 @@ datetime easter_sunday(int year)
 
 datetime nth_weekday(int nth, week_day_enum day_of_week, int month, int year)
 {
-    if (nth == 0)
+    if (nth == 0) {
         throw std::invalid_argument("nth cannot be zero");
+}
 
     // First day of the month
     datetime first_day = year_month_day(year, month, 1);
@@ -218,8 +219,9 @@ datetime nth_weekday(int nth, week_day_enum day_of_week, int month, int year)
     // Find the first occurrence of day_of_week
     week_day_enum first_day_of_week = first_day.week_day();
     int           diff = static_cast<int>(day_of_week) - static_cast<int>(first_day_of_week);
-    if (diff < 0)
+    if (diff < 0) {
         diff += 7;
+}
 
     datetime first_occurrence = first_day + diff;
 
@@ -1289,18 +1291,19 @@ public:
         {
             // Approximate date - would need a proper lunar calendar calculation
             // These are rough approximations
-            if (year == 2022)
+            if (year == 2022) {
                 holidays.push_back(year_month_day(2022, 6, 24));
-            else if (year == 2023)
+            } else if (year == 2023) {
                 holidays.push_back(year_month_day(2023, 7, 14));
-            else if (year == 2024)
+            } else if (year == 2024) {
                 holidays.push_back(year_month_day(2024, 6, 28));
-            else if (year == 2025)
+            } else if (year == 2025) {
                 holidays.push_back(year_month_day(2025, 6, 20));
-            else if (year == 2026)
+            } else if (year == 2026) {
                 holidays.push_back(year_month_day(2026, 7, 10));
-            else
+            } else {
                 holidays.push_back(year_month_day(year, 6, 28));  // Approximation for future years
+}
         }
 
         // Labor Day (4th Monday in October)
