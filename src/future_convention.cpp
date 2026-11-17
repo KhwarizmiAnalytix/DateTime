@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "calendar.h"
-#include "date_adjustment.h"
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "day_count_convention.h"

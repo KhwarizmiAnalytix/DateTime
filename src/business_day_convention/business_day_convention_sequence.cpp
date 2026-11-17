@@ -36,18 +36,12 @@ business_day_convention_sequence::business_day_convention_sequence(
 //-----------------------------------------------------------------------------
 datetime business_day_convention_sequence::adjust(const datetime& base_date) const
 {
-    DATETIME_CHECK_DEBUG(!adjustments_.empty(), "Cannot adjust date with empty adjustment sequence");
-
     datetime current_date = base_date;
 
     // Apply each adjustment in sequence, using the output of the previous adjustment
     // as the input to the next adjustment
     for (const auto& adjustment : adjustments_)
     {
-        DATETIME_CHECK_DEBUG(
-            adjustment != nullptr,
-            "Null adjustment found in sequence - all adjustments must be valid");
-
         current_date = adjustment->adjust(current_date);
     }
 
@@ -62,13 +56,11 @@ void business_day_convention_sequence::validate() const
         "Business day convention sequence cannot be empty - at least one adjustment is required");
 
     // Validate that all adjustments in the sequence are valid (non-null)
-    for (size_t i = 0; i < adjustments_.size(); ++i)
+    for (const auto& adjustment : adjustments_)
     {
         DATETIME_CHECK(
-            adjustments_[i] != nullptr,
-            "Adjustment at index ",
-            i,
-            " is null - all adjustments must be valid pointers");
+            adjustment != nullptr,
+            "Adjustment is null - all adjustments must be valid pointers");
     }
 }
 
