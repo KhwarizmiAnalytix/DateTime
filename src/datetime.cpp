@@ -1,15 +1,11 @@
 #include "common/datetime_macros.h"
 #include "datetime.h"
 
-#include <algorithm>
-#include <cctype>
 #include <iomanip>
-#include <numeric>
 #include <optional>
 #include <regex>
 #include <sstream>
 #include <string>
-#include <unordered_map>
 
 namespace datetime
 {
@@ -31,47 +27,31 @@ const char* full_months[] = {
     "November",
     "December"};
 
-const std::unordered_map<std::string_view, int> month_map{
-    {"jan", 1},
-    {"feb", 2},
-    {"mar", 3},
-    {"apr", 4},
-    {"may", 5},
-    {"jun", 6},
-    {"jul", 7},
-    {"aug", 8},
-    {"sep", 9},
-    {"oct", 10},
-    {"nov", 11},
-    {"dec", 12}};
-
-// Returns the 1-based month for a three-letter abbreviation, or -1.
-int find_month(std::string_view month)
+// Parses `str` with `fmt` via std::get_time and converts to year_month_day.
+std::optional<std::chrono::year_month_day> try_chrono_parse(std::string_view str, const char* fmt)
 {
-    std::string temp(month);
-    std::transform(temp.begin(), temp.end(), temp.begin(), ::tolower);
-    if (auto it = month_map.find(temp); it != month_map.end())
-    {
-        return it->second;
-    }
-    return -1;
+    std::istringstream ss{std::string(str)};
+    std::tm tm{};
+    ss >> std::get_time(&tm, fmt);
+    if (ss.fail())
+        return std::nullopt;
+    const auto ymd = std::chrono::year{tm.tm_year + 1900} /
+                     std::chrono::month{static_cast<unsigned>(tm.tm_mon + 1)} /
+                     std::chrono::day{static_cast<unsigned>(tm.tm_mday)};
+    if (!ymd.ok())
+        return std::nullopt;
+    return ymd;
 }
 
-// Converts a string to an integer, returning nullopt if the string is not numeric.
-DATETIME_NODISCARD std::optional<int> string_view_to_int(std::string_view str)
+// Parses two decimal digits from `str` at `pos`; returns -1 on failure.
+int two_digit_int(std::string_view str, std::size_t pos)
 {
-    if (std::all_of(str.cbegin(), str.cend(), [](char c) { return std::isdigit(c) != 0; }))
-    {
-        return std::accumulate(
-            str.cbegin(), str.cend(), 0, [](int value, char c) { return value * 10 + (c - '0'); });
-    }
-    return std::nullopt;
-}
-
-std::chrono::year_month_day civil(int y, int m, int d)
-{
-    return std::chrono::year{y} / std::chrono::month{static_cast<unsigned>(m)} /
-           std::chrono::day{static_cast<unsigned>(d)};
+    if (pos + 2 > str.size())
+        return -1;
+    const char hi = str[pos], lo = str[pos + 1];
+    if (hi < '0' || hi > '9' || lo < '0' || lo > '9')
+        return -1;
+    return (hi - '0') * 10 + (lo - '0');
 }
 }  // namespace
 
@@ -80,63 +60,44 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
 {
     DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
 
-    auto parse_component = [](std::string_view s, DATETIME_UNUSED const char* name) -> int
+    // ISO 8601: YYYY-MM-DD, optionally followed by time (ignored).
+    if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
-        auto value = string_view_to_int(s);
-        DATETIME_CHECK(value.has_value(), "Invalid ", name, " format");
-        DATETIME_CHECK(*value >= 0, name, " must be non-negative");
-        return *value;
-    };
-
-    int year  = 0;
-    int month = 0;
-    int day   = 0;
-
-    switch (str.length())
-    {
-    case 5:  //"MonYY"
-        day   = 1;
-        month = find_month(str.substr(0, 3));
-        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
-        DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
-        year = 100 * (year_of(ref_date.ymd()) / 100) + parse_component(str.substr(3, 2), "Year");
-        break;
-
-    case 7:  //"MonYYYY"
-        day   = 1;
-        month = find_month(str.substr(0, 3));
-        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
-        year = parse_component(str.substr(3, 4), "Year");
-        DATETIME_CHECK(year >= 1900 && year <= 3000, "Year must be between 1900 and 3000");
-        break;
-    case 9:  //"DDMonYYYY"
-        day   = parse_component(str.substr(0, 2), "day");
-        month = find_month(str.substr(2, 3));
-        DATETIME_CHECK(month >= 0, "Invalid month abbreviation in date string");
-        year = parse_component(str.substr(5, 4), "Year");
-        DATETIME_CHECK(year >= 1900 && year <= 3000, "Year must be between 1900 and 3000");
-        DATETIME_CHECK(day >= 1 && day <= 31, "Day must be between 1 and 31");
-        break;
-    case 23:  // YYYY-MM-DDTHH:MM:SS.mmm
-    case 19:  // YYYY-MM-DDTHH:MM:SS
-    case 10:  // YYYY-MM-DD
-        DATETIME_CHECK(
-            str[4] == '-' && str[7] == '-', "Invalid ISO date format - missing separators");
-        year  = parse_component(str.substr(0, 4), "Year");
-        month = parse_component(str.substr(5, 2), "Month");
-        day   = parse_component(str.substr(8, 2), "Day");
-        DATETIME_CHECK(year >= 1900 && year <= 3000, "Year must be between 1900 and 3000");
-        DATETIME_CHECK(month >= 1 && month <= 12, "Month must be between 1 and 12");
-        DATETIME_CHECK(day >= 1 && day <= 31, "Day must be between 1 and 31");
-        break;
-    default:
-        DATETIME_THROW("error");
+        if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
+            return *ymd;
+        DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
     }
 
-    DATETIME_CHECK(month >= 1 && month <= 12, "Constructed month is invalid");
-    const auto result = civil(year, month, day);
-    DATETIME_CHECK(result.ok(), "Constructed day is invalid for the month/year");
-    return result;
+    // DDMonYYYY — e.g. "01Jan2024"
+    if (str.size() == 9)
+    {
+        if (auto ymd = try_chrono_parse(str, "%d%b%Y"))
+            return *ymd;
+        DATETIME_THROW("Invalid DDMonYYYY date: ", str);
+    }
+
+    // MonYYYY — e.g. "Jan2024"; first of the month
+    if (str.size() == 7)
+    {
+        if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
+            return *ymd;
+        DATETIME_THROW("Invalid MonYYYY date: ", str);
+    }
+
+    // MonYY — e.g. "Jan24"; century supplied by ref_date
+    if (str.size() == 5)
+    {
+        DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
+        const int two_digit = two_digit_int(str, 3);
+        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
+        const int year = 100 * (year_of(ref_date.ymd()) / 100) + two_digit;
+        const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
+        if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
+            return *ymd;
+        DATETIME_THROW("Invalid MonYY date: ", str);
+    }
+
+    DATETIME_THROW("Unrecognized date format: ", str);
 }
 
 //-----------------------------------------------------------------------------
@@ -205,6 +166,17 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
         }
     }
     return oss.str();
+}
+
+//-----------------------------------------------------------------------------
+datetime datetime::from_string(std::string_view str)
+{
+    return datetime{parse_date(str)};
+}
+
+datetime datetime::from_string(std::string_view str, const datetime& ref_date)
+{
+    return datetime{parse_date(str, ref_date)};
 }
 
 //-----------------------------------------------------------------------------

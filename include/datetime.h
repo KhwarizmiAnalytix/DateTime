@@ -152,6 +152,11 @@ public:
 
     DATETIME_NODISCARD DATETIME_API std::string to_string() const;
 
+    /// Parses a date string; same formats as parse_date().
+    DATETIME_NODISCARD DATETIME_API static datetime from_string(std::string_view str);
+    DATETIME_NODISCARD DATETIME_API static datetime from_string(
+        std::string_view str, const datetime& ref_date);
+
     constexpr datetime& operator+=(days n) noexcept
     {
         if (!invalid())
