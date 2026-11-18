@@ -1,5 +1,5 @@
-#include "common/datetime_macros.h"
 #include "datetime.h"
+#include "common/datetime_macros.h"
 
 #include <iomanip>
 #include <optional>
@@ -13,8 +13,7 @@ namespace
 {
 const char* months[] = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-const char* full_months[] = {
-    "January",
+const char* full_months[] = {"January",
     "February",
     "March",
     "April",
@@ -31,15 +30,19 @@ const char* full_months[] = {
 std::optional<std::chrono::year_month_day> try_chrono_parse(std::string_view str, const char* fmt)
 {
     std::istringstream ss{std::string(str)};
-    std::tm tm{};
+    std::tm            tm{};
     ss >> std::get_time(&tm, fmt);
     if (ss.fail())
+    {
         return std::nullopt;
+    }
     const auto ymd = std::chrono::year{tm.tm_year + 1900} /
                      std::chrono::month{static_cast<unsigned>(tm.tm_mon + 1)} /
                      std::chrono::day{static_cast<unsigned>(tm.tm_mday)};
     if (!ymd.ok())
+    {
         return std::nullopt;
+    }
     return ymd;
 }
 
@@ -47,10 +50,14 @@ std::optional<std::chrono::year_month_day> try_chrono_parse(std::string_view str
 int two_digit_int(std::string_view str, std::size_t pos)
 {
     if (pos + 2 > str.size())
+    {
         return -1;
+    }
     const char hi = str[pos], lo = str[pos + 1];
     if (hi < '0' || hi > '9' || lo < '0' || lo > '9')
+    {
         return -1;
+    }
     return (hi - '0') * 10 + (lo - '0');
 }
 }  // namespace
@@ -64,7 +71,9 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
         if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
+        {
             return *ymd;
+        }
         DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
     }
 
@@ -72,7 +81,9 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
     if (str.size() == 9)
     {
         if (auto ymd = try_chrono_parse(str, "%d%b%Y"))
+        {
             return *ymd;
+        }
         DATETIME_THROW("Invalid DDMonYYYY date: ", str);
     }
 
@@ -80,7 +91,9 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
     if (str.size() == 7)
     {
         if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
+        {
             return *ymd;
+        }
         DATETIME_THROW("Invalid MonYYYY date: ", str);
     }
 
@@ -90,10 +103,12 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
         DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
         const int two_digit = two_digit_int(str, 3);
         DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
-        const int year = 100 * (year_of(ref_date.ymd()) / 100) + two_digit;
+        const int         year = 100 * (year_of(ref_date.ymd()) / 100) + two_digit;
         const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
         if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
+        {
             return *ymd;
+        }
         DATETIME_THROW("Invalid MonYY date: ", str);
     }
 
