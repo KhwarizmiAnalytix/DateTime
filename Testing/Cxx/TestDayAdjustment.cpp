@@ -921,6 +921,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, Sequence)
 }
 #endif  // Serialization not available in this build
 
+
 DATETIMETEST(Util, DayAdjustment)
 {
     // Calendar constructor tests

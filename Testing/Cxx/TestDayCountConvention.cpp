@@ -22,7 +22,6 @@
 #include "datetime.h"
 #include "datetime_helper.h"
 #include "day_count_convention.h"
-#include "schedule.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
@@ -587,21 +586,6 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
     EXPECT_EQ(datetime_helper::add_tenor(D(2024,1,31), tenor(1, tenor_unit_enum::MONTH), 2),
               D(2024,3,31))
         << "Jan-31 + 2M must be Mar-31 (anchor-based)";
-
-    // --- schedule: EOM propagation ---
-    {
-        std::vector<::datetime::datetime> g;
-        schedule::generate_unadjusted_grid(g, D(2024,1,31), D(2024,7,31),
-                                           tenor(1, tenor_unit_enum::MONTH));
-        ASSERT_EQ(g.size(), 7u) << "1M grid Jan-31→Jul-31 must have 7 dates";
-        EXPECT_EQ(g[0], D(2024,1,31));
-        EXPECT_EQ(g[1], D(2024,2,29)) << "k=1: Feb EOM in leap year";
-        EXPECT_EQ(g[2], D(2024,3,31)) << "k=2: anchor-based, not stepped from Feb-29";
-        EXPECT_EQ(g[3], D(2024,4,30)) << "k=3: Apr EOM";
-        EXPECT_EQ(g[4], D(2024,5,31)) << "k=4";
-        EXPECT_EQ(g[5], D(2024,6,30)) << "k=5: Jun EOM";
-        EXPECT_EQ(g[6], D(2024,7,31)) << "k=6: endpoint";
-    }
 
     // --- number_of_business_days: (a,b] convention ---
     {

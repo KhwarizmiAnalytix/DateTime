@@ -61,10 +61,9 @@ public:
      *
      * @param d The starting date
      * @param t The tenor to add (e.g., "1M" for one month, "3D" for three days)
-     * @param end_of_month If true, preserves end-of-month behavior for monthly tenors
      * @return The advanced and adjusted date
      */
-    DATETIME_API datetime advance(const datetime& d, const tenor& t, bool end_of_month = false) const;
+    DATETIME_API datetime advance(const datetime& d, const tenor& t) const;
 
     /**
      * @brief Virtual destructor to ensure proper cleanup of derived classes.

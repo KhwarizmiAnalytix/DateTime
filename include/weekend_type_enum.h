@@ -17,13 +17,33 @@
  * Website: https://www.datetime.co.uk
  */
 
-#include "schedule_parameters.h"
+#pragma once
 
 namespace datetime
 {
+enum class weekend_type_enum : int
+{
+    /**< No weekends (all days are business days). */
+    NONE = 0,
 
-// Implementation file for schedule_parameters
-// Most functionality is inline in the header, but this file ensures
-// proper compilation and linking for the serialization macros
+    /**< Only Saturday is considered a weekend. */
+    SATURDAY = 1,
 
+    /**< Only Sunday is considered a weekend. */
+    SUNDAY = 2,
+
+    /**< Both Saturday and Sunday are considered weekends. */
+    SATURDAY_SUNDAY = 3,
+
+    FRIDAY_SATURDAY = 4,
+
+    THURSDAY_FRIDAY = 5,
+
+    FRIDAY_SATURDAY_SUNDAY          = 6,
+    THURSDAY_FRIDAY_SATURDAY        = 7,
+    THURSDAY_FRIDAY_SUNDAY          = 8,
+    THURSDAY_FRIDAY_SATURDAY_SUNDAY = 9,
+
+    INVALID = -1
+};
 }  // namespace datetime

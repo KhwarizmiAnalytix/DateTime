@@ -32,7 +32,7 @@ business_day_convention::~business_day_convention() = default;
 
 //-----------------------------------------------------------------------------
 datetime business_day_convention::advance(
-    const datetime& d, const tenor& t, bool end_of_month) const
+    const datetime& d, const tenor& t) const
 {
     // Handle zero tenor - just apply adjustment to the base date
     if (t.n() == 0)
@@ -60,22 +60,6 @@ datetime business_day_convention::advance(
 
     // Handle period tenors (weeks, months, years) - add the period then apply adjustment
     datetime d1 = datetime_helper::add_tenor(d, t);
-
-    // For weekly tenors, apply business day adjustment to the result
-    if (t.unit() == tenor_unit_enum::WEEK)
-    {
-        return adjust(d1);
-    }
-
-    // For monthly and yearly tenors, handle end-of-month preservation
-    if (end_of_month && (t.unit() == tenor_unit_enum::MONTH || t.unit() == tenor_unit_enum::YEAR))
-    {
-        // If the original date was end-of-month, try to preserve that characteristic
-        if (is_end_of_month(d.ymd()))
-        {
-            d1 = ::datetime::end_of_month(d1.ymd());
-        }
-    }
 
     return adjust(d1);
 }

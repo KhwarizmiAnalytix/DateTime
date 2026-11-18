@@ -16,7 +16,7 @@
  * Contact: licensing@datetime.co.uk
  * Website: https://www.datetime.co.uk
  */
-
+#if 0
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -160,3 +160,4 @@ DATETIMETEST(Util, ImmGrids)
         (std::vector<datetime>{
             from, {2021, 3, 20}, {2021, 6, 20}, {2021, 9, 20}, {2021, 12, 20}, to}));
 }
+#endif

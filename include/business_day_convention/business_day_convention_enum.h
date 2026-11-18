@@ -63,9 +63,6 @@ enum class business_day_convention_enum : int
     /**< FX forward (still under development). */
     FX_FORWARD,
 
-    /**< Adjusted CDS IMM date, i.e., Datebump(date, city, CDS_IMM_ADJ) = DateBump(date, city, IMM_CDS) + 1 day. */
-    CDS_IMM_ADJ,
-
     INVALID = -1
 };
 

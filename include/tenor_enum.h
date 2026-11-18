@@ -17,20 +17,32 @@
  * Website: https://www.datetime.co.uk
  */
 
-#include "stub.h"
-
+#pragma once
 
 namespace datetime
 {
-stub_period_enum stub::period() const
+enum class frequency_enum : int
 {
-    DATETIME_CHECK_DEBUG(is_period_, "Stub is not a period type");
-    return type_.period_;
-}
+    INVALID     = -1,
+    ANNUAL      = 1,
+    SEMIANNUAL  = 2,
+    FOURMONTHLY = 3,
+    QUARTERLY   = 4,
+    BIMONTHLY   = 6,
+    MONTHLY     = 12,
+    FOURWEEKLY  = 13,
+    BIWEEKLY    = 14,
+    WEEKLY      = 15,
+    DAILY       = 16
+};
 
-tenor stub::minimum_period() const
+enum class tenor_unit_enum : int
 {
-    DATETIME_CHECK_DEBUG(!is_period_, "Stub is not a period type");
-    return type_.minimum_period_;
-}
+    INVALID      = -1,
+    DAY          = 0,
+    BUSINESS_DAY = 1,
+    WEEK         = 2,
+    MONTH        = 3,
+    YEAR         = 4
+};
 }  // namespace datetime

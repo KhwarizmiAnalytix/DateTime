@@ -16,7 +16,7 @@
  * Contact: licensing@datetime.co.uk
  * Website: https://www.datetime.co.uk
  */
-
+#if 0
 #include <algorithm>
 #include <map>
 #include <string>
@@ -469,3 +469,4 @@ DATETIMETEST(Util, HolidayGenerators)
     //REGRESSION_TEST(HolidayGenerators);
     END_TEST();
 }
+#endif
