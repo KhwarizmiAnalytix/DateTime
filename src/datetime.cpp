@@ -101,24 +101,6 @@ std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref
 }
 
 //-----------------------------------------------------------------------------
-std::string format_date(const std::chrono::year_month_day& d, iso_date_enum format)
-{
-    switch (format)
-    {
-    case iso_date_enum::ISO8601_DATETIME_MILLIS:
-        return format_date(d, "%Y-%m-%d");
-    case iso_date_enum::ISO8601_DATETIME:
-        return format_date(d, "%Y-%m-%dT%H:%mi:%S");
-    case iso_date_enum::ISO8601_DATE:
-        return format_date(d, "%Y-%m-%d");
-    case iso_date_enum::ISO8601_TIME_MILLIS:
-    case iso_date_enum::ISO8601_TIME:
-    default:
-        return "";
-    }
-}
-
-//-----------------------------------------------------------------------------
 std::string format_date(const std::chrono::year_month_day& d, std::string_view format)
 {
     std::ostringstream oss;
@@ -182,6 +164,6 @@ datetime datetime::from_string(std::string_view str, const datetime& ref_date)
 //-----------------------------------------------------------------------------
 std::string datetime::to_string() const
 {
-    return format_date(ymd());
+    return format_date(ymd(), "%Y-%m-%d");
 }
 }  // namespace datetime

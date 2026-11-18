@@ -251,7 +251,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToString)
 {
     // Test standard ISO date format
     auto mdy = make_ymd(2020, 1, 1);
-    EXPECT_EQ(format_date(mdy, iso_date_enum::ISO8601_DATE), "2020-01-01");
+    EXPECT_EQ(format_date(mdy, "%Y-%m-%d"), "2020-01-01");
 
     // Test with custom format strings
     EXPECT_EQ(format_date(mdy, "%Y-%m-%d"), "2020-01-01");

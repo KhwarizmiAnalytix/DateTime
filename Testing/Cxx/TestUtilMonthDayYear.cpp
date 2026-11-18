@@ -113,7 +113,7 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, DaysInMonth)
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToString)
 {
     auto mdy = make_ymd(2020, 1, 1);
-    EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATE), "2020-01-01");
+    EXPECT_EQ(format_date(mdy, "%Y-%m-%d"), "2020-01-01");
     /*EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATETIME_MILLIS), "2020-01-01T12:00:00.123");
     EXPECT_EQ(format_date(mdy, iso_type::ISO8601_DATETIME), "2020-01-01T12:00:00");
     EXPECT_EQ(format_date(mdy, iso_type::ISO8601_TIME_MILLIS), "12:00:00.123");

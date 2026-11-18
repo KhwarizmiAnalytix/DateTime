@@ -25,7 +25,7 @@ DATETIMETEST(Date, DatetimeHelper)
     EXPECT_EQ(month, 12);
     EXPECT_EQ(day, 8);
 
-    std::string str = format_date(d, ::datetime::iso_date_enum::ISO8601_DATE);
+    std::string str = format_date(d, "%Y-%m-%d");
     DATETIME_LOGF(
         INFO,
         "date (ISO8601_DATE) %s, %f",

@@ -344,12 +344,10 @@ DATETIME_NODISCARD constexpr std::chrono::year_month_day first_day_of_month(
 DATETIME_NODISCARD DATETIME_API std::chrono::year_month_day parse_date(
     std::string_view str, const datetime& ref_date = datetime());
 
-DATETIME_NODISCARD DATETIME_API std::string format_date(
-    const std::chrono::year_month_day& d, iso_date_enum format = iso_date_enum::ISO8601_DATE);
-
 /// Formats with %Y, %m, %d, %b (Jan) and %B (January); other specifiers pass through.
 DATETIME_NODISCARD DATETIME_API std::string format_date(
     const std::chrono::year_month_day& d, std::string_view format);
+
 inline std::ostream& operator<<(std::ostream& os, const datetime& dt)
 {
     os << dt.to_string();

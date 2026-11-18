@@ -19,12 +19,10 @@
 
 #pragma once
 
-#include "iso_date_enum.h"
 #include "tenor_enum.h"
 #include "weekend_type_enum.h"
 
 namespace datetime
 {
-using iso_type   = iso_date_enum;
 using tenor_unit = tenor_unit_enum;
 }  // namespace datetime
