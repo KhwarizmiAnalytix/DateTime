@@ -19,6 +19,11 @@
 
 #pragma once
 
+#include "common/datetime_export.h"
+#include "common/datetime_macros.h"
+
+#include <string_view>
+
 namespace datetime
 {
 /**
@@ -65,6 +70,19 @@ enum class business_day_convention_enum : int
 
     INVALID = -1
 };
+
+/**
+ * @brief Parses a string into a business_day_convention_enum value.
+ *
+ * Accepts the enum name as a string (case-insensitive), e.g. "FOLLOWING",
+ * "modified_following", "Preceding".
+ *
+ * @param str The string to parse.
+ * @return The matching business_day_convention_enum value.
+ * @throws std::invalid_argument if @p str does not match any known convention name.
+ */
+DATETIME_NODISCARD DATETIME_API business_day_convention_enum
+from_string(std::string_view str, business_day_convention_enum /*tag*/ = {});
 
 enum class business_day_imm_enum : int
 {

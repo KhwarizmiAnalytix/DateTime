@@ -11,12 +11,9 @@
 #include <vector>
 
 #include "business_day_convention/business_day_convention.h"
-#include "business_day_convention/business_day_convention_roll_after_week_day.h"
-#include "business_day_convention/business_day_convention_roll_before_week_day.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
-#include "business_day_convention/business_day_convention_roll_last_week_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
-#include "business_day_convention/business_day_convention_roll_same_week_day.h"
+#include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "datetime.h"
 #include "datetimeTest.h"
@@ -250,7 +247,7 @@ TEST(CovBDC, RollNthWeekday_FirstMonday)
 
 TEST(CovBDC, RollLastWeekday_LastFridayJuly2023)
 {
-    dt::business_day_convention_roll_last_week_day last_fri(std::chrono::Friday);
+    dt::business_day_convention_roll_weekday last_fri(dt::business_day_convention_roll_weekday::mode::last, std::chrono::Friday);
     dt::datetime                                   base(2023, 7, 10);
     dt::datetime                                   result = last_fri.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -260,7 +257,7 @@ TEST(CovBDC, RollLastWeekday_LastFridayJuly2023)
 
 TEST(CovBDC, RollLastWeekday_LastMondayFeb2023)
 {
-    dt::business_day_convention_roll_last_week_day last_mon(std::chrono::Monday);
+    dt::business_day_convention_roll_weekday last_mon(dt::business_day_convention_roll_weekday::mode::last, std::chrono::Monday);
     dt::datetime                                   base(2023, 2, 10);
     dt::datetime                                   result = last_mon.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -270,7 +267,7 @@ TEST(CovBDC, RollLastWeekday_LastMondayFeb2023)
 
 TEST(CovBDC, RollSameWeekday_WednesdayToMonday)
 {
-    dt::business_day_convention_roll_same_week_day same_mon(std::chrono::Monday);
+    dt::business_day_convention_roll_weekday same_mon(dt::business_day_convention_roll_weekday::mode::same, std::chrono::Monday);
     dt::datetime                                   wed(2023, 7, 19);
     dt::datetime                                   result = same_mon.adjust(wed);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -279,7 +276,7 @@ TEST(CovBDC, RollSameWeekday_WednesdayToMonday)
 
 TEST(CovBDC, RollSameWeekday_SameDay)
 {
-    dt::business_day_convention_roll_same_week_day same_wed(std::chrono::Wednesday);
+    dt::business_day_convention_roll_weekday same_wed(dt::business_day_convention_roll_weekday::mode::same, std::chrono::Wednesday);
     dt::datetime                                   wed(2023, 7, 19);
     dt::datetime                                   result = same_wed.adjust(wed);
     EXPECT_EQ(result, wed);
@@ -287,7 +284,7 @@ TEST(CovBDC, RollSameWeekday_SameDay)
 
 TEST(CovBDC, RollAfterWeekday_MondayOnOrAfter15th)
 {
-    dt::business_day_convention_roll_after_week_day after(15, std::chrono::Monday);
+    dt::business_day_convention_roll_weekday after(dt::business_day_convention_roll_weekday::mode::after, 15, std::chrono::Monday);
     dt::datetime                                    base(2023, 7, 1);
     dt::datetime                                    result = after.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -297,7 +294,7 @@ TEST(CovBDC, RollAfterWeekday_MondayOnOrAfter15th)
 
 TEST(CovBDC, RollBeforeWeekday_FridayOnOrBefore15th)
 {
-    dt::business_day_convention_roll_before_week_day before(15, std::chrono::Friday);
+    dt::business_day_convention_roll_weekday before(dt::business_day_convention_roll_weekday::mode::before, 15, std::chrono::Friday);
     dt::datetime                                     base(2023, 7, 1);
     dt::datetime                                     result = before.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
