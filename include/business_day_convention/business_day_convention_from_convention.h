@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
@@ -58,10 +58,8 @@ public:
      * @param convention The business day convention enum specifying the adjustment rule
      * @param holidays Calendar defining business days and holidays (required for most conventions)
      *
-     * @note For UNADJUSTED convention, the holidays parameter can be null
-     * @note For all other conventions, a valid calendar must be provided
-     *
-     * @throws std::invalid_argument if holidays is null for conventions that require it
+     * @note For UNADJUSTED, LAST_DAY, and FIRST_DAY the holidays parameter may be null.
+     * @note For all other conventions, a valid calendar must be provided before calling adjust().
      */
     DATETIME_API business_day_convention_from_convention(
         business_day_convention_enum convention = business_day_convention_enum::UNADJUSTED,
@@ -91,7 +89,7 @@ public:
      * @throws std::invalid_argument if the convention requires a calendar but none was provided
      * @throws std::runtime_error if the calendar operations fail
      */
-    DATETIME_API datetime adjust(const datetime& d) const override;
+    DATETIME_API date adjust(const date& d) const override;
 
 private:
     /**

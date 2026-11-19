@@ -6,16 +6,33 @@
 
 #include "common/datetime_export.h"
 #include "common/datetime_macros.h"
-#include "datetime_enums.h"
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {
-class datetime;
-enum class frequency_type : int
+enum class frequency_enum : int
 {
-    INVALID = -1, ANNUAL = 0, SEMIANNUAL = 1, FOURMONTHLY = 2, QUARTERLY = 3,
-    BIMONTHLY = 4, MONTHLY = 5, FOURWEEKLY = 6, BIWEEKLY = 7, WEEKLY = 8, DAILY = 9
+    INVALID     = -1,
+    ANNUAL      = 1,
+    SEMIANNUAL  = 2,
+    FOURMONTHLY = 3,
+    QUARTERLY   = 4,
+    BIMONTHLY   = 6,
+    MONTHLY     = 12,
+    FOURWEEKLY  = 13,
+    BIWEEKLY    = 14,
+    WEEKLY      = 15,
+    DAILY       = 16
+};
+
+enum class tenor_unit_enum : int
+{
+    INVALID      = -1,
+    DAY          = 0,
+    BUSINESS_DAY = 1,
+    WEEK         = 2,
+    MONTH        = 3,
+    YEAR         = 4
 };
 
 /**
@@ -42,8 +59,6 @@ public:
      * other constructors to create a valid tenor.
      */
     tenor() = default;
-    tenor(int n, frequency_type frequency) : tenor(n, convert_frequency(frequency)) {}
-    explicit tenor(frequency_type frequency) : tenor(1, frequency) {}
 
     /**
      * @brief Constructs a tenor with explicit numeric value and unit.
@@ -205,16 +220,6 @@ public:
     }
 
 private:
-    static frequency_enum convert_frequency(frequency_type value)
-    {
-        constexpr std::array<frequency_enum, 10> values = {
-            frequency_enum::ANNUAL, frequency_enum::SEMIANNUAL, frequency_enum::FOURMONTHLY,
-            frequency_enum::QUARTERLY, frequency_enum::BIMONTHLY, frequency_enum::MONTHLY,
-            frequency_enum::FOURWEEKLY, frequency_enum::BIWEEKLY, frequency_enum::WEEKLY,
-            frequency_enum::DAILY};
-        const int index = static_cast<int>(value);
-        return index >= 0 && index < 10 ? values[index] : frequency_enum::INVALID;
-    }
     /**
      * @brief Internal helper function to parse string representations.
      *
@@ -237,7 +242,7 @@ struct hash<datetime::tenor>
     std::size_t operator()(const datetime::tenor& t) const noexcept
     {
         std::size_t seed = std::hash<int>()(t.n());
-        datetime::datetime::hash_combine(seed, static_cast<int>(t.unit()));
+        datetime::date::hash_combine(seed, static_cast<int>(t.unit()));
         return seed;
     }
 };
@@ -246,11 +251,11 @@ struct hash<datetime::tenor>
 namespace std
 {
 template <>
-struct hash<pair<datetime::datetime, datetime::tenor>>
+struct hash<pair<datetime::date, datetime::tenor>>
 {
-    size_t operator()(const pair<datetime::datetime, datetime::tenor>& value) const noexcept
+    size_t operator()(const pair<datetime::date, datetime::tenor>& value) const noexcept
     {
-        return datetime::datetime::hash_pair(value);
+        return datetime::date::hash_pair(value);
     }
 };
 }

@@ -13,14 +13,14 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
 
 #include "business_day_convention.h"
-#include "datetime_enums.h"
+#include "weekend_type_enum.h"
 
 namespace datetime
 {
@@ -62,7 +62,7 @@ public:
      * @param base_date The base date to adjust
      * @return The adjusted date that falls on the target weekday
      */
-    datetime adjust(const datetime& base_date) const override = 0;
+    date adjust(const date& base_date) const override = 0;
 
 protected:
     /**

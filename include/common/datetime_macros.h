@@ -419,7 +419,7 @@ inline std::string make_msg(const Args&... args)
 // DATETIME_THROW — throw std::runtime_error with concatenated message
 // ============================================================================
 // Names are fully qualified (::datetime::detail) so the macros also expand
-// correctly inside members of class datetime::datetime, where an unqualified
+// correctly inside members of class datetime::date, where an unqualified
 // "datetime" names the class rather than the namespace.
 #define DATETIME_THROW(...)                                                                        \
     throw std::runtime_error(::datetime::detail::make_msg(__VA_ARGS__))

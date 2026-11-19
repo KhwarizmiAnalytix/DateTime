@@ -1,10 +1,9 @@
-#include <cmath>
 #include <cstddef>
 #include <string>
 #include <vector>
 
 #include "common/datetime_macros.h"
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "tenor.h"
 #include "datetimeTest.h"
@@ -26,37 +25,31 @@ DATETIMETEST(Util, DatetimeHelper)
     EXPECT_EQ(day, 8);
 
     std::string str = format_date(d, "%Y-%m-%d");
-    DATETIME_LOGF(
-        INFO,
-        "date (ISO8601_DATE) %s, %f",
-        str.c_str(),
-        ::datetime::datetime(parse_date(str)).as_float());
+    DATETIME_LOGF(INFO, "date (ISO8601_DATE) %s", str.c_str());
 
-    ::datetime::datetime date{d};
+    ::datetime::date date{d};
 
     auto date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("5d"));
-    auto d2    = ::datetime::datetime(date2).ymd();
+    auto d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 13);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1M"));
-    d2    = ::datetime::datetime(date2).ymd();
+    d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 1);
     EXPECT_EQ(year_of(d2), 2022);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("12M"));
-    d2    = ::datetime::datetime(date2).ymd();
+    d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);
     EXPECT_EQ(year_of(d2), 2022);
 
     date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1Y"));
-    d2    = ::datetime::datetime(date2).ymd();
+    d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);
     EXPECT_EQ(year_of(d2), 2022);
-
-    double d3;
 
     EXPECT_TRUE(::datetime::datetime_helper::is_date("2021-12-08T16:56:43"));
     EXPECT_TRUE(::datetime::datetime_helper::is_date("2021-12-08"));
@@ -81,11 +74,8 @@ DATETIMETEST(Util, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::datetime_helper::is_date("16:56:4"));
 
-    d3 = ::datetime::datetime(parse_date("2021-12-08T16:56:43")).as_float();
-    EXPECT_EQ(::datetime::datetime(d).as_float(), d3);
-
-    d3 = ::datetime::datetime(parse_date("2021-12-08T16:56:43.000")).as_float();
-    EXPECT_EQ(::datetime::datetime(d).as_float(), d3);
+    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43")));
+    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43.000")));
 
     ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
     ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
@@ -94,16 +84,16 @@ DATETIMETEST(Util, DatetimeHelper)
     ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
     ASSERT_ANY_THROW((void)parse_date("2021-120-8"));
 
-    std::vector<::datetime::datetime> subset_dates = {
-        ::datetime::datetime(4258),
-        ::datetime::datetime(5824),
+    std::vector<::datetime::date> subset_dates = {
+        ::datetime::date(1911, 8, 28),
+        ::datetime::date(1915, 12, 11),
     };
-    std::vector<::datetime::datetime> dates = {
-        ::datetime::datetime(4212),
-        ::datetime::datetime(4258),
-        ::datetime::datetime(5814),
-        ::datetime::datetime(5824),
-        ::datetime::datetime(6258)};
+    std::vector<::datetime::date> dates = {
+        ::datetime::date(1911, 7, 13),
+        ::datetime::date(1911, 8, 28),
+        ::datetime::date(1915, 12, 1),
+        ::datetime::date(1915, 12, 11),
+        ::datetime::date(1917, 2, 17)};
 
     std::vector<size_t> indexs;
 
@@ -111,10 +101,10 @@ DATETIMETEST(Util, DatetimeHelper)
     EXPECT_EQ(indexs[0], 1);
     EXPECT_EQ(indexs[1], 3);
 
-    std::vector<::datetime::datetime> subset_dates2 = {
-        ::datetime::datetime(4212), ::datetime::datetime(5814), ::datetime::datetime(6258)};
+    std::vector<::datetime::date> subset_dates2 = {
+        ::datetime::date(1911, 7, 13), ::datetime::date(1915, 12, 1), ::datetime::date(1917, 2, 17)};
 
-    std::vector<::datetime::datetime> ret;
+    std::vector<::datetime::date> ret;
     ::datetime::datetime_helper::merge_dates(subset_dates2, subset_dates, ret);
     EXPECT_EQ(ret, dates);
 

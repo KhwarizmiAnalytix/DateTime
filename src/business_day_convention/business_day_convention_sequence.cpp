@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention_sequence.h"
@@ -34,9 +34,9 @@ business_day_convention_sequence::business_day_convention_sequence(
 }
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention_sequence::adjust(const datetime& base_date) const
+date business_day_convention_sequence::adjust(const date& base_date) const
 {
-    datetime current_date = base_date;
+    date current_date = base_date;
 
     // Apply each adjustment in sequence, using the output of the previous adjustment
     // as the input to the next adjustment

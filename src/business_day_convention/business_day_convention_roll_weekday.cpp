@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention_roll_weekday.h"
@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <chrono>
 
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {
@@ -35,9 +35,10 @@ business_day_convention_roll_weekday::business_day_convention_roll_weekday(
     mode m, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), mode_(m)
 {
-    DATETIME_CHECK(m == mode::same || m == mode::last,
+    DATETIME_CHECK(m == mode::SAME || m == mode::PREVIOUS || m == mode::NEXT || m == mode::LAST,
                    "business_day_convention_roll_weekday: "
-                   "mode::same or mode::last expected for the two-argument constructor");
+                   "mode::SAME, mode::PREVIOUS, mode::NEXT, or mode::LAST expected "
+                   "for the two-argument constructor");
     validate_rule();
 }
 
@@ -46,9 +47,9 @@ business_day_convention_roll_weekday::business_day_convention_roll_weekday(
     mode m, int month_day, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), mode_(m), month_day_(month_day)
 {
-    DATETIME_CHECK(m == mode::before || m == mode::after,
+    DATETIME_CHECK(m == mode::BEFORE || m == mode::AFTER,
                    "business_day_convention_roll_weekday: "
-                   "mode::before or mode::after expected for the three-argument constructor");
+                   "mode::BEFORE or mode::AFTER expected for the three-argument constructor");
     validate_rule();
 }
 
@@ -57,7 +58,7 @@ void business_day_convention_roll_weekday::validate_rule() const
 {
     validate();  // parent: checks weekday_.ok()
 
-    if (mode_ == mode::before || mode_ == mode::after)
+    if (mode_ == mode::BEFORE || mode_ == mode::AFTER)  // month-day anchor required
     {
         DATETIME_CHECK(month_day_ >= 1 && month_day_ <= 31,
                        "business_day_convention_roll_weekday: "
@@ -67,7 +68,7 @@ void business_day_convention_roll_weekday::validate_rule() const
 }
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention_roll_weekday::adjust(const datetime& base_date) const
+date business_day_convention_roll_weekday::adjust(const date& base_date) const
 {
     DATETIME_CHECK_DEBUG(weekday_.ok(), "Weekday must be valid");
 
@@ -75,7 +76,7 @@ datetime business_day_convention_roll_weekday::adjust(const datetime& base_date)
 
     switch (mode_)
     {
-        case mode::same:
+        case mode::SAME:
         {
             // Offset within the ISO week to reach the target weekday.
             const int offset = static_cast<int>(weekday_.iso_encoding()) -
@@ -83,15 +84,27 @@ datetime business_day_convention_roll_weekday::adjust(const datetime& base_date)
             return base_date + offset;
         }
 
-        case mode::last:
+        case mode::PREVIOUS:
+        {
+            // Last target weekday on or before base_date.
+            return base_date - (base_date.weekday() - weekday_);
+        }
+
+        case mode::NEXT:
+        {
+            // First target weekday on or after base_date.
+            return base_date + (weekday_ - base_date.weekday());
+        }
+
+        case mode::LAST:
         {
             return std::chrono::sys_days{
                 ymd.year() / ymd.month() / std::chrono::weekday_last{weekday_}};
         }
 
-        case mode::after:
+        case mode::AFTER:
         {
-            const datetime anchor =
+            const date anchor =
                 ymd.year() / ymd.month() /
                 std::chrono::day{static_cast<unsigned>(
                     std::min(month_day_, month_length(ymd)))};
@@ -99,14 +112,14 @@ datetime business_day_convention_roll_weekday::adjust(const datetime& base_date)
             return anchor + (weekday_ - anchor.weekday());
         }
 
-        case mode::before:
+        case mode::BEFORE:
         {
-            const datetime anchor =
+            const date anchor =
                 ymd.year() / ymd.month() /
                 std::chrono::day{static_cast<unsigned>(
                     std::min(month_day_, month_length(ymd)))};
             // Last target weekday on or before the anchor.
-            const datetime result = anchor - (anchor.weekday() - weekday_);
+            const date result = anchor - (anchor.weekday() - weekday_);
             DATETIME_CHECK_DEBUG(
                 result.ymd().year() / result.ymd().month() == ymd.year() / ymd.month(),
                 "before-weekday calculation moved outside the target month");

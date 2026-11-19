@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
@@ -78,7 +78,7 @@ public:
      * @note If the sequence is empty, returns the base_date unchanged
      * @note Each adjustment in the sequence must be valid (non-null)
      */
-    DATETIME_API datetime adjust(const datetime& base_date) const override;
+    DATETIME_API date adjust(const date& base_date) const override;
 
 private:
     business_day_convention_sequence() = default;

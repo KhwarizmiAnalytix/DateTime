@@ -5,7 +5,7 @@
 
 #include "common/interpolator_double_factory.h"
 #include "calendar.h"
-#include "datetime.h"
+#include "date.h"
 #include "tenor.h"
 #include "matrix_operation/linear_solver.h"
 #include "model/events.h"
@@ -20,10 +20,8 @@ using namespace datetime;
 TEST(Standalone, DateAndUtilNamesUseTheSameTypes)
 {
     static_assert(std::is_same_v<std::chrono::weekday, std::chrono::weekday>);
-    EXPECT_EQ(tenor(frequency_type::QUARTERLY), tenor(frequency_enum::QUARTERLY));
-    EXPECT_EQ(tenor(frequency_type::MONTHLY).n(), 1);
     EXPECT_EQ(tenor(frequency_enum::MONTHLY).n(), 1);
-    EXPECT_EQ(tenor(frequency_type::BIWEEKLY).to_string(), "2w");
+    EXPECT_EQ(tenor(frequency_enum::BIWEEKLY).to_string(), "2w");
 }
 
 TEST(Standalone, MatrixRowsAreWritableViewsAndCopiesOwnTheirData)
@@ -66,12 +64,12 @@ TEST(Standalone, PivotedLinearSolveReusesItsFactorization)
 
 TEST(Standalone, NamedCalendarsRequireExplicitHolidayData)
 {
-    auto holiday = ::datetime::datetime(2026, 12, 25);
+    auto holiday = ::datetime::date(2026, 12, 25);
     calendar source(weekend_type_enum::SATURDAY_SUNDAY, {holiday});
     calendar::register_calendar("standalone-test", source);
     calendar restored("standalone-test");
     EXPECT_FALSE(restored.is_business_day(holiday));
-    EXPECT_EQ(restored.next_business_day(holiday), ::datetime::datetime(2026, 12, 28));
+    EXPECT_EQ(restored.next_business_day(holiday), ::datetime::date(2026, 12, 28));
     EXPECT_THROW(calendar("unregistered-test-calendar"), exception);
 }
 
@@ -81,21 +79,21 @@ TEST(Standalone, MatrixSerializationRetainsDimensionsAndValues)
     values = 0.01;
     values[1][2] = 0.05;
     auto surface = util::make_ptr_const<surface_term_structure>(
-        std::vector<::datetime::datetime>{::datetime::datetime(40000), ::datetime::datetime(40100)},
-        std::vector<::datetime::datetime>{::datetime::datetime(40000), ::datetime::datetime(40100), ::datetime::datetime(40200)}, values);
+        std::vector<::datetime::date>{::datetime::date(2009, 7, 6), ::datetime::date(2009, 10, 14)},
+        std::vector<::datetime::date>{::datetime::date(2009, 7, 6), ::datetime::date(2009, 10, 14), ::datetime::date(2010, 1, 22)}, values);
     auto bytes = serialization::access::binary_serialize(surface);
     auto restored = serialization::access::binary_deserialize<surface_term_structure>(bytes);
-    EXPECT_DOUBLE_EQ(restored->at(::datetime::datetime(40100), ::datetime::datetime(40200)), 0.05);
-    EXPECT_DOUBLE_EQ(restored->at(::datetime::datetime(40000), ::datetime::datetime(40000)), 0.01);
+    EXPECT_DOUBLE_EQ(restored->at(::datetime::date(2009, 10, 14), ::datetime::date(2010, 1, 22)), 0.05);
+    EXPECT_DOUBLE_EQ(restored->at(::datetime::date(2009, 7, 6), ::datetime::date(2009, 7, 6)), 0.01);
 }
 
 TEST(Standalone, CompositeInterpolationKeepsSwitchPoints)
 {
     auto curve = interpolator_double_factory::create_composite_interpolator(
-        {::datetime::datetime(40000), ::datetime::datetime(40100), ::datetime::datetime(40200)}, {1.0, 2.0, 4.0},
-        {::datetime::datetime(40100)}, {interpolation_enum::LINEAR, interpolation_enum::LINEAR});
-    EXPECT_DOUBLE_EQ(curve->interpolate(::datetime::datetime(40050)), 1.5);
-    EXPECT_DOUBLE_EQ(curve->interpolate(::datetime::datetime(40150)), 3.0);
+        {::datetime::date(2009, 7, 6), ::datetime::date(2009, 10, 14), ::datetime::date(2010, 1, 22)}, {1.0, 2.0, 4.0},
+        {::datetime::date(2009, 10, 14)}, {interpolation_enum::LINEAR, interpolation_enum::LINEAR});
+    EXPECT_DOUBLE_EQ(curve->interpolate(::datetime::date(2009, 8, 25)), 1.5);
+    EXPECT_DOUBLE_EQ(curve->interpolate(::datetime::date(2009, 12, 3)), 3.0);
 }
 
 TEST(Standalone, LevenbergMarquardtFitsAFullRankSystem)
@@ -129,9 +127,9 @@ TEST(Standalone, SabrAndZabrAnalyticsUseStandaloneNumericalSupport)
 
 TEST(Standalone, EventsKeepDatesAndWeightsAlignedWhenSorted)
 {
-    events value({::datetime::datetime(40200), ::datetime::datetime(40000), ::datetime::datetime(40100)}, {3.0, 1.0, 2.0});
+    events value({::datetime::date(2010, 1, 22), ::datetime::date(2009, 7, 6), ::datetime::date(2009, 10, 14)}, {3.0, 1.0, 2.0});
     value.sort_by_date();
     ASSERT_EQ(value.size(), 3);
-    EXPECT_EQ(value.get_event(0), std::make_pair(::datetime::datetime(40000), 1.0));
-    EXPECT_EQ(value.get_event(2), std::make_pair(::datetime::datetime(40200), 3.0));
+    EXPECT_EQ(value.get_event(0), std::make_pair(::datetime::date(2009, 7, 6), 1.0));
+    EXPECT_EQ(value.get_event(2), std::make_pair(::datetime::date(2010, 1, 22), 3.0));
 }

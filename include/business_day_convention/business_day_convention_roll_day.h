@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
@@ -82,7 +82,7 @@ public:
      * @return A date with the same year and month as base_date, but with day set to roll_day
      *         (or the last valid day of the month if roll_day exceeds the month's length)
      */
-    DATETIME_API datetime adjust(const datetime& base_date) const override;
+    DATETIME_API date adjust(const date& base_date) const override;
 
 private:
     /**

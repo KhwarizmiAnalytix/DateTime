@@ -3,13 +3,10 @@
 #include <chrono>
 #include <compare>
 #include <concepts>
-#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <iostream>
 #include <limits>
-#include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,7 +14,7 @@
 #include "common/datetime_export.h"
 #include "common/constants.h"
 #include "common/datetime_macros.h"
-#include "datetime_enums.h"
+#include "weekend_type_enum.h"
 
 namespace datetime
 {
@@ -27,23 +24,16 @@ inline constexpr std::chrono::weekday invalid_weekday{8};
 /**
  * @brief Calendar date backed by std::chrono::sys_days.
  *
- * Thin value wrapper that keeps the historical datetime API (serial numbers,
- * invalid sentinel, integer day arithmetic) while storing a
- * std::chrono::sys_days. It converts implicitly to and from sys_days and
- * from std::chrono::year_month_day, so chrono algorithms can be used directly.
- *
- * Legacy serial numbers use the Excel/OLE epoch: serial 0 is 1899-12-30 and
- * serial 25569 is 1970-01-01 (exact for every date from 1900-03-01 onwards).
- * Time of day is not represented; fractional serials are truncated.
+ * Thin value wrapper storing a std::chrono::sys_days. It converts implicitly
+ * to and from sys_days and from std::chrono::year_month_day, so chrono
+ * algorithms can be used directly. The default-constructed value is an
+ * invalid sentinel that propagates through arithmetic.
  */
-class DATETIME_VISIBILITY datetime
+class DATETIME_VISIBILITY date
 {
 public:
     using sys_days = std::chrono::sys_days;
     using days     = std::chrono::days;
-
-    /// Serial number of the chrono epoch (1970-01-01).
-    static constexpr int serial_epoch_offset = 25569;
 
     struct pair_hash
     {
@@ -56,7 +46,7 @@ public:
         template <class T1, class T2>
         static std::size_t hash(const std::pair<T1, T2>& p)
         {
-            return datetime::hash_pair(p);
+            return date::hash_pair(p);
         }
     };
 
@@ -75,10 +65,10 @@ public:
     }
 
     /// Invalid (empty) date.
-    constexpr datetime() noexcept = default;
+    constexpr date() noexcept = default;
 
     /// Wraps a chrono day point.
-    constexpr datetime(sys_days d) noexcept : days_(d) {}  // NOLINT(google-explicit-constructor)
+    constexpr date(sys_days d) noexcept : days_(d) {}  // NOLINT(google-explicit-constructor)
 
     /**
      * @brief Converts a chrono civil date.
@@ -86,7 +76,7 @@ public:
      * A day past the end of the month rolls into the next month (chrono
      * semantics); an invalid year or month yields an invalid datetime.
      */
-    constexpr datetime(const std::chrono::year_month_day& ymd) noexcept  // NOLINT(google-explicit-constructor)
+    constexpr date(const std::chrono::year_month_day& ymd) noexcept  // NOLINT(google-explicit-constructor)
         : days_(ymd.year().ok() && ymd.month().ok() ? sys_days{ymd} : invalid_days())
     {
     }
@@ -95,17 +85,9 @@ public:
      * @brief Builds a date from integer components, rolling over out-of-range
      * months and days: (2020, 13, 1) is 2021-01-01, (2020, 3, 0) is 2020-02-29.
      */
-    constexpr datetime(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
-
-    /// Legacy serial number constructor. NaN and 0 produce an invalid date.
-    template <typename T>
-        requires std::is_arithmetic_v<T>
-    constexpr explicit datetime(T serial) noexcept : days_(from_serial(serial))
-    {
-    }
+    constexpr date(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
 
     DATETIME_NODISCARD constexpr bool invalid() const noexcept { return days_ == invalid_days(); }
-    DATETIME_NODISCARD constexpr bool empty() const noexcept { return invalid(); }
 
     DATETIME_NODISCARD constexpr sys_days to_sys_days() const noexcept { return days_; }
     constexpr operator sys_days() const noexcept { return days_; }  // NOLINT(google-explicit-constructor)
@@ -120,44 +102,26 @@ public:
         return std::chrono::weekday{days_};
     }
 
-    /// Legacy serial number (days since 1899-12-30).
-    DATETIME_NODISCARD constexpr int serial() const noexcept
-    {
-        return days_.time_since_epoch().count() + serial_epoch_offset;
-    }
-
-    /// Legacy accessor: serial number as a double (always a whole number).
-    DATETIME_NODISCARD constexpr double as_float() const noexcept
-    {
-        return static_cast<double>(serial());
-    }
-
-    DATETIME_NODISCARD constexpr bool is_weekend() const noexcept
-    {
-        const auto wd = weekday();
-        return wd == std::chrono::Saturday || wd == std::chrono::Sunday;
-    }
-
     /// Most recent date (including this one) falling on @p wd.
-    DATETIME_NODISCARD constexpr datetime previous_or_same(std::chrono::weekday wd) const noexcept
+    DATETIME_NODISCARD constexpr date previous_or_same(std::chrono::weekday wd) const noexcept
     {
-        return invalid() ? *this : datetime{days_ - (weekday() - wd)};
+        return invalid() ? *this : date{days_ - (weekday() - wd)};
     }
 
     /// Next date (including this one) falling on @p wd.
-    DATETIME_NODISCARD constexpr datetime next_or_same(std::chrono::weekday wd) const noexcept
+    DATETIME_NODISCARD constexpr date next_or_same(std::chrono::weekday wd) const noexcept
     {
-        return invalid() ? *this : datetime{days_ + (wd - weekday())};
+        return invalid() ? *this : date{days_ + (wd - weekday())};
     }
 
     DATETIME_NODISCARD DATETIME_API std::string to_string() const;
 
     /// Parses a date string; same formats as parse_date().
-    DATETIME_NODISCARD DATETIME_API static datetime from_string(std::string_view str);
-    DATETIME_NODISCARD DATETIME_API static datetime from_string(
-        std::string_view str, const datetime& ref_date);
+    DATETIME_NODISCARD DATETIME_API static date from_string(std::string_view str);
+    DATETIME_NODISCARD DATETIME_API static date from_string(
+        std::string_view str, const date& ref_date);
 
-    constexpr datetime& operator+=(days n) noexcept
+    constexpr date& operator+=(days n) noexcept
     {
         if (!invalid())
         {
@@ -165,63 +129,63 @@ public:
         }
         return *this;
     }
-    constexpr datetime& operator-=(days n) noexcept { return *this += -n; }
+    constexpr date& operator-=(days n) noexcept { return *this += -n; }
 
     template <std::integral T>
-    constexpr datetime& operator+=(T n) noexcept
+    constexpr date& operator+=(T n) noexcept
     {
         return *this += days{static_cast<int>(n)};
     }
     template <std::integral T>
-    constexpr datetime& operator-=(T n) noexcept
+    constexpr date& operator-=(T n) noexcept
     {
         return *this -= days{static_cast<int>(n)};
     }
 
-    constexpr datetime& operator++() noexcept { return *this += days{1}; }
-    constexpr datetime& operator--() noexcept { return *this -= days{1}; }
-    constexpr datetime  operator++(int) noexcept
+    constexpr date& operator++() noexcept { return *this += days{1}; }
+    constexpr date& operator--() noexcept { return *this -= days{1}; }
+    constexpr date  operator++(int) noexcept
     {
         auto tmp = *this;
         ++*this;
         return tmp;
     }
-    constexpr datetime operator--(int) noexcept
+    constexpr date operator--(int) noexcept
     {
         auto tmp = *this;
         --*this;
         return tmp;
     }
 
-    DATETIME_NODISCARD constexpr datetime operator+(days n) const noexcept
+    DATETIME_NODISCARD constexpr date operator+(days n) const noexcept
     {
         auto tmp = *this;
         return tmp += n;
     }
-    DATETIME_NODISCARD constexpr datetime operator-(days n) const noexcept
+    DATETIME_NODISCARD constexpr date operator-(days n) const noexcept
     {
         auto tmp = *this;
         return tmp -= n;
     }
     template <std::integral T>
-    DATETIME_NODISCARD constexpr datetime operator+(T n) const noexcept
+    DATETIME_NODISCARD constexpr date operator+(T n) const noexcept
     {
         return *this + days{static_cast<int>(n)};
     }
     template <std::integral T>
-    DATETIME_NODISCARD constexpr datetime operator-(T n) const noexcept
+    DATETIME_NODISCARD constexpr date operator-(T n) const noexcept
     {
         return *this - days{static_cast<int>(n)};
     }
 
     /// Signed number of days from @p rhs to this date.
-    DATETIME_NODISCARD constexpr days operator-(const datetime& rhs) const noexcept
+    DATETIME_NODISCARD constexpr days operator-(const date& rhs) const noexcept
     {
         return days_ - rhs.days_;
     }
 
-    DATETIME_NODISCARD constexpr auto operator<=>(const datetime&) const noexcept = default;
-    DATETIME_NODISCARD constexpr bool operator==(const datetime&) const noexcept  = default;
+    DATETIME_NODISCARD constexpr auto operator<=>(const date&) const noexcept = default;
+    DATETIME_NODISCARD constexpr bool operator==(const date&) const noexcept  = default;
 
 
 private:
@@ -244,32 +208,6 @@ private:
                    std::chrono::year{y + year_shift} / std::chrono::month{month_index} /
                    std::chrono::day{1}} +
                days{d - 1};
-    }
-
-    template <typename T>
-    static constexpr sys_days from_serial(T serial) noexcept
-    {
-        if constexpr (std::is_floating_point_v<T>)
-        {
-            if (serial != serial || serial == T{0})  // NaN or zero
-            {
-                return invalid_days();
-            }
-            auto whole = static_cast<int>(serial);
-            if (static_cast<T>(whole) > serial)  // floor for negative fractions
-            {
-                --whole;
-            }
-            return sys_days{days{whole - serial_epoch_offset}};
-        }
-        else
-        {
-            if (serial == T{0})
-            {
-                return invalid_days();
-            }
-            return sys_days{days{static_cast<int>(serial) - serial_epoch_offset}};
-        }
     }
 
     sys_days days_{invalid_days()};
@@ -301,7 +239,7 @@ DATETIME_NODISCARD constexpr int day_of(const std::chrono::year_month_day& d) no
  */
 DATETIME_NODISCARD constexpr std::chrono::year_month_day make_ymd(int y, int m, int d) noexcept
 {
-    return datetime(y, m, d).ymd();
+    return date(y, m, d).ymd();
 }
 
 /// Number of days in the month of @p d; February has 28 days if @p ignore_leap_years.
@@ -342,13 +280,13 @@ DATETIME_NODISCARD constexpr std::chrono::year_month_day first_day_of_month(
  * @throws std::runtime_error on malformed input.
  */
 DATETIME_NODISCARD DATETIME_API std::chrono::year_month_day parse_date(
-    std::string_view str, const datetime& ref_date = datetime());
+    std::string_view str, const date& ref_date = date());
 
 /// Formats with %Y, %m, %d, %b (Jan) and %B (January); other specifiers pass through.
 DATETIME_NODISCARD DATETIME_API std::string format_date(
     const std::chrono::year_month_day& d, std::string_view format);
 
-inline std::ostream& operator<<(std::ostream& os, const datetime& dt)
+inline std::ostream& operator<<(std::ostream& os, const date& dt)
 {
     os << dt.to_string();
     return os;
@@ -359,20 +297,20 @@ inline std::ostream& operator<<(std::ostream& os, const datetime& dt)
 namespace std
 {
 template <>
-struct hash<datetime::datetime>
+struct hash<datetime::date>
 {
-    std::size_t operator()(const datetime::datetime& dt) const noexcept
+    std::size_t operator()(const datetime::date& dt) const noexcept
     {
         return std::hash<int>()(dt.to_sys_days().time_since_epoch().count());
     }
 };
 
 template <>
-struct hash<std::pair<datetime::datetime, datetime::datetime>>
+struct hash<std::pair<datetime::date, datetime::date>>
 {
-    size_t operator()(const std::pair<datetime::datetime, datetime::datetime>& value) const noexcept
+    size_t operator()(const std::pair<datetime::date, datetime::date>& value) const noexcept
     {
-        return datetime::datetime::hash_pair(value);
+        return datetime::date::hash_pair(value);
     }
 };
 }  // namespace std

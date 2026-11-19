@@ -84,6 +84,19 @@ enum class business_day_convention_enum : int
 DATETIME_NODISCARD DATETIME_API business_day_convention_enum
 from_string(std::string_view str, business_day_convention_enum /*tag*/ = {});
 
+/**
+ * @brief Returns the upper-case name of a business_day_convention_enum value.
+ *
+ * The result round-trips through from_string(), e.g.
+ * `to_string(business_day_convention_enum::MODIFIED_FOLLOWING)` returns
+ * `"MODIFIED_FOLLOWING"`.
+ *
+ * @param value The enum value to convert.
+ * @return The enum name in upper case.
+ * @throws std::invalid_argument if @p value is INVALID or out of range.
+ */
+DATETIME_NODISCARD DATETIME_API std::string_view to_string(business_day_convention_enum value);
+
 enum class business_day_imm_enum : int
 {
     /**< Adjust to the nearest International Monetary Market (IMM) date. */

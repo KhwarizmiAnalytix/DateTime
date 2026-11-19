@@ -17,7 +17,7 @@
 #include <string>
 
 #include "common/constants.h"
-#include "datetime.h"
+#include "date.h"
 #include "tenor.h"
 
 namespace datetime
@@ -26,7 +26,7 @@ namespace
 {
 //-----------------------------------------------------------------------------
 // Helper function to get the index of a date in a vector of dates starting from a given position.
-size_t get_index(const std::vector<datetime>& dates, const datetime& date, size_t start)
+size_t get_index(const std::vector<date>& dates, const date& date, size_t start)
 {
     auto it = std::find(dates.begin() + start, dates.end(), date);  //NOLINT
     return std::distance(dates.begin(), it);
@@ -35,10 +35,10 @@ size_t get_index(const std::vector<datetime>& dates, const datetime& date, size_
 
 //-----------------------------------------------------------------------------
 // Adds a tenor to a given date based on the tenor unit.
-datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multiplier)
+date datetime_helper::add_tenor(const date& d, const tenor& t, int multiplier)
 {
     //fixme: adding 29-02-xxxx year goes to 01-03-xxxy
-    DATETIME_CHECK_DEBUG(!d.invalid(), "Base datetime is invalid");
+    DATETIME_CHECK_DEBUG(!d.invalid(), "Base date is invalid");
     DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
     DATETIME_CHECK_DEBUG(
         multiplier >= -1000 && multiplier <= 1000, "Multiplier must be between -1000 and 1000");
@@ -55,19 +55,24 @@ datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multi
             "Resulting year would be outside valid range [1900, 3000]");
         // Clamp day to month length (EOM convention: Jan-31 + 1M = Feb-28/29, not Mar-01)
         const auto ym = ymd.year() / ymd.month() + std::chrono::months{n};
-        return datetime{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
     }
     case tenor_unit_enum::DAY:
+    {
+        const auto ymd = d.ymd();
         DATETIME_CHECK_DEBUG(
-            d.serial() + n >= 0 && d.serial() + n <= 1000000,
+            year_of(ymd) + n / 366 >= 1899 && year_of(ymd) + n / 366 <= 3000,
             "Resulting date would be outside valid range");
         return d + n;
-
+    }
     case tenor_unit_enum::WEEK:
+    {
+        const auto ymd = d.ymd();
         DATETIME_CHECK_DEBUG(
-            d.serial() + 7 * n >= 0 && d.serial() + 7 * n <= 1000000,
+            year_of(ymd) + 7 * n / 366 >= 1899 && year_of(ymd) + 7 * n / 366 <= 3000,
             "Resulting date would be outside valid range");
         return d + std::chrono::weeks{n};
+    }
 
     case tenor_unit_enum::YEAR:
     {
@@ -77,7 +82,7 @@ datetime datetime_helper::add_tenor(const datetime& d, const tenor& t, int multi
             "Resulting year would be outside valid range [1900, 3000]");
         // Clamp Feb-29 to Feb-28 when target year is not a leap year
         const auto ym = (ymd.year() + std::chrono::years{n}) / ymd.month();
-        return datetime{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
     }
 
     default:
@@ -144,9 +149,9 @@ bool datetime_helper::is_date(const std::string& str)
 //-----------------------------------------------------------------------------
 // Merges two vectors of dates and removes duplicates.
 void datetime_helper::merge_dates(
-    const std::vector<datetime>& array1,
-    const std::vector<datetime>& array2,
-    std::vector<datetime>&       ret)
+    const std::vector<date>& array1,
+    const std::vector<date>& array2,
+    std::vector<date>&       ret)
 {
     if (!array1.empty())
     {
@@ -164,8 +169,8 @@ void datetime_helper::merge_dates(
 //-----------------------------------------------------------------------------
 // Finds the indices of a subset of dates within a larger set.
 void datetime_helper::index_subset_dates(
-    const std::vector<datetime>& subset_dates,
-    const std::vector<datetime>& dates,
+    const std::vector<date>& subset_dates,
+    const std::vector<date>& dates,
     std::vector<size_t>&         indices)
 {
     indices.clear();
@@ -182,8 +187,8 @@ void datetime_helper::index_subset_dates(
 //-----------------------------------------------------------------------------
 // Interpolates indices from subset dates to the larger date vector.
 void datetime_helper::interpolate_from_subset_dates(
-    const std::vector<datetime>& dates,
-    const std::vector<datetime>& subset_dates,
+    const std::vector<date>& dates,
+    const std::vector<date>& subset_dates,
     std::vector<size_t>&         indices)
 {
     indices.clear();
@@ -211,7 +216,7 @@ void datetime_helper::interpolate_from_subset_dates(
 //-----------------------------------------------------------------------------
 // Finds the index of a date in a model date vector, optionally choosing the nearest right or left.
 size_t datetime_helper::find_index(
-    const datetime& t, std::span<const datetime> model_dates, bool right) noexcept
+    const date& t, std::span<const date> model_dates, bool right) noexcept
 {
     if (t < model_dates.front())
     {
@@ -232,7 +237,7 @@ size_t datetime_helper::find_index(
 //-----------------------------------------------------------------------------
 // Calculates an offset index for a date in a model date vector, based on direction (left or right).
 size_t datetime_helper::date_offset(
-    const datetime& t, const std::vector<datetime>& model_dates, bool left)
+    const date& t, const std::vector<date>& model_dates, bool left)
 {
     /* if (t <= model_dates.front())
     {
@@ -280,8 +285,8 @@ size_t datetime_helper::date_offset(
 }
 
 //-----------------------------------------------------------------------------
-std::pair<datetime, datetime> datetime_helper::date_bracket(
-    const datetime& d, const tenor& frequency, int day_of_month)
+std::pair<date, date> datetime_helper::date_bracket(
+    const date& d, const tenor& frequency, int day_of_month)
 {
     const auto mdy   = d.ymd();
     const auto month = month_of(mdy);
@@ -327,10 +332,10 @@ std::pair<datetime, datetime> datetime_helper::date_bracket(
         DATETIME_THROW("error");
     }
 
-    const datetime startDate(year, startMonth, day_of_month);
-    const datetime endDate = day_of_month == 1
-                                 ? datetime{end_of_month(make_ymd(year, endMonth, 1))}
-                                 : datetime{year, endMonth, day_of_month - 1};
+    const date startDate(year, startMonth, day_of_month);
+    const date endDate = day_of_month == 1
+                                 ? date{end_of_month(make_ymd(year, endMonth, 1))}
+                                 : date{year, endMonth, day_of_month - 1};
 
     return std::make_pair(startDate, endDate);
 }

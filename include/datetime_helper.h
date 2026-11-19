@@ -13,12 +13,12 @@
 #include "common/datetime_export.h"
 #include "common/constants.h"
 #include "common/datetime_macros.h"
-#include "datetime.h"
-#include "datetime_enums.h"
+#include "date.h"
+#include "weekend_type_enum.h"
 
 namespace datetime
 {
-class datetime;
+class date;
 class tenor;
 
 /**
@@ -77,18 +77,18 @@ public:
 
 public:
     /**
-     * @brief Adds a tenor (time period) to a datetime.
+     * @brief Adds a tenor (time period) to a date.
      *
-     * @param d The base datetime to add the tenor to
+     * @param d The base date to add the tenor to
      * @param t The tenor to add (e.g., "3M", "1Y", "2W")
      * @param multiplier Optional multiplier for the tenor (default: 1)
-     * @return A new datetime representing the result of the addition
+     * @return A new date representing the result of the addition
      *
      * @note Handles month-based tenors correctly, accounting for varying month lengths
      *       and leap years. Day-based tenors are added as simple numeric additions.
      */
-    DATETIME_NODISCARD DATETIME_API static datetime add_tenor(
-        const datetime& d, const tenor& t, int multiplier = 1);
+    DATETIME_NODISCARD DATETIME_API static date add_tenor(
+        const date& d, const tenor& t, int multiplier = 1);
 
     /**
      * @brief Determines if a given year is a leap year.
@@ -138,7 +138,7 @@ public:
     /**
      * @brief Determines if a date falls on a weekend according to the specified weekend type.
      *
-     * @param date The datetime to check
+     * @param date The date to check
      * @param weekend_type The weekend configuration to use
      * @return true if the date is a weekend day according to the weekend type
      *
@@ -153,7 +153,7 @@ public:
      *       This is a constexpr function for compile-time evaluation.
      */
     DATETIME_NODISCARD static DATETIME_FUNCTION_CONSTEXPR bool is_weekend(
-        const datetime& date, weekend_type_enum weekend_type)
+        const date& date, weekend_type_enum weekend_type)
     {
         std::chrono::weekday day = date.weekday();
 
@@ -188,38 +188,38 @@ public:
         }
     }
 
-    DATETIME_API static std::pair<datetime, datetime> date_bracket(
-        const datetime& d, const tenor& frequency, int day_of_month);
+    DATETIME_API static std::pair<date, date> date_bracket(
+        const date& d, const tenor& frequency, int day_of_month);
 
-    DATETIME_NODISCARD static inline constexpr bool is_same_day(int d, int roll_day) noexcept
+    DATETIME_NODISCARD static inline constexpr bool is_same_day(const date& d, int roll_day) noexcept
     {
-        return static_cast<unsigned>(datetime(d).ymd().day()) == static_cast<unsigned>(roll_day);
+        return static_cast<unsigned>(d.ymd().day()) == static_cast<unsigned>(roll_day);
     }
 
 #ifndef __DATETIME_WRAP__
 
     DATETIME_API static void merge_dates(
-        const std::vector<datetime>& array1,
-        const std::vector<datetime>& array2,
-        std::vector<datetime>&       ret);
+        const std::vector<date>& array1,
+        const std::vector<date>& array2,
+        std::vector<date>&       ret);
 
     DATETIME_API static void index_subset_dates(
-        const std::vector<datetime>& subset_dates,
-        const std::vector<datetime>& dates,
+        const std::vector<date>& subset_dates,
+        const std::vector<date>& dates,
         std::vector<size_t>&         indices);
 
     DATETIME_API static void interpolate_from_subset_dates(
-        const std::vector<datetime>& dates,
-        const std::vector<datetime>& subset_dates,
+        const std::vector<date>& dates,
+        const std::vector<date>& subset_dates,
         std::vector<size_t>&         indices);
 
     DATETIME_API static size_t find_index(
-        const datetime& t, std::span<const datetime> model_dates, bool right) noexcept;
+        const date& t, std::span<const date> model_dates, bool right) noexcept;
 
     //left=true: t is in [model_dates[k-1], model_dates[k][ then return k-1
     //left=false: t is in ]model_dates[k-1], model_dates[k]] then return k
     DATETIME_API static size_t date_offset(
-        const datetime& t, const std::vector<datetime>& model_dates, bool left = true);
+        const date& t, const std::vector<date>& model_dates, bool left = true);
 
 #endif
 

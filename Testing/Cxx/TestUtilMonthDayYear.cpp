@@ -1,4 +1,4 @@
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "datetimeTest.h"
 
@@ -6,8 +6,8 @@ using namespace datetime;
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromDatetime)
 {
-    ::datetime::datetime       dt(43831.5);  // Corresponds to 2020-01-01 12:00:00
-    auto mdy = ::datetime::datetime(dt).ymd();
+    ::datetime::date dt(2020, 1, 1);
+    auto mdy = dt.ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);
@@ -44,29 +44,19 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, Normalize)
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToDatetime)
 {
     auto mdy = make_ymd(2020, 1, 1);
-    auto           dt = ::datetime::datetime(mdy);
+    auto           dt = ::datetime::date(mdy);
 
-    EXPECT_DOUBLE_EQ(dt.as_float(), 43831.0);  // Corresponds to 2020-01-01 12:00:00
+    EXPECT_EQ(year_of(dt.ymd()), 2020);
+    EXPECT_EQ(month_of(dt.ymd()), 1);
+    EXPECT_EQ(day_of(dt.ymd()), 1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, WeekDay)
 {
     auto mdy = make_ymd(2020, 1, 1);
-    auto           wd = ::datetime::datetime(mdy).weekday();
+    auto           wd = ::datetime::date(mdy).weekday();
 
     EXPECT_EQ(wd, std::chrono::Wednesday);
-}
-
-DATETIMETEST_VOID(UtilMonthDayYearTest, IsWeekend)
-{
-    auto mdy = make_ymd(2020, 1, 4);  // Saturday
-    EXPECT_TRUE(::datetime::datetime(mdy).is_weekend());
-
-    mdy = make_ymd(2020, 1, 5);  // Sunday
-    EXPECT_TRUE(::datetime::datetime(mdy).is_weekend());
-
-    mdy = make_ymd(2020, 1, 6);  // Monday
-    EXPECT_FALSE(::datetime::datetime(mdy).is_weekend());
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToEndOfMonth)
@@ -181,7 +171,6 @@ DATETIMETEST(Util, MonthDayYear)
     DATETIMETEST_CALL(UtilMonthDayYearTest, Normalize)
     DATETIMETEST_CALL(UtilMonthDayYearTest, ToDatetime)
     DATETIMETEST_CALL(UtilMonthDayYearTest, WeekDay)
-    DATETIMETEST_CALL(UtilMonthDayYearTest, IsWeekend)
     DATETIMETEST_CALL(UtilMonthDayYearTest, MoveToEndOfMonth)
     DATETIMETEST_CALL(UtilMonthDayYearTest, MoveToFirstOfMonth)
     DATETIMETEST_CALL(UtilMonthDayYearTest, IsEndOfMonth)

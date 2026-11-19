@@ -13,13 +13,13 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {
@@ -36,7 +36,7 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
 }
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention_roll_nth_weekday::adjust(const datetime& base_date) const
+date business_day_convention_roll_nth_weekday::adjust(const date& base_date) const
 {
     DATETIME_CHECK_DEBUG(n_ >= 1 && n_ <= 5, "n must be between 1 and 5 (inclusive), got: ", n_);
     DATETIME_CHECK_DEBUG(

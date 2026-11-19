@@ -1,4 +1,4 @@
-#include "datetime.h"
+#include "date.h"
 #include "common/datetime_macros.h"
 
 #include <iomanip>
@@ -63,7 +63,7 @@ int two_digit_int(std::string_view str, std::size_t pos)
 }  // namespace
 
 //-----------------------------------------------------------------------------
-std::chrono::year_month_day parse_date(std::string_view str, const datetime& ref_date)
+std::chrono::year_month_day parse_date(std::string_view str, const date& ref_date)
 {
     DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
 
@@ -166,18 +166,18 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
 }
 
 //-----------------------------------------------------------------------------
-datetime datetime::from_string(std::string_view str)
+date date::from_string(std::string_view str)
 {
-    return datetime{parse_date(str)};
+    return date{parse_date(str)};
 }
 
-datetime datetime::from_string(std::string_view str, const datetime& ref_date)
+date date::from_string(std::string_view str, const date& ref_date)
 {
-    return datetime{parse_date(str, ref_date)};
+    return date{parse_date(str, ref_date)};
 }
 
 //-----------------------------------------------------------------------------
-std::string datetime::to_string() const
+std::string date::to_string() const
 {
     return format_date(ymd(), "%Y-%m-%d");
 }

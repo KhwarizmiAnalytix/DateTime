@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include <algorithm>
@@ -25,7 +25,7 @@
 #include "TestingDataSerializer.h"
 #include "common/currency_mapping_config.h"
 #include "calendar.h"
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "holiday_generators.h"
 #include "datetimeTest.h"
@@ -36,10 +36,10 @@ namespace
 /**
  * @brief Helper function to format a date as a string
  *
- * @param dt The datetime to format
+ * @param dt The date to format
  * @return std::string The formatted date string (YYYY-MM-DD)
  */
-std::string format_date(const datetime& dt)
+std::string format_date(const date& dt)
 {
     return dt.to_string();
 }
@@ -49,7 +49,7 @@ std::string format_date(const datetime& dt)
  *
  * @param holidays The vector of holiday dates to log
  */
-void log_holidays(const std::vector<datetime>& holidays)
+void log_holidays(const std::vector<date>& holidays)
 {
     DATETIME_LOG(INFO, "Holidays:");
     for (const auto& holiday : holidays)
@@ -65,7 +65,7 @@ void log_holidays(const std::vector<datetime>& holidays)
  * @param date The date to check
  * @return bool True if the date is in the holidays vector, false otherwise
  */
-bool is_holiday(const std::vector<datetime>& holidays, const datetime& date)
+bool is_holiday(const std::vector<date>& holidays, const date& date)
 {
     return std::find(holidays.begin(), holidays.end(), date) != holidays.end();
 }
@@ -78,7 +78,7 @@ bool is_holiday(const std::vector<datetime>& holidays, const datetime& date)
  * @return bool True if vectors are identical, false otherwise
  */
 bool compare_holidays(
-    const std::vector<datetime>& holidays1, const std::vector<datetime>& holidays2)
+    const std::vector<date>& holidays1, const std::vector<date>& holidays2)
 {
     if (holidays1.size() != holidays2.size())
     {
@@ -121,16 +121,16 @@ void test_basic_calendar_creation()
     EXPECT_TRUE(nyse != nullptr);
 
     // Test a few known NYSE holidays in 2023
-    datetime new_years = year_month_day(2023, 1, 2).to_datetime();   // New Year's Day (observed)
-    datetime mlk_day   = year_month_day(2023, 1, 16).to_datetime();  // Martin Luther King Jr. Day
-    datetime presidents_day   = year_month_day(2023, 2, 20).to_datetime();   // Presidents' Day
-    datetime good_friday      = year_month_day(2023, 4, 7).to_datetime();    // Good Friday
-    datetime memorial_day     = year_month_day(2023, 5, 29).to_datetime();   // Memorial Day
-    datetime juneteenth       = year_month_day(2023, 6, 19).to_datetime();   // Juneteenth
-    datetime independence_day = year_month_day(2023, 7, 4).to_datetime();    // Independence Day
-    datetime labor_day        = year_month_day(2023, 9, 4).to_datetime();    // Labor Day
-    datetime thanksgiving     = year_month_day(2023, 11, 23).to_datetime();  // Thanksgiving
-    datetime christmas        = year_month_day(2023, 12, 25).to_datetime();  // Christmas
+    date new_years = date(2023, 1, 2);   // New Year's Day (observed)
+    date mlk_day   = date(2023, 1, 16);  // Martin Luther King Jr. Day
+    date presidents_day   = date(2023, 2, 20);   // Presidents' Day
+    date good_friday      = date(2023, 4, 7);    // Good Friday
+    date memorial_day     = date(2023, 5, 29);   // Memorial Day
+    date juneteenth       = date(2023, 6, 19);   // Juneteenth
+    date independence_day = date(2023, 7, 4);    // Independence Day
+    date labor_day        = date(2023, 9, 4);    // Labor Day
+    date thanksgiving     = date(2023, 11, 23);  // Thanksgiving
+    date christmas        = date(2023, 12, 25);  // Christmas
 
     // Verify these are all holidays
     EXPECT_FALSE(nyse->is_business_day(new_years));
@@ -145,12 +145,12 @@ void test_basic_calendar_creation()
     EXPECT_FALSE(nyse->is_business_day(christmas));
 
     // Test a regular business day
-    datetime business_day = year_month_day(2023, 3, 15).to_datetime();  // Regular Wednesday
+    date business_day = date(2023, 3, 15);  // Regular Wednesday
     EXPECT_TRUE(nyse->is_business_day(business_day));
 
     // Test weekends
-    datetime saturday = year_month_day(2023, 3, 18).to_datetime();  // Saturday
-    datetime sunday   = year_month_day(2023, 3, 19).to_datetime();  // Sunday
+    date saturday = date(2023, 3, 18);  // Saturday
+    date sunday   = date(2023, 3, 19);  // Sunday
     EXPECT_FALSE(nyse->is_business_day(saturday));
     EXPECT_FALSE(nyse->is_business_day(sunday));
 }
@@ -178,8 +178,7 @@ void test_multiple_calendar_types()
         holiday_generators::create_calendar("TOK", start_year - 1, end_year);
 
     const auto d = uk->add_business_days(
-        year_month_day(2023, 1, 15), -20);  // Add a business day to the calendar
-    year_month_day tmp(d);
+        date(2023, 1, 15), -20);  // Add a business day to the calendar
     EXPECT_TRUE(uk->is_business_day(d));
 
     EXPECT_TRUE(nyse != nullptr);
@@ -188,8 +187,8 @@ void test_multiple_calendar_types()
     EXPECT_TRUE(japan != nullptr);
 
     // Test UK-specific holidays
-    datetime bank_holiday = year_month_day(2023, 5, 1).to_datetime();    // Early May Bank Holiday
-    datetime boxing_day   = year_month_day(2023, 12, 26).to_datetime();  // Boxing Day
+    date bank_holiday = date(2023, 5, 1);    // Early May Bank Holiday
+    date boxing_day   = date(2023, 12, 26);  // Boxing Day
 
     EXPECT_FALSE(uk->is_business_day(bank_holiday));
     EXPECT_FALSE(uk->is_business_day(boxing_day));
@@ -198,7 +197,7 @@ void test_multiple_calendar_types()
     EXPECT_TRUE(nyse->is_business_day(bank_holiday));
 
     // Test Japan-specific holidays
-    datetime coming_of_age = year_month_day(2023, 1, 9).to_datetime();  // Coming of Age Day
+    date coming_of_age = date(2023, 1, 9);  // Coming of Age Day
 
     EXPECT_FALSE(japan->is_business_day(coming_of_age));
     EXPECT_TRUE(nyse->is_business_day(coming_of_age));
@@ -226,11 +225,11 @@ void test_calendar_merging()
     ptr_const<calendar> merged = util::make_ptr_const<calendar>(nyse, uk);
 
     // Test US-specific holidays
-    datetime independence_day = year_month_day(2023, 7, 4).to_datetime();  // Independence Day
+    date independence_day = date(2023, 7, 4);  // Independence Day
 
     // Test UK-specific holidays
-    datetime bank_holiday = year_month_day(2023, 5, 1).to_datetime();    // Early May Bank Holiday
-    datetime boxing_day   = year_month_day(2023, 12, 26).to_datetime();  // Boxing Day
+    date bank_holiday = date(2023, 5, 1);    // Early May Bank Holiday
+    date boxing_day   = date(2023, 12, 26);  // Boxing Day
 
     // Both should be holidays in the merged calendar
     EXPECT_FALSE(merged->is_business_day(independence_day));
@@ -238,12 +237,12 @@ void test_calendar_merging()
     EXPECT_FALSE(merged->is_business_day(boxing_day));
 
     // Test a regular business day that's a business day in both calendars
-    datetime business_day = year_month_day(2023, 3, 15).to_datetime();  // Regular Wednesday
+    date business_day = date(2023, 3, 15);  // Regular Wednesday
     EXPECT_TRUE(merged->is_business_day(business_day));
 
     // Test weekends
-    datetime saturday = year_month_day(2023, 3, 18).to_datetime();  // Saturday
-    datetime sunday   = year_month_day(2023, 3, 19).to_datetime();  // Sunday
+    date saturday = date(2023, 3, 18);  // Saturday
+    date sunday   = date(2023, 3, 19);  // Sunday
     EXPECT_FALSE(merged->is_business_day(saturday));
     EXPECT_FALSE(merged->is_business_day(sunday));
 }
@@ -266,21 +265,21 @@ void test_business_day_calculations()
     ptr_const<calendar> nyse = holiday_generators::create_calendar("NYSE", start_year, end_year);
 
     // Test adding business days
-    datetime start_date = year_month_day(2023, 1, 13).to_datetime();  // Friday
+    date start_date = date(2023, 1, 13);  // Friday
 
     // Add 1 business day - should skip weekend and go to Tuesday (Monday is MLK day)
-    datetime next_date = nyse->add_business_days(start_date, 1);
-    datetime expected  = year_month_day(2023, 1, 17).to_datetime();  // Tuesday
+    date next_date = nyse->add_business_days(start_date, 1);
+    date expected  = date(2023, 1, 17);  // Tuesday
     EXPECT_EQ(next_date, expected);
 
     // Add 5 business days
-    datetime five_days_later = nyse->add_business_days(start_date, 5);
-    datetime expected_five   = year_month_day(2023, 1, 23).to_datetime();  // Monday
+    date five_days_later = nyse->add_business_days(start_date, 5);
+    date expected_five   = date(2023, 1, 23);  // Monday
     EXPECT_EQ(five_days_later, expected_five);
 
     // Subtract business days
-    datetime prev_date     = nyse->add_business_days(start_date, -1);
-    datetime expected_prev = year_month_day(2023, 1, 12).to_datetime();  // Thursday
+    date prev_date     = nyse->add_business_days(start_date, -1);
+    date expected_prev = date(2023, 1, 12);  // Thursday
     EXPECT_EQ(prev_date, expected_prev);
 
     // Test number of business days between dates
@@ -309,28 +308,28 @@ void test_multi_year_calendar()
     ptr_const<calendar> nyse = holiday_generators::create_calendar("NYSE", start_year, end_year);
 
     // Test holidays across different years
-    datetime holiday_2022 = year_month_day(2022, 12, 26).to_datetime();  // Christmas observed
-    datetime holiday_2023 = year_month_day(2023, 7, 4).to_datetime();    // Independence Day
-    datetime holiday_2024 = year_month_day(2024, 1, 1).to_datetime();    // New Year's Day
+    date holiday_2022 = date(2022, 12, 26);  // Christmas observed
+    date holiday_2023 = date(2023, 7, 4);    // Independence Day
+    date holiday_2024 = date(2024, 1, 1);    // New Year's Day
 
     EXPECT_FALSE(nyse->is_business_day(holiday_2022));
     EXPECT_FALSE(nyse->is_business_day(holiday_2023));
     EXPECT_FALSE(nyse->is_business_day(holiday_2024));
 
     // Test business days across years
-    datetime business_day_2022 = year_month_day(2022, 11, 1).to_datetime();  // Regular Tuesday
-    datetime business_day_2023 = year_month_day(2023, 3, 15).to_datetime();  // Regular Wednesday
-    datetime business_day_2024 = year_month_day(2024, 2, 15).to_datetime();  // Regular Thursday
+    date business_day_2022 = date(2022, 11, 1);  // Regular Tuesday
+    date business_day_2023 = date(2023, 3, 15);  // Regular Wednesday
+    date business_day_2024 = date(2024, 2, 15);  // Regular Thursday
 
     EXPECT_TRUE(nyse->is_business_day(business_day_2022));
     EXPECT_TRUE(nyse->is_business_day(business_day_2023));
     EXPECT_TRUE(nyse->is_business_day(business_day_2024));
 
     // Test business day calculations across year boundaries
-    datetime end_of_year = year_month_day(2022, 12, 30).to_datetime();  // Last business day of 2022
-    datetime next_year   = nyse->add_business_days(end_of_year, 1);
-    datetime expected_next_year =
-        year_month_day(2023, 1, 3).to_datetime();  // First business day of 2023
+    date end_of_year = date(2022, 12, 30);  // Last business day of 2022
+    date next_year   = nyse->add_business_days(end_of_year, 1);
+    date expected_next_year =
+        date(2023, 1, 3);  // First business day of 2023
 
     EXPECT_EQ(next_year, expected_next_year);
 }
@@ -349,7 +348,7 @@ void test_holidays_list_function()
     int end_year   = 2023;
 
     // Get holidays directly using the holidays_list function
-    std::vector<datetime> nyse_holidays =
+    std::vector<date> nyse_holidays =
         holiday_generators::holidays_list("NYSE", start_year, end_year);
 
     // Log the holidays for debugging
@@ -357,16 +356,16 @@ void test_holidays_list_function()
     log_holidays(nyse_holidays);
 
     // Test a few known NYSE holidays in 2023
-    datetime new_years = year_month_day(2023, 1, 2).to_datetime();   // New Year's Day (observed)
-    datetime mlk_day   = year_month_day(2023, 1, 16).to_datetime();  // Martin Luther King Jr. Day
-    datetime presidents_day   = year_month_day(2023, 2, 20).to_datetime();   // Presidents' Day
-    datetime good_friday      = year_month_day(2023, 4, 7).to_datetime();    // Good Friday
-    datetime memorial_day     = year_month_day(2023, 5, 29).to_datetime();   // Memorial Day
-    datetime juneteenth       = year_month_day(2023, 6, 19).to_datetime();   // Juneteenth
-    datetime independence_day = year_month_day(2023, 7, 4).to_datetime();    // Independence Day
-    datetime labor_day        = year_month_day(2023, 9, 4).to_datetime();    // Labor Day
-    datetime thanksgiving     = year_month_day(2023, 11, 23).to_datetime();  // Thanksgiving
-    datetime christmas        = year_month_day(2023, 12, 25).to_datetime();  // Christmas
+    date new_years = date(2023, 1, 2);   // New Year's Day (observed)
+    date mlk_day   = date(2023, 1, 16);  // Martin Luther King Jr. Day
+    date presidents_day   = date(2023, 2, 20);   // Presidents' Day
+    date good_friday      = date(2023, 4, 7);    // Good Friday
+    date memorial_day     = date(2023, 5, 29);   // Memorial Day
+    date juneteenth       = date(2023, 6, 19);   // Juneteenth
+    date independence_day = date(2023, 7, 4);    // Independence Day
+    date labor_day        = date(2023, 9, 4);    // Labor Day
+    date thanksgiving     = date(2023, 11, 23);  // Thanksgiving
+    date christmas        = date(2023, 12, 25);  // Christmas
 
     // Verify these are all in the holidays list
     EXPECT_TRUE(is_holiday(nyse_holidays, new_years));
@@ -381,17 +380,17 @@ void test_holidays_list_function()
     EXPECT_TRUE(is_holiday(nyse_holidays, christmas));
 
     // Test a regular business day
-    datetime business_day = year_month_day(2023, 3, 15).to_datetime();  // Regular Wednesday
+    date business_day = date(2023, 3, 15);  // Regular Wednesday
     EXPECT_FALSE(is_holiday(nyse_holidays, business_day));
 
     // Test multi-year holiday list
-    std::vector<datetime> multi_year_holidays =
+    std::vector<date> multi_year_holidays =
         holiday_generators::holidays_list("NYSE", 2022, 2024);
 
     // Test holidays across different years
-    datetime holiday_2022 = year_month_day(2022, 12, 26).to_datetime();  // Christmas observed
-    datetime holiday_2023 = year_month_day(2023, 7, 4).to_datetime();    // Independence Day
-    datetime holiday_2024 = year_month_day(2024, 1, 1).to_datetime();    // New Year's Day
+    date holiday_2022 = date(2022, 12, 26);  // Christmas observed
+    date holiday_2023 = date(2023, 7, 4);    // Independence Day
+    date holiday_2024 = date(2024, 1, 1);    // New Year's Day
 
     EXPECT_TRUE(is_holiday(multi_year_holidays, holiday_2022));
     EXPECT_TRUE(is_holiday(multi_year_holidays, holiday_2023));
@@ -415,7 +414,7 @@ void test_holidays_list_function()
              day <= datetime_helper::month_length(month, datetime_helper::is_leap_year(start_year));
              ++day)
         {
-            datetime dt = year_month_day(start_year, month, day).to_datetime();
+            date dt = date(start_year, month, day);
 
             // Skip weekends
             if (dt.weekday() == std::chrono::Saturday || dt.weekday() == std::chrono::Sunday)
@@ -526,7 +525,7 @@ void test_currency_calendar_mapping()
         EXPECT_TRUE(cal != nullptr);
 
         // Test a known business day (March 15, 2023 - Wednesday)
-        datetime business_day = year_month_day(2023, 3, 15).to_datetime();
+        date business_day = date(2023, 3, 15);
 
         // Check if it's a business day in this calendar
         // Note: This might be a holiday in some calendars, so we don't assert

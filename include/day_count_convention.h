@@ -13,20 +13,20 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
 
 #include "common/datetime_export.h"
-#include "datetime_enums.h"
+#include "weekend_type_enum.h"
 #include "day_count_convention_enum.h"
 
 namespace datetime
 {
 class calendar;
-class datetime;
+class date;
 }  // namespace datetime
 
 namespace datetime
@@ -41,7 +41,7 @@ public:
 
     ~day_count_convention() = default;
 
-    DATETIME_API double fraction(const datetime& start, const datetime& end) const;
+    DATETIME_API double fraction(const date& start, const date& end) const;
 
     const ptr_const<calendar>& holiday_list() const { return calendar_; };
 
@@ -50,7 +50,7 @@ private:
 
     DATETIME_API void initialize();
 
-    double days_between_dates(const datetime& start_date, const datetime& end_date) const;
+    double days_between_dates(const date& start_date, const date& end_date) const;
 
 
     day_count_convention_enum type_;

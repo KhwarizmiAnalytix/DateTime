@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
@@ -24,8 +24,8 @@
 
 #include "common/datetime_export.h"
 #include "business_day_convention/business_day_convention_enum.h"
-#include "datetime.h"
-#include "datetime_enums.h"
+#include "date.h"
+#include "weekend_type_enum.h"
 #include "day_count_convention_enum.h"
 
 namespace datetime
@@ -45,11 +45,11 @@ public:
      * @brief Constructs a calendar with specified weekend type and holiday dates.
      *
      * @param weekend_type The type of weekend configuration (NONE, SATURDAY, SUNDAY, or SATURDAY_SUNDAY)
-     * @param dates A vector of datetime objects representing holidays or non-business days
+     * @param dates A vector of date objects representing holidays or non-business days
      */
     DATETIME_API calendar(
         weekend_type_enum                    weekend_type = weekend_type_enum::NONE,
-        const std::vector<datetime>& dates        = {});
+        const std::vector<date>& dates        = {});
 
     /**
      * @brief Constructs a calendar by combining two existing calendars.
@@ -74,9 +74,9 @@ public:
      *
      * @param from The starting date
      * @param number_of_business_days Number of business days to add (can be negative)
-     * @return datetime The resulting date after adding the specified business days
+     * @return date The resulting date after adding the specified business days
      */
-    DATETIME_API datetime add_business_days(const datetime& from, int number_of_business_days) const;
+    DATETIME_API date add_business_days(const date& from, int number_of_business_days) const;
 
     /**
      * @brief Checks if a date is a business day.
@@ -87,23 +87,23 @@ public:
      * @param date The date to check
      * @return true if the date is a business day, false otherwise
      */
-    DATETIME_API bool is_business_day(const datetime& date) const;
+    DATETIME_API bool is_business_day(const date& date) const;
 
     /**
      * @brief Finds the next business day from a given date.
      *
      * @param date The starting date
-     * @return datetime The next business day (could be the same date if it's already a business day)
+     * @return date The next business day (could be the same date if it's already a business day)
      */
-    DATETIME_API datetime next_business_day(const datetime& date) const;
+    DATETIME_API date next_business_day(const date& date) const;
 
     /**
      * @brief Finds the previous business day from a given date.
      *
      * @param date The starting date
-     * @return datetime The previous business day (could be the same date if it's already a business day)
+     * @return date The previous business day (could be the same date if it's already a business day)
      */
-    DATETIME_API datetime previous_business_day(const datetime& date) const;
+    DATETIME_API date previous_business_day(const date& date) const;
 
     /**
      * @brief Counts the number of business days between two dates.
@@ -115,7 +115,7 @@ public:
      * @param to_date The ending date
      * @return int The number of business days between the two dates
      */
-    DATETIME_API int number_of_business_days(const datetime& from_date, const datetime& to_date) const;
+    DATETIME_API int number_of_business_days(const date& from_date, const date& to_date) const;
 
     /**
      * @brief Checks if a date falls on a weekend.
@@ -126,7 +126,7 @@ public:
      * @param date The date to check
      * @return true if the date is a weekend day, false otherwise
      */
-    DATETIME_API bool is_weekend(const datetime& date) const;
+    DATETIME_API bool is_weekend(const date& date) const;
 
     /**
      * @brief Calculates the total number of business days in a specified year.
@@ -159,7 +159,7 @@ private:
      */
     DATETIME_API void initialize();
 
-    std::vector<datetime> dates_{};  ///< List of holiday/non-business dates
+    std::vector<date> dates_{};  ///< List of holiday/non-business dates
     weekend_type_enum     weekend_type_{weekend_type_enum::NONE};  ///< Weekend type configuration
 
     bool use_weekends_{false};  ///< Flag indicating if weekends should be considered

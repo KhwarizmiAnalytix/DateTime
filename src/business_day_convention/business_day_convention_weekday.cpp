@@ -19,7 +19,7 @@
 
 #include "business_day_convention/business_day_convention_weekday.h"
 
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {

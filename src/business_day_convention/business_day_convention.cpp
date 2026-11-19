@@ -13,16 +13,33 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention.h"
 
+#include "business_day_convention/business_day_convention_enum.h"
+#include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_roll_day.h"
+#include "business_day_convention/business_day_convention_roll_nth_weekday.h"
+#include "business_day_convention/business_day_convention_roll_weekday.h"
+#include "business_day_convention/business_day_convention_sequence.h"
 #include "calendar.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "tenor.h"
-#include "datetime.h"
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <chrono>
+#include <iterator>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace datetime
 {
@@ -31,8 +48,8 @@ namespace datetime
 business_day_convention::~business_day_convention() = default;
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention::advance(
-    const datetime& d, const tenor& t) const
+date business_day_convention::roll(
+    const date& d, const tenor& t) const
 {
     // Handle zero tenor - just apply adjustment to the base date
     if (t.n() == 0)
@@ -43,7 +60,7 @@ datetime business_day_convention::advance(
     // Handle calendar day tenors - simple date arithmetic without business day adjustment
     if (t.unit() == tenor_unit_enum::DAY)
     {
-        datetime d1 = d;
+        date d1 = d;
         d1 += t.n();
         return d1;
     }
@@ -59,9 +76,271 @@ datetime business_day_convention::advance(
     }
 
     // Handle period tenors (weeks, months, years) - add the period then apply adjustment
-    datetime d1 = datetime_helper::add_tenor(d, t);
+    date d1 = datetime_helper::add_tenor(d, t);
 
     return adjust(d1);
+}
+
+namespace
+{
+
+std::string to_upper(std::string_view sv)
+{
+    std::string s(sv);
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return s;
+}
+
+std::string_view trim(std::string_view sv)
+{
+    const auto first = sv.find_first_not_of(" \t");
+    if (first == std::string_view::npos) {
+        return {};
+}
+    const auto last = sv.find_last_not_of(" \t");
+    return sv.substr(first, last - first + 1);
+}
+
+std::optional<int> try_parse_int(std::string_view sv)
+{
+    sv = trim(sv);
+    int value{};
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
+    if (ec != std::errc{} || ptr != sv.data() + sv.size()) {
+        return std::nullopt;
+}
+    return value;
+}
+
+std::chrono::weekday parse_weekday(std::string_view sv)
+{
+    // Indexed by std::chrono::weekday encoding (0 = Sunday).
+    // Each full name also matches its three-letter abbreviation.
+    static constexpr std::string_view weekday_names[] = {
+        "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
+
+    const std::string up = to_upper(trim(sv));
+    for (unsigned i = 0; i < std::size(weekday_names); ++i) {
+        const std::string_view name = weekday_names[i];
+        if (up == name || up == name.substr(0, 3)) {
+            return std::chrono::weekday{i};
+        }
+    }
+    throw std::invalid_argument("business_day_convention::from_string: unknown weekday '" +
+                                std::string(sv) + "'");
+}
+
+// Splits "TYPE(arg1,arg2,...)" into {type="TYPE", args=["arg1","arg2",...]}.
+// Returns false if the string has no parentheses (bare name).
+struct Parsed
+{
+    std::string              type;
+    std::vector<std::string> args;
+};
+
+Parsed parse_call(std::string_view sv)
+{
+    sv = trim(sv);
+    const auto lparen = sv.find('(');
+    if (lparen == std::string_view::npos) {
+        return {to_upper(sv), {}};
+}
+
+    const auto rparen = sv.rfind(')');
+    if (rparen == std::string_view::npos || rparen < lparen) {
+        throw std::invalid_argument("business_day_convention::from_string: unmatched '(' in '" +
+                                    std::string(sv) + "'");
+}
+
+    Parsed result;
+    result.type        = to_upper(trim(sv.substr(0, lparen)));
+    std::string_view inner = sv.substr(lparen + 1, rparen - lparen - 1);
+
+    // Split on commas.
+    while (!inner.empty())
+    {
+        const auto comma = inner.find(',');
+        result.args.push_back(std::string(trim(inner.substr(0, comma))));
+        if (comma == std::string_view::npos) {
+            break;
+}
+        inner = inner.substr(comma + 1);
+    }
+
+    return result;
+}
+
+// Splits on '&' at parenthesis depth 0.
+std::vector<std::string_view> split_union(std::string_view sv)
+{
+    std::vector<std::string_view> parts;
+    int         depth = 0;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i < sv.size(); ++i)
+    {
+        if      (sv[i] == '(') { ++depth;
+        } else if (sv[i] == ')') { --depth;
+        } else if (sv[i] == '&' && depth == 0)
+        {
+            parts.push_back(trim(sv.substr(start, i - start)));
+            start = i + 1;
+        }
+    }
+    parts.push_back(trim(sv.substr(start)));
+    return parts;
+}
+
+using mode = business_day_convention_roll_weekday::mode;
+
+// Parses "LFRIDAY", "LMONDAY", "WEDNESDAY" → {mode, weekday}.
+// No prefix → mode::SAME.  L → last.
+struct PrefixedWeekday
+{
+    mode                 m;
+    std::chrono::weekday wd;
+};
+
+PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
+{
+    const std::string up = to_upper(trim(sv));
+    if (up.empty()) {
+        throw std::invalid_argument("business_day_convention::from_string: empty weekday string");
+}
+
+    if (up[0] == 'L') {
+        return {mode::LAST, parse_weekday(up.substr(1))};
+}
+    if (up[0] == 'P') {
+        return {mode::PREVIOUS, parse_weekday(up.substr(1))};
+}
+    if (up[0] == 'N') {
+        return {mode::NEXT, parse_weekday(up.substr(1))};
+}
+    return {mode::SAME, parse_weekday(up)};
+}
+
+// Parses "MONDAY>15" (on/after) or "FRIDAY<15" (on/before).
+struct RelationalWeekday
+{
+    mode                 m;
+    std::chrono::weekday wd;
+    int                  anchor;
+};
+
+std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view sv)
+{
+    const auto gt = sv.find('>');
+    const auto lt = sv.find('<');
+    if (gt == std::string_view::npos && lt == std::string_view::npos) {
+        return std::nullopt;
+}
+
+    const bool       is_after = (gt != std::string_view::npos);
+    const std::size_t pos     = is_after ? gt : lt;
+    const auto        anchor  = try_parse_int(sv.substr(pos + 1));
+    if (!anchor) {
+        return std::nullopt;
+}
+
+    return RelationalWeekday{is_after ? mode::AFTER : mode::BEFORE,
+                             parse_weekday(sv.substr(0, pos)),
+                             *anchor};
+}
+
+}  // namespace
+
+//-----------------------------------------------------------------------------
+ptr_const<business_day_convention>
+business_day_convention::from_string(std::string_view str, const ptr_const<calendar>& holidays)
+{
+    // Handle union: "A & B & C" → business_day_convention_sequence
+    const auto parts = split_union(trim(str));
+    if (parts.size() > 1)
+    {
+        std::vector<ptr_const<business_day_convention>> seq;
+        seq.reserve(parts.size());
+        for (const auto& part : parts) {
+            seq.push_back(from_string(part, holidays));
+}
+        return util::make_ptr_const<business_day_convention_sequence>(std::move(seq));
+    }
+
+    const Parsed p = parse_call(str);
+
+    // --- Bare (...) forms ------------------------------------------------------
+    // Shape determines the convention:
+    //   1 arg, integer    → roll_day(d)             e.g. (15)
+    //   1 arg, WD>d       → roll_weekday on/after   e.g. (MONDAY>15)
+    //   1 arg, WD<d       → roll_weekday on/before  e.g. (FRIDAY<15)
+    //   1 arg, WD         → roll_weekday same        e.g. (FRIDAY)
+    //   1 arg, LWD        → roll_weekday last        e.g. (LFRIDAY)
+    //   2 args (d,true)   → roll_day(d, ignore_ly)  e.g. (15,true)
+    //   2 args (n,WD)     → roll_nth_weekday         e.g. (3,FRIDAY)
+
+    if (p.type.empty())
+    {
+        if (p.args.size() == 1)
+        {
+            if (const auto d = try_parse_int(p.args[0])) {
+                return util::make_ptr_const<business_day_convention_roll_day>(*d, false);
+}
+            if (const auto rel = try_parse_relational_weekday(p.args[0])) {
+                return util::make_ptr_const<business_day_convention_roll_weekday>(
+                    rel->m, rel->anchor, rel->wd);
+}
+            const auto [m, wd] = parse_prefixed_weekday(p.args[0]);
+            return util::make_ptr_const<business_day_convention_roll_weekday>(m, wd);
+        }
+        if (p.args.size() == 2)
+        {
+            if (const auto n = try_parse_int(p.args[0]))
+            {
+                const std::string a1 = to_upper(trim(p.args[1]));
+                if (a1 == "TRUE" || a1 == "1" || a1 == "FALSE" || a1 == "0") {
+                    return util::make_ptr_const<business_day_convention_roll_day>(
+                        *n, a1 == "TRUE" || a1 == "1");
+}
+                return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
+                    *n, parse_weekday(p.args[1]));
+            }
+            throw std::invalid_argument(
+                "business_day_convention::from_string: two-arg (...) expects integer as first argument");
+        }
+        throw std::invalid_argument(
+            "business_day_convention::from_string: bare (...) expects 1 or 2 arguments");
+    }
+
+    // --- Bare names (FpML or internal) → from_convention --------------------
+
+    if (!p.args.empty()) {
+        throw std::invalid_argument(
+            "business_day_convention::from_string: unknown parameterized type '" + p.type + "'");
+}
+
+    // FpML BusinessDayConventionEnum strings that differ from the internal enum names
+    // (FOLLOWING / PRECEDING match directly and are handled by the fall-through below).
+    static const std::pair<std::string_view, business_day_convention_enum> fpml_map[] = {
+        {"NONE",          business_day_convention_enum::UNADJUSTED        },
+        {"NOTAPPLICABLE", business_day_convention_enum::UNADJUSTED        },
+        {"MODFOLLOWING",  business_day_convention_enum::MODIFIED_FOLLOWING},
+        {"MODPRECEDING",  business_day_convention_enum::MODIFIED_PRECEDING},
+        {"FRN",           business_day_convention_enum::MODIFIED_FOLLOWING},
+        {"EOM",           business_day_convention_enum::LAST_DAY          },
+    };
+
+    for (const auto& [fpml, convention] : fpml_map)
+    {
+        if (p.type == fpml) {
+            return util::make_ptr_const<business_day_convention_from_convention>(
+                convention, holidays);
+}
+    }
+
+    // Fall through: accept internal enum names (UNADJUSTED, MODIFIED_FOLLOWING, …).
+    // Qualified: unqualified lookup would find this static member and recurse.
+    const auto convention = datetime::from_string(p.type, business_day_convention_enum{});
+    return util::make_ptr_const<business_day_convention_from_convention>(convention, holidays);
 }
 
 }  // namespace datetime

@@ -14,15 +14,15 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "day_count_convention.h"
 
 // for DATETIME_SERIAL...
 #include "calendar.h"                // for calendar
-#include "datetime.h"                // for datetime
+#include "date.h"                // for date
 #include "datetime_helper.h"         // for datetime_helper
 
 namespace datetime
@@ -38,8 +38,8 @@ enum class dcc_30_360_type : int
 
 
 DATETIME_NODISCARD double days_between_dates_30_360(
-    const datetime& start_date,
-    const datetime& end_date,
+    const date& start_date,
+    const date& end_date,
     dcc_30_360_type meth,
     bool            eom = false) noexcept
 {
@@ -191,13 +191,13 @@ inline int num_days_year(const std::chrono::year_month_day& d)
 }
 
 // Signed day count between two dates as a double.
-inline double days_between(const datetime& from, const datetime& to)
+inline double days_between(const date& from, const date& to)
 {
     return static_cast<double>((to - from).count());
 }
 
 double day_count_convention::days_between_dates(
-    const datetime& start_date, const datetime& end_date) const
+    const date& start_date, const date& end_date) const
 {
     switch (type_)
     {
@@ -231,7 +231,7 @@ double day_count_convention::days_between_dates(
 
         if (y1 != y2)
         {
-            res = days_between(start_date, datetime(y1 + 1, 1, 1)) / num_days_year(start);
+            res = days_between(start_date, date(y1 + 1, 1, 1)) / num_days_year(start);
 
             y1++;
             while (y1 < y2)  // was != y2 — safe now that start <= end
@@ -240,7 +240,7 @@ double day_count_convention::days_between_dates(
                 y1++;
             }
 
-            res += days_between(datetime(y2, 1, 1), end_date) / num_days_year(end);
+            res += days_between(date(y2, 1, 1), end_date) / num_days_year(end);
         }
         else
         {
@@ -269,7 +269,7 @@ double day_count_convention::days_between_dates(
         double base = 365.0;
         if (year != 0)
         {
-            const datetime feb29(year, 2, 29);
+            const date feb29(year, 2, 29);
 
             if (feb29 >= start_date && feb29 <= end_date)
             {
@@ -298,7 +298,7 @@ double day_count_convention::days_between_dates(
         {
             if (datetime_helper::is_leap_year(y))
             {
-                const datetime feb29(y, 2, 29);
+                const date feb29(y, 2, 29);
                 if (feb29 > start_date && feb29 <= end_date)
                 {
                     days -= 1.0;
@@ -319,14 +319,14 @@ double day_count_convention::days_between_dates(
         // Returned value is actual days; fraction() divides by denominator_.
         // We override denominator_ dynamically here by returning pre-divided result.
         double          actual = days_between(start_date, end_date);
-        const datetime& lo     = start_date < end_date ? start_date : end_date;
-        const datetime& hi     = start_date < end_date ? end_date : start_date;
+        const date& lo     = start_date < end_date ? start_date : end_date;
+        const date& hi     = start_date < end_date ? end_date : start_date;
         double          denom  = 365.0;
         for (int y = year_of(lo.ymd()); y <= year_of(hi.ymd()) && denom == 365.0; ++y)
         {
             if (datetime_helper::is_leap_year(y))
             {
-                const datetime feb29(y, 2, 29);
+                const date feb29(y, 2, 29);
                 if (feb29 > lo && feb29 <= hi)
                 {
                     denom = 366.0;
@@ -351,7 +351,7 @@ double day_count_convention::days_between_dates(
     }
 }
 
-double day_count_convention::fraction(const datetime& start_date, const datetime& end_date) const
+double day_count_convention::fraction(const date& start_date, const date& end_date) const
 {
     const auto days = days_between_dates(start_date, end_date);
 

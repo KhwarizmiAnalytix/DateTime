@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention_roll_day.h"
@@ -23,7 +23,7 @@
 #include <chrono>
 
 #include "datetime_helper.h"
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {
@@ -40,7 +40,7 @@ business_day_convention_roll_day::business_day_convention_roll_day(
 }
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention_roll_day::adjust(const datetime& base_date) const
+date business_day_convention_roll_day::adjust(const date& base_date) const
 {
     DATETIME_CHECK_DEBUG(
         roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: ", roll_day_);

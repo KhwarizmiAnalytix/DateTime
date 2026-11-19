@@ -13,8 +13,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "TestingDataSerializer.h"
@@ -23,7 +23,7 @@
 #include "day_count_convention.h"
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
-#include "datetime.h"
+#include "date.h"
 #include "ir/common/future_convention.h"
 #include "ir/common/swap_convention.h"
 #include "util/flat_hash.h"
@@ -35,9 +35,9 @@ DATETIMETEST(Util, Schedule)
 {
     const auto config = *TestingDataSerializer::currencySwapConvention("EUR", "IBOR");
 
-    datetime today          = year_month_day(2023, 2, 1).to_datetime();
-    datetime effective_date = year_month_day(2023, 2, 3).to_datetime();
-    datetime maturity       = year_month_day(2033, 2, 3).to_datetime();
+    date today          = date(2023, 2, 1);
+    date effective_date = date(2023, 2, 3);
+    date maturity       = date(2033, 2, 3);
 
     const auto& hols = util::make_ptr_const<calendar>();
 

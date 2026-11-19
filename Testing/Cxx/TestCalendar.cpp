@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "calendar.h"
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "tenor.h"
 #include "datetimeTest.h"
@@ -35,17 +35,17 @@ namespace
 {
 int year = 2021;
 
-auto valuation_date = ::datetime::datetime(year, 1, 19);
+auto valuation_date = ::datetime::date(year, 1, 19);
 
-std::vector<::datetime::datetime> calendar_dates{
-    ::datetime::datetime(year, 1, 18),  // Monday
-    ::datetime::datetime(year, 1, 25),  // Monday
-    ::datetime::datetime(year, 2, 5),   // Friday
-    ::datetime::datetime(year, 2, 20),  // Saturday
-    ::datetime::datetime(year, 2, 28),  // Sunday
-    ::datetime::datetime(year, 3, 2),   // Tuesday
-    ::datetime::datetime(year, 3, 3),   // Wednesday
-    ::datetime::datetime(year, 3, 4)    // Thursday
+std::vector<::datetime::date> calendar_dates{
+    ::datetime::date(year, 1, 18),  // Monday
+    ::datetime::date(year, 1, 25),  // Monday
+    ::datetime::date(year, 2, 5),   // Friday
+    ::datetime::date(year, 2, 20),  // Saturday
+    ::datetime::date(year, 2, 28),  // Sunday
+    ::datetime::date(year, 3, 2),   // Tuesday
+    ::datetime::date(year, 3, 3),   // Wednesday
+    ::datetime::date(year, 3, 4)    // Thursday
 };
 
 /**
@@ -234,8 +234,8 @@ DATETIMETEST(Util, Calendar)
         ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_type_enum::SATURDAY);
 
     // Check that only Saturday is a weekend day
-    auto saturday = ::datetime::datetime(year, 2, 20);  // Saturday
-    auto sunday   = ::datetime::datetime(year, 2, 21);  // Sunday
+    auto saturday = ::datetime::date(year, 2, 20);  // Saturday
+    auto sunday   = ::datetime::date(year, 2, 21);  // Sunday
     EXPECT_FALSE(cal_sat->is_business_day(saturday));
     EXPECT_TRUE(cal_sat->is_business_day(sunday));
 
@@ -261,8 +261,8 @@ DATETIMETEST(Util, Calendar)
         ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_type_enum::FRIDAY_SATURDAY);
 
     // Set up days for testing
-    auto friday = ::datetime::datetime(year, 2, 19);  // Friday
-    auto monday = ::datetime::datetime(year, 2, 22);  // Monday
+    auto friday = ::datetime::date(year, 2, 19);  // Friday
+    auto monday = ::datetime::date(year, 2, 22);  // Monday
 
     // Check that Friday and Saturday are weekend days but Sunday is not
     EXPECT_FALSE(cal_fri_sat->is_business_day(friday));
@@ -276,7 +276,7 @@ DATETIMETEST(Util, Calendar)
         ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_type_enum::THURSDAY_FRIDAY);
 
     // Set up Thursday for testing
-    auto thursday = ::datetime::datetime(year, 2, 18);  // Thursday
+    auto thursday = ::datetime::date(year, 2, 18);  // Thursday
 
     // Check that Thursday and Friday are weekend days but Saturday and Sunday are not
     EXPECT_FALSE(cal_thu_fri->is_business_day(thursday));
@@ -302,7 +302,7 @@ DATETIMETEST(Util, Calendar)
     EXPECT_EQ(next_day, sunday);
 
     // With THURSDAY_FRIDAY as weekend, adding 1 business day to Wednesday should be Saturday
-    auto wednesday = ::datetime::datetime(year, 2, 17);  // Wednesday
+    auto wednesday = ::datetime::date(year, 2, 17);  // Wednesday
     next_day       = cal_thu_fri->add_business_days(wednesday, 1);
     EXPECT_EQ(next_day, saturday);
 
@@ -336,13 +336,13 @@ DATETIMETEST(Util, Calendar)
 
     // Test that the merging properly combines bitwise enum values rather than just using the first calendar's weekend type
     auto wednesday_for_test =
-        ::datetime::datetime(year, 2, 24);  // another Wednesday
+        ::datetime::date(year, 2, 24);  // another Wednesday
 
     // In this merged calendar, 4 days should be added to Wednesday to get to Tuesday
     // (skipping Thursday, Friday, Saturday, and Sunday)
     next_day             = merged_thu_fri_sat_sun->add_business_days(wednesday_for_test, 1);
-    auto monday_for_test = ::datetime::datetime(year, 3, 1);  // Tuesday (March 2)
-    auto tuesday         = ::datetime::datetime(year, 3, 2);  // Tuesday (March 2)
+    auto monday_for_test = ::datetime::date(year, 3, 1);  // Tuesday (March 2)
+    auto tuesday         = ::datetime::date(year, 3, 2);  // Tuesday (March 2)
     EXPECT_EQ(next_day, monday_for_test);
 
     next_day = merged_thu_fri_sat_sun->add_business_days(wednesday_for_test, 2);

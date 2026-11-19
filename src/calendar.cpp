@@ -14,8 +14,8 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "calendar.h"
@@ -26,7 +26,7 @@
 #include <mutex>
 #include <sstream>
 
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "tenor.h"
 
@@ -69,7 +69,7 @@ calendar::calendar(const std::string& registered_names) : calendar()
     DATETIME_CHECK(!first, "Calendar name is empty");
 }
 //-----------------------------------------------------------------------------
-calendar::calendar(weekend_type_enum weekend_type, const std::vector<datetime>& dates)
+calendar::calendar(weekend_type_enum weekend_type, const std::vector<date>& dates)
     : dates_(dates), weekend_type_(weekend_type)
 {
     initialize();
@@ -210,7 +210,7 @@ calendar::calendar(const ptr_const<calendar>& cal1, const ptr_const<calendar>& c
 }
 
 //-----------------------------------------------------------------------------
-datetime calendar::add_business_days(const datetime& from, int number_of_business_days) const
+date calendar::add_business_days(const date& from, int number_of_business_days) const
 {
     if (dates_.empty() && !use_weekends_)
     {
@@ -264,8 +264,8 @@ datetime calendar::add_business_days(const datetime& from, int number_of_busines
     }
     if (!dates_.empty())
     {
-        datetime start = std::min(from_date, to_date);
-        datetime end   = std::max(from_date, to_date);
+        date start = std::min(from_date, to_date);
+        date end   = std::max(from_date, to_date);
 
         // Find the positions using binary search
         auto lower = std::upper_bound(dates_.begin(), dates_.end(), start);  // First element >= m
@@ -294,7 +294,7 @@ datetime calendar::add_business_days(const datetime& from, int number_of_busines
 }
 
 //-----------------------------------------------------------------------------
-bool calendar::is_business_day(const datetime& date) const
+bool calendar::is_business_day(const date& date) const
 {
     // First check if date is in the holiday dates list
     if (!dates_.empty() && date <= dates_.back() && date >= dates_.front())
@@ -317,13 +317,13 @@ bool calendar::is_business_day(const datetime& date) const
 //-----------------------------------------------------------------------------
 /** Checks if a date is a weekend according to the calendar's weekend_type configuration.
     This function properly handles all weekend types: NONE, SATURDAY, SUNDAY, and SATURDAY_SUNDAY. */
-bool calendar::is_weekend(const datetime& date) const
+bool calendar::is_weekend(const date& date) const
 {
     return datetime_helper::is_weekend(date, weekend_type_);
 }
 
 //-----------------------------------------------------------------------------
-datetime calendar::next_business_day(const datetime& date) const
+date calendar::next_business_day(const date& date) const
 {
     auto d = date;
     while (!is_business_day(d))
@@ -334,7 +334,7 @@ datetime calendar::next_business_day(const datetime& date) const
 }
 
 //-----------------------------------------------------------------------------
-datetime calendar::previous_business_day(const datetime& date) const
+date calendar::previous_business_day(const date& date) const
 {
     auto d = date;
     while (!is_business_day(d))
@@ -345,7 +345,7 @@ datetime calendar::previous_business_day(const datetime& date) const
 }
 
 //-----------------------------------------------------------------------------
-int calendar::number_of_business_days(const datetime& from_date, const datetime& to_date) const
+int calendar::number_of_business_days(const date& from_date, const date& to_date) const
 {
     // Convention: half-open interval (from_date, to_date] — from_date excluded, to_date included.
     // This is the standard for accrual day counts (BUS/252) and matches add_business_days.
@@ -367,8 +367,8 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
     }
 
     // Closed interval [a, b] = (from_date, to_date] where a = from_date + 1.
-    const datetime a = from_date + 1;
-    const datetime b = to_date;
+    const date a = from_date + 1;
+    const date b = to_date;
 
     if (a > b)
     {
@@ -423,8 +423,8 @@ int calendar::number_of_business_days(const datetime& from_date, const datetime&
 //-----------------------------------------------------------------------------
 int calendar::number_of_business_days_in_year(int year) const
 {
-    const datetime startOfYear(year - 1, 12, 31);
-    const datetime endOfYear(year, 12, 31);
+    const date startOfYear(year - 1, 12, 31);
+    const date endOfYear(year, 12, 31);
 
     return number_of_business_days(startOfYear, endOfYear);
 };

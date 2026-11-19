@@ -13,15 +13,15 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 
 #include "calendar.h"
 #include "datetime_helper.h"
-#include "datetime.h"
+#include "date.h"
 
 namespace datetime
 {
@@ -38,7 +38,7 @@ business_day_convention_from_convention::business_day_convention_from_convention
 }
 
 //-----------------------------------------------------------------------------
-datetime business_day_convention_from_convention::adjust(const datetime& d) const
+date business_day_convention_from_convention::adjust(const date& d) const
 {
     switch (convention_)
     {
@@ -106,7 +106,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
             holidays_ != nullptr,
             "Calendar required for LAST_BUSINESS_DAY convention but was not provided");
 
-        const datetime last_day = end_of_month(d.ymd());
+        const date last_day = end_of_month(d.ymd());
         return holidays_->previous_business_day(last_day);
     }
 
@@ -116,7 +116,7 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
             holidays_ != nullptr,
             "Calendar required for FIRST_BUSINESS_DAY convention but was not provided");
 
-        const datetime first_day = first_day_of_month(d.ymd());
+        const date first_day = first_day_of_month(d.ymd());
         return holidays_->next_business_day(first_day);
     }
 
@@ -174,22 +174,6 @@ datetime business_day_convention_from_convention::adjust(const datetime& d) cons
 //-----------------------------------------------------------------------------
 void business_day_convention_from_convention::validate() const
 {
-    // Check if the convention requires a calendar
-    bool requires_calendar =
-        (convention_ != business_day_convention_enum::UNADJUSTED &&
-         convention_ != business_day_convention_enum::LAST_DAY &&
-         convention_ != business_day_convention_enum::FIRST_DAY);
-
-    if (requires_calendar)
-    {
-        DATETIME_CHECK(
-            holidays_ != nullptr,
-            "Calendar is required for convention ",
-            static_cast<int>(convention_),
-            " but was not provided");
-    }
-
-    // Validate that the convention enum value is within expected range
     DATETIME_CHECK_DEBUG(
         static_cast<int>(convention_) >= 0,
         "Invalid business day convention enum value: ",

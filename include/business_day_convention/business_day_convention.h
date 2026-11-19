@@ -13,15 +13,18 @@
  *       A commercial license is required for proprietary, closed-source,
  *       or SaaS usage. Contact us to obtain a commercial agreement.
  *
- * Contact: licensing@datetime.co.uk
- * Website: https://www.datetime.co.uk
+ * Contact: licensing@date.co.uk
+ * Website: https://www.date.co.uk
  */
 
 #pragma once
 
 #include "common/datetime_export.h"
-#include "datetime.h"
+#include "common/datetime_macros.h"
+#include "date.h"
 #include "tenor.h"
+
+#include <string_view>
 
 namespace datetime
 {
@@ -50,7 +53,7 @@ public:
      * @param base_date The base date to adjust
      * @return The adjusted date according to the convention's rules
      */
-    virtual datetime adjust(const datetime& base_date) const = 0;
+    virtual date adjust(const date& base_date) const = 0;
 
     /**
      * @brief Advances a date by a given tenor, applying the business day convention.
@@ -63,7 +66,63 @@ public:
      * @param t The tenor to add (e.g., "1M" for one month, "3D" for three days)
      * @return The advanced and adjusted date
      */
-    DATETIME_API datetime advance(const datetime& d, const tenor& t) const;
+    DATETIME_API date roll(const date& d, const tenor& t) const;
+
+    /**
+     * @brief Parses a string description into a business_day_convention.
+     *
+     * Parses @p str and returns a heap-allocated convention ready to use.
+     * All names are case-insensitive.
+     *
+     * **FpML bare names** (BusinessDayConventionEnum) — maps to
+     * business_day_convention_from_convention.  A @p holidays calendar is
+     * required for every convention except NONE / NOTAPPLICABLE.
+     *
+     * | FpML string      | Convention              |
+     * |------------------|-------------------------|
+     * | `NONE`           | UNADJUSTED              |
+     * | `NOTAPPLICABLE`  | UNADJUSTED              |
+     * | `FOLLOWING`      | FOLLOWING               |
+     * | `PRECEDING`      | PRECEDING               |
+     * | `MODFOLLOWING`   | MODIFIED_FOLLOWING      |
+     * | `MODPRECEDING`   | MODIFIED_PRECEDING      |
+     * | `FRN`            | MODIFIED_FOLLOWING      |
+     * | `EOM`            | LAST_DAY                |
+     *
+     * Project-specific extensions (also accepted):
+     * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_PRECEDING`,
+     * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`,
+     * `KOREAN`, `ISRAELI`, `FX_FORWARD`.
+     *
+     * **Bare forms** — shape of the argument selects the convention:
+     *
+     * | String         | Convention                              | Example            |
+     * |----------------|-----------------------------------------|--------------------|
+     * | `(d)`          | roll_day(d, false)                      | `(15)`             |
+     * | `(d,true)`     | roll_day(d, ignore_leap_year)           | `(28,true)`        |
+     * | `(n,WD)`       | roll_nth_weekday(n, WD)                 | `(3,FRIDAY)`       |
+     * | `(WD)`         | roll_weekday same ISO week              | `(FRIDAY)`         |
+     * | `(LWD)`        | roll_weekday last in month              | `(LFRIDAY)`        |
+     * | `(WD>d)`       | roll_weekday on/after  anchor d         | `(MONDAY>15)`      |
+     * | `(WD<d)`       | roll_weekday on/before anchor d         | `(FRIDAY<15)`      |
+     *
+     * `WD` is any of `SUNDAY`–`SATURDAY` (case-insensitive; `SUN`–`SAT` also work).
+     * Prefix `L` = last in month; `>` = on or after anchor; `<` = on or before anchor.
+     *
+     * **Union / sequence** — `A & B & …` applies each convention in order:
+     * | String                    | Type                               |
+     * |---------------------------|------------------------------------|
+     * | `(15) & (LFRIDAY)`        | business_day_convention_sequence   |
+     *
+     * @param str      String describing the convention (see above).
+     * @param holidays Calendar used for most bare-name conventions.
+     *                 May be null for NONE / NOTAPPLICABLE and all parameterised forms.
+     * @return A `ptr_const<business_day_convention>` owning the new object.
+     * @throws std::invalid_argument if @p str cannot be parsed or a required
+     *         argument is missing/invalid.
+     */
+    DATETIME_NODISCARD DATETIME_API static ptr_const<business_day_convention> from_string(
+        std::string_view str, const ptr_const<calendar>& holidays = nullptr);
 
     /**
      * @brief Virtual destructor to ensure proper cleanup of derived classes.
@@ -85,7 +144,7 @@ protected:
      * @brief Calendar used for business day calculations.
      *
      * This calendar defines which days are considered business days and holidays.
-     * It is used by the advance() method when dealing with business day tenors.
+     * It is used by the roll() method when dealing with business day tenors.
      */
     ptr_const<calendar> holidays_;
 };

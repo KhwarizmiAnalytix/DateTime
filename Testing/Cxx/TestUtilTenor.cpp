@@ -19,7 +19,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("1d");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_type::DAILY);
+        auto t1 = ::datetime::tenor(::datetime::frequency_enum::DAILY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -31,7 +31,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("1w");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_type::WEEKLY);
+        auto t1 = ::datetime::tenor(::datetime::frequency_enum::WEEKLY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -43,7 +43,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("2w");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_type::BIWEEKLY);
+        auto t1 = ::datetime::tenor(::datetime::frequency_enum::BIWEEKLY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -55,7 +55,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("2m");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(1, ::datetime::frequency_type::BIMONTHLY);
+        auto t1 = ::datetime::tenor(1, ::datetime::frequency_enum::BIMONTHLY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -69,7 +69,7 @@ DATETIMETEST(Util, Tenor)
 
         int n = 5;
 
-        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit::DAY);
+        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::DAY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -81,7 +81,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("8w");
         int         n = 8;
 
-        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit::WEEK);
+        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::WEEK);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -94,7 +94,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("8m");
         int         n = 8;
 
-        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit::MONTH);
+        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::MONTH);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -107,7 +107,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("8m");
         int         n = 8;
 
-        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit::MONTH);
+        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::MONTH);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -121,7 +121,7 @@ DATETIMETEST(Util, Tenor)
         std::string   str("15y");
         int           n = 15;
 
-        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit::YEAR);
+        auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::YEAR);
         t2      = str;
 
         EXPECT_EQ(t1.n(), t2.n());

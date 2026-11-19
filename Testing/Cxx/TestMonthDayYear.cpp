@@ -1,5 +1,5 @@
 #include "calendar.h"
-#include "datetime.h"
+#include "date.h"
 #include "datetime_helper.h"
 #include "datetimeTest.h"
 
@@ -28,30 +28,27 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
         }
     }
 
-    int start_date = 37987;  // Corresponds to 2004-01-01
-    int end_date   = 38717;  // Corresponds to 2005-12-31
-
     auto tmp = make_ymd(2004, 01, 01);
 
-    ::datetime::datetime d(start_date);
-    ::datetime::datetime end(end_date + 1);
+    ::datetime::date d(2004, 1, 1);
+    ::datetime::date end(2006, 1, 1);
     int      i = 0;
 
     while (d < end)
     {
         const auto     tmp2 = dates[i++];
-        auto mdy = ::datetime::datetime(d).ymd();
+        auto mdy = ::datetime::date(d).ymd();
         EXPECT_EQ(year_of(mdy), year_of(tmp2));
         EXPECT_EQ(month_of(mdy), month_of(tmp2));
         EXPECT_EQ(day_of(mdy), day_of(tmp2));
 
-        EXPECT_EQ(d, ::datetime::datetime(tmp2));
+        EXPECT_EQ(d, ::datetime::date(tmp2));
 
         ++d;
     }
 
-    ::datetime::datetime       dt(43831.5);  // Corresponds to 2020-01-01 12:00:00
-    auto mdy = ::datetime::datetime(dt).ymd();
+    ::datetime::date       dt(2020, 1, 1);
+    auto mdy = dt.ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);
@@ -82,13 +79,13 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromString)
     EXPECT_EQ(day_of(mdy2), 1);
 
     // Test month abbreviation format
-    auto mdy3 = ::datetime::datetime(::datetime::datetime(43831.0)).ymd();  // Reference date: 2020-01-01
+    auto mdy3 = ::datetime::date(2020, 1, 1).ymd();
     EXPECT_EQ(year_of(mdy3), 2020);
     EXPECT_EQ(month_of(mdy3), 1);
     EXPECT_EQ(day_of(mdy3), 1);
 
     // Test with reference date for two-digit year
-    auto mdy4 = parse_date("Jan99", ::datetime::datetime(43831.0));  // Reference date: 2020-01-01
+    auto mdy4 = parse_date("Jan99", ::datetime::date(2020, 1, 1));
     EXPECT_EQ(year_of(mdy4), 2099);
     EXPECT_EQ(month_of(mdy4), 1);
     EXPECT_EQ(day_of(mdy4), 1);
@@ -137,26 +134,30 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 {
     // Test current date
     auto mdy = make_ymd(2020, 1, 1);
-    auto           dt = ::datetime::datetime(mdy);
-    EXPECT_DOUBLE_EQ(dt.as_float(), 43831.0);  // Corresponds to 2020-01-01
+    auto           dt = ::datetime::date(mdy);
+    EXPECT_EQ(year_of(dt.ymd()), 2020);
+    EXPECT_EQ(month_of(dt.ymd()), 1);
+    EXPECT_EQ(day_of(dt.ymd()), 1);
 
     // Test historical date - 1900-01-01
     auto historical = make_ymd(1900, 1, 1);
-    auto           dt_historical = ::datetime::datetime(historical);
-    auto historical2 = ::datetime::datetime(dt_historical).ymd();
-    EXPECT_EQ(dt_historical, ::datetime::datetime(historical2));  // Excel date for 1900-01-01
+    auto           dt_historical = ::datetime::date(historical);
+    auto historical2 = dt_historical.ymd();
+    EXPECT_EQ(dt_historical, ::datetime::date(historical2));
 
     // Test historical date - 1800-01-01 (pre-1900)
     auto pre1900 = make_ymd(1800, 1, 1);
-    auto           dt_pre1900 = ::datetime::datetime(pre1900);
-    // Expected value calculated based on the Julian date formula
-    EXPECT_EQ(dt_pre1900.serial(), -36522);
+    auto           dt_pre1900 = ::datetime::date(pre1900);
+    EXPECT_EQ(year_of(dt_pre1900.ymd()), 1800);
+    EXPECT_EQ(month_of(dt_pre1900.ymd()), 1);
+    EXPECT_EQ(day_of(dt_pre1900.ymd()), 1);
 
     // Test future date - 2100-01-01
     auto future = make_ymd(2100, 1, 1);
-    auto           dt_future = ::datetime::datetime(future);
-    // Expected value calculated based on the Julian date formula
-    EXPECT_NEAR(dt_future.as_float(), 73051.0, 1e-6);
+    auto           dt_future = ::datetime::date(future);
+    EXPECT_EQ(year_of(dt_future.ymd()), 2100);
+    EXPECT_EQ(month_of(dt_future.ymd()), 1);
+    EXPECT_EQ(day_of(dt_future.ymd()), 1);
 
     // Test round-trip conversion
     for (int year : {1900, 1950, 2000, 2020, 2050, 2100})
@@ -172,8 +173,8 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
                 }
 
                 auto original = make_ymd(year, month, day);
-                auto           dt_converted = ::datetime::datetime(original);
-                auto roundtrip = ::datetime::datetime(dt_converted).ymd();
+                auto           dt_converted = ::datetime::date(original);
+                auto roundtrip = ::datetime::date(dt_converted).ymd();
 
                 EXPECT_EQ(year_of(roundtrip), year_of(original));
                 EXPECT_EQ(month_of(roundtrip), month_of(original));
@@ -186,7 +187,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 DATETIMETEST_VOID(MonthDayYearTest, WeekDay)
 {
     auto mdy = make_ymd(2020, 1, 1);
-    auto           wd = ::datetime::datetime(mdy).weekday();
+    auto           wd = ::datetime::date(mdy).weekday();
 
     EXPECT_EQ(wd, std::chrono::Wednesday);
 }
@@ -197,13 +198,13 @@ DATETIMETEST_VOID(MonthDayYearTest, IsWeekend)
     calendar cal(weekend_type_enum::SATURDAY_SUNDAY);
 
     auto mdy = make_ymd(2020, 1, 4);  // Saturday
-    EXPECT_TRUE(cal.is_weekend(::datetime::datetime(mdy)));
+    EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));
 
     mdy = make_ymd(2020, 1, 5);  // Sunday
-    EXPECT_TRUE(cal.is_weekend(::datetime::datetime(mdy)));
+    EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));
 
     mdy = make_ymd(2020, 1, 6);  // Monday
-    EXPECT_FALSE(cal.is_weekend(::datetime::datetime(mdy)));
+    EXPECT_FALSE(cal.is_weekend(::datetime::date(mdy)));
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, MoveToEndOfMonth)

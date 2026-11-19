@@ -1,7 +1,7 @@
 #include <string>
 
 #include "common/datetime_macros.h"
-#include "datetime.h"
+#include "date.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -10,29 +10,26 @@ DATETIMETEST(Util, Datetime)
 {
     START_LOG_TO_FILE(Datetime);
 
-    auto data = 40258.25;
+    ::datetime::date d(2010, 3, 21);
 
-    ::datetime::datetime d(data);
-
-    EXPECT_EQ(d.serial(), 40258);
-    EXPECT_EQ(d.as_float(), 40258.0);  // time of day is not represented
+    EXPECT_EQ(year_of(d.ymd()), 2010);
+    EXPECT_EQ(month_of(d.ymd()), 3);
+    EXPECT_EQ(day_of(d.ymd()), 21);
 
     DATETIME_LOGF(INFO, "date : %s", d.to_string().c_str());
 
-    d = ::datetime::datetime(40258);
+    d = ::datetime::date(2010, 3, 21);
     d += 1;
-    EXPECT_EQ(d.serial(), 40259);
+    EXPECT_EQ(day_of(d.ymd()), 22);
 
     ++d;
-    EXPECT_EQ(d.serial(), 40260);
+    EXPECT_EQ(day_of(d.ymd()), 23);
 
     --d;
-    EXPECT_EQ(d.serial(), 40259);
+    EXPECT_EQ(day_of(d.ymd()), 22);
 
-    double x = d.as_float();
-
-    ::datetime::datetime rhs(x - 5.);
-    ::datetime::datetime lhs(x + 5.);
+    ::datetime::date rhs(2010, 3, 17);
+    ::datetime::date lhs(2010, 3, 27);
 
     EXPECT_TRUE(rhs < lhs);
     EXPECT_TRUE(rhs <= lhs);
