@@ -103,12 +103,12 @@ private:
      * have 5 occurrences of every weekday, the validation allows the full
      * range since the specific month validation happens in adjust().
      */
-    void validate_rule() const;
+    void validate() const;
 
     /**
      * @brief Initialization method called during construction.
      */
-    void initialize_rule() { validate_rule(); }
+    void initialize() { validate(); }
 
     // Default constructor for serialization
     business_day_convention_roll_nth_weekday() = default;

@@ -508,31 +508,5 @@ TEST(BDCFactory, Error_UnknownParameterisedType)
     EXPECT_THROW(make_bdc("WEEKDAY(FRIDAY)"), std::invalid_argument);
 }
 
-// ─── enum to_string / from_string ───────────────────────────────────────────
-
-TEST(BDCEnum, ToString_UpperCase)
-{
-    EXPECT_EQ(dt::to_string(dt::business_day_convention_enum::FOLLOWING), "FOLLOWING");
-    EXPECT_EQ(dt::to_string(dt::business_day_convention_enum::MODIFIED_FOLLOWING),
-              "MODIFIED_FOLLOWING");
-    EXPECT_EQ(dt::to_string(dt::business_day_convention_enum::FX_FORWARD), "FX_FORWARD");
-}
-
-TEST(BDCEnum, ToString_RoundTrip)
-{
-    for (int i = static_cast<int>(dt::business_day_convention_enum::UNADJUSTED);
-         i <= static_cast<int>(dt::business_day_convention_enum::FX_FORWARD);
-         ++i)
-    {
-        const auto value = static_cast<dt::business_day_convention_enum>(i);
-        EXPECT_EQ(dt::from_string(dt::to_string(value), dt::business_day_convention_enum{}), value);
-    }
-}
-
-TEST(BDCEnum, ToString_Invalid)
-{
-    EXPECT_THROW((void)dt::to_string(dt::business_day_convention_enum::INVALID),
-                 std::invalid_argument);
-}
 
 }  // namespace

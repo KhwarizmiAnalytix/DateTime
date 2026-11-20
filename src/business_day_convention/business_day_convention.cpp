@@ -342,9 +342,34 @@ business_day_convention::from_string(std::string_view str, const ptr_const<calen
     }
 
     // Fall through: accept internal enum names (UNADJUSTED, MODIFIED_FOLLOWING, …).
-    // Qualified: unqualified lookup would find this static member and recurse.
-    const auto convention = datetime::from_string(p.type, business_day_convention_enum{});
-    return util::make_ptr_const<business_day_convention_from_convention>(convention, holidays);
+    static constexpr std::pair<std::string_view, business_day_convention_enum> enum_names[] = {
+        {"UNADJUSTED",        business_day_convention_enum::UNADJUSTED       },
+        {"FOLLOWING",         business_day_convention_enum::FOLLOWING         },
+        {"PRECEDING",         business_day_convention_enum::PRECEDING         },
+        {"MODIFIED_FOLLOWING",business_day_convention_enum::MODIFIED_FOLLOWING},
+        {"MODIFIED_PRECEDING",business_day_convention_enum::MODIFIED_PRECEDING},
+        {"LAST_DAY",          business_day_convention_enum::LAST_DAY         },
+        {"FIRST_DAY",         business_day_convention_enum::FIRST_DAY        },
+        {"LAST_BUSINESS_DAY", business_day_convention_enum::LAST_BUSINESS_DAY},
+        {"FIRST_BUSINESS_DAY",business_day_convention_enum::FIRST_BUSINESS_DAY},
+        {"KOREAN",            business_day_convention_enum::KOREAN            },
+        {"ISRAELI",           business_day_convention_enum::ISRAELI           },
+        {"FX_FORWARD",        business_day_convention_enum::FX_FORWARD        },
+        {"IMM",               business_day_convention_enum::IMM               },
+        {"IMM_CAD",           business_day_convention_enum::IMM_CAD           },
+        {"IMM_CDS",           business_day_convention_enum::IMM_CDS           },
+        {"IMM_AUD",           business_day_convention_enum::IMM_AUD           },
+        {"IMM_NZD",           business_day_convention_enum::IMM_NZD           },
+    };
+
+    for (const auto& [name, value] : enum_names) {
+        if (p.type == name) {
+            return util::make_ptr_const<business_day_convention_from_convention>(value, holidays);
+        }
+    }
+
+    throw std::invalid_argument(
+        "business_day_convention::from_string: unknown convention '" + std::string(p.type) + "'");
 }
 
 }  // namespace datetime

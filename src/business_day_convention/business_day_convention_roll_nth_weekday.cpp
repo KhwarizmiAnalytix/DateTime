@@ -32,7 +32,7 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
     int n, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), n_(n)
 {
-    validate_rule();
+    validate();
 }
 
 //-----------------------------------------------------------------------------
@@ -58,7 +58,7 @@ date business_day_convention_roll_nth_weekday::adjust(const date& base_date) con
 }
 
 //-----------------------------------------------------------------------------
-void business_day_convention_roll_nth_weekday::validate_rule() const
+void business_day_convention_roll_nth_weekday::validate() const
 {
     // Call parent validation for weekday
     business_day_convention_weekday::validate();

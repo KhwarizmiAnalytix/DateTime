@@ -78,7 +78,7 @@ public:
     DATETIME_API date adjust(const date& base_date) const override;
 
 private:
-    void validate_rule() const;
+    void validate() const;
     business_day_convention_roll_weekday() = default;
 
     mode mode_      = mode::SAME;

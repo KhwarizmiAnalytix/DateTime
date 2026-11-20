@@ -68,37 +68,6 @@ enum class business_day_convention_enum : int
     /**< FX forward (still under development). */
     FX_FORWARD,
 
-    INVALID = -1
-};
-
-/**
- * @brief Parses a string into a business_day_convention_enum value.
- *
- * Accepts the enum name as a string (case-insensitive), e.g. "FOLLOWING",
- * "modified_following", "Preceding".
- *
- * @param str The string to parse.
- * @return The matching business_day_convention_enum value.
- * @throws std::invalid_argument if @p str does not match any known convention name.
- */
-DATETIME_NODISCARD DATETIME_API business_day_convention_enum
-from_string(std::string_view str, business_day_convention_enum /*tag*/ = {});
-
-/**
- * @brief Returns the upper-case name of a business_day_convention_enum value.
- *
- * The result round-trips through from_string(), e.g.
- * `to_string(business_day_convention_enum::MODIFIED_FOLLOWING)` returns
- * `"MODIFIED_FOLLOWING"`.
- *
- * @param value The enum value to convert.
- * @return The enum name in upper case.
- * @throws std::invalid_argument if @p value is INVALID or out of range.
- */
-DATETIME_NODISCARD DATETIME_API std::string_view to_string(business_day_convention_enum value);
-
-enum class business_day_imm_enum : int
-{
     /**< Adjust to the nearest International Monetary Market (IMM) date. */
     IMM,
 
@@ -113,6 +82,8 @@ enum class business_day_imm_enum : int
 
     /**< Adjust to the nearest New Zealand IMM date. */
     IMM_NZD,
+
+    INVALID = -1,
 
 };
 }  // namespace datetime
