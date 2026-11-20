@@ -19,17 +19,32 @@
 
 #pragma once
 
+#include <array>
+#include <chrono>
 #include <vector>
 #include <string>
 
 #include "common/datetime_export.h"
 #include "business_day_convention/business_day_convention_enum.h"
 #include "date.h"
-#include "weekend_type_enum.h"
 #include "day_count_convention_enum.h"
 
 namespace datetime
 {
+enum class weekend_enum : int
+{
+    NONE                             = 0,
+    SATURDAY                         = 1,
+    SUNDAY                           = 2,
+    SATURDAY_SUNDAY                  = 3,
+    FRIDAY_SATURDAY                  = 4,
+    THURSDAY_FRIDAY                  = 5,
+    FRIDAY_SATURDAY_SUNDAY           = 6,
+    THURSDAY_FRIDAY_SATURDAY         = 7,
+    THURSDAY_FRIDAY_SUNDAY           = 8,
+    THURSDAY_FRIDAY_SATURDAY_SUNDAY  = 9,
+};
+
 /**
  * @brief Calendar class used to handle business days calculations and holiday schedules.
  *
@@ -48,8 +63,8 @@ public:
      * @param dates A vector of date objects representing holidays or non-business days
      */
     DATETIME_API calendar(
-        weekend_type_enum                    weekend_type = weekend_type_enum::NONE,
-        const std::vector<date>& dates        = {});
+        weekend_enum                    weekend_type = weekend_enum::NONE,
+        const std::vector<date>& dates  = {});
 
     /**
      * @brief Constructs a calendar by combining two existing calendars.
@@ -148,7 +163,40 @@ public:
 
     bool has_holidays() const noexcept { return !dates_.empty(); }
 
+    DATETIME_NODISCARD static inline constexpr int next_weekend_days(
+        std::chrono::weekday day, bool forward_search) noexcept
+    {
+        const auto index = day.iso_encoding() - 1;
+        return forward_search ? forward_weekend_days[index] : backward_weekend_days[index];
+    }
+
+    DATETIME_NODISCARD static constexpr std::array<int, 5> next_business_days(
+        std::chrono::weekday day) noexcept
+    {
+        constexpr std::array<std::array<int, 5>, 7> by_weekday = {
+            monday_days,
+            tuesday_days,
+            wednesday_days,
+            thursday_days,
+            friday_days,
+            saturday_days,
+            sunday_days};
+        return by_weekday[day.iso_encoding() - 1];
+    }
+
 private:
+    static inline constexpr std::array<int, 7> forward_weekend_days  = {5, 4, 3, 2, 1, 0, -1};
+    static inline constexpr std::array<int, 7> backward_weekend_days = {-1, -2, -3, -4, -5, -6, -7};
+
+    static inline constexpr std::array<int, 5> monday_days    = {0, 1, 2, 3, 4};
+    static inline constexpr std::array<int, 5> tuesday_days   = {0, 1, 2, 3, 6};
+    static inline constexpr std::array<int, 5> wednesday_days = {0, 1, 2, 5, 6};
+    static inline constexpr std::array<int, 5> thursday_days  = {0, 1, 4, 5, 6};
+    static inline constexpr std::array<int, 5> friday_days    = {0, 3, 4, 5, 6};
+    static inline constexpr std::array<int, 5> saturday_days  = {-1, 2, 3, 4, 5};
+    static inline constexpr std::array<int, 5> sunday_days    = {-2, 1, 2, 3, 4};
+
+
     /**
      * @brief Initializes the calendar's internal settings.
      *
@@ -160,7 +208,7 @@ private:
     DATETIME_API void initialize();
 
     std::vector<date> dates_{};  ///< List of holiday/non-business dates
-    weekend_type_enum     weekend_type_{weekend_type_enum::NONE};  ///< Weekend type configuration
+    weekend_enum          weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
 
     bool use_weekends_{false};  ///< Flag indicating if weekends should be considered
     int  number_of_business_days_per_week_{

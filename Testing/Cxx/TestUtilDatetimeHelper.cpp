@@ -4,7 +4,6 @@
 
 #include "common/datetime_macros.h"
 #include "date.h"
-#include "datetime_helper.h"
 #include "tenor.h"
 #include "datetimeTest.h"
 
@@ -51,28 +50,28 @@ DATETIMETEST(Util, DatetimeHelper)
     EXPECT_EQ(month_of(d2), 12);
     EXPECT_EQ(year_of(d2), 2022);
 
-    EXPECT_TRUE(::datetime::datetime_helper::is_date("2021-12-08T16:56:43"));
-    EXPECT_TRUE(::datetime::datetime_helper::is_date("2021-12-08"));
+    EXPECT_TRUE(::datetime::date::is_date("2021-12-08T16:56:43"));
+    EXPECT_TRUE(::datetime::date::is_date("2021-12-08"));
 
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("16:56:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("202-112-08T16:56:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-1-208T16:56:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-12-0-T16:56:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-12-08T:1656:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-12-08T165:6:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-12-08T16:564:3"));
+    EXPECT_FALSE(::datetime::date::is_date("16:56:43"));
+    EXPECT_FALSE(::datetime::date::is_date("202-112-08T16:56:43"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-1-208T16:56:43"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-12-0-T16:56:43"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-12-08T:1656:43"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-12-08T165:6:43"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-12-08T16:564:3"));
 
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("202-112-08"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-1-208"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-12-0-"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2020112-08"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("2021-11208"));
+    EXPECT_FALSE(::datetime::date::is_date("202-112-08"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-1-208"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-12-0-"));
+    EXPECT_FALSE(::datetime::date::is_date("2020112-08"));
+    EXPECT_FALSE(::datetime::date::is_date("2021-11208"));
 
-    EXPECT_FALSE(::datetime::datetime_helper::is_date(":1656:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("165:6:43"));
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("16:564:3"));
+    EXPECT_FALSE(::datetime::date::is_date(":1656:43"));
+    EXPECT_FALSE(::datetime::date::is_date("165:6:43"));
+    EXPECT_FALSE(::datetime::date::is_date("16:564:3"));
 
-    EXPECT_FALSE(::datetime::datetime_helper::is_date("16:56:4"));
+    EXPECT_FALSE(::datetime::date::is_date("16:56:4"));
 
     EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43")));
     EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43.000")));
@@ -97,7 +96,7 @@ DATETIMETEST(Util, DatetimeHelper)
 
     std::vector<size_t> indexs;
 
-    ::datetime::datetime_helper::index_subset_dates(subset_dates, dates, indexs);
+    ::datetime::index_subset_dates(subset_dates, dates, indexs);
     EXPECT_EQ(indexs[0], 1);
     EXPECT_EQ(indexs[1], 3);
 
@@ -105,14 +104,14 @@ DATETIMETEST(Util, DatetimeHelper)
         ::datetime::date(1911, 7, 13), ::datetime::date(1915, 12, 1), ::datetime::date(1917, 2, 17)};
 
     std::vector<::datetime::date> ret;
-    ::datetime::datetime_helper::merge_dates(subset_dates2, subset_dates, ret);
+    ::datetime::merge_dates(subset_dates2, subset_dates, ret);
     EXPECT_EQ(ret, dates);
 
     std::vector<size_t> indexs2;
-    ::datetime::datetime_helper::interpolate_from_subset_dates(dates, subset_dates, indexs2);
+    ::datetime::interpolate_from_subset_dates(dates, subset_dates, indexs2);
 
     for (size_t i = 0; i < dates.size(); ++i)
-        EXPECT_EQ(::datetime::datetime_helper::date_offset(dates[i], dates), i);
+        EXPECT_EQ(::datetime::date_offset(dates[i], dates), i);
 
     END_LOG_TO_FILE(DatetimeHelper);
 

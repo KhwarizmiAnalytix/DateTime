@@ -20,7 +20,6 @@
 #pragma once
 
 #include "common/datetime_export.h"
-#include "weekend_type_enum.h"
 #include "day_count_convention_enum.h"
 
 namespace datetime

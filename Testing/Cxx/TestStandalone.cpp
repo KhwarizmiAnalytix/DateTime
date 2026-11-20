@@ -65,7 +65,7 @@ TEST(Standalone, PivotedLinearSolveReusesItsFactorization)
 TEST(Standalone, NamedCalendarsRequireExplicitHolidayData)
 {
     auto holiday = ::datetime::date(2026, 12, 25);
-    calendar source(weekend_type_enum::SATURDAY_SUNDAY, {holiday});
+    calendar source(weekend_enum::SATURDAY_SUNDAY, {holiday});
     calendar::register_calendar("standalone-test", source);
     calendar restored("standalone-test");
     EXPECT_FALSE(restored.is_business_day(holiday));

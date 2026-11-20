@@ -20,7 +20,6 @@
 #pragma once
 
 #include "business_day_convention.h"
-#include "weekend_type_enum.h"
 
 namespace datetime
 {

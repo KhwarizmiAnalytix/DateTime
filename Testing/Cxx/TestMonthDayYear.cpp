@@ -1,6 +1,5 @@
 #include "calendar.h"
 #include "date.h"
-#include "datetime_helper.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -191,7 +190,7 @@ DATETIMETEST_VOID(MonthDayYearTest, WeekDay)
 DATETIMETEST_VOID(MonthDayYearTest, IsWeekend)
 {
     // Create a standard SATURDAY_SUNDAY weekend calendar for testing
-    calendar cal(weekend_type_enum::SATURDAY_SUNDAY);
+    calendar cal(weekend_enum::SATURDAY_SUNDAY);
 
     auto mdy = make_ymd(2020, 1, 4);  // Saturday
     EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));
@@ -281,22 +280,22 @@ DATETIMETEST_VOID(MonthDayYearTest, ToString)
 DATETIMETEST_VOID(MonthDayYearTest, IsDate)
 {
     // Valid date formats
-    EXPECT_TRUE(datetime_helper::is_date("2020-01-01"));
-    EXPECT_TRUE(datetime_helper::is_date("2020-01-01T12:00:00"));
-    EXPECT_TRUE(datetime_helper::is_date("2020-01-01T12:00:00.123"));
+    EXPECT_TRUE(date::is_date("2020-01-01"));
+    EXPECT_TRUE(date::is_date("2020-01-01T12:00:00"));
+    EXPECT_TRUE(date::is_date("2020-01-01T12:00:00.123"));
 
     // Invalid date formats
-    EXPECT_FALSE(datetime_helper::is_date("01-01-2020"));                // Wrong format
-    EXPECT_FALSE(datetime_helper::is_date("2020/01/01"));                // Wrong delimiter
-    EXPECT_FALSE(datetime_helper::is_date("2020-1-1"));                  // Missing leading zeros
-    EXPECT_FALSE(datetime_helper::is_date("2020-13-01"));                // Invalid month
-    EXPECT_FALSE(datetime_helper::is_date("2020-00-01"));                // Invalid month
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-32"));                // Invalid day
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-00"));                // Invalid day
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-01T25:00:00"));       // Invalid hour
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-01T12:60:00"));       // Invalid minute
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-01T12:00:60"));       // Invalid second
-    EXPECT_FALSE(datetime_helper::is_date("2020-01-01T12:00:00.1234"));  // Invalid milliseconds
+    EXPECT_FALSE(date::is_date("01-01-2020"));                // Wrong format
+    EXPECT_FALSE(date::is_date("2020/01/01"));                // Wrong delimiter
+    EXPECT_FALSE(date::is_date("2020-1-1"));                  // Missing leading zeros
+    EXPECT_FALSE(date::is_date("2020-13-01"));                // Invalid month
+    EXPECT_FALSE(date::is_date("2020-00-01"));                // Invalid month
+    EXPECT_FALSE(date::is_date("2020-01-32"));                // Invalid day
+    EXPECT_FALSE(date::is_date("2020-01-00"));                // Invalid day
+    EXPECT_FALSE(date::is_date("2020-01-01T25:00:00"));       // Invalid hour
+    EXPECT_FALSE(date::is_date("2020-01-01T12:60:00"));       // Invalid minute
+    EXPECT_FALSE(date::is_date("2020-01-01T12:00:60"));       // Invalid second
+    EXPECT_FALSE(date::is_date("2020-01-01T12:00:00.1234"));  // Invalid milliseconds
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, IsLeapYear)

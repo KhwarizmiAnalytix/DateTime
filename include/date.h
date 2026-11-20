@@ -8,14 +8,15 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "common/datetime_export.h"
 #include "common/constants.h"
 #include "common/datetime_macros.h"
-#include "weekend_type_enum.h"
 
 namespace datetime
 {
@@ -205,6 +206,14 @@ public:
         return (month == 2 && leap_year) ? 29 : DAYS_IN_MONTH[month - 1];
     }
 
+    DATETIME_NODISCARD DATETIME_API static bool is_date(const std::string& str);
+
+    DATETIME_NODISCARD static inline constexpr bool is_same_day(
+        const date& d, int roll_day) noexcept
+    {
+        return static_cast<unsigned>(d.ymd().day()) == static_cast<unsigned>(roll_day);
+    }
+
 private:
     static constexpr std::array<int, time::MONTHS_PER_YEAR> DAYS_IN_MONTH = {
         31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -310,6 +319,34 @@ inline std::ostream& operator<<(std::ostream& os, const date& dt)
     os << dt.to_string();
     return os;
 }
+
+DATETIME_API std::pair<date, date> date_bracket(
+    const date& d, const tenor& frequency, int day_of_month);
+
+#ifndef __DATETIME_WRAP__
+
+DATETIME_API void merge_dates(
+    const std::vector<date>& array1,
+    const std::vector<date>& array2,
+    std::vector<date>&       ret);
+
+DATETIME_API void index_subset_dates(
+    const std::vector<date>& subset_dates,
+    const std::vector<date>& dates,
+    std::vector<std::size_t>&    indices);
+
+DATETIME_API void interpolate_from_subset_dates(
+    const std::vector<date>& dates,
+    const std::vector<date>& subset_dates,
+    std::vector<std::size_t>&    indices);
+
+DATETIME_NODISCARD DATETIME_API std::size_t find_index(
+    const date& t, std::span<const date> model_dates, bool right) noexcept;
+
+DATETIME_NODISCARD DATETIME_API std::size_t date_offset(
+    const date& t, const std::vector<date>& model_dates, bool left = true);
+
+#endif  // __DATETIME_WRAP__
 
 }  // namespace datetime
 

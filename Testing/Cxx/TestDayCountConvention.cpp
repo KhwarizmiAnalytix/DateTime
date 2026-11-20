@@ -228,7 +228,7 @@ DATETIMETEST_VOID(DayCountConventionTest, BUS_252_Convention)
         ::datetime::date(2023, 7, 4),   // Independence Day
         ::datetime::date(2023, 12, 25)  // Christmas
     };
-    auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
+    auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
     day_count_convention conv(day_count_convention_enum::BUS_252, cal);
 
@@ -438,7 +438,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
     // Test serialization with calendar
     {
         std::vector<::datetime::date> holidays = {::datetime::date(2023, 7, 4)};
-        auto cal = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays);
+        auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
         auto original =
             util::make_ptr_mutable<day_count_convention>(day_count_convention_enum::BUS_252, cal);
@@ -588,7 +588,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
 
     // --- number_of_business_days: (a,b] convention ---
     {
-        calendar w(weekend_type_enum::SATURDAY_SUNDAY, {});
+        calendar w(weekend_enum::SATURDAY_SUNDAY, {});
         // Wed 2024-08-21 → Mon 2024-08-26: Thu+Fri = 2 business days (Sat+Sun excluded)
         EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,26)), 3)
             << "Wed→Mon: Thu, Fri, Mon = 3 business days";

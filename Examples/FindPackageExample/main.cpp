@@ -9,7 +9,7 @@ int main()
     using namespace datetime;
     const auto from = ::datetime::date(2026, 11, 16);
     const auto to   = from + tenor("3m");
-    calendar   business_days(weekend_type_enum::SATURDAY_SUNDAY);
+    calendar   business_days(weekend_enum::SATURDAY_SUNDAY);
     const auto saturday = ::datetime::date(2026, 11, 21);
     const auto monday   = ::datetime::date(2026, 11, 23);
     if (to != ::datetime::date(2027, 2, 16) || !business_days.is_business_day(from) ||

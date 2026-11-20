@@ -20,7 +20,6 @@
 #include "business_day_convention/business_day_convention_from_convention.h"
 
 #include "calendar.h"
-#include "datetime_helper.h"
 #include "date.h"
 
 namespace datetime

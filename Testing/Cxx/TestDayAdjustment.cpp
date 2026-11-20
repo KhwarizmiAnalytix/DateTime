@@ -25,8 +25,6 @@
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "calendar.h"
 #include "date.h"
-#include "weekend_type_enum.h"
-#include "datetime_helper.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
@@ -37,7 +35,7 @@ using namespace datetime;
 DATETIMETEST_VOID(CalendarConstructorTest, OptionalDatesParameter)
 {
     // Test with only use_weekends parameter
-    calendar weekend_only(weekend_type_enum::SATURDAY_SUNDAY);
+    calendar weekend_only(weekend_enum::SATURDAY_SUNDAY);
     EXPECT_EQ(
         weekend_only.is_business_day(::datetime::date(2025, 4, 23)),
         true);  // Wednesday
@@ -49,7 +47,7 @@ DATETIMETEST_VOID(CalendarConstructorTest, OptionalDatesParameter)
     std::vector<::datetime::date> holidays{
         ::datetime::date(2025, 4, 23)  // Make Wednesday a holiday
     };
-    calendar with_holidays(weekend_type_enum::SATURDAY_SUNDAY, holidays);
+    calendar with_holidays(weekend_enum::SATURDAY_SUNDAY, holidays);
     EXPECT_EQ(
         with_holidays.is_business_day(::datetime::date(2025, 4, 23)),
         false);  // Holiday
@@ -68,8 +66,8 @@ DATETIMETEST_VOID(CalendarConstructorTest, MergesCalendars)
         ::datetime::date(2025, 4, 24)  // Thursday
     };
 
-    auto cal1 = util::make_ptr_const<calendar>(weekend_type_enum::SATURDAY_SUNDAY, holidays1);
-    auto cal2 = util::make_ptr_const<calendar>(weekend_type_enum::NONE, holidays2);
+    auto cal1 = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays1);
+    auto cal2 = util::make_ptr_const<calendar>(weekend_enum::NONE, holidays2);
 
     // Create merged calendar
     calendar merged_cal(cal1, cal2);
@@ -117,7 +115,7 @@ DATETIMETEST_VOID(DateAdjustmentSequenceTest, ThrowsExceptionForEmptySequence)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FollowsBusinessDayConvention)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::FOLLOWING, std::make_shared<calendar>(holidays));
@@ -131,7 +129,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FollowsBusinessDayConvention
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedFollowingAdjustsWithinSameMonth)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_FOLLOWING,
@@ -234,7 +232,7 @@ DATETIMETEST_VOID(DateAdjustmentRollSameWeekDayTest, AdjustsToSameWeekWeekday)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 3)});  // Monday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::PRECEDING, std::make_shared<calendar>(holidays));
@@ -247,7 +245,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedPrecedingStaysInSameMonth)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 3)});  // First Monday of month
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_PRECEDING,
@@ -538,7 +536,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjus
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});  // Last day is holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY,
@@ -553,7 +551,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{
             ::datetime::date(2023, 7, 3)});  // First Monday is holiday
     business_day_convention_from_convention adj(
@@ -569,7 +567,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});  // Monday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::KOREAN, std::make_shared<calendar>(holidays));
@@ -583,7 +581,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
 {
     calendar holidays(
-        weekend_type_enum::SATURDAY_SUNDAY,
+        weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});  // Tuesday holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::ISRAELI, std::make_shared<calendar>(holidays));
@@ -636,7 +634,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleC
 // Edge case tests for business day conventions
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
 {
-    calendar holidays(weekend_type_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
+    calendar holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
 
     // Test MODIFIED_FOLLOWING at end of month
     business_day_convention_from_convention mod_following(
@@ -655,7 +653,7 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrec
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 {
-    calendar holidays(weekend_type_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
+    calendar holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
     business_day_convention_from_convention last_bday(
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY,
         std::make_shared<calendar>(holidays));
@@ -705,7 +703,7 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, FromConvention)
     // Test FOLLOWING convention (requires calendar)
     {
         calendar holidays(
-            weekend_type_enum::SATURDAY_SUNDAY,
+            weekend_enum::SATURDAY_SUNDAY,
             std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});
 
         auto original = util::make_ptr_mutable<business_day_convention_from_convention>(

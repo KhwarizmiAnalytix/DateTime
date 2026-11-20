@@ -27,7 +27,6 @@
 #include <sstream>
 
 #include "date.h"
-#include "datetime_helper.h"
 #include "tenor.h"
 
 namespace datetime
@@ -69,7 +68,7 @@ calendar::calendar(const std::string& registered_names) : calendar()
     DATETIME_CHECK(!first, "Calendar name is empty");
 }
 //-----------------------------------------------------------------------------
-calendar::calendar(weekend_type_enum weekend_type, const std::vector<date>& dates)
+calendar::calendar(weekend_enum weekend_type, const std::vector<date>& dates)
     : dates_(dates), weekend_type_(weekend_type)
 {
     initialize();
@@ -80,117 +79,117 @@ calendar::calendar(const ptr_const<calendar>& cal1, const ptr_const<calendar>& c
 {
     // Determine the most restrictive weekend type between the two calendars
     if (cal1->weekend_type_ == cal2->weekend_type_ ||
-        cal2->weekend_type_ == weekend_type_enum::NONE ||
-        cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY)
+        cal2->weekend_type_ == weekend_enum::NONE ||
+        cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY)
     {
         weekend_type_ = cal1->weekend_type_;
     }
     else if (
-        cal1->weekend_type_ == weekend_type_enum::NONE ||
-        cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY)
+        cal1->weekend_type_ == weekend_enum::NONE ||
+        cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY)
     {
         weekend_type_ = cal2->weekend_type_;
     }
     else
     {
         bool thu1 =
-            (cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool fri1 =
-            (cal1->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal1->weekend_type_ == weekend_enum::FRIDAY_SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool sat1 =
-            (cal1->weekend_type_ == weekend_type_enum::SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::SATURDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal1->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal1->weekend_type_ == weekend_enum::SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::SATURDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::FRIDAY_SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal1->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool sun1 =
-            (cal1->weekend_type_ == weekend_type_enum::SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::SATURDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal1->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal1->weekend_type_ == weekend_enum::SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::SATURDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal1->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool thu2 =
-            (cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool fri2 =
-            (cal2->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal2->weekend_type_ == weekend_enum::FRIDAY_SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool sat2 =
-            (cal2->weekend_type_ == weekend_type_enum::SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::SATURDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY ||
-             cal2->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal2->weekend_type_ == weekend_enum::SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::SATURDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::FRIDAY_SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY ||
+             cal2->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         bool sun2 =
-            (cal2->weekend_type_ == weekend_type_enum::SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::SATURDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::FRIDAY_SATURDAY_SUNDAY ||
-             cal2->weekend_type_ == weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
+            (cal2->weekend_type_ == weekend_enum::SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::SATURDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::FRIDAY_SATURDAY_SUNDAY ||
+             cal2->weekend_type_ == weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY);
 
         // Combine weekend days - use most restrictive combination
         if ((thu1 || thu2) && (fri1 || fri2) && (sat1 || sat2) && (sun1 || sun2))
         {
-            weekend_type_ = weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY;
+            weekend_type_ = weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY;
         }
         else if ((thu1 || thu2) && (fri1 || fri2) && (sat1 || sat2))
         {
-            weekend_type_ = weekend_type_enum::THURSDAY_FRIDAY_SATURDAY;
+            weekend_type_ = weekend_enum::THURSDAY_FRIDAY_SATURDAY;
         }
         else if ((thu1 || thu2) && (fri1 || fri2) && (sun1 || sun2))
         {
-            weekend_type_ = weekend_type_enum::THURSDAY_FRIDAY_SUNDAY;
+            weekend_type_ = weekend_enum::THURSDAY_FRIDAY_SUNDAY;
         }
         else if ((fri1 || fri2) && (sat1 || sat2) && (sun1 || sun2))
         {
-            weekend_type_ = weekend_type_enum::FRIDAY_SATURDAY_SUNDAY;
+            weekend_type_ = weekend_enum::FRIDAY_SATURDAY_SUNDAY;
         }
         else if ((thu1 || thu2) && (fri1 || fri2))
         {
-            weekend_type_ = weekend_type_enum::THURSDAY_FRIDAY;
+            weekend_type_ = weekend_enum::THURSDAY_FRIDAY;
         }
         else if ((fri1 || fri2) && (sat1 || sat2))
         {
-            weekend_type_ = weekend_type_enum::FRIDAY_SATURDAY;
+            weekend_type_ = weekend_enum::FRIDAY_SATURDAY;
         }
         else if ((sat1 || sat2) && (sun1 || sun2))
         {
-            weekend_type_ = weekend_type_enum::SATURDAY_SUNDAY;
+            weekend_type_ = weekend_enum::SATURDAY_SUNDAY;
         }
         else if (sat1 || sat2)
         {
-            weekend_type_ = weekend_type_enum::SATURDAY;
+            weekend_type_ = weekend_enum::SATURDAY;
         }
         else if (sun1 || sun2)
         {
-            weekend_type_ = weekend_type_enum::SUNDAY;
+            weekend_type_ = weekend_enum::SUNDAY;
         }
         else
         {
-            weekend_type_ = weekend_type_enum::NONE;
+            weekend_type_ = weekend_enum::NONE;
         }
     }
 
@@ -323,28 +322,28 @@ bool calendar::is_weekend(const date& date) const
 
     switch (weekend_type_)
     {
-    case weekend_type_enum::SATURDAY_SUNDAY:
+    case weekend_enum::SATURDAY_SUNDAY:
         return day == std::chrono::Saturday || day == std::chrono::Sunday;
-    case weekend_type_enum::NONE:
+    case weekend_enum::NONE:
         return false;
-    case weekend_type_enum::FRIDAY_SATURDAY:
+    case weekend_enum::FRIDAY_SATURDAY:
         return day == std::chrono::Friday || day == std::chrono::Saturday;
-    case weekend_type_enum::SATURDAY:
+    case weekend_enum::SATURDAY:
         return day == std::chrono::Saturday;
-    case weekend_type_enum::SUNDAY:
+    case weekend_enum::SUNDAY:
         return day == std::chrono::Sunday;
-    case weekend_type_enum::THURSDAY_FRIDAY:
+    case weekend_enum::THURSDAY_FRIDAY:
         return day == std::chrono::Thursday || day == std::chrono::Friday;
-    case weekend_type_enum::FRIDAY_SATURDAY_SUNDAY:
+    case weekend_enum::FRIDAY_SATURDAY_SUNDAY:
         return day == std::chrono::Sunday || day == std::chrono::Friday ||
                day == std::chrono::Saturday;
-    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SATURDAY:
         return day == std::chrono::Thursday || day == std::chrono::Friday ||
                day == std::chrono::Saturday;
-    case weekend_type_enum::THURSDAY_FRIDAY_SUNDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SUNDAY:
         return day == std::chrono::Thursday || day == std::chrono::Friday ||
                day == std::chrono::Sunday;
-    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
         return day == std::chrono::Thursday || day == std::chrono::Friday ||
                day == std::chrono::Saturday || day == std::chrono::Sunday;
     default:
@@ -478,29 +477,29 @@ void calendar::initialize()
         dates_.erase(last, dates_.end());
     }
 
-    use_weekends_ = (weekend_type_ != weekend_type_enum::NONE);
+    use_weekends_ = (weekend_type_ != weekend_enum::NONE);
 
     // Set the business days per week based on weekend type
     switch (weekend_type_)
     {
-    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
         number_of_business_days_per_week_ = 3;
         break;
-    case weekend_type_enum::FRIDAY_SATURDAY_SUNDAY:
-    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY:
-    case weekend_type_enum::THURSDAY_FRIDAY_SUNDAY:
+    case weekend_enum::FRIDAY_SATURDAY_SUNDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SATURDAY:
+    case weekend_enum::THURSDAY_FRIDAY_SUNDAY:
         number_of_business_days_per_week_ = 4;  // 4 business days
         break;
-    case weekend_type_enum::SATURDAY_SUNDAY:
-    case weekend_type_enum::FRIDAY_SATURDAY:
-    case weekend_type_enum::THURSDAY_FRIDAY:
+    case weekend_enum::SATURDAY_SUNDAY:
+    case weekend_enum::FRIDAY_SATURDAY:
+    case weekend_enum::THURSDAY_FRIDAY:
         number_of_business_days_per_week_ = 5;  // 5 business days
         break;
-    case weekend_type_enum::SATURDAY:
-    case weekend_type_enum::SUNDAY:
+    case weekend_enum::SATURDAY:
+    case weekend_enum::SUNDAY:
         number_of_business_days_per_week_ = 6;  // 6 business days (either Sat or Sun is weekend)
         break;
-    case weekend_type_enum::NONE:
+    case weekend_enum::NONE:
         number_of_business_days_per_week_ = 7;  // 7 business days (no weekends)
         break;
     default:
