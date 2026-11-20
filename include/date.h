@@ -19,6 +19,8 @@
 
 namespace datetime
 {
+// Forward declaration — tenor.h includes date.h, so we cannot include it here.
+class tenor;
 /// "No weekday" marker for rules whose weekday is not set (std::chrono::weekday{8}.ok() is false).
 inline constexpr std::chrono::weekday invalid_weekday{8};
 
@@ -184,6 +186,9 @@ public:
     {
         return days_ - rhs.days_;
     }
+
+    DATETIME_NODISCARD DATETIME_API date operator+(const tenor& t) const;
+    DATETIME_NODISCARD DATETIME_API date operator-(const tenor& t) const;
 
     DATETIME_NODISCARD constexpr auto operator<=>(const date&) const noexcept = default;
     DATETIME_NODISCARD constexpr bool operator==(const date&) const noexcept  = default;

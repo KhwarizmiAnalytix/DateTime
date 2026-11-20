@@ -20,7 +20,6 @@
 #include "common/datetime_macros.h"
 #include "calendar.h"
 #include "date.h"
-#include "datetime_helper.h"
 #include "day_count_convention.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
@@ -563,27 +562,27 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
 
     // --- add_tenor month-end clamping ---
     // Jan-31 + 1M = Feb-29 (not Mar-01/02)
-    EXPECT_EQ(datetime_helper::add_tenor(D(2024,1,31), tenor(1, tenor_unit_enum::MONTH)),
+    EXPECT_EQ(D(2024,1,31) + tenor(1, tenor_unit_enum::MONTH),
               D(2024,2,29))
         << "Jan-31 + 1M must clamp to Feb-29 in a leap year";
 
     // Jan-31 + 1M in non-leap year = Feb-28
-    EXPECT_EQ(datetime_helper::add_tenor(D(2023,1,31), tenor(1, tenor_unit_enum::MONTH)),
+    EXPECT_EQ(D(2023,1,31) + tenor(1, tenor_unit_enum::MONTH),
               D(2023,2,28))
         << "Jan-31 + 1M must clamp to Feb-28 in a non-leap year";
 
     // Mar-31 - 1M = Feb-29
-    EXPECT_EQ(datetime_helper::add_tenor(D(2024,3,31), tenor(1, tenor_unit_enum::MONTH), -1),
+    EXPECT_EQ(D(2024,3,31) - tenor(1, tenor_unit_enum::MONTH),
               D(2024,2,29))
         << "Mar-31 - 1M must clamp to Feb-29 in a leap year";
 
     // Feb-29 + 1Y = Feb-28 (non-leap target)
-    EXPECT_EQ(datetime_helper::add_tenor(D(2024,2,29), tenor(1, tenor_unit_enum::YEAR)),
+    EXPECT_EQ(D(2024,2,29) + tenor(1, tenor_unit_enum::YEAR),
               D(2025,2,28))
         << "Feb-29 + 1Y must clamp to Feb-28 in non-leap target year";
 
     // Jan-31 + 2M = Mar-31 (anchor-based: not stepping from Feb-29 to get Mar-29)
-    EXPECT_EQ(datetime_helper::add_tenor(D(2024,1,31), tenor(1, tenor_unit_enum::MONTH), 2),
+    EXPECT_EQ(D(2024,1,31) + tenor(2, tenor_unit_enum::MONTH),
               D(2024,3,31))
         << "Jan-31 + 2M must be Mar-31 (anchor-based)";
 

@@ -34,63 +34,6 @@ size_t get_index(const std::vector<date>& dates, const date& date, size_t start)
 }  // namespace
 
 //-----------------------------------------------------------------------------
-// Adds a tenor to a given date based on the tenor unit.
-date datetime_helper::add_tenor(const date& d, const tenor& t, int multiplier)
-{
-    //fixme: adding 29-02-xxxx year goes to 01-03-xxxy
-    DATETIME_CHECK_DEBUG(!d.invalid(), "Base date is invalid");
-    DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
-    DATETIME_CHECK_DEBUG(
-        multiplier >= -1000 && multiplier <= 1000, "Multiplier must be between -1000 and 1000");
-
-    const auto n = multiplier == 1 ? t.n() : multiplier * t.n();
-
-    switch (t.unit())
-    {
-    case tenor_unit_enum::MONTH:
-    {
-        const auto ymd = d.ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n / 12 >= 1900 && year_of(ymd) + n / 12 <= 3000,
-            "Resulting year would be outside valid range [1900, 3000]");
-        // Clamp day to month length (EOM convention: Jan-31 + 1M = Feb-28/29, not Mar-01)
-        const auto ym = ymd.year() / ymd.month() + std::chrono::months{n};
-        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
-    }
-    case tenor_unit_enum::DAY:
-    {
-        const auto ymd = d.ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n / 366 >= 1899 && year_of(ymd) + n / 366 <= 3000,
-            "Resulting date would be outside valid range");
-        return d + n;
-    }
-    case tenor_unit_enum::WEEK:
-    {
-        const auto ymd = d.ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + 7 * n / 366 >= 1899 && year_of(ymd) + 7 * n / 366 <= 3000,
-            "Resulting date would be outside valid range");
-        return d + std::chrono::weeks{n};
-    }
-
-    case tenor_unit_enum::YEAR:
-    {
-        const auto ymd = d.ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n >= 1900 && year_of(ymd) + n <= 3000,
-            "Resulting year would be outside valid range [1900, 3000]");
-        // Clamp Feb-29 to Feb-28 when target year is not a leap year
-        const auto ym = (ymd.year() + std::chrono::years{n}) / ymd.month();
-        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
-    }
-
-    default:
-        DATETIME_THROW("error");
-    }
-}
-
-//-----------------------------------------------------------------------------
 // Checks if a string represents a valid date.
 bool datetime_helper::is_date(const std::string& str)
 {

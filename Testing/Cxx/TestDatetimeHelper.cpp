@@ -30,23 +30,23 @@ DATETIMETEST(Date, DatetimeHelper)
 
     ::datetime::date date{d};
 
-    auto date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("5d"));
+    auto date2 = date + ::datetime::tenor("5d");
     auto d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 13);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1M"));
+    date2 = date + ::datetime::tenor("1M");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 1);
     EXPECT_EQ(year_of(d2), 2022);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("12M"));
+    date2 = date + ::datetime::tenor("12M");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);
     EXPECT_EQ(year_of(d2), 2022);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1Y"));
+    date2 = date + ::datetime::tenor("1Y");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);
@@ -129,18 +129,17 @@ DATETIMETEST(Date, DatetimeHelper)
 
         // Test negative tenors
         auto neg_day_tenor  = ::datetime::tenor("-10D");
-        auto result_neg_day = ::datetime::datetime_helper::add_tenor(base_date, neg_day_tenor);
+        auto result_neg_day = base_date + neg_day_tenor;
         EXPECT_EQ(result_neg_day, base_date - 10);
 
-        // Test large multipliers
-        auto small_tenor       = ::datetime::tenor("1D");
-        auto result_large_mult = ::datetime::datetime_helper::add_tenor(base_date, small_tenor, 100);
+        // Test large multipliers (tenor already encodes the count)
+        auto result_large_mult = base_date + ::datetime::tenor(100, ::datetime::tenor_unit_enum::DAY);
         EXPECT_EQ(result_large_mult, base_date + 100);
 
         // Test month addition across year boundaries
         auto dec_date          = ::datetime::date(2023, 12, 15);
         auto month_tenor       = ::datetime::tenor("2M");
-        auto result_cross_year = ::datetime::datetime_helper::add_tenor(dec_date, month_tenor);
+        auto result_cross_year = dec_date + month_tenor;
         auto result_ymd = ::datetime::date(result_cross_year).ymd();
         EXPECT_EQ(year_of(result_ymd), 2024);
         EXPECT_EQ(month_of(result_ymd), 2);
@@ -161,7 +160,7 @@ DATETIMETEST(Date, DatetimeHelper)
 
         // Test adding months to leap year dates
         auto leap_feb29 = ::datetime::date(2024, 2, 29);
-        auto year_later = ::datetime::datetime_helper::add_tenor(leap_feb29, ::datetime::tenor("12M"));
+        auto year_later = leap_feb29 + ::datetime::tenor("12M");
         auto result_leap = ::datetime::date(year_later).ymd();
         // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025
         EXPECT_EQ(year_of(result_leap), 2025);
@@ -189,11 +188,11 @@ DATETIMETEST(Date, DatetimeHelper)
     {
         auto large_date   = ::datetime::date(2173, 10, 14);
         auto day_tenor    = ::datetime::tenor("1D");
-        auto result_large = ::datetime::datetime_helper::add_tenor(large_date, day_tenor);
+        auto result_large = large_date + day_tenor;
         EXPECT_EQ(result_large, large_date + 1);
 
         auto small_date   = ::datetime::date(1899, 12, 31);
-        auto result_small = ::datetime::datetime_helper::add_tenor(small_date, day_tenor);
+        auto result_small = small_date + day_tenor;
         EXPECT_EQ(result_small, small_date + 1);
     }
 

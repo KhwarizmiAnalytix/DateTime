@@ -73,20 +73,6 @@ public:
 
 public:
     /**
-     * @brief Adds a tenor (time period) to a date.
-     *
-     * @param d The base date to add the tenor to
-     * @param t The tenor to add (e.g., "3M", "1Y", "2W")
-     * @param multiplier Optional multiplier for the tenor (default: 1)
-     * @return A new date representing the result of the addition
-     *
-     * @note Handles month-based tenors correctly, accounting for varying month lengths
-     *       and leap years. Day-based tenors are added as simple numeric additions.
-     */
-    DATETIME_NODISCARD DATETIME_API static date add_tenor(
-        const date& d, const tenor& t, int multiplier = 1);
-
-    /**
      * @brief Validates if a string represents a valid date format.
      *
      * @param str The string to validate

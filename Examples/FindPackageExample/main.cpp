@@ -1,7 +1,6 @@
 #include <iostream>
 
 #include "calendar.h"
-#include "datetime_helper.h"
 #include "tenor.h"
 #include "date.h"
 
@@ -9,7 +8,7 @@ int main()
 {
     using namespace datetime;
     const auto from = ::datetime::date(2026, 11, 16);
-    const auto to   = datetime_helper::add_tenor(from, tenor("3m"));
+    const auto to   = from + tenor("3m");
     calendar   business_days(weekend_type_enum::SATURDAY_SUNDAY);
     const auto saturday = ::datetime::date(2026, 11, 21);
     const auto monday   = ::datetime::date(2026, 11, 23);

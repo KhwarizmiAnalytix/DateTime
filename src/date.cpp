@@ -1,5 +1,6 @@
 #include "date.h"
 #include "common/datetime_macros.h"
+#include "tenor.h"
 
 #include <iomanip>
 #include <optional>
@@ -163,6 +164,60 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
         }
     }
     return oss.str();
+}
+
+//-----------------------------------------------------------------------------
+date date::operator+(const tenor& t) const
+{
+    DATETIME_CHECK_DEBUG(!invalid(), "Base date is invalid");
+    DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
+
+    const int n = t.n();
+
+    switch (t.unit())
+    {
+    case tenor_unit_enum::MONTH:
+    {
+        const auto ymd = this->ymd();
+        DATETIME_CHECK_DEBUG(
+            year_of(ymd) + n / 12 >= 1900 && year_of(ymd) + n / 12 <= 3000,
+            "Resulting year would be outside valid range [1900, 3000]");
+        const auto ym = ymd.year() / ymd.month() + std::chrono::months{n};
+        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+    }
+    case tenor_unit_enum::DAY:
+    {
+        const auto ymd = this->ymd();
+        DATETIME_CHECK_DEBUG(
+            year_of(ymd) + n / 366 >= 1899 && year_of(ymd) + n / 366 <= 3000,
+            "Resulting date would be outside valid range");
+        return *this + n;
+    }
+    case tenor_unit_enum::WEEK:
+    {
+        const auto ymd = this->ymd();
+        DATETIME_CHECK_DEBUG(
+            year_of(ymd) + 7 * n / 366 >= 1899 && year_of(ymd) + 7 * n / 366 <= 3000,
+            "Resulting date would be outside valid range");
+        return *this + std::chrono::weeks{n};
+    }
+    case tenor_unit_enum::YEAR:
+    {
+        const auto ymd = this->ymd();
+        DATETIME_CHECK_DEBUG(
+            year_of(ymd) + n >= 1900 && year_of(ymd) + n <= 3000,
+            "Resulting year would be outside valid range [1900, 3000]");
+        const auto ym = (ymd.year() + std::chrono::years{n}) / ymd.month();
+        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+    }
+    default:
+        DATETIME_THROW("error");
+    }
+}
+
+date date::operator-(const tenor& t) const
+{
+    return *this + (-t);
 }
 
 //-----------------------------------------------------------------------------

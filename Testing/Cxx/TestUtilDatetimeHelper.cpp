@@ -29,23 +29,23 @@ DATETIMETEST(Util, DatetimeHelper)
 
     ::datetime::date date{d};
 
-    auto date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("5d"));
+    auto date2 = date + ::datetime::tenor("5d");
     auto d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 13);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1M"));
+    date2 = date + ::datetime::tenor("1M");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 1);
     EXPECT_EQ(year_of(d2), 2022);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("12M"));
+    date2 = date + ::datetime::tenor("12M");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);
     EXPECT_EQ(year_of(d2), 2022);
 
-    date2 = ::datetime::datetime_helper::add_tenor(date, ::datetime::tenor("1Y"));
+    date2 = date + ::datetime::tenor("1Y");
     d2    = ::datetime::date(date2).ymd();
     EXPECT_EQ(day_of(d2), 8);
     EXPECT_EQ(month_of(d2), 12);

@@ -27,7 +27,6 @@
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "calendar.h"
 #include "date.h"
-#include "datetime_helper.h"
 #include "tenor.h"
 
 #include <algorithm>
@@ -76,7 +75,7 @@ date business_day_convention::roll(
     }
 
     // Handle period tenors (weeks, months, years) - add the period then apply adjustment
-    date d1 = datetime_helper::add_tenor(d, t);
+    date d1 = d + t;
 
     return adjust(d1);
 }
