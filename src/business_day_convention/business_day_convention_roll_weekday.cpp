@@ -19,7 +19,6 @@
 
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 
-#include <algorithm>
 #include <chrono>
 
 #include "date.h"
@@ -72,8 +71,6 @@ date business_day_convention_roll_weekday::adjust(const date& base_date) const
 {
     DATETIME_CHECK_DEBUG(weekday_.ok(), "Weekday must be valid");
 
-    const auto ymd = base_date.ymd();
-
     switch (mode_)
     {
         case mode::SAME:
@@ -85,43 +82,23 @@ date business_day_convention_roll_weekday::adjust(const date& base_date) const
         }
 
         case mode::PREVIOUS:
-        {
-            // Last target weekday on or before base_date.
-            return base_date - (base_date.weekday() - weekday_);
-        }
+            return base_date.previous_or_same(weekday_);
 
         case mode::NEXT:
-        {
-            // First target weekday on or after base_date.
-            return base_date + (weekday_ - base_date.weekday());
-        }
+            return base_date.next_or_same(weekday_);
 
         case mode::LAST:
-        {
-            return std::chrono::sys_days{
-                ymd.year() / ymd.month() / std::chrono::weekday_last{weekday_}};
-        }
+            return base_date.last_weekday(weekday_);
 
         case mode::AFTER:
-        {
-            const date anchor =
-                ymd.year() / ymd.month() /
-                std::chrono::day{static_cast<unsigned>(
-                    std::min(month_day_, month_length(ymd)))};
-            // First target weekday on or after the anchor.
-            return anchor + (weekday_ - anchor.weekday());
-        }
+            // First target weekday on or after the (clamped) anchor day.
+            return base_date.with_day(month_day_).next_or_same(weekday_);
 
         case mode::BEFORE:
         {
-            const date anchor =
-                ymd.year() / ymd.month() /
-                std::chrono::day{static_cast<unsigned>(
-                    std::min(month_day_, month_length(ymd)))};
-            // Last target weekday on or before the anchor.
-            const date result = anchor - (anchor.weekday() - weekday_);
-            DATETIME_CHECK_DEBUG(
-                result.ymd().year() / result.ymd().month() == ymd.year() / ymd.month(),
+            // Last target weekday on or before the (clamped) anchor day.
+            const date result = base_date.with_day(month_day_).previous_or_same(weekday_);
+            DATETIME_CHECK_DEBUG(result.same_month(base_date),
                 "before-weekday calculation moved outside the target month");
             return result;
         }

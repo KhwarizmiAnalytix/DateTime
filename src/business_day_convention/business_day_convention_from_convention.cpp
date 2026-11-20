@@ -60,7 +60,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
         auto adjusted = holidays_->next_business_day(d);
 
         // If adjustment moved to next month, use preceding instead to stay in same month
-        if (adjusted.ymd().month() != d.ymd().month())
+        if (!adjusted.same_month(d))
         {
             adjusted = holidays_->previous_business_day(d);
         }
@@ -82,7 +82,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
         auto adjusted = holidays_->previous_business_day(d);
 
         // If adjustment moved to previous month, use following instead to stay in same month
-        if (adjusted.ymd().month() != d.ymd().month())
+        if (!adjusted.same_month(d))
         {
             adjusted = holidays_->next_business_day(d);
         }
@@ -90,14 +90,10 @@ date business_day_convention_from_convention::adjust(const date& d) const
     }
 
     case business_day_convention_enum::LAST_DAY:
-    {
-        return end_of_month(d.ymd());
-    }
+        return d.end_of_month();
 
     case business_day_convention_enum::FIRST_DAY:
-    {
-        return first_day_of_month(d.ymd());
-    }
+        return d.start_of_month();
 
     case business_day_convention_enum::LAST_BUSINESS_DAY:
     {
@@ -105,8 +101,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
             holidays_ != nullptr,
             "Calendar required for LAST_BUSINESS_DAY convention but was not provided");
 
-        const date last_day = end_of_month(d.ymd());
-        return holidays_->previous_business_day(last_day);
+        return holidays_->previous_business_day(d.end_of_month());
     }
 
     case business_day_convention_enum::FIRST_BUSINESS_DAY:
@@ -115,8 +110,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
             holidays_ != nullptr,
             "Calendar required for FIRST_BUSINESS_DAY convention but was not provided");
 
-        const date first_day = first_day_of_month(d.ymd());
-        return holidays_->next_business_day(first_day);
+        return holidays_->next_business_day(d.start_of_month());
     }
 
     case business_day_convention_enum::FX_FORWARD:

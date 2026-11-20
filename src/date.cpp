@@ -1,5 +1,7 @@
 #include "date.h"
+#include "common/constants.h"
 #include "common/datetime_macros.h"
+#include "common/hash.h"
 #include "tenor.h"
 
 #include <algorithm>
@@ -63,7 +65,315 @@ int two_digit_int(std::string_view str, std::size_t pos)
     }
     return (hi - '0') * 10 + (lo - '0');
 }
+
+int last_day_of(const std::chrono::year_month& ym) noexcept
+{
+    return static_cast<int>(static_cast<unsigned>((ym / std::chrono::last).day()));
+}
+
+int floor_div(int a, int b) noexcept
+{
+    return a / b - static_cast<int>((a % b != 0) && ((a < 0) != (b < 0)));
+}
+
+// Leap years in (0, y]; differences are exact for any pair of years.
+int leap_years_through(int y) noexcept
+{
+    return floor_div(y, 4) - floor_div(y, 100) + floor_div(y, 400);
+}
+
+// February 29ths on or before `d`, relative to a fixed epoch.
+int leap_days_through(const date& d) noexcept
+{
+    const auto ymd = d.ymd();
+    const int  y   = static_cast<int>(ymd.year());
+    const bool past_feb_29 =
+        ymd.month() > std::chrono::February ||
+        (ymd.month() == std::chrono::February && ymd.day() == std::chrono::day{29});
+    return leap_years_through(y - 1) + static_cast<int>(ymd.year().is_leap() && past_feb_29);
+}
+
+std::chrono::sys_days from_civil(int y, int m, int d) noexcept
+{
+    const int  months_from_jan = m - 1;
+    const int  year_shift      = floor_div(months_from_jan, 12);
+    const auto month_index     = static_cast<unsigned>(months_from_jan - 12 * year_shift + 1);
+    return std::chrono::sys_days{
+               std::chrono::year{y + year_shift} / std::chrono::month{month_index} /
+               std::chrono::day{1}} +
+           std::chrono::days{d - 1};
+}
 }  // namespace
+
+//-----------------------------------------------------------------------------
+// Construction
+//-----------------------------------------------------------------------------
+date::date(sys_days d) noexcept : days_(d) {}
+
+date::date(const std::chrono::year_month_day& ymd) noexcept
+    : days_(ymd.year().ok() && ymd.month().ok() ? sys_days{ymd} : invalid_days_)
+{
+}
+
+date::date(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
+
+//-----------------------------------------------------------------------------
+// Observers
+//-----------------------------------------------------------------------------
+bool date::invalid() const noexcept
+{
+    return days_ == invalid_days_;
+}
+
+date::sys_days date::to_sys_days() const noexcept
+{
+    return days_;
+}
+
+date::operator sys_days() const noexcept
+{
+    return days_;
+}
+
+std::chrono::year_month_day date::ymd() const noexcept
+{
+    return std::chrono::year_month_day{days_};
+}
+
+int date::year() const noexcept
+{
+    return static_cast<int>(ymd().year());
+}
+
+int date::month() const noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(ymd().month()));
+}
+
+int date::day() const noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(ymd().day()));
+}
+
+std::chrono::weekday date::weekday() const noexcept
+{
+    return std::chrono::weekday{days_};
+}
+
+//-----------------------------------------------------------------------------
+// Month and year queries
+//-----------------------------------------------------------------------------
+int date::days_in_month(bool ignore_leap_years) const noexcept
+{
+    const auto ymd = this->ymd();
+    if (ignore_leap_years && ymd.month() == std::chrono::February)
+    {
+        return 28;
+    }
+    return last_day_of(ymd.year() / ymd.month());
+}
+
+int date::days_in_year() const noexcept
+{
+    return ymd().year().is_leap() ? 366 : 365;
+}
+
+bool date::is_end_of_month(bool ignore_leap_years) const noexcept
+{
+    return day() == days_in_month(ignore_leap_years);
+}
+
+bool date::same_month(const date& other) const noexcept
+{
+    const auto a = ymd();
+    const auto b = other.ymd();
+    return a.year() == b.year() && a.month() == b.month();
+}
+
+//-----------------------------------------------------------------------------
+// Navigation within the month
+//-----------------------------------------------------------------------------
+date date::start_of_month() const noexcept
+{
+    if (invalid())
+    {
+        return *this;
+    }
+    const auto ymd = this->ymd();
+    return date{ymd.year() / ymd.month() / std::chrono::day{1}};
+}
+
+date date::end_of_month(bool ignore_leap_years) const noexcept
+{
+    return with_day(time::MAX_DAYS_PER_MONTH, ignore_leap_years);
+}
+
+date date::with_day(int day_of_month, bool ignore_leap_years) const noexcept
+{
+    if (invalid())
+    {
+        return *this;
+    }
+    const auto ymd     = this->ymd();
+    const int  clamped = std::clamp(day_of_month, 1, days_in_month(ignore_leap_years));
+    return date{ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(clamped)}};
+}
+
+date date::nth_weekday(int n, std::chrono::weekday wd) const noexcept
+{
+    if (invalid() || n < 1 || n > 5 || !wd.ok())
+    {
+        return {};
+    }
+    const auto ymd = this->ymd();
+    const auto ymw = ymd.year() / ymd.month() / wd[static_cast<unsigned>(n)];
+    return ymw.ok() ? date{sys_days{ymw}} : date{};
+}
+
+date date::last_weekday(std::chrono::weekday wd) const noexcept
+{
+    if (invalid() || !wd.ok())
+    {
+        return {};
+    }
+    const auto ymd = this->ymd();
+    return date{sys_days{ymd.year() / ymd.month() / std::chrono::weekday_last{wd}}};
+}
+
+date date::previous_or_same(std::chrono::weekday wd) const noexcept
+{
+    return invalid() ? *this : date{days_ - (weekday() - wd)};
+}
+
+date date::next_or_same(std::chrono::weekday wd) const noexcept
+{
+    return invalid() ? *this : date{days_ + (wd - weekday())};
+}
+
+//-----------------------------------------------------------------------------
+// Arithmetic
+//-----------------------------------------------------------------------------
+date date::add_months(int n) const noexcept
+{
+    if (invalid())
+    {
+        return *this;
+    }
+    const auto ymd = this->ymd();
+    const auto ym  = ymd.year() / ymd.month() + std::chrono::months{n};
+    return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+}
+
+date date::add_years(int n) const noexcept
+{
+    return add_months(time::MONTHS_PER_YEAR * n);
+}
+
+date& date::operator+=(days n) noexcept
+{
+    if (!invalid())
+    {
+        days_ += n;
+    }
+    return *this;
+}
+
+date& date::operator-=(days n) noexcept
+{
+    return *this += -n;
+}
+
+date& date::operator++() noexcept
+{
+    return *this += days{1};
+}
+
+date& date::operator--() noexcept
+{
+    return *this -= days{1};
+}
+
+date date::operator++(int) noexcept
+{
+    auto tmp = *this;
+    ++*this;
+    return tmp;
+}
+
+date date::operator--(int) noexcept
+{
+    auto tmp = *this;
+    --*this;
+    return tmp;
+}
+
+date date::operator+(days n) const noexcept
+{
+    auto tmp = *this;
+    return tmp += n;
+}
+
+date date::operator-(days n) const noexcept
+{
+    auto tmp = *this;
+    return tmp -= n;
+}
+
+date::days date::operator-(const date& rhs) const noexcept
+{
+    return days_ - rhs.days_;
+}
+
+//-----------------------------------------------------------------------------
+// Static calendar facts
+//-----------------------------------------------------------------------------
+bool date::is_leap_year(int y) noexcept
+{
+    return std::chrono::year{y}.is_leap();
+}
+
+int date::days_in_month(int y, int m) noexcept
+{
+    if (m < 1 || m > time::MONTHS_PER_YEAR)
+    {
+        return 0;
+    }
+    return last_day_of(std::chrono::year{y} / std::chrono::month{static_cast<unsigned>(m)});
+}
+
+int date::leap_days_between(const date& from, const date& to) noexcept
+{
+    return leap_days_through(to) - leap_days_through(from);
+}
+
+//-----------------------------------------------------------------------------
+// Free functions
+//-----------------------------------------------------------------------------
+int year_of(const std::chrono::year_month_day& d) noexcept
+{
+    return static_cast<int>(d.year());
+}
+
+int month_of(const std::chrono::year_month_day& d) noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(d.month()));
+}
+
+int day_of(const std::chrono::year_month_day& d) noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(d.day()));
+}
+
+std::chrono::year_month_day make_ymd(int y, int m, int d) noexcept
+{
+    return date(y, m, d).ymd();
+}
+
+std::ostream& operator<<(std::ostream& os, const date& dt)
+{
+    os << dt.to_string();
+    return os;
+}
 
 //-----------------------------------------------------------------------------
 std::chrono::year_month_day parse_date(std::string_view str, const date& ref_date)
@@ -106,7 +416,7 @@ std::chrono::year_month_day parse_date(std::string_view str, const date& ref_dat
         DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
         const int two_digit = two_digit_int(str, 3);
         DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
-        const int         year = 100 * (year_of(ref_date.ymd()) / 100) + two_digit;
+        const int         year = 100 * (ref_date.year() / 100) + two_digit;
         const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
         if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
         {
@@ -119,7 +429,7 @@ std::chrono::year_month_day parse_date(std::string_view str, const date& ref_dat
 }
 
 //-----------------------------------------------------------------------------
-std::string format_date(const std::chrono::year_month_day& d, std::string_view format)
+std::string format_date(const date& d, std::string_view format)
 {
     std::ostringstream oss;
     oss << std::setfill('0');
@@ -128,7 +438,9 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
     std::regex  time_pattern("(%[Hh]):([a-zA-Z]+):(%[Ss])");
     adjusted_format = std::regex_replace(adjusted_format, time_pattern, "$1:%mi:$3");
 
-    const int month = month_of(d);
+    const int year  = d.year();
+    const int month = d.month();
+    const int day   = d.day();
 
     for (size_t i = 0; i < adjusted_format.size(); ++i)
     {
@@ -138,7 +450,7 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
             {
             case 'Y':
             case 'y':
-                oss << std::setw(4) << year_of(d);
+                oss << std::setw(4) << year;
                 break;
             case 'M':
             case 'm':
@@ -146,7 +458,7 @@ std::string format_date(const std::chrono::year_month_day& d, std::string_view f
                 break;
             case 'D':
             case 'd':
-                oss << std::setw(2) << std::setfill('0') << day_of(d);
+                oss << std::setw(2) << std::setfill('0') << day;
                 break;
             case 'B':
                 oss << std::setw(3) << std::setfill('0') << full_months[month - 1];
@@ -175,45 +487,28 @@ date date::operator+(const tenor& t) const
     DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
 
     const int n = t.n();
+    DATETIME_UNUSED const int y = invalid() ? 0 : year();
 
     switch (t.unit())
     {
     case tenor_unit_enum::MONTH:
-    {
-        const auto ymd = this->ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n / 12 >= 1900 && year_of(ymd) + n / 12 <= 3000,
+        DATETIME_CHECK_DEBUG(y + n / 12 >= 1900 && y + n / 12 <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
-        const auto ym = ymd.year() / ymd.month() + std::chrono::months{n};
-        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
-    }
+        return add_months(n);
     case tenor_unit_enum::DAY:
-    {
-        const auto ymd = this->ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n / 366 >= 1899 && year_of(ymd) + n / 366 <= 3000,
+        DATETIME_CHECK_DEBUG(y + n / 366 >= 1899 && y + n / 366 <= 3000,
             "Resulting date would be outside valid range");
         return *this + n;
-    }
     case tenor_unit_enum::WEEK:
-    {
-        const auto ymd = this->ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + 7 * n / 366 >= 1899 && year_of(ymd) + 7 * n / 366 <= 3000,
+        DATETIME_CHECK_DEBUG(y + 7 * n / 366 >= 1899 && y + 7 * n / 366 <= 3000,
             "Resulting date would be outside valid range");
         return *this + std::chrono::weeks{n};
-    }
     case tenor_unit_enum::YEAR:
-    {
-        const auto ymd = this->ymd();
-        DATETIME_CHECK_DEBUG(
-            year_of(ymd) + n >= 1900 && year_of(ymd) + n <= 3000,
+        DATETIME_CHECK_DEBUG(y + n >= 1900 && y + n <= 3000,
             "Resulting year would be outside valid range [1900, 3000]");
-        const auto ym = (ymd.year() + std::chrono::years{n}) / ymd.month();
-        return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
-    }
+        return add_years(n);
     default:
-        DATETIME_THROW("error");
+        DATETIME_THROW("date + tenor: unsupported tenor unit ", static_cast<int>(t.unit()));
     }
 }
 
@@ -236,7 +531,7 @@ date date::from_string(std::string_view str, const date& ref_date)
 //-----------------------------------------------------------------------------
 std::string date::to_string() const
 {
-    return format_date(ymd(), "%Y-%m-%d");
+    return format_date(*this, "%Y-%m-%d");
 }
 
 //-----------------------------------------------------------------------------
@@ -272,8 +567,9 @@ bool date::is_date(const std::string& str)
                 return false;
 }
 
-            if (day < 1 || day > date::month_length(month, date::is_leap_year(year))) {
-                return false;
+if (day < 1 || day > date::days_in_month(year, month))
+{
+    return false;
 }
 
             if ((str.find('T') != std::string::npos) &&
@@ -302,9 +598,8 @@ size_t get_index(const std::vector<date>& dates, const date& d, size_t start)
 //-----------------------------------------------------------------------------
 std::pair<date, date> date_bracket(const date& d, const tenor& frequency, int day_of_month)
 {
-    const auto mdy   = d.ymd();
-    const auto month = month_of(mdy);
-    const auto year  = year_of(mdy);
+    const int  month = d.month();
+    const int  year  = d.year();
     int        startMonth;
     int        endMonth;
 
@@ -342,9 +637,8 @@ std::pair<date, date> date_bracket(const date& d, const tenor& frequency, int da
     }
 
     const date startDate(year, startMonth, day_of_month);
-    const date endDate = day_of_month == 1
-                             ? date{end_of_month(make_ymd(year, endMonth, 1))}
-                             : date{year, endMonth, day_of_month - 1};
+    const date endDate = day_of_month == 1 ? date{year, endMonth, 1}.end_of_month()
+                                           : date{year, endMonth, day_of_month - 1};
 
     return std::make_pair(startDate, endDate);
 }
@@ -458,3 +752,15 @@ size_t date_offset(const date& t, const std::vector<date>& model_dates, bool lef
 #endif  // __DATETIME_WRAP__
 
 }  // namespace datetime
+
+//-----------------------------------------------------------------------------
+std::size_t std::hash<datetime::date>::operator()(const datetime::date& dt) const noexcept
+{
+    return std::hash<int>()(dt.to_sys_days().time_since_epoch().count());
+}
+
+std::size_t std::hash<std::pair<datetime::date, datetime::date>>::operator()(
+    const std::pair<datetime::date, datetime::date>& value) const noexcept
+{
+    return datetime::hash_pair(value);
+}

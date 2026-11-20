@@ -149,7 +149,7 @@ DATETIMETEST(Date, DatetimeHelper)
     {
         // Test leap year February 29th
         EXPECT_TRUE(::datetime::date::is_leap_year(2024));
-        EXPECT_EQ(::datetime::date::month_length(2, true), 29);
+        EXPECT_EQ(::datetime::date::days_in_month(2024, 2), 29);
 
         // Test century years
         EXPECT_FALSE(::datetime::date::is_leap_year(1700));

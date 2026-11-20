@@ -242,7 +242,7 @@ struct hash<datetime::tenor>
     std::size_t operator()(const datetime::tenor& t) const noexcept
     {
         std::size_t seed = std::hash<int>()(t.n());
-        datetime::date::hash_combine(seed, static_cast<int>(t.unit()));
+        datetime::hash_combine(seed, static_cast<int>(t.unit()));
         return seed;
     }
 };
@@ -255,7 +255,7 @@ struct hash<pair<datetime::date, datetime::tenor>>
 {
     size_t operator()(const pair<datetime::date, datetime::tenor>& value) const noexcept
     {
-        return datetime::date::hash_pair(value);
+        return datetime::hash_pair(value);
     }
 };
 }

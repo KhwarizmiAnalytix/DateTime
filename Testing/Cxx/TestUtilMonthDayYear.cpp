@@ -62,7 +62,7 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, WeekDay)
 DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToEndOfMonth)
 {
     auto mdy = make_ymd(2020, 2, 10);
-    mdy = end_of_month(mdy, false);
+    mdy      = ::datetime::date(mdy).end_of_month().ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 2);
@@ -72,7 +72,7 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToEndOfMonth)
 DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToFirstOfMonth)
 {
     auto mdy = make_ymd(2020, 1, 15);
-    mdy = first_day_of_month(mdy);
+    mdy      = ::datetime::date(mdy).start_of_month().ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);
@@ -82,22 +82,22 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, MoveToFirstOfMonth)
 DATETIMETEST_VOID(UtilMonthDayYearTest, IsEndOfMonth)
 {
     auto mdy = make_ymd(2020, 1, 31);
-    EXPECT_TRUE(is_end_of_month(mdy));
+    EXPECT_TRUE(::datetime::date(mdy).is_end_of_month());
 
     mdy = make_ymd(2020, 1, 30);
-    EXPECT_FALSE(is_end_of_month(mdy));
+    EXPECT_FALSE(::datetime::date(mdy).is_end_of_month());
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, DaysInMonth)
 {
     auto mdy = make_ymd(2020, 2, 1);
-    EXPECT_EQ(month_length(mdy, false), 29);  // Leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 29);  // Leap year
 
     mdy = make_ymd(2020, 2, 1);
-    EXPECT_EQ(month_length(mdy, true), 28);  // Leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(true), 28);  // Leap year
 
     mdy = make_ymd(2019, 2, 1);
-    EXPECT_EQ(month_length(mdy, false), 28);  // Non-leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 28);  // Non-leap year
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToString)
@@ -143,9 +143,9 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, IsLeapYear)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, MonthLength)
 {
-    EXPECT_EQ(date::month_length(2, true), 29);
-    EXPECT_EQ(date::month_length(2, false), 28);
-    EXPECT_EQ(date::month_length(1, false), 31);
+    EXPECT_EQ(date::days_in_month(2024, 2), 29);
+    EXPECT_EQ(date::days_in_month(2023, 2), 28);
+    EXPECT_EQ(date::days_in_month(2023, 1), 31);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextWeekendDaysEnum)

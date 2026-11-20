@@ -19,9 +19,6 @@
 
 #include "business_day_convention/business_day_convention_roll_day.h"
 
-#include <algorithm>
-#include <chrono>
-
 #include "date.h"
 
 namespace datetime
@@ -44,15 +41,8 @@ date business_day_convention_roll_day::adjust(const date& base_date) const
     DATETIME_CHECK_DEBUG(
         roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: ", roll_day_);
 
-    const auto ymd = base_date.ymd();
-
-    // Clamp the roll day to the month length (February has 28 days if ignore_leap_years_)
-    const int target_day = std::min(roll_day_, month_length(ymd, ignore_leap_years_));
-
-    DATETIME_CHECK_DEBUG(
-        target_day >= 1, "Target day calculation resulted in invalid day: ", target_day);
-
-    return ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(target_day)};
+    // Clamped to the month length (February has 28 days if ignore_leap_years_).
+    return base_date.with_day(roll_day_, ignore_leap_years_);
 }
 
 //-----------------------------------------------------------------------------

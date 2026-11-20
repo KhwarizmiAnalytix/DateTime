@@ -1,0 +1,158 @@
+/*
+ * Tests for the date members consumed by business_day_convention,
+ * day_count_convention and calendar.
+ */
+
+#include <chrono>
+#include <unordered_map>
+#include <utility>
+
+#include "date.h"
+#include "datetimeTest.h"
+#include "tenor.h"
+
+namespace dt = ::datetime;
+using namespace std::chrono;
+
+TEST(Date, CalendarArithmetic)
+{
+    EXPECT_EQ(dt::date(2024, 2, 10).end_of_month(), dt::date(2024, 2, 29));
+    EXPECT_EQ(
+        dt::date(2024, 2, 10).end_of_month(/*ignore_leap_years=*/true), dt::date(2024, 2, 28));
+    EXPECT_EQ(dt::date(2024, 1, 31).add_months(1), dt::date(2024, 2, 29));
+    EXPECT_EQ(dt::date(2024, 2, 29).add_years(1), dt::date(2025, 2, 28));
+    EXPECT_EQ(dt::date(2023, 7, 1).nth_weekday(3, Friday), dt::date(2023, 7, 21));
+    EXPECT_EQ(dt::date::leap_days_between(dt::date(2020, 2, 28), dt::date(2024, 2, 29)), 2);
+    EXPECT_EQ(dt::date::days_in_month(2100, 2), 28);
+}
+
+TEST(Date, CivilFields)
+{
+    const dt::date d(2024, 3, 9);
+    EXPECT_EQ(d.year(), 2024);
+    EXPECT_EQ(d.month(), 3);
+    EXPECT_EQ(d.day(), 9);
+    EXPECT_EQ(d.weekday(), Saturday);
+}
+
+TEST(Date, MonthQueries)
+{
+    EXPECT_EQ(dt::date(2024, 2, 1).days_in_month(), 29);
+    EXPECT_EQ(dt::date(2024, 2, 1).days_in_month(true), 28);
+    EXPECT_EQ(dt::date(2023, 4, 1).days_in_month(), 30);
+    EXPECT_EQ(dt::date::days_in_month(2023, 0), 0);
+    EXPECT_EQ(dt::date::days_in_month(2023, 13), 0);
+
+    EXPECT_EQ(dt::date(2024, 6, 1).days_in_year(), 366);
+    EXPECT_EQ(dt::date(2023, 6, 1).days_in_year(), 365);
+
+    EXPECT_TRUE(dt::date(2024, 2, 29).is_end_of_month());
+    EXPECT_FALSE(dt::date(2024, 2, 28).is_end_of_month());
+    EXPECT_TRUE(dt::date(2024, 2, 28).is_end_of_month(/*ignore_leap_years=*/true));
+
+    EXPECT_TRUE(dt::date(2024, 5, 1).same_month(dt::date(2024, 5, 31)));
+    EXPECT_FALSE(dt::date(2024, 5, 1).same_month(dt::date(2025, 5, 1)));
+    EXPECT_FALSE(dt::date(2024, 5, 31).same_month(dt::date(2024, 6, 1)));
+}
+
+TEST(Date, WithDayClamps)
+{
+    EXPECT_EQ(dt::date(2023, 2, 10).with_day(31), dt::date(2023, 2, 28));
+    EXPECT_EQ(dt::date(2024, 2, 10).with_day(29, true), dt::date(2024, 2, 28));
+    EXPECT_EQ(dt::date(2024, 7, 10).with_day(15), dt::date(2024, 7, 15));
+    EXPECT_EQ(dt::date(2024, 7, 10).with_day(0), dt::date(2024, 7, 1));
+    EXPECT_EQ(dt::date(2024, 7, 10).start_of_month(), dt::date(2024, 7, 1));
+}
+
+TEST(Date, WeekdaysInMonth)
+{
+    const dt::date jul(2023, 7, 15);
+    EXPECT_EQ(jul.nth_weekday(1, Monday), dt::date(2023, 7, 3));
+    EXPECT_EQ(jul.nth_weekday(5, Monday), dt::date(2023, 7, 31));
+    EXPECT_TRUE(dt::date(2023, 2, 1).nth_weekday(5, Monday).invalid());
+    EXPECT_TRUE(jul.nth_weekday(0, Monday).invalid());
+    EXPECT_TRUE(jul.nth_weekday(6, Monday).invalid());
+    EXPECT_EQ(jul.last_weekday(Friday), dt::date(2023, 7, 28));
+}
+
+TEST(Date, AddMonthsAndYears)
+{
+    EXPECT_EQ(dt::date(2023, 1, 31).add_months(1), dt::date(2023, 2, 28));
+    EXPECT_EQ(dt::date(2023, 3, 31).add_months(-1), dt::date(2023, 2, 28));
+    EXPECT_EQ(dt::date(2023, 11, 15).add_months(3), dt::date(2024, 2, 15));
+    EXPECT_EQ(dt::date(2024, 2, 29).add_years(4), dt::date(2028, 2, 29));
+    EXPECT_EQ(dt::date(2024, 2, 29).add_years(-1), dt::date(2023, 2, 28));
+
+    // Tenor arithmetic is defined in terms of the members.
+    EXPECT_EQ(dt::date(2023, 1, 31) + dt::tenor("1m"), dt::date(2023, 1, 31).add_months(1));
+    EXPECT_EQ(dt::date(2024, 2, 29) + dt::tenor("1y"), dt::date(2024, 2, 29).add_years(1));
+}
+
+TEST(Date, InvalidPropagates)
+{
+    const dt::date bad;
+    EXPECT_TRUE(bad.start_of_month().invalid());
+    EXPECT_TRUE(bad.end_of_month().invalid());
+    EXPECT_TRUE(bad.with_day(10).invalid());
+    EXPECT_TRUE(bad.nth_weekday(1, Monday).invalid());
+    EXPECT_TRUE(bad.last_weekday(Monday).invalid());
+    EXPECT_TRUE(bad.add_months(1).invalid());
+    EXPECT_TRUE(bad.add_years(1).invalid());
+}
+
+TEST(Date, LeapDaysBetweenMatchesBruteForce)
+{
+    // Reference: the per-year loop the day counts used before.
+    auto reference = [](const dt::date& from, const dt::date& to)
+    {
+        int count = 0;
+        for (int y = std::min(from, to).year(); y <= std::max(from, to).year(); ++y)
+        {
+            if (!dt::date::is_leap_year(y))
+            {
+                continue;
+            }
+            const dt::date feb29(y, 2, 29);
+            if (feb29 > from && feb29 <= to)
+            {
+                ++count;
+            }
+            else if (feb29 > to && feb29 <= from)
+            {
+                --count;
+            }
+        }
+        return count;
+    };
+
+    const dt::date anchors[] = {dt::date(1899, 12, 31),
+        dt::date(1900, 2, 28),
+        dt::date(1900, 3, 1),
+        dt::date(1996, 2, 28),
+        dt::date(1996, 2, 29),
+        dt::date(1996, 3, 1),
+        dt::date(2000, 2, 29),
+        dt::date(2000, 3, 1),
+        dt::date(2023, 12, 31),
+        dt::date(2024, 2, 28),
+        dt::date(2024, 2, 29),
+        dt::date(2100, 3, 1),
+        dt::date(2400, 2, 29)};
+
+    for (const auto& a : anchors)
+    {
+        for (const auto& b : anchors)
+        {
+            EXPECT_EQ(dt::date::leap_days_between(a, b), reference(a, b))
+                << a.to_string() << " -> " << b.to_string();
+        }
+    }
+}
+
+TEST(Date, ValueTypeAndHash)
+{
+    std::unordered_map<std::pair<dt::date, dt::date>, int, dt::pair_hash> m;
+    m[{dt::date(2024, 1, 1), dt::date(2024, 2, 1)}] = 1;
+    EXPECT_EQ((m[{dt::date(2024, 1, 1), dt::date(2024, 2, 1)}]), 1);
+    EXPECT_EQ(dt::format_date(dt::date(2024, 3, 9), "%d %b %Y"), "09 Mar 2024");
+}

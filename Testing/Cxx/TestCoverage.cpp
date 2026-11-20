@@ -74,7 +74,7 @@ TEST(CovDatetime, HashCombineAndHashPair)
     (void)h1;
     (void)h2;
 
-    std::unordered_map<std::pair<dt::date, dt::date>, int, dt::date::pair_hash> m;
+    std::unordered_map<std::pair<dt::date, dt::date>, int, dt::pair_hash> m;
     m[p]  = 1;
     m[p2] = 2;
     EXPECT_EQ(m[p], 1);
@@ -123,12 +123,11 @@ TEST(CovCalendar, InvalidWeekendTypeThrowsOnConstruction)
     EXPECT_THROW(dt::calendar(static_cast<dt::weekend_enum>(999)), std::exception);
 }
 
-TEST(CovDatetimeHelper, IsSameDay)
+TEST(CovDatetimeHelper, DayOfMonth)
 {
     dt::date d(2024, 1, 15);
-    EXPECT_TRUE(dt::date::is_same_day(d, 15));
-    EXPECT_FALSE(dt::date::is_same_day(d, 14));
-    EXPECT_FALSE(dt::date::is_same_day(d, 16));
+    EXPECT_EQ(d.day(), 15);
+    EXPECT_NE(d.day(), 14);
 }
 
 // ─── tenor.h gaps ────────────────────────────────────────────────────────────

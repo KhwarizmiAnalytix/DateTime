@@ -411,7 +411,7 @@ void test_holidays_list_function()
     for (int month = 1; month <= 12; ++month)
     {
         for (int day = 1;
-             day <= date::month_length(month, date::is_leap_year(start_year));
+             day <= date::days_in_month(start_year, month);
              ++day)
         {
             ::datetime::date dt = ::datetime::date(start_year, month, day);

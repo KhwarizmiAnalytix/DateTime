@@ -13,7 +13,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
     {
         for (int month = 1; month <= 12; ++month)
         {
-            int maxDay = date::month_length(month, date::is_leap_year(year));
+            int maxDay = date::days_in_month(year, month);
 
             for (int day = 1; day <= maxDay; ++day)
             {
@@ -205,7 +205,7 @@ DATETIMETEST_VOID(MonthDayYearTest, IsWeekend)
 DATETIMETEST_VOID(MonthDayYearTest, MoveToEndOfMonth)
 {
     auto mdy = make_ymd(2020, 2, 10);
-    mdy = end_of_month(mdy, false);
+    mdy      = ::datetime::date(mdy).end_of_month().ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 2);
@@ -215,7 +215,7 @@ DATETIMETEST_VOID(MonthDayYearTest, MoveToEndOfMonth)
 DATETIMETEST_VOID(MonthDayYearTest, MoveToFirstOfMonth)
 {
     auto mdy = make_ymd(2020, 1, 15);
-    mdy = first_day_of_month(mdy);
+    mdy      = ::datetime::date(mdy).start_of_month().ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);
@@ -225,22 +225,22 @@ DATETIMETEST_VOID(MonthDayYearTest, MoveToFirstOfMonth)
 DATETIMETEST_VOID(MonthDayYearTest, IsEndOfMonth)
 {
     auto mdy = make_ymd(2020, 1, 31);
-    EXPECT_TRUE(is_end_of_month(mdy));
+    EXPECT_TRUE(::datetime::date(mdy).is_end_of_month());
 
     mdy = make_ymd(2020, 1, 30);
-    EXPECT_FALSE(is_end_of_month(mdy));
+    EXPECT_FALSE(::datetime::date(mdy).is_end_of_month());
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, DaysInMonth)
 {
     auto mdy = make_ymd(2020, 2, 1);
-    EXPECT_EQ(month_length(mdy, false), 29);  // Leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 29);  // Leap year
 
     mdy = make_ymd(2020, 2, 1);
-    EXPECT_EQ(month_length(mdy, true), 28);  // Leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(true), 28);  // Leap year
 
     mdy = make_ymd(2019, 2, 1);
-    EXPECT_EQ(month_length(mdy, false), 28);  // Non-leap year
+    EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 28);  // Non-leap year
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, ToString)
@@ -325,27 +325,27 @@ DATETIMETEST_VOID(MonthDayYearTest, IsLeapYear)
 DATETIMETEST_VOID(MonthDayYearTest, MonthLength)
 {
     // Test February in leap and non-leap years
-    EXPECT_EQ(date::month_length(2, true), 29);
-    EXPECT_EQ(date::month_length(2, false), 28);
+    EXPECT_EQ(date::days_in_month(2024, 2), 29);
+    EXPECT_EQ(date::days_in_month(2023, 2), 28);
 
     // Test 31-day months
-    EXPECT_EQ(date::month_length(1, false), 31);
-    EXPECT_EQ(date::month_length(3, false), 31);
-    EXPECT_EQ(date::month_length(5, false), 31);
-    EXPECT_EQ(date::month_length(7, false), 31);
-    EXPECT_EQ(date::month_length(8, false), 31);
-    EXPECT_EQ(date::month_length(10, false), 31);
-    EXPECT_EQ(date::month_length(12, false), 31);
+    EXPECT_EQ(date::days_in_month(2023, 1), 31);
+    EXPECT_EQ(date::days_in_month(2023, 3), 31);
+    EXPECT_EQ(date::days_in_month(2023, 5), 31);
+    EXPECT_EQ(date::days_in_month(2023, 7), 31);
+    EXPECT_EQ(date::days_in_month(2023, 8), 31);
+    EXPECT_EQ(date::days_in_month(2023, 10), 31);
+    EXPECT_EQ(date::days_in_month(2023, 12), 31);
 
     // Test 30-day months
-    EXPECT_EQ(date::month_length(4, false), 30);
-    EXPECT_EQ(date::month_length(6, false), 30);
-    EXPECT_EQ(date::month_length(9, false), 30);
-    EXPECT_EQ(date::month_length(11, false), 30);
+    EXPECT_EQ(date::days_in_month(2023, 4), 30);
+    EXPECT_EQ(date::days_in_month(2023, 6), 30);
+    EXPECT_EQ(date::days_in_month(2023, 9), 30);
+    EXPECT_EQ(date::days_in_month(2023, 11), 30);
 
     // Test boundary conditions
-    EXPECT_EQ(date::month_length(0, false), 0);   // Invalid month
-    EXPECT_EQ(date::month_length(13, false), 0);  // Invalid month
+    EXPECT_EQ(date::days_in_month(2023, 0), 0);   // Invalid month
+    EXPECT_EQ(date::days_in_month(2023, 13), 0);  // Invalid month
 }
 
 DATETIMETEST(Date, MonthDayYear)

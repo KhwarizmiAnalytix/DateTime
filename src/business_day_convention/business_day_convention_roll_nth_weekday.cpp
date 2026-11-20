@@ -42,22 +42,19 @@ date business_day_convention_roll_nth_weekday::adjust(const date& base_date) con
     DATETIME_CHECK_DEBUG(
         weekday_.ok(), "Weekday must be valid for nth weekday adjustment");
 
-    const auto ymd = base_date.ymd();
-    const auto nth = ymd.year() / ymd.month() /
-                     weekday_[static_cast<unsigned>(n_)];
+    const date nth = base_date.nth_weekday(n_, weekday_);
 
-    DATETIME_CHECK(
-        nth.ok(),
+    DATETIME_CHECK(!nth.invalid(),
         "The ",
         n_,
         "th ",
         static_cast<int>(weekday_.iso_encoding()),
         " does not exist in month ",
-        month_of(ymd),
+        base_date.month(),
         " of year ",
-        year_of(ymd));
+        base_date.year());
 
-    return std::chrono::sys_days{nth};
+    return nth;
 }
 
 //-----------------------------------------------------------------------------
