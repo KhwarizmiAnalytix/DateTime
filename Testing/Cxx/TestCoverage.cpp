@@ -15,6 +15,7 @@
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "date.h"
 #include "datetimeTest.h"
+#include "calendar.h"
 #include "datetime_helper.h"
 #include "tenor.h"
 
@@ -93,36 +94,34 @@ TEST(CovDatetimeHelper, NextBusinessDaysAllWeekdays)
     }
 }
 
-TEST(CovDatetimeHelper, IsWeekendNone)
+TEST(CovCalendar, IsWeekendNone)
 {
-    dt::date monday(2024, 1, 15);
-    EXPECT_FALSE(dt::datetime_helper::is_weekend(monday, dt::weekend_type_enum::NONE));
+    dt::calendar cal(dt::weekend_type_enum::NONE);
+    dt::date     monday(2024, 1, 15);
+    EXPECT_FALSE(cal.is_weekend(monday));
     dt::date saturday(2024, 1, 20);
-    EXPECT_FALSE(dt::datetime_helper::is_weekend(saturday, dt::weekend_type_enum::NONE));
+    EXPECT_FALSE(cal.is_weekend(saturday));
 }
 
-TEST(CovDatetimeHelper, IsWeekendThursdayFridaySunday)
+TEST(CovCalendar, IsWeekendThursdayFridaySunday)
 {
-    dt::date thursday(2024, 1, 11);
-    dt::date friday(2024, 1, 12);
-    dt::date sunday(2024, 1, 14);
-    dt::date monday(2024, 1, 15);
+    dt::calendar cal(dt::weekend_type_enum::THURSDAY_FRIDAY_SUNDAY);
+    dt::date     thursday(2024, 1, 11);
+    dt::date     friday(2024, 1, 12);
+    dt::date     sunday(2024, 1, 14);
+    dt::date     monday(2024, 1, 15);
 
-    EXPECT_TRUE(
-        dt::datetime_helper::is_weekend(thursday, dt::weekend_type_enum::THURSDAY_FRIDAY_SUNDAY));
-    EXPECT_TRUE(
-        dt::datetime_helper::is_weekend(friday, dt::weekend_type_enum::THURSDAY_FRIDAY_SUNDAY));
-    EXPECT_TRUE(
-        dt::datetime_helper::is_weekend(sunday, dt::weekend_type_enum::THURSDAY_FRIDAY_SUNDAY));
-    EXPECT_FALSE(
-        dt::datetime_helper::is_weekend(monday, dt::weekend_type_enum::THURSDAY_FRIDAY_SUNDAY));
+    EXPECT_TRUE(cal.is_weekend(thursday));
+    EXPECT_TRUE(cal.is_weekend(friday));
+    EXPECT_TRUE(cal.is_weekend(sunday));
+    EXPECT_FALSE(cal.is_weekend(monday));
 }
 
-TEST(CovDatetimeHelper, IsWeekendDefaultThrows)
+TEST(CovCalendar, InvalidWeekendTypeThrowsOnConstruction)
 {
-    dt::date d(2024, 1, 15);
-    EXPECT_THROW(dt::datetime_helper::is_weekend(d, static_cast<dt::weekend_type_enum>(999)),
-        std::exception);
+    // calendar::initialize() validates the enum, so an invalid weekend type
+    // throws during construction rather than inside is_weekend.
+    EXPECT_THROW(dt::calendar(static_cast<dt::weekend_type_enum>(999)), std::exception);
 }
 
 TEST(CovDatetimeHelper, IsSameDay)

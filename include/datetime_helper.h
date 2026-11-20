@@ -135,59 +135,6 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API static bool is_date(const std::string& str);
 
-    /**
-     * @brief Determines if a date falls on a weekend according to the specified weekend type.
-     *
-     * @param date The date to check
-     * @param weekend_type The weekend configuration to use
-     * @return true if the date is a weekend day according to the weekend type
-     *
-     * @note Different weekend types support various cultural weekend patterns:
-     *       - NONE: No weekends (all days are business days)
-     *       - SATURDAY: Only Saturday is a weekend
-     *       - SUNDAY: Only Sunday is a weekend
-     *       - SATURDAY_SUNDAY: Both Saturday and Sunday are weekends
-     *       - FRIDAY_SATURDAY: Friday and Saturday are weekends
-     *       - THURSDAY_FRIDAY: Thursday and Friday are weekends
-     *       - And various other combinations for different cultural contexts
-     *       This is a constexpr function for compile-time evaluation.
-     */
-    DATETIME_NODISCARD static DATETIME_FUNCTION_CONSTEXPR bool is_weekend(
-        const date& date, weekend_type_enum weekend_type)
-    {
-        std::chrono::weekday day = date.weekday();
-
-        switch (weekend_type)
-        {
-        case weekend_type_enum::SATURDAY_SUNDAY:
-            return day == std::chrono::Saturday || day == std::chrono::Sunday;
-        case weekend_type_enum::NONE:
-            return false;
-        case weekend_type_enum::FRIDAY_SATURDAY:
-            return day == std::chrono::Friday || day == std::chrono::Saturday;
-        case weekend_type_enum::SATURDAY:
-            return day == std::chrono::Saturday;
-        case weekend_type_enum::SUNDAY:
-            return day == std::chrono::Sunday;
-        case weekend_type_enum::THURSDAY_FRIDAY:
-            return day == std::chrono::Thursday || day == std::chrono::Friday;
-        case weekend_type_enum::FRIDAY_SATURDAY_SUNDAY:
-            return day == std::chrono::Sunday || day == std::chrono::Friday ||
-                   day == std::chrono::Saturday;
-        case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY:
-            return day == std::chrono::Thursday || day == std::chrono::Friday ||
-                   day == std::chrono::Saturday;
-        case weekend_type_enum::THURSDAY_FRIDAY_SUNDAY:
-            return day == std::chrono::Thursday || day == std::chrono::Friday ||
-                   day == std::chrono::Sunday;
-        case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
-            return day == std::chrono::Thursday || day == std::chrono::Friday ||
-                   day == std::chrono::Saturday || day == std::chrono::Sunday;
-        default:
-            DATETIME_THROW("error");
-        }
-    }
-
     DATETIME_API static std::pair<date, date> date_bracket(
         const date& d, const tenor& frequency, int day_of_month);
 

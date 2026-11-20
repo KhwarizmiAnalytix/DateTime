@@ -308,7 +308,7 @@ bool calendar::is_business_day(const date& date) const
     // Handle weekend configuration based on WeekendType
     if (use_weekends_)
     {
-        return !datetime_helper::is_weekend(date, weekend_type_);
+        return !is_weekend(date);
     }
 
     return true;
@@ -319,7 +319,37 @@ bool calendar::is_business_day(const date& date) const
     This function properly handles all weekend types: NONE, SATURDAY, SUNDAY, and SATURDAY_SUNDAY. */
 bool calendar::is_weekend(const date& date) const
 {
-    return datetime_helper::is_weekend(date, weekend_type_);
+    std::chrono::weekday day = date.weekday();
+
+    switch (weekend_type_)
+    {
+    case weekend_type_enum::SATURDAY_SUNDAY:
+        return day == std::chrono::Saturday || day == std::chrono::Sunday;
+    case weekend_type_enum::NONE:
+        return false;
+    case weekend_type_enum::FRIDAY_SATURDAY:
+        return day == std::chrono::Friday || day == std::chrono::Saturday;
+    case weekend_type_enum::SATURDAY:
+        return day == std::chrono::Saturday;
+    case weekend_type_enum::SUNDAY:
+        return day == std::chrono::Sunday;
+    case weekend_type_enum::THURSDAY_FRIDAY:
+        return day == std::chrono::Thursday || day == std::chrono::Friday;
+    case weekend_type_enum::FRIDAY_SATURDAY_SUNDAY:
+        return day == std::chrono::Sunday || day == std::chrono::Friday ||
+               day == std::chrono::Saturday;
+    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY:
+        return day == std::chrono::Thursday || day == std::chrono::Friday ||
+               day == std::chrono::Saturday;
+    case weekend_type_enum::THURSDAY_FRIDAY_SUNDAY:
+        return day == std::chrono::Thursday || day == std::chrono::Friday ||
+               day == std::chrono::Sunday;
+    case weekend_type_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
+        return day == std::chrono::Thursday || day == std::chrono::Friday ||
+               day == std::chrono::Saturday || day == std::chrono::Sunday;
+    default:
+        DATETIME_THROW("error");
+    }
 }
 
 //-----------------------------------------------------------------------------
