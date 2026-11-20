@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <compare>
 #include <concepts>
@@ -187,8 +188,21 @@ public:
     DATETIME_NODISCARD constexpr auto operator<=>(const date&) const noexcept = default;
     DATETIME_NODISCARD constexpr bool operator==(const date&) const noexcept  = default;
 
+    DATETIME_NODISCARD static inline constexpr bool is_leap_year(long year) noexcept
+    {
+        return std::chrono::year{static_cast<int>(year)}.is_leap();
+    }
+
+    DATETIME_NODISCARD static inline constexpr int month_length(int month, bool leap_year) noexcept
+    {
+        if (month < 1 || month > time::MONTHS_PER_YEAR)
+            return 0;
+        return (month == 2 && leap_year) ? 29 : DAYS_IN_MONTH[month - 1];
+    }
 
 private:
+    static constexpr std::array<int, time::MONTHS_PER_YEAR> DAYS_IN_MONTH = {
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     static constexpr sys_days invalid_days() noexcept
     {
         return sys_days{days{std::numeric_limits<days::rep>::min()}};

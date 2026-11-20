@@ -150,14 +150,14 @@ DATETIMETEST(Date, DatetimeHelper)
     // Test leap year edge cases
     {
         // Test leap year February 29th
-        EXPECT_TRUE(::datetime::datetime_helper::is_leap_year(2024));
-        EXPECT_EQ(::datetime::datetime_helper::month_length(2, true), 29);
+        EXPECT_TRUE(::datetime::date::is_leap_year(2024));
+        EXPECT_EQ(::datetime::date::month_length(2, true), 29);
 
         // Test century years
-        EXPECT_FALSE(::datetime::datetime_helper::is_leap_year(1700));
-        EXPECT_FALSE(::datetime::datetime_helper::is_leap_year(1800));
-        EXPECT_FALSE(::datetime::datetime_helper::is_leap_year(1900));
-        EXPECT_TRUE(::datetime::datetime_helper::is_leap_year(2000));
+        EXPECT_FALSE(::datetime::date::is_leap_year(1700));
+        EXPECT_FALSE(::datetime::date::is_leap_year(1800));
+        EXPECT_FALSE(::datetime::date::is_leap_year(1900));
+        EXPECT_TRUE(::datetime::date::is_leap_year(2000));
 
         // Test adding months to leap year dates
         auto leap_feb29 = ::datetime::date(2024, 2, 29);

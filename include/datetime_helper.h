@@ -71,10 +71,6 @@ public:
     }
 
 
-    /// Array containing the number of days in each month (non-leap year)
-    static constexpr std::array<int, time::MONTHS_PER_YEAR> DAYS_IN_MONTH = {
-        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-
 public:
     /**
      * @brief Adds a tenor (time period) to a date.
@@ -89,40 +85,6 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API static date add_tenor(
         const date& d, const tenor& t, int multiplier = 1);
-
-    /**
-     * @brief Determines if a given year is a leap year.
-     *
-     * @param year The year to check
-     * @return true if the year is a leap year according to Gregorian calendar rules
-     *
-     * @note Uses the standard leap year algorithm:
-     *       - Divisible by 4: leap year
-     *       - Divisible by 100: not a leap year
-     *       - Divisible by 400: leap year
-     *       This is a constexpr function for compile-time evaluation.
-     */
-    DATETIME_NODISCARD static inline constexpr bool is_leap_year(long year) noexcept
-    {
-        return std::chrono::year{static_cast<int>(year)}.is_leap();
-    }
-
-    /**
-     * @brief Gets the number of days in a specific month.
-     *
-     * @param month The month number (1-12, where 1=January, 12=December)
-     * @param leap_year Whether to consider the year as a leap year
-     * @return The number of days in the month (28-31), or 0 for invalid months
-     *
-     * @note February returns 29 days if leap_year is true, 28 otherwise.
-     *       This is a constexpr function for compile-time evaluation.
-     */
-    DATETIME_NODISCARD static inline constexpr int month_length(int month, bool leap_year) noexcept
-    {
-        if (month < 1 || month > time::MONTHS_PER_YEAR)
-            return 0;
-        return (month == 2 && leap_year) ? 29 : DAYS_IN_MONTH[month - 1];
-    }
 
     /**
      * @brief Validates if a string represents a valid date format.

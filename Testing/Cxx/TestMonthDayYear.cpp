@@ -14,11 +14,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
     {
         for (int month = 1; month <= 12; ++month)
         {
-            int maxDay = datetime_helper::DAYS_IN_MONTH[month - 1];
-            if (month == 2 && datetime_helper::is_leap_year(year))
-            {
-                maxDay = 29;  // February in leap year
-            }
+            int maxDay = date::month_length(month, date::is_leap_year(year));
 
             for (int day = 1; day <= maxDay; ++day)
             {
@@ -167,7 +163,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
             for (int day : {1, 15, 28})
             {
                 // Skip invalid dates like Feb 29 in non-leap years
-                if (month == 2 && day == 29 && !datetime_helper::is_leap_year(year))
+                if (month == 2 && day == 29 && !date::is_leap_year(year))
                 {
                     continue;
                 }
@@ -306,51 +302,51 @@ DATETIMETEST_VOID(MonthDayYearTest, IsDate)
 DATETIMETEST_VOID(MonthDayYearTest, IsLeapYear)
 {
     // Regular leap years (divisible by 4)
-    EXPECT_TRUE(datetime_helper::is_leap_year(2020));
-    EXPECT_TRUE(datetime_helper::is_leap_year(2024));
-    EXPECT_TRUE(datetime_helper::is_leap_year(2016));
+    EXPECT_TRUE(date::is_leap_year(2020));
+    EXPECT_TRUE(date::is_leap_year(2024));
+    EXPECT_TRUE(date::is_leap_year(2016));
 
     // Regular non-leap years
-    EXPECT_FALSE(datetime_helper::is_leap_year(2019));
-    EXPECT_FALSE(datetime_helper::is_leap_year(2021));
-    EXPECT_FALSE(datetime_helper::is_leap_year(2022));
-    EXPECT_FALSE(datetime_helper::is_leap_year(2023));
+    EXPECT_FALSE(date::is_leap_year(2019));
+    EXPECT_FALSE(date::is_leap_year(2021));
+    EXPECT_FALSE(date::is_leap_year(2022));
+    EXPECT_FALSE(date::is_leap_year(2023));
 
     // Century years (divisible by 100 but not by 400) are not leap years
-    EXPECT_FALSE(datetime_helper::is_leap_year(1900));
-    EXPECT_FALSE(datetime_helper::is_leap_year(2100));
-    EXPECT_FALSE(datetime_helper::is_leap_year(1800));
+    EXPECT_FALSE(date::is_leap_year(1900));
+    EXPECT_FALSE(date::is_leap_year(2100));
+    EXPECT_FALSE(date::is_leap_year(1800));
 
     // Years divisible by 400 are leap years
-    EXPECT_TRUE(datetime_helper::is_leap_year(2000));
-    EXPECT_TRUE(datetime_helper::is_leap_year(1600));
-    EXPECT_TRUE(datetime_helper::is_leap_year(2400));
+    EXPECT_TRUE(date::is_leap_year(2000));
+    EXPECT_TRUE(date::is_leap_year(1600));
+    EXPECT_TRUE(date::is_leap_year(2400));
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, MonthLength)
 {
     // Test February in leap and non-leap years
-    EXPECT_EQ(datetime_helper::month_length(2, true), 29);
-    EXPECT_EQ(datetime_helper::month_length(2, false), 28);
+    EXPECT_EQ(date::month_length(2, true), 29);
+    EXPECT_EQ(date::month_length(2, false), 28);
 
     // Test 31-day months
-    EXPECT_EQ(datetime_helper::month_length(1, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(3, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(5, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(7, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(8, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(10, false), 31);
-    EXPECT_EQ(datetime_helper::month_length(12, false), 31);
+    EXPECT_EQ(date::month_length(1, false), 31);
+    EXPECT_EQ(date::month_length(3, false), 31);
+    EXPECT_EQ(date::month_length(5, false), 31);
+    EXPECT_EQ(date::month_length(7, false), 31);
+    EXPECT_EQ(date::month_length(8, false), 31);
+    EXPECT_EQ(date::month_length(10, false), 31);
+    EXPECT_EQ(date::month_length(12, false), 31);
 
     // Test 30-day months
-    EXPECT_EQ(datetime_helper::month_length(4, false), 30);
-    EXPECT_EQ(datetime_helper::month_length(6, false), 30);
-    EXPECT_EQ(datetime_helper::month_length(9, false), 30);
-    EXPECT_EQ(datetime_helper::month_length(11, false), 30);
+    EXPECT_EQ(date::month_length(4, false), 30);
+    EXPECT_EQ(date::month_length(6, false), 30);
+    EXPECT_EQ(date::month_length(9, false), 30);
+    EXPECT_EQ(date::month_length(11, false), 30);
 
     // Test boundary conditions
-    EXPECT_EQ(datetime_helper::month_length(0, false), 0);   // Invalid month
-    EXPECT_EQ(datetime_helper::month_length(13, false), 0);  // Invalid month
+    EXPECT_EQ(date::month_length(0, false), 0);   // Invalid month
+    EXPECT_EQ(date::month_length(13, false), 0);  // Invalid month
 }
 
 DATETIMETEST(Date, MonthDayYear)

@@ -23,7 +23,6 @@
 // for DATETIME_SERIAL...
 #include "calendar.h"                // for calendar
 #include "date.h"                // for date
-#include "datetime_helper.h"         // for datetime_helper
 
 namespace datetime
 {
@@ -296,7 +295,7 @@ double day_count_convention::days_between_dates(
         // Check all Feb-29s in the period.
         for (int y = year_of(s); y <= year_of(e); ++y)
         {
-            if (datetime_helper::is_leap_year(y))
+            if (date::is_leap_year(y))
             {
                 const date feb29(y, 2, 29);
                 if (feb29 > start_date && feb29 <= end_date)
@@ -324,7 +323,7 @@ double day_count_convention::days_between_dates(
         double          denom  = 365.0;
         for (int y = year_of(lo.ymd()); y <= year_of(hi.ymd()) && denom == 365.0; ++y)
         {
-            if (datetime_helper::is_leap_year(y))
+            if (date::is_leap_year(y))
             {
                 const date feb29(y, 2, 29);
                 if (feb29 > lo && feb29 <= hi)

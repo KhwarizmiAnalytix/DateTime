@@ -462,7 +462,7 @@ int calendar::number_of_business_days_in_year(int year) const
 //-----------------------------------------------------------------------------
 bool calendar::is_leap_year(int year)
 {
-    return datetime_helper::is_leap_year(year);
+    return date::is_leap_year(year);
 };
 
 //-----------------------------------------------------------------------------

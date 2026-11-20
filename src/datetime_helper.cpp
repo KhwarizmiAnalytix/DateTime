@@ -126,7 +126,7 @@ bool datetime_helper::is_date(const std::string& str)
                 return false;
             }
 
-            if (day < 1 || day > month_length(month, is_leap_year(year)))
+            if (day < 1 || day > date::month_length(month, date::is_leap_year(year)))
             {
                 return false;
             }

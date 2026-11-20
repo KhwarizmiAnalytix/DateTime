@@ -137,15 +137,15 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, IsDate)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, IsLeapYear)
 {
-    EXPECT_TRUE(datetime_helper::is_leap_year(2020));
-    EXPECT_FALSE(datetime_helper::is_leap_year(2019));
+    EXPECT_TRUE(date::is_leap_year(2020));
+    EXPECT_FALSE(date::is_leap_year(2019));
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, MonthLength)
 {
-    EXPECT_EQ(datetime_helper::month_length(2, true), 29);
-    EXPECT_EQ(datetime_helper::month_length(2, false), 28);
-    EXPECT_EQ(datetime_helper::month_length(1, false), 31);
+    EXPECT_EQ(date::month_length(2, true), 29);
+    EXPECT_EQ(date::month_length(2, false), 28);
+    EXPECT_EQ(date::month_length(1, false), 31);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextWeekendDaysEnum)

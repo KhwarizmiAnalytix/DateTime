@@ -26,7 +26,6 @@
 
 #include "calendar.h"
 #include "date.h"
-#include "datetime_helper.h"
 #include "holiday_generators.h"
 #include "datetimeTest.h"
 
@@ -412,7 +411,7 @@ void test_holidays_list_function()
     for (int month = 1; month <= 12; ++month)
     {
         for (int day = 1;
-             day <= datetime_helper::month_length(month, datetime_helper::is_leap_year(start_year));
+             day <= date::month_length(month, date::is_leap_year(start_year));
              ++day)
         {
             ::datetime::date dt = ::datetime::date(start_year, month, day);
