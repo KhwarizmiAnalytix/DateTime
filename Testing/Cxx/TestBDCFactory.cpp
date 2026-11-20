@@ -6,7 +6,9 @@
  *   - bare (d,true/false) → roll_day with ignore_leap_year
  *   - bare (n,WD)         → roll_nth_weekday
  *   - bare (WD)           → roll_weekday same
- *   - bare (LWD)          → roll_weekday last
+ *   - bare (LAST_WD)      → roll_weekday last
+ *   - bare (PREVIOUS_WD)  → roll_weekday previous
+ *   - bare (NEXT_WD)      → roll_weekday next
  *   - bare (WD>d)         → roll_weekday after
  *   - bare (WD<d)         → roll_weekday before
  *   - A & B & …           → sequence
@@ -136,11 +138,11 @@ TEST(BDCFactory, SameWeekday_AlreadyOnDay)
     EXPECT_EQ(bdc->adjust(wed), wed);
 }
 
-// ─── (LWD) → roll_weekday last ──────────────────────────────────────────────
+// ─── (LAST_WD) → roll_weekday last ──────────────────────────────────────────
 
 TEST(BDCFactory, LastWeekday_LastFriday)
 {
-    const auto bdc = dt::business_day_convention::from_string("(LFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(LAST_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     // Last Friday of July 2023 = July 28
     const auto result = bdc->adjust(make_date(2023, 7, 10));
@@ -150,14 +152,14 @@ TEST(BDCFactory, LastWeekday_LastFriday)
 
 TEST(BDCFactory, LastWeekday_ShortForm)
 {
-    const auto bdc = dt::business_day_convention::from_string("(LFRI)");
+    const auto bdc = dt::business_day_convention::from_string("(LAST_FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 28);
 }
 
 TEST(BDCFactory, LastWeekday_LastMonday)
 {
-    const auto bdc = dt::business_day_convention::from_string("(LMONDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(LAST_MONDAY)");
     ASSERT_NE(bdc, nullptr);
     // Last Monday of Feb 2023 = Feb 27
     const auto result = bdc->adjust(make_date(2023, 2, 1));
@@ -165,12 +167,12 @@ TEST(BDCFactory, LastWeekday_LastMonday)
     EXPECT_EQ(dt::day_of(result.ymd()), 27);
 }
 
-// ─── (PWD) → roll_weekday previous ─────────────────────────────────────────
+// ─── (PREVIOUS_WD) → roll_weekday previous ──────────────────────────────────
 
 TEST(BDCFactory, PreviousWeekday_AlreadyOnDay)
 {
     // July 21, 2023 is a Friday → previous Friday = July 21 itself
-    const auto bdc = dt::business_day_convention::from_string("(PFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 21));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -180,7 +182,7 @@ TEST(BDCFactory, PreviousWeekday_AlreadyOnDay)
 TEST(BDCFactory, PreviousWeekday_RollsBack)
 {
     // July 24, 2023 is Monday → previous Friday = July 21
-    const auto bdc = dt::business_day_convention::from_string("(PFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 24));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -189,17 +191,17 @@ TEST(BDCFactory, PreviousWeekday_RollsBack)
 
 TEST(BDCFactory, PreviousWeekday_ShortForm)
 {
-    const auto bdc = dt::business_day_convention::from_string("(PFRI)");
+    const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 24)).ymd()), 21);
 }
 
-// ─── (NWD) → roll_weekday next ──────────────────────────────────────────────
+// ─── (NEXT_WD) → roll_weekday next ──────────────────────────────────────────
 
 TEST(BDCFactory, NextWeekday_AlreadyOnDay)
 {
     // July 21, 2023 is a Friday → next Friday = July 21 itself
-    const auto bdc = dt::business_day_convention::from_string("(NFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(NEXT_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 21));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -209,7 +211,7 @@ TEST(BDCFactory, NextWeekday_AlreadyOnDay)
 TEST(BDCFactory, NextWeekday_RollsForward)
 {
     // July 24, 2023 is Monday → next Friday = July 28
-    const auto bdc = dt::business_day_convention::from_string("(NFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(NEXT_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 24));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -218,7 +220,7 @@ TEST(BDCFactory, NextWeekday_RollsForward)
 
 TEST(BDCFactory, NextWeekday_ShortForm)
 {
-    const auto bdc = dt::business_day_convention::from_string("(NFRI)");
+    const auto bdc = dt::business_day_convention::from_string("(NEXT_FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 24)).ymd()), 28);
 }
@@ -302,8 +304,8 @@ TEST(BDCFactory, CaseInsensitive_SameWeekday)
 
 TEST(BDCFactory, CaseInsensitive_LastWeekday)
 {
-    const auto a = dt::business_day_convention::from_string("(LFRIDAY)");
-    const auto b = dt::business_day_convention::from_string("(lfriday)");
+    const auto     a    = dt::business_day_convention::from_string("(LAST_FRIDAY)");
+    const auto     b    = dt::business_day_convention::from_string("(last_friday)");
     const dt::date base = make_date(2023, 7, 10);
     EXPECT_EQ(a->adjust(base), b->adjust(base));
 }
@@ -336,9 +338,9 @@ TEST(BDCFactory, Whitespace_NthWeekday)
 
 TEST(BDCFactory, Sequence_TwoElements)
 {
-    // (15) → roll to 15th, then (LFRIDAY) → last Friday of that month
+    // (15) → roll to 15th, then (LAST_FRIDAY) → last Friday of that month
     // July 15, 2023 is a Saturday; last Friday of July 2023 = July 28
-    const auto bdc = dt::business_day_convention::from_string("(15) & (LFRIDAY)");
+    const auto bdc = dt::business_day_convention::from_string("(15) & (LAST_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 10));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -347,8 +349,9 @@ TEST(BDCFactory, Sequence_TwoElements)
 
 TEST(BDCFactory, Sequence_ThreeElements)
 {
-    // (1) → 1st, (3,WEDNESDAY) → 3rd Wed, (LFRIDAY) → last Friday
-    const auto bdc = dt::business_day_convention::from_string("(1) & (3,WEDNESDAY) & (LFRIDAY)");
+    // (1) → 1st, (3,WEDNESDAY) → 3rd Wed, (LAST_FRIDAY) → last Friday
+    const auto bdc =
+        dt::business_day_convention::from_string("(1) & (3,WEDNESDAY) & (LAST_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 10));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -462,6 +465,13 @@ TEST(BDCFactory, Error_UnknownBareType)
 TEST(BDCFactory, Error_UnknownWeekday)
 {
     EXPECT_THROW(make_bdc("(BADDAY)"), std::invalid_argument);
+}
+
+TEST(BDCFactory, Error_SingleLetterWeekdayPrefix)
+{
+    EXPECT_THROW(make_bdc("(LFRIDAY)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(NFRIDAY)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(PFRIDAY)"), std::invalid_argument);
 }
 
 TEST(BDCFactory, Error_EmptyParens)

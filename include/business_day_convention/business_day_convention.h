@@ -102,17 +102,20 @@ public:
      * | `(d,true)`     | roll_day(d, ignore_leap_year)           | `(28,true)`        |
      * | `(n,WD)`       | roll_nth_weekday(n, WD)                 | `(3,FRIDAY)`       |
      * | `(WD)`         | roll_weekday same ISO week              | `(FRIDAY)`         |
-     * | `(LWD)`        | roll_weekday last in month              | `(LFRIDAY)`        |
+     * | `(LAST_WD)`    | roll_weekday last in month              | `(LAST_FRIDAY)`    |
+     * | `(NEXT_WD)`    | roll_weekday on/after base date         | `(NEXT_FRIDAY)`    |
+     * | `(PREVIOUS_WD)`| roll_weekday on/before base date        | `(PREVIOUS_FRIDAY)`|
      * | `(WD>d)`       | roll_weekday on/after  anchor d         | `(MONDAY>15)`      |
      * | `(WD<d)`       | roll_weekday on/before anchor d         | `(FRIDAY<15)`      |
      *
      * `WD` is any of `SUNDAY`–`SATURDAY` (case-insensitive; `SUN`–`SAT` also work).
-     * Prefix `L` = last in month; `>` = on or after anchor; `<` = on or before anchor.
+     * `LAST_` = last in month; `NEXT_` / `PREVIOUS_` = nearest on/after or on/before
+     * the base date; `>` = on or after anchor; `<` = on or before anchor.
      *
      * **Union / sequence** — `A & B & …` applies each convention in order:
      * | String                    | Type                               |
      * |---------------------------|------------------------------------|
-     * | `(15) & (LFRIDAY)`        | business_day_convention_sequence   |
+     * | `(15) & (LAST_FRIDAY)`    | business_day_convention_sequence   |
      *
      * @param str      String describing the convention (see above).
      * @param holidays Calendar used for most bare-name conventions.

@@ -38,6 +38,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace datetime
@@ -192,8 +193,8 @@ std::vector<std::string_view> split_union(std::string_view sv)
 
 using mode = business_day_convention_roll_weekday::mode;
 
-// Parses "LFRIDAY", "LMONDAY", "WEDNESDAY" → {mode, weekday}.
-// No prefix → mode::SAME.  L → last.
+// Parses "LAST_FRIDAY", "NEXT_MONDAY", "PREVIOUS_FRI", "WEDNESDAY" → {mode, weekday}.
+// No prefix → mode::SAME.
 struct PrefixedWeekday
 {
     mode                 m;
@@ -207,15 +208,17 @@ PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
         throw std::invalid_argument("business_day_convention::from_string: empty weekday string");
 }
 
-    if (up[0] == 'L') {
-        return {mode::LAST, parse_weekday(up.substr(1))};
-}
-    if (up[0] == 'P') {
-        return {mode::PREVIOUS, parse_weekday(up.substr(1))};
-}
-    if (up[0] == 'N') {
-        return {mode::NEXT, parse_weekday(up.substr(1))};
-}
+    static constexpr std::pair<std::string_view, mode> prefixes[] = {
+        {"LAST_", mode::LAST}, {"NEXT_", mode::NEXT}, {"PREVIOUS_", mode::PREVIOUS}};
+
+    const std::string_view view = up;
+    for (const auto& [prefix, m] : prefixes)
+    {
+        if (view.substr(0, prefix.size()) == prefix)
+        {
+            return {m, parse_weekday(view.substr(prefix.size()))};
+        }
+    }
     return {mode::SAME, parse_weekday(up)};
 }
 
@@ -273,7 +276,9 @@ business_day_convention::from_string(std::string_view str, const ptr_const<calen
     //   1 arg, WD>d       → roll_weekday on/after   e.g. (MONDAY>15)
     //   1 arg, WD<d       → roll_weekday on/before  e.g. (FRIDAY<15)
     //   1 arg, WD         → roll_weekday same        e.g. (FRIDAY)
-    //   1 arg, LWD        → roll_weekday last        e.g. (LFRIDAY)
+    //   1 arg, LAST_WD    → roll_weekday last        e.g. (LAST_FRIDAY)
+    //   1 arg, NEXT_WD    → roll_weekday next        e.g. (NEXT_FRIDAY)
+    //   1 arg, PREVIOUS_WD → roll_weekday previous   e.g. (PREVIOUS_FRIDAY)
     //   2 args (d,true)   → roll_day(d, ignore_ly)  e.g. (15,true)
     //   2 args (n,WD)     → roll_nth_weekday         e.g. (3,FRIDAY)
 

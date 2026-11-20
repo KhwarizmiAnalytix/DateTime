@@ -30,11 +30,11 @@ namespace datetime
  * | Mode     | Factory string   | Behaviour                                               |
  * |----------|------------------|---------------------------------------------------------|
  * | SAME     | (WD)             | Weekday in the same ISO week as the base date           |
- * | PREVIOUS | (PWD)            | Last WD on or before the base date                      |
- * | NEXT     | (NWD)            | First WD on or after the base date                      |
+ * | PREVIOUS | (PREVIOUS_WD)    | Last WD on or before the base date                      |
+ * | NEXT     | (NEXT_WD)        | First WD on or after the base date                      |
  * | BEFORE   | (WD<d)           | Last WD on or before day-d of the base date's month     |
  * | AFTER    | (WD>d)           | First WD on or after day-d of the base date's month     |
- * | LAST     | (LWD)            | Last occurrence of WD in the base date's month          |
+ * | LAST     | (LAST_WD)        | Last occurrence of WD in the base date's month          |
  *
  * SAME, PREVIOUS, NEXT, and LAST take only a weekday; BEFORE and AFTER also
  * take a month-day anchor (1–31, clamped to the month length at adjust time).
