@@ -41,11 +41,11 @@ TEST(Standalone, MatrixRowsAreWritableViewsAndCopiesOwnTheirData)
 
 TEST(Standalone, DateParsingValidatesInEveryBuildConfiguration)
 {
-    EXPECT_EQ(year_of(parse_date("Jan2026")), 2026);
-    EXPECT_EQ(month_of(parse_date("Jan2026")), 1);
-    EXPECT_THROW((void)parse_date("2026-02-30"), exception);
-    EXPECT_THROW((void)parse_date("2026-00-01"), exception);
-    EXPECT_THROW((void)parse_date("202X-01-01"), exception);
+    EXPECT_EQ(::datetime::date::from_string("Jan2026").year(), 2026);
+    EXPECT_EQ(::datetime::date::from_string("Jan2026").month(), 1);
+    EXPECT_THROW((void)::datetime::date::from_string("2026-02-30"), exception);
+    EXPECT_THROW((void)::datetime::date::from_string("2026-00-01"), exception);
+    EXPECT_THROW((void)::datetime::date::from_string("202X-01-01"), exception);
 }
 
 TEST(Standalone, PivotedLinearSolveReusesItsFactorization)

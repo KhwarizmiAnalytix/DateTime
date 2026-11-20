@@ -62,13 +62,13 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromInts)
 DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromString)
 {
     // Test ISO8601 date format
-    auto mdy = parse_date("2020-01-01T12:00:00.000");
+    auto mdy = ::datetime::date::from_string("2020-01-01T12:00:00.000").ymd();
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);
     EXPECT_EQ(day_of(mdy), 1);
 
     // Test ISO8601 date without time
-    auto mdy2 = parse_date("2020-01-01");
+    auto mdy2 = ::datetime::date::from_string("2020-01-01").ymd();
     EXPECT_EQ(year_of(mdy2), 2020);
     EXPECT_EQ(month_of(mdy2), 1);
     EXPECT_EQ(day_of(mdy2), 1);
@@ -80,7 +80,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromString)
     EXPECT_EQ(day_of(mdy3), 1);
 
     // Test with reference date for two-digit year
-    auto mdy4 = parse_date("Jan99", ::datetime::date(2020, 1, 1));
+    auto mdy4 = ::datetime::date::from_string("Jan99", ::datetime::date(2020, 1, 1)).ymd();
     EXPECT_EQ(year_of(mdy4), 2099);
     EXPECT_EQ(month_of(mdy4), 1);
     EXPECT_EQ(day_of(mdy4), 1);

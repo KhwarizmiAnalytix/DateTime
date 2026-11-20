@@ -376,59 +376,6 @@ std::ostream& operator<<(std::ostream& os, const date& dt)
 }
 
 //-----------------------------------------------------------------------------
-std::chrono::year_month_day parse_date(std::string_view str, const date& ref_date)
-{
-    DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
-
-    // ISO 8601: YYYY-MM-DD, optionally followed by time (ignored).
-    if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
-    {
-        if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
-        {
-            return *ymd;
-        }
-        DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
-    }
-
-    // DDMonYYYY — e.g. "01Jan2024"
-    if (str.size() == 9)
-    {
-        if (auto ymd = try_chrono_parse(str, "%d%b%Y"))
-        {
-            return *ymd;
-        }
-        DATETIME_THROW("Invalid DDMonYYYY date: ", str);
-    }
-
-    // MonYYYY — e.g. "Jan2024"; first of the month
-    if (str.size() == 7)
-    {
-        if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
-        {
-            return *ymd;
-        }
-        DATETIME_THROW("Invalid MonYYYY date: ", str);
-    }
-
-    // MonYY — e.g. "Jan24"; century supplied by ref_date
-    if (str.size() == 5)
-    {
-        DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
-        const int two_digit = two_digit_int(str, 3);
-        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
-        const int         year = 100 * (ref_date.year() / 100) + two_digit;
-        const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
-        if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
-        {
-            return *ymd;
-        }
-        DATETIME_THROW("Invalid MonYY date: ", str);
-    }
-
-    DATETIME_THROW("Unrecognized date format: ", str);
-}
-
-//-----------------------------------------------------------------------------
 std::string format_date(const date& d, std::string_view format)
 {
     std::ostringstream oss;
@@ -520,12 +467,60 @@ date date::operator-(const tenor& t) const
 //-----------------------------------------------------------------------------
 date date::from_string(std::string_view str)
 {
-    return date{parse_date(str)};
+    return from_string(str, date());
 }
 
+//-----------------------------------------------------------------------------
 date date::from_string(std::string_view str, const date& ref_date)
 {
-    return date{parse_date(str, ref_date)};
+    DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
+
+    // ISO 8601: YYYY-MM-DD, optionally followed by time (ignored).
+    if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
+    {
+        if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
+        {
+            return date{*ymd};
+        }
+        DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
+    }
+
+    // DDMonYYYY — e.g. "01Jan2024"
+    if (str.size() == 9)
+    {
+        if (auto ymd = try_chrono_parse(str, "%d%b%Y"))
+        {
+            return date{*ymd};
+        }
+        DATETIME_THROW("Invalid DDMonYYYY date: ", str);
+    }
+
+    // MonYYYY — e.g. "Jan2024"; first of the month
+    if (str.size() == 7)
+    {
+        if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
+        {
+            return date{*ymd};
+        }
+        DATETIME_THROW("Invalid MonYYYY date: ", str);
+    }
+
+    // MonYY — e.g. "Jan24"; century supplied by ref_date
+    if (str.size() == 5)
+    {
+        DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
+        const int two_digit = two_digit_int(str, 3);
+        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
+        const int         year = 100 * (ref_date.year() / 100) + two_digit;
+        const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
+        if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
+        {
+            return date{*ymd};
+        }
+        DATETIME_THROW("Invalid MonYY date: ", str);
+    }
+
+    DATETIME_THROW("Unrecognized date format: ", str);
 }
 
 //-----------------------------------------------------------------------------

@@ -73,15 +73,15 @@ DATETIMETEST(Util, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::date::is_date("16:56:4"));
 
-    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43")));
-    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43.000")));
+    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43"));
+    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43.000"));
 
-    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
-    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
-    ASSERT_ANY_THROW((void)parse_date("202-112-08"));
-    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
-    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
-    ASSERT_ANY_THROW((void)parse_date("2021-120-8"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("202-112-08"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-120-8"));
 
     std::vector<::datetime::date> subset_dates = {
         ::datetime::date(1911, 8, 28),

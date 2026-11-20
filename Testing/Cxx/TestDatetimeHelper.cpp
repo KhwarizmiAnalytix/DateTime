@@ -74,16 +74,16 @@ DATETIMETEST(Date, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::date::is_date("16:56:4"));
 
-    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43")));
-    EXPECT_EQ(::datetime::date(d), ::datetime::date(parse_date("2021-12-08T16:56:43.000")));
+    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43"));
+    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43.000"));
 
 #ifndef NDEBUG
-    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
-    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
-    ASSERT_ANY_THROW((void)parse_date("202-112-08"));
-    ASSERT_ANY_THROW((void)parse_date("2021-1-208"));
-    ASSERT_ANY_THROW((void)parse_date("2021-12-0-"));
-    ASSERT_ANY_THROW((void)parse_date("2021-120-8"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("202-112-08"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
+    ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-120-8"));
 #endif
 
     std::vector<::datetime::date> subset_dates = {
@@ -159,7 +159,7 @@ DATETIMETEST(Date, DatetimeHelper)
 
         // Test adding months to leap year dates
         auto leap_feb29 = ::datetime::date(2024, 2, 29);
-        auto year_later = leap_feb29 + ::datetime::tenor("12M");
+        auto year_later  = leap_feb29 + ::datetime::tenor("12M");
         auto result_leap = ::datetime::date(year_later).ymd();
         // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025
         EXPECT_EQ(year_of(result_leap), 2025);

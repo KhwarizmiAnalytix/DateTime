@@ -80,7 +80,13 @@ public:
      */
     DATETIME_API date(int y, int m, int d) noexcept;
 
-    /// Parses a date string; same formats as parse_date().
+    /**
+     * @brief Builds a date from "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD",
+     * "YYYY-MM-DDTHH:MM:SS" or "YYYY-MM-DDTHH:MM:SS.mmm" (time is ignored).
+     *
+     * @param ref_date Supplies the century for the two-digit "MonYY" form.
+     * @throws std::runtime_error on malformed input.
+     */
     DATETIME_NODISCARD DATETIME_API static date from_string(std::string_view str);
     DATETIME_NODISCARD DATETIME_API static date from_string(
         std::string_view str, const date& ref_date);
@@ -258,16 +264,6 @@ DATETIME_NODISCARD DATETIME_API int day_of(const std::chrono::year_month_day& d)
  * out-of-range months and days (same rules as date(int, int, int)).
  */
 DATETIME_NODISCARD DATETIME_API std::chrono::year_month_day make_ymd(int y, int m, int d) noexcept;
-
-/**
- * @brief Parses "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD",
- * "YYYY-MM-DDTHH:MM:SS" or "YYYY-MM-DDTHH:MM:SS.mmm" (time is ignored).
- *
- * @param ref_date Supplies the century for the two-digit "MonYY" form.
- * @throws std::runtime_error on malformed input.
- */
-DATETIME_NODISCARD DATETIME_API std::chrono::year_month_day parse_date(
-    std::string_view str, const date& ref_date = date());
 
 /// Formats with %Y, %m, %d, %b (Jan) and %B (January); other specifiers pass through.
 DATETIME_NODISCARD DATETIME_API std::string format_date(const date& d, std::string_view format);

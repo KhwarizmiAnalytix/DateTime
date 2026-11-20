@@ -25,7 +25,7 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromInts)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromString)
 {
-    auto mdy = parse_date("2020-01-01T12:00:00.000");
+    auto mdy = ::datetime::date::from_string("2020-01-01T12:00:00.000").ymd();
 
     EXPECT_EQ(year_of(mdy), 2020);
     EXPECT_EQ(month_of(mdy), 1);

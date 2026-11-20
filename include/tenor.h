@@ -71,13 +71,22 @@ public:
     tenor(int n, tenor_unit_enum type) : n_(n), unit_(type) {}
 
     /**
-     * @brief Constructs a tenor from a string representation.
+     * @brief Builds a tenor from a string representation.
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
+     * @return The parsed tenor; empty for "" or "INVALID".
      * @throws datetime::exception if the string format is invalid
      *
      * @note Supports various formats including "1d", "2w", "3m", "1y"
      *       (case insensitive). Numbers can be multi-digit.
+     */
+    DATETIME_NODISCARD DATETIME_API static tenor from_string(std::string_view t);
+
+    /**
+     * @brief Constructs a tenor from a string representation; same as from_string().
+     *
+     * @param t String representation like "3M", "1Y", "2W", "30D"
+     * @throws datetime::exception if the string format is invalid
      */
     DATETIME_API tenor(std::string_view t);
 
@@ -97,15 +106,6 @@ public:
      * @note Equivalent to tenor(1, freq). Useful for standard frequencies.
      */
     explicit tenor(frequency_enum freq) : tenor(1, freq) {}
-
-    /**
-     * @brief Assigns a tenor from a string representation.
-     *
-     * @param t String representation like "3M", "1Y", "2W", "30D"
-     * @return Reference to this tenor object
-     * @throws datetime::exception if the string format is invalid
-     */
-    DATETIME_API tenor& operator=(std::string_view t);
 
     /**
      * @brief Checks if this tenor is empty or invalid.
@@ -195,7 +195,7 @@ public:
      *
      * @return A new tenor with the same unit but opposite numeric value
      * @note Useful for representing backward time periods or for arithmetic operations.
-     *       For example, -tenor("3M") represents "3 months ago".
+     *       For example, -tenor::from_string("3M") represents "3 months ago".
      */
     DATETIME_NODISCARD tenor operator-() const noexcept { return tenor(-n_, unit_); }
 
@@ -203,7 +203,7 @@ public:
      * @brief Converts the tenor to its string representation.
      *
      * @return String representation like "3M", "1Y", "2W", "30D"
-     * @note The output format matches the input format accepted by the string constructor.
+     * @note The output format matches the input format accepted by from_string().
      */
     DATETIME_NODISCARD DATETIME_API std::string to_string() const;
 
@@ -220,15 +220,6 @@ public:
     }
 
 private:
-    /**
-     * @brief Internal helper function to parse string representations.
-     *
-     * @param t The string to parse
-     * @note Sets n_ and unit_ based on the parsed string. Called by constructors
-     *       and assignment operators that accept string input.
-     */
-    void initialize(std::string_view t);
-
     int             n_    = 0;                         ///< Numeric component of the tenor
     tenor_unit_enum unit_ = tenor_unit_enum::INVALID;  ///< Unit type of the tenor
 };

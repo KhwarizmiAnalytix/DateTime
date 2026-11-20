@@ -122,7 +122,7 @@ DATETIMETEST(Util, Tenor)
         int           n = 15;
 
         auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::YEAR);
-        t2      = str;
+        t2      = ::datetime::tenor::from_string(str);
 
         EXPECT_EQ(t1.n(), t2.n());
         EXPECT_EQ(t1.n(), t2.n());
