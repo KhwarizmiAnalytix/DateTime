@@ -68,20 +68,21 @@ enum class business_day_convention_enum : int
     /**< FX forward (still under development). */
     FX_FORWARD,
 
-    /**< Adjust to the nearest International Monetary Market (IMM) date. */
+    /**< FpML IMM: the third Wednesday of the date's month. */
     IMM,
 
-    /**< Adjust to the nearest Canadian IMM date. */
-    IMM_CAD,
+    /**< FpML IMMCAD: the second London (GBLO) business day before the third Wednesday of the
+         date's month, then preceding-or-same on Toronto (CATO) and Montreal (CAMO) combined. */
+    IMMCAD,
 
     /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMM_CDS) = NextIMMDate(date, city). */
     IMM_CDS,
 
-    /**< Adjust to the nearest Australian IMM date. */
-    IMM_AUD,
+    /**< FpML IMMAUD: the Sydney (AUSY) business day before the second Friday of the date's month. */
+    IMMAUD,
 
-    /**< Adjust to the nearest New Zealand IMM date. */
-    IMM_NZD,
+    /**< FpML IMMNZD: the first Wednesday on or after the 9th of the date's month. */
+    IMMNZD,
 
     INVALID = -1,
 

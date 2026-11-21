@@ -250,3 +250,15 @@ DATETIMETEST(Date, Tenor)
     END_LOG_TO_FILE_NAME(Tenor);
     END_TEST();
 }
+
+TEST(Tenor, FromStringRejectsMalformedNumber)
+{
+    EXPECT_ANY_THROW((void)::datetime::tenor("3oopsM"));
+    EXPECT_ANY_THROW((void)::datetime::tenor("3 M"));
+    EXPECT_ANY_THROW((void)::datetime::tenor("1.5Y"));
+    EXPECT_ANY_THROW((void)::datetime::tenor("M"));
+
+    EXPECT_EQ(::datetime::tenor("3M").n(), 3);
+    EXPECT_EQ(::datetime::tenor("-2Y").n(), -2);
+    EXPECT_EQ(::datetime::tenor("+10D").n(), 10);
+}

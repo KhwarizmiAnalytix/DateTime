@@ -15,7 +15,6 @@ cc_library(
     defines = select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
     linkstatic = True,
-    deps = ["@nlohmann_json//:json", "@magic_enum//:magic_enum"],
 )
 cc_shared_library(
     name = "datetime_shared",
@@ -31,10 +30,6 @@ datetime_distribution(
     library = select({"//bazel:shared_libs": ":datetime_shared", "//conditions:default": ":datetime_lib"}),
     implementation = ":datetime_lib",
     license = "LICENSE",
-    magic_enum = "@magic_enum//:magic_enum",
-    magic_enum_license = "@magic_enum//:LICENSE",
-    json = "@nlohmann_json//:json",
-    third_party_licenses = {"licenses/nlohmann_json.LICENSE.MIT": "nlohmann_json.LICENSE"},
     standard = select({"//bazel:cxx23": "23", "//conditions:default": "20"}),
     shared = select({"//bazel:shared_libs": True, "//conditions:default": False}),
     windows = select({"@platforms//os:windows": True, "//conditions:default": False}),

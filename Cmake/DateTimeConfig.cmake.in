@@ -1,6 +1,3 @@
 @PACKAGE_INIT@
-include(CMakeFindDependencyMacro)
-find_dependency(nlohmann_json 3.11 CONFIG)
-find_dependency(magic_enum 0.9 CONFIG)
 include("${CMAKE_CURRENT_LIST_DIR}/DateTimeTargets.cmake")
 check_required_components(DateTime)

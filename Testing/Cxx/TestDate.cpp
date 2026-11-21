@@ -156,3 +156,18 @@ TEST(Date, ValueTypeAndHash)
     EXPECT_EQ((m[{dt::date(2024, 1, 1), dt::date(2024, 2, 1)}]), 1);
     EXPECT_EQ(dt::format_date(dt::date(2024, 3, 9), "%d %b %Y"), "09 Mar 2024");
 }
+
+TEST(Date, FromStringRejectsTrailingGarbage)
+{
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21garbage"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21 "));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T10:00:00junk"));
+
+    // ISO date-times are still accepted; the time is ignored.
+    EXPECT_EQ(dt::date::from_string("2026-11-21"), dt::date(2026, 11, 21));
+    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30"), dt::date(2026, 11, 21));
+    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15"), dt::date(2026, 11, 21));
+    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15.250Z"), dt::date(2026, 11, 21));
+    EXPECT_EQ(dt::date::from_string("2026-11-21 10:30:15+01:00"), dt::date(2026, 11, 21));
+}

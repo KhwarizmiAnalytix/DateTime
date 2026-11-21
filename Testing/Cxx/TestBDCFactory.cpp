@@ -23,10 +23,13 @@
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
+#include "calendar.h"
 #include "date.h"
 #include "datetimeTest.h"
 
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace dt = ::datetime;
 
@@ -34,6 +37,15 @@ namespace
 {
 
 dt::date make_date(int y, int m, int d) { return dt::date(y, m, d); }
+
+// Adjusting conventions (FOLLOWING, PRECEDING, ...) need a calendar name:
+// registers a weekends-only calendar and returns "<convention>,BDCF_WEEKENDS".
+std::string on_weekends(std::string_view convention)
+{
+    dt::calendar::register_calendar(
+        "BDCF_WEEKENDS", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY));
+    return std::string(convention) + ",BDCF_WEEKENDS";
+}
 
 // ─── (d) → roll_day ─────────────────────────────────────────────────────────
 
@@ -387,27 +399,27 @@ TEST(BDCFactory, FpML_NotApplicable)
 
 TEST(BDCFactory, FpML_Following)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("FOLLOWING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("FOLLOWING")), nullptr);
 }
 
 TEST(BDCFactory, FpML_Preceding)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("PRECEDING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("PRECEDING")), nullptr);
 }
 
 TEST(BDCFactory, FpML_ModFollowing)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("MODFOLLOWING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODFOLLOWING")), nullptr);
 }
 
 TEST(BDCFactory, FpML_ModPreceding)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("MODPRECEDING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODPRECEDING")), nullptr);
 }
 
 TEST(BDCFactory, FpML_FRN)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("FRN"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("FRN")), nullptr);
 }
 
 TEST(BDCFactory, FpML_EOM)
@@ -417,7 +429,7 @@ TEST(BDCFactory, FpML_EOM)
 
 TEST(BDCFactory, FpML_CaseInsensitive)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("following"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("following")), nullptr);
     ASSERT_NE(dt::business_day_convention::from_string("none"), nullptr);
     ASSERT_NE(dt::business_day_convention::from_string("eom"), nullptr);
 }
@@ -434,12 +446,12 @@ TEST(BDCFactory, Internal_Unadjusted)
 
 TEST(BDCFactory, Internal_ModifiedFollowing)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("MODIFIED_FOLLOWING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_FOLLOWING")), nullptr);
 }
 
 TEST(BDCFactory, Internal_ModifiedPreceding)
 {
-    ASSERT_NE(dt::business_day_convention::from_string("MODIFIED_PRECEDING"), nullptr);
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_PRECEDING")), nullptr);
 }
 
 TEST(BDCFactory, Internal_LastDay)
@@ -455,6 +467,79 @@ auto make_bdc = [](std::string_view s) { (void)dt::business_day_convention::from
 TEST(BDCFactory, Error_UnmatchedParen)
 {
     EXPECT_THROW(make_bdc("(FRIDAY"), std::invalid_argument);
+}
+
+TEST(BDCFactory, Error_AdjustingConventionWithoutCalendar)
+{
+    // Rejected at parse time in every build type, not on the first adjust().
+    EXPECT_ANY_THROW(make_bdc("FOLLOWING"));
+    EXPECT_ANY_THROW(make_bdc("MODFOLLOWING"));
+    EXPECT_ANY_THROW(make_bdc("(1) & PRECEDING"));
+}
+
+// ─── CONVENTION,CALENDAR ────────────────────────────────────────────────────
+
+namespace
+{
+void register_test_calendars()
+{
+    // Sat 2023-07-15; Mon 2023-07-17 is a holiday on BDCF_A only and
+    // Tue 2023-07-18 on BDCF_B only.
+    dt::calendar::register_calendar(
+        "BDCF_A", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 17)}));
+    dt::calendar::register_calendar(
+        "BDCF_B", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 18)}));
+}
+}  // namespace
+
+TEST(BDCFactory, CalendarName_Single)
+{
+    register_test_calendars();
+    const dt::date sat = make_date(2023, 7, 15);
+    EXPECT_EQ(dt::business_day_convention::from_string("FOLLOWING,BDCF_A")->adjust(sat),
+        make_date(2023, 7, 18));
+    EXPECT_EQ(dt::business_day_convention::from_string("following , BDCF_B")->adjust(sat),
+        make_date(2023, 7, 17));
+    EXPECT_EQ(dt::business_day_convention::from_string("PRECEDING,BDCF_A")->adjust(sat),
+        make_date(2023, 7, 14));
+}
+
+TEST(BDCFactory, CalendarName_Combined)
+{
+    register_test_calendars();
+    const dt::date sat = make_date(2023, 7, 15);
+    EXPECT_EQ(dt::business_day_convention::from_string("MODFOLLOWING,BDCF_A,BDCF_B")->adjust(sat),
+        make_date(2023, 7, 19));
+}
+
+TEST(BDCFactory, CalendarName_InSequence)
+{
+    register_test_calendars();
+    // Roll to the 15th (a Saturday in July 2023), then FOLLOWING on BDCF_A.
+    const auto bdc = dt::business_day_convention::from_string("(15) & FOLLOWING,BDCF_A");
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 3)), make_date(2023, 7, 18));
+}
+
+TEST(BDCFactory, CalendarName_Errors)
+{
+    register_test_calendars();
+    // Missing, unregistered or empty calendar.
+    EXPECT_THROW(make_bdc("FOLLOWING"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,NOT_REGISTERED"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A,"), std::invalid_argument);
+    // Names are case-sensitive.
+    EXPECT_THROW(make_bdc("FOLLOWING,bdcf_a"), std::invalid_argument);
+    // Conventions that take no calendar.
+    EXPECT_THROW(make_bdc("NONE,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("EOM,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("IMM,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(15),BDCF_A"), std::invalid_argument);
+}
+
+TEST(BDCFactory, Error_ImmCdsNotSupported)
+{
+    EXPECT_ANY_THROW(make_bdc("IMM_CDS"));
 }
 
 TEST(BDCFactory, Error_UnknownBareType)

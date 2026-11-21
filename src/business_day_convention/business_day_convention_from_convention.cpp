@@ -22,8 +22,31 @@
 #include "calendar.h"
 #include "date.h"
 
+#include <chrono>
+#include <string>
+
 namespace datetime
 {
+namespace
+{
+// Calendar registered under an FpML business-centre code. When the code is not
+// registered, fall back to Saturday/Sunday weekends, as Strata's
+// StandardRollConventions does, so an IMM rule never fails for missing data.
+ptr_const<calendar> business_centre(const std::string& code)
+{
+    if (calendar::is_registered(code))
+    {
+        return util::make_ptr_const<calendar>(code);
+    }
+    return util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY);
+}
+
+// Strata HolidayCalendar::previous: the last business day strictly before d.
+date previous_strict(const calendar& cal, const date& d)
+{
+    return cal.previous_business_day(d - 1);
+}
+}  // namespace
 
 //-----------------------------------------------------------------------------
 business_day_convention_from_convention::~business_day_convention_from_convention() = default;
@@ -158,6 +181,31 @@ date business_day_convention_from_convention::adjust(const date& d) const
         }
     }
 
+    case business_day_convention_enum::IMM:
+        // Third Wednesday of the month.
+        return d.nth_weekday(3, std::chrono::Wednesday);
+
+    case business_day_convention_enum::IMMAUD:
+        // One Sydney business day before the second Friday. A Sydney holiday on
+        // the Thursday moves it earlier.
+        return previous_strict(*imm_shift_calendar_, d.nth_weekday(2, std::chrono::Friday));
+
+    case business_day_convention_enum::IMMCAD:
+    {
+        // Shift back two London business days from the third Wednesday, then
+        // take preceding-or-same on Toronto + Montreal. Repeated strict
+        // "previous" matches Strata's HolidayCalendar::shift(date, -2) even when
+        // the Wednesday is itself a London holiday.
+        const date wed3 = d.nth_weekday(3, std::chrono::Wednesday);
+        const date shifted =
+            previous_strict(*imm_shift_calendar_, previous_strict(*imm_shift_calendar_, wed3));
+        return imm_adjust_calendar_->previous_business_day(shifted);
+    }
+
+    case business_day_convention_enum::IMMNZD:
+        // First Wednesday on or after the 9th (inclusive, as in Strata).
+        return d.with_day(9).next_or_same(std::chrono::Wednesday);
+
     default:
         DATETIME_CHECK(false, "Unsupported business day convention: ", static_cast<int>(convention_));
         return d;  // Should never reach here
@@ -167,10 +215,63 @@ date business_day_convention_from_convention::adjust(const date& d) const
 //-----------------------------------------------------------------------------
 void business_day_convention_from_convention::validate() const
 {
-    DATETIME_CHECK_DEBUG(
-        static_cast<int>(convention_) >= 0,
+    DATETIME_CHECK(static_cast<int>(convention_) >= 0,
         "Invalid business day convention enum value: ",
         static_cast<int>(convention_));
+
+    // Reject at construction, in every build type, rather than failing (or, in
+    // Release, dereferencing null) on the first adjust(). Strata likewise
+    // requires a calendar for every adjusting convention; "no holidays" must be
+    // passed explicitly as a calendar.
+    DATETIME_CHECK(!requires_calendar(convention_) || holidays_ != nullptr,
+        "A calendar is required for business day convention ",
+        static_cast<int>(convention_));
+
+    DATETIME_CHECK(convention_ != business_day_convention_enum::IMM_CDS,
+        "Business day convention IMM_CDS is not supported yet");
+}
+
+//-----------------------------------------------------------------------------
+bool business_day_convention_from_convention::requires_calendar(
+    business_day_convention_enum convention) noexcept
+{
+    switch (convention)
+    {
+    case business_day_convention_enum::FOLLOWING:
+    case business_day_convention_enum::MODIFIED_FOLLOWING:
+    case business_day_convention_enum::PRECEDING:
+    case business_day_convention_enum::MODIFIED_PRECEDING:
+    case business_day_convention_enum::LAST_BUSINESS_DAY:
+    case business_day_convention_enum::FIRST_BUSINESS_DAY:
+    case business_day_convention_enum::FX_FORWARD:
+    case business_day_convention_enum::KOREAN:
+    case business_day_convention_enum::ISRAELI:
+        return true;
+    default:
+        return false;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void business_day_convention_from_convention::initialize()
+{
+    validate();
+
+    switch (convention_)
+    {
+    case business_day_convention_enum::IMMAUD:
+        imm_shift_calendar_ = business_centre("AUSY");
+        break;
+
+    case business_day_convention_enum::IMMCAD:
+        imm_shift_calendar_ = business_centre("GBLO");
+        imm_adjust_calendar_ =
+            util::make_ptr_const<calendar>(business_centre("CATO"), business_centre("CAMO"));
+        break;
+
+    default:
+        break;
+    }
 }
 
 //-----------------------------------------------------------------------------

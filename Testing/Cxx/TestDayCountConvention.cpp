@@ -586,16 +586,18 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
               D(2024,3,31))
         << "Jan-31 + 2M must be Mar-31 (anchor-based)";
 
-    // --- number_of_business_days: (a,b] convention ---
+    // --- number_of_business_days: [a,b) convention (Strata daysBetween) ---
     {
         calendar w(weekend_enum::SATURDAY_SUNDAY, {});
-        // Wed 2024-08-21 → Mon 2024-08-26: Thu+Fri = 2 business days (Sat+Sun excluded)
+        // Wed 2024-08-21 → Mon 2024-08-26: Wed, Thu, Fri = 3 (Sat, Sun excluded; Mon excluded)
         EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,26)), 3)
-            << "Wed→Mon: Thu, Fri, Mon = 3 business days";
-        // Wed → Fri: Thu, Fri = 2
+            << "Wed→Mon: Wed, Thu, Fri = 3 business days";
+        // Wed → Fri: Wed, Thu = 2
         EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,23)), 2);
-        // Sat → Mon: Sun (skip), Mon = 1
-        EXPECT_EQ(w.number_of_business_days(D(2024,8,24), D(2024,8,26)), 1);
+        // Sat → Mon: Sat, Sun are weekend; Mon is excluded = 0
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,24), D(2024,8,26)), 0);
+        // Fri → Sat: the Friday start counts = 1 (QuantLib Business252 agrees)
+        EXPECT_EQ(w.number_of_business_days(D(2024,8,23), D(2024,8,24)), 1);
         // Mon → Mon (1 week): 5 business days
         EXPECT_EQ(w.number_of_business_days(D(2024,8,19), D(2024,8,26)), 5);
         // Negation symmetry
@@ -635,4 +637,50 @@ DATETIMETEST(Util, DayCountConvention)
 
     END_LOG_TO_FILE_NAME(day_count_convention);
     END_TEST();
+}
+
+TEST(DayCountConvention, Bus252CountsStartNotEnd)
+{
+    // [start, end), as Strata Bus/252 and QuantLib Business252.
+    const auto weekends = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY);
+    const day_count_convention bus(day_count_convention_enum::BUS_252, weekends);
+    EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 23), date(2024, 8, 24)), 1.0 / 252.0);  // Fri→Sat
+    EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 24), date(2024, 8, 26)), 0.0);          // Sat→Mon
+}
+
+TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
+{
+    // Strata THIRTY_U_360 (two-arg yearFraction, end-of-month convention true).
+    const day_count_convention u(day_count_convention_enum::B_30U_360);
+    const day_count_convention bond(day_count_convention_enum::B_30_360);
+
+    // Last day of February start: d1 = 30, then d2 = 31 → 30.
+    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 2, 29), date(2024, 3, 31)), 30.0 / 360.0);
+    EXPECT_DOUBLE_EQ(bond.fraction(date(2024, 2, 29), date(2024, 3, 31)), 32.0 / 360.0);
+    EXPECT_DOUBLE_EQ(u.fraction(date(2023, 2, 28), date(2023, 3, 31)), 30.0 / 360.0);
+
+    // Both last day of February: d1 = d2 = 30.
+    EXPECT_DOUBLE_EQ(u.fraction(date(2023, 2, 28), date(2024, 2, 29)), 1.0);
+    EXPECT_DOUBLE_EQ(bond.fraction(date(2023, 2, 28), date(2024, 2, 29)), 361.0 / 360.0);
+
+    // End on the last day of February alone: no adjustment.
+    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 31), date(2024, 2, 29)), 29.0 / 360.0);
+
+    // Away from February, identical to Bond Basis.
+    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 31), date(2024, 3, 31)), 60.0 / 360.0);
+    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 15), date(2024, 7, 31)),
+                     bond.fraction(date(2024, 1, 15), date(2024, 7, 31)));
+}
+
+TEST(DayCountConvention, Act29IsAntisymmetric)
+{
+    const day_count_convention act29(day_count_convention_enum::ACT_29);
+    for (const auto& [a, b] : {std::pair{date(2024, 1, 15), date(2024, 6, 15)},
+                               std::pair{date(2023, 11, 1), date(2024, 3, 1)},
+                               std::pair{date(2024, 2, 29), date(2025, 2, 28)},
+                               std::pair{date(2023, 3, 1), date(2023, 9, 1)}})
+    {
+        EXPECT_DOUBLE_EQ(act29.fraction(b, a), -act29.fraction(a, b))
+            << a.to_string() << " / " << b.to_string();
+    }
 }

@@ -56,6 +56,9 @@ class DATETIME_VISIBILITY calendar
 public:
     DATETIME_API explicit calendar(const std::string& registered_names);
     DATETIME_API static void register_calendar(const std::string& name, const calendar& value);
+
+    /// True if @p name was registered with register_calendar.
+    DATETIME_NODISCARD DATETIME_API static bool is_registered(const std::string& name);
     /**
      * @brief Constructs a calendar with specified weekend type and holiday dates.
      *
@@ -83,9 +86,15 @@ public:
     /**
      * @brief Adds a specified number of business days to a given date.
      *
-     * This function moves forward or backward a specified number of business days
-     * from a starting date, skipping weekends and holidays according to the calendar's
-     * configuration.
+     * Same semantics as Strata's HolidayCalendar::shift and QuantLib's
+     * Calendar::advance for a nonzero business-day count:
+     * - n > 0: step to the next business day strictly after the current date, n times;
+     * - n < 0: step to the previous business day strictly before it, |n| times;
+     * - n == 0: return @p from unchanged, even if it is not a business day.
+     *
+     * @p from need not be a business day and is never counted. For example,
+     * with a Saturday/Sunday weekend, Saturday + (-1) is the Friday before and
+     * Saturday + 1 is the Monday after.
      *
      * @param from The starting date
      * @param number_of_business_days Number of business days to add (can be negative)
@@ -123,12 +132,17 @@ public:
     /**
      * @brief Counts the number of business days between two dates.
      *
-     * This function calculates how many business days exist between the from_date and to_date,
-     * excluding weekends and holidays according to the calendar's configuration.
+     * Counts business days in the half-open interval [from_date, to_date):
+     * from_date is included, to_date is excluded. This matches Strata's
+     * HolidayCalendar::daysBetween and QuantLib's businessDaysBetween defaults,
+     * and is the count BUS/252 uses.
      *
-     * @param from_date The starting date
-     * @param to_date The ending date
-     * @return int The number of business days between the two dates
+     * If to_date < from_date the result is the negated count of
+     * [to_date, from_date). Strata throws in that case instead.
+     *
+     * @param from_date The starting date (included)
+     * @param to_date The ending date (excluded)
+     * @return int The number of business days in [from_date, to_date)
      */
     DATETIME_API int number_of_business_days(const date& from_date, const date& to_date) const;
 

@@ -3,7 +3,7 @@
 
 #include <algorithm>  // For std::transform
 #include <array>
-#include <cstdlib>
+#include <charconv>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -218,7 +218,19 @@ tenor tenor::from_string(std::string_view t)
     char unit = t.back();
     t.remove_suffix(1);
 
-    out.n_ = std::stoi(std::string(t));
+    // The whole prefix must be an integer (optionally signed), in every build
+    // type: "3oopsM" is rejected instead of being read as 3M.
+    {
+        std::string_view digits = t;
+        if (!digits.empty() && digits.front() == '+')
+        {
+            digits.remove_prefix(1);
+        }
+        const char* const last = digits.data() + digits.size();
+        const auto [ptr, ec]   = std::from_chars(digits.data(), last, out.n_);
+        DATETIME_CHECK(
+            ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '", t, "'");
+    }
     DATETIME_CHECK_DEBUG(out.n_ != 0, "Tenor numeric value cannot be zero");
     DATETIME_CHECK_DEBUG(
         out.n_ >= -1000 && out.n_ <= 1000, "Tenor numeric value must be between -1000 and 1000");

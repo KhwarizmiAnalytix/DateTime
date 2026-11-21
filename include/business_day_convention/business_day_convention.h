@@ -75,8 +75,19 @@ public:
      * All names are case-insensitive.
      *
      * **FpML bare names** (BusinessDayConventionEnum) — maps to
-     * business_day_convention_from_convention.  A @p holidays calendar is
-     * required for every convention except NONE / NOTAPPLICABLE.
+     * business_day_convention_from_convention.  Every convention except
+     * NONE / NOTAPPLICABLE / EOM needs a calendar, written after a comma as a
+     * name registered with calendar::register_calendar:
+     *
+     * | String                | Meaning                                         |
+     * |-----------------------|-------------------------------------------------|
+     * | `FOLLOWING,GBLO`      | FOLLOWING on the GBLO calendar                  |
+     * | `MODFOLLOWING,GBLO,USNY` | MODIFIED_FOLLOWING on GBLO and USNY combined |
+     *
+     * The string is the only way to give the calendar. Calendar names are
+     * case-sensitive and must be registered. A name after a convention that
+     * needs no calendar (NONE, EOM, LAST_DAY, FIRST_DAY, the IMM rules, the
+     * parenthesised forms) is rejected.
      *
      * | FpML string      | Convention              |
      * |------------------|-------------------------|
@@ -88,6 +99,17 @@ public:
      * | `MODPRECEDING`   | MODIFIED_PRECEDING      |
      * | `FRN`            | MODIFIED_FOLLOWING      |
      * | `EOM`            | LAST_DAY                |
+     *
+     * **FpML IMM roll names** (RollConventionEnum) — no calendar name;
+     * see business_day_convention_from_convention::adjust for the rules and
+     * the registered business-centre calendars they read.
+     *
+     * | FpML string      | Convention              |
+     * |------------------|-------------------------|
+     * | `IMM`            | IMM                     |
+     * | `IMMAUD`         | IMMAUD                  |
+     * | `IMMCAD`         | IMMCAD                  |
+     * | `IMMNZD`         | IMMNZD                  |
      *
      * Project-specific extensions (also accepted):
      * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_PRECEDING`,
@@ -118,14 +140,13 @@ public:
      * | `(15) & (LAST_FRIDAY)`    | business_day_convention_sequence   |
      *
      * @param str      String describing the convention (see above).
-     * @param holidays Calendar used for most bare-name conventions.
-     *                 May be null for NONE / NOTAPPLICABLE and all parameterised forms.
      * @return A `ptr_const<business_day_convention>` owning the new object.
-     * @throws std::invalid_argument if @p str cannot be parsed or a required
-     *         argument is missing/invalid.
+     * @throws std::invalid_argument if @p str cannot be parsed, or a calendar
+     *         name is missing, unregistered, or given to a convention that
+     *         takes none.
      */
     DATETIME_NODISCARD DATETIME_API static ptr_const<business_day_convention> from_string(
-        std::string_view str, const ptr_const<calendar>& holidays = nullptr);
+        std::string_view str);
 
     /**
      * @brief Virtual destructor to ensure proper cleanup of derived classes.

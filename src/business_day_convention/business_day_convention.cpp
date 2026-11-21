@@ -191,6 +191,60 @@ std::vector<std::string_view> split_union(std::string_view sv)
     return parts;
 }
 
+// Splits "CONVENTION,CAL1[,CAL2...]" at the first comma outside parentheses.
+// `calendars` is empty when there is no such comma.
+struct ConventionAndCalendars
+{
+    std::string_view         convention;
+    std::vector<std::string> calendars;
+};
+
+ConventionAndCalendars split_calendars(std::string_view sv)
+{
+    int depth = 0;
+    for (std::size_t i = 0; i < sv.size(); ++i)
+    {
+        if (sv[i] == '(')
+        {
+            ++depth;
+        }
+        else if (sv[i] == ')')
+        {
+            --depth;
+        }
+        else if (sv[i] == ',' && depth == 0)
+        {
+            ConventionAndCalendars result{trim(sv.substr(0, i)), {}};
+            std::string_view       rest = sv.substr(i + 1);
+            while (true)
+            {
+                const auto comma = rest.find(',');
+                const auto name  = trim(rest.substr(0, comma));
+                if (name.empty())
+                {
+                    throw std::invalid_argument(
+                        "business_day_convention::from_string: empty calendar name in '" +
+                        std::string(sv) + "'");
+                }
+                if (!calendar::is_registered(std::string(name)))
+                {
+                    throw std::invalid_argument(
+                        "business_day_convention::from_string: unregistered calendar '" +
+                        std::string(name) + "'");
+                }
+                result.calendars.emplace_back(name);
+                if (comma == std::string_view::npos)
+                {
+                    break;
+                }
+                rest = rest.substr(comma + 1);
+            }
+            return result;
+        }
+    }
+    return {sv, {}};
+}
+
 using mode = business_day_convention_roll_weekday::mode;
 
 // Parses "LAST_FRIDAY", "NEXT_MONDAY", "PREVIOUS_FRI", "WEDNESDAY" → {mode, weekday}.
@@ -253,8 +307,7 @@ std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view s
 }  // namespace
 
 //-----------------------------------------------------------------------------
-ptr_const<business_day_convention>
-business_day_convention::from_string(std::string_view str, const ptr_const<calendar>& holidays)
+ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
 {
     // Handle union: "A & B & C" → business_day_convention_sequence
     const auto parts = split_union(trim(str));
@@ -263,12 +316,22 @@ business_day_convention::from_string(std::string_view str, const ptr_const<calen
         std::vector<ptr_const<business_day_convention>> seq;
         seq.reserve(parts.size());
         for (const auto& part : parts) {
-            seq.push_back(from_string(part, holidays));
+            seq.push_back(from_string(part));
 }
         return util::make_ptr_const<business_day_convention_sequence>(std::move(seq));
     }
 
-    const Parsed p = parse_call(str);
+    // "CONVENTION,CALENDAR": the calendar is looked up by registered name.
+    // Several names ("MODFOLLOWING,GBLO,USNY") are combined into one calendar.
+    const auto [convention_str, calendar_names] = split_calendars(trim(str));
+    const Parsed p                              = parse_call(convention_str);
+    if (!calendar_names.empty() && (p.type.empty() || !p.args.empty()))
+    {
+        throw std::invalid_argument(
+            "business_day_convention::from_string: a calendar name only applies to a bare "
+            "convention name, not '" +
+            std::string(convention_str) + "'");
+    }
 
     // --- Bare (...) forms ------------------------------------------------------
     // Shape determines the convention:
@@ -333,43 +396,71 @@ business_day_convention::from_string(std::string_view str, const ptr_const<calen
         {"EOM",           business_day_convention_enum::LAST_DAY          },
     };
 
-    for (const auto& [fpml, convention] : fpml_map)
-    {
-        if (p.type == fpml) {
-            return util::make_ptr_const<business_day_convention_from_convention>(
-                convention, holidays);
-}
-    }
-
     // Fall through: accept internal enum names (UNADJUSTED, MODIFIED_FOLLOWING, …).
     static constexpr std::pair<std::string_view, business_day_convention_enum> enum_names[] = {
-        {"UNADJUSTED",        business_day_convention_enum::UNADJUSTED       },
-        {"FOLLOWING",         business_day_convention_enum::FOLLOWING         },
-        {"PRECEDING",         business_day_convention_enum::PRECEDING         },
-        {"MODIFIED_FOLLOWING",business_day_convention_enum::MODIFIED_FOLLOWING},
-        {"MODIFIED_PRECEDING",business_day_convention_enum::MODIFIED_PRECEDING},
-        {"LAST_DAY",          business_day_convention_enum::LAST_DAY         },
-        {"FIRST_DAY",         business_day_convention_enum::FIRST_DAY        },
+        {"UNADJUSTED", business_day_convention_enum::UNADJUSTED},
+        {"FOLLOWING", business_day_convention_enum::FOLLOWING},
+        {"PRECEDING", business_day_convention_enum::PRECEDING},
+        {"MODIFIED_FOLLOWING", business_day_convention_enum::MODIFIED_FOLLOWING},
+        {"MODIFIED_PRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
+        {"LAST_DAY", business_day_convention_enum::LAST_DAY},
+        {"FIRST_DAY", business_day_convention_enum::FIRST_DAY},
         {"LAST_BUSINESS_DAY", business_day_convention_enum::LAST_BUSINESS_DAY},
-        {"FIRST_BUSINESS_DAY",business_day_convention_enum::FIRST_BUSINESS_DAY},
-        {"KOREAN",            business_day_convention_enum::KOREAN            },
-        {"ISRAELI",           business_day_convention_enum::ISRAELI           },
-        {"FX_FORWARD",        business_day_convention_enum::FX_FORWARD        },
-        {"IMM",               business_day_convention_enum::IMM               },
-        {"IMM_CAD",           business_day_convention_enum::IMM_CAD           },
-        {"IMM_CDS",           business_day_convention_enum::IMM_CDS           },
-        {"IMM_AUD",           business_day_convention_enum::IMM_AUD           },
-        {"IMM_NZD",           business_day_convention_enum::IMM_NZD           },
+        {"FIRST_BUSINESS_DAY", business_day_convention_enum::FIRST_BUSINESS_DAY},
+        {"KOREAN", business_day_convention_enum::KOREAN},
+        {"ISRAELI", business_day_convention_enum::ISRAELI},
+        {"FX_FORWARD", business_day_convention_enum::FX_FORWARD},
+        {"IMM", business_day_convention_enum::IMM},
+        {"IMMCAD", business_day_convention_enum::IMMCAD},
+        {"IMM_CDS", business_day_convention_enum::IMM_CDS},
+        {"IMMAUD", business_day_convention_enum::IMMAUD},
+        {"IMMNZD", business_day_convention_enum::IMMNZD},
     };
 
-    for (const auto& [name, value] : enum_names) {
-        if (p.type == name) {
-            return util::make_ptr_const<business_day_convention_from_convention>(value, holidays);
+    std::optional<business_day_convention_enum> convention;
+    for (const auto& [fpml, value] : fpml_map)
+    {
+        if (p.type == fpml)
+        {
+            convention = value;
         }
     }
+    for (const auto& [name, value] : enum_names) {
+        if (p.type == name) {
+            convention = value;
+        }
+    }
+    if (!convention)
+    {
+        throw std::invalid_argument(
+            "business_day_convention::from_string: unknown convention '" + p.type + "'");
+    }
 
-    throw std::invalid_argument(
-        "business_day_convention::from_string: unknown convention '" + std::string(p.type) + "'");
+    const bool needs_calendar =
+        business_day_convention_from_convention::requires_calendar(*convention);
+    if (!needs_calendar && !calendar_names.empty())
+    {
+        throw std::invalid_argument(
+            "business_day_convention::from_string: '" + p.type + "' does not take a calendar");
+    }
+    if (needs_calendar && calendar_names.empty())
+    {
+        throw std::invalid_argument("business_day_convention::from_string: '" + p.type +
+                                    "' requires a calendar; write '" + p.type + ",<CALENDAR>'");
+    }
+
+    if (calendar_names.empty())
+    {
+        return util::make_ptr_const<business_day_convention_from_convention>(*convention);
+    }
+
+    std::string joined = calendar_names.front();
+    for (std::size_t i = 1; i < calendar_names.size(); ++i)
+    {
+        joined += ',' + calendar_names[i];
+    }
+    return util::make_ptr_const<business_day_convention_from_convention>(
+        *convention, util::make_ptr_const<calendar>(joined));
 }
 
 }  // namespace datetime

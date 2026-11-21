@@ -143,13 +143,13 @@ DATETIMETEST(Util, ImmGrids)
 
     // 2nd Friday
     EXPECT_EQ(
-        grid(business_day_imm_enum::IMM_AUD),
+        grid(business_day_imm_enum::IMMAUD),
         (std::vector<date>{
             from, {2021, 3, 12}, {2021, 6, 11}, {2021, 9, 10}, {2021, 12, 10}, to}));
 
     // First Wednesday on or after the 9th
     EXPECT_EQ(
-        grid(business_day_imm_enum::IMM_NZD),
+        grid(business_day_imm_enum::IMMNZD),
         (std::vector<date>{
             from, {2021, 3, 10}, {2021, 6, 9}, {2021, 9, 15}, {2021, 12, 15}, to}));
 

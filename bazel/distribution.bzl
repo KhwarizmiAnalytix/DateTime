@@ -36,13 +36,6 @@ def _distribution_impl(ctx):
         if not relative.startswith("include/"):
             fail("Expected a project header under include/, got %s" % header)
         files[relative] = header
-    for header in ctx.attr.magic_enum[CcInfo].compilation_context.headers.to_list():
-        if "/include/magic_enum/" in header.path and header.basename.endswith(".hpp"):
-            files["include/magic_enum/" + header.basename] = header
-
-    for header in ctx.attr.json[CcInfo].compilation_context.headers.to_list():
-        if "/include/nlohmann/" in header.path:
-            files["include/nlohmann/" + header.path.split("/include/nlohmann/", 1)[1]] = header
 
     libraries = ctx.attr.library[DefaultInfo].files.to_list()
     if len(libraries) != 1:
@@ -114,7 +107,6 @@ def _distribution_impl(ctx):
     ]))
     files["lib/cmake/DateTime/DateTimeConfigVersion.cmake"] = version
     files["share/licenses/DateTime/LICENSE"] = ctx.file.license
-    files["share/licenses/DateTime/magic_enum.LICENSE"] = ctx.file.magic_enum_license
     for target, name in ctx.attr.third_party_licenses.items():
         files["share/licenses/DateTime/" + name] = target[DefaultInfo].files.to_list()[0]
     return [
@@ -126,12 +118,9 @@ datetime_distribution = rule(
     implementation = _distribution_impl,
     attrs = {
         "headers": attr.label_list(allow_files = True),
-        "magic_enum": attr.label(providers = [CcInfo]),
-        "json": attr.label(providers = [CcInfo]),
         "library": attr.label(),
         "implementation": attr.label(providers = [CcInfo]),
         "license": attr.label(allow_single_file = True),
-        "magic_enum_license": attr.label(allow_single_file = True),
         "third_party_licenses": attr.label_keyed_string_dict(allow_files = True),
         "shared": attr.bool(),
         "windows": attr.bool(),

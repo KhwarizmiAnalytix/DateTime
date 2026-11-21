@@ -21,7 +21,6 @@
 #include "calendar.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -50,6 +49,12 @@ void calendar::register_calendar(const std::string& name, const calendar& value)
     DATETIME_CHECK(!name.empty() && name.find(',') == std::string::npos, "Invalid calendar name");
     std::lock_guard<std::mutex> lock(calendar_mutex());
     named_calendars().insert_or_assign(name, value);
+}
+
+bool calendar::is_registered(const std::string& name)
+{
+    std::lock_guard<std::mutex> lock(calendar_mutex());
+    return named_calendars().find(name) != named_calendars().end();
 }
 
 calendar::calendar(const std::string& registered_names) : calendar()
@@ -209,87 +214,50 @@ calendar::calendar(const ptr_const<calendar>& cal1, const ptr_const<calendar>& c
 }
 
 //-----------------------------------------------------------------------------
-date calendar::add_business_days(const date& from, int number_of_business_days) const
+date calendar::add_business_days(const date& from, int n) const
 {
-    if (dates_.empty() && !use_weekends_)
-    {
-        return from + number_of_business_days;
-    }
-
-    if (number_of_business_days == 0)
+    // Strata HolidayCalendar::shift: each step moves to the next (n > 0) or
+    // previous (n < 0) business day strictly beyond the current date; `from`
+    // itself is never counted and need not be a business day.
+    if (n == 0)
     {
         return from;
     }
 
-    const auto direction = number_of_business_days > 0 ? 1 : -1;
-
-    auto from_date = from;
-
-    if (abs(number_of_business_days) < 7)
+    if (dates_.empty() && !use_weekends_)
     {
-        int actualBusinessDays = 0;
+        return from + n;
+    }
 
-        while (actualBusinessDays < abs(number_of_business_days))
+    const int direction = n > 0 ? 1 : -1;
+    int       remaining = n * direction;
+    date      current   = from;
+
+    // Jump whole weeks, then subtract what the jumped span actually held
+    // (holidays make it fewer). k weeks hold at most
+    // k * number_of_business_days_per_week_ business days, so sizing k from
+    // remaining - 1 always leaves at least one step for the loop below; that
+    // step lands on a business day even when the span ends on a weekend.
+    while (remaining > number_of_business_days_per_week_)
+    {
+        const int  weeks = (remaining - 1) / number_of_business_days_per_week_;
+        const date next  = current + direction * 7 * weeks;
+
+        // Business days in (current, next] going forward, [next, current) going back.
+        remaining -= direction > 0 ? number_of_business_days(current + 1, next + 1)
+                                   : number_of_business_days(next, current);
+        current = next;
+    }
+
+    while (remaining > 0)
+    {
+        current += direction;
+        if (is_business_day(current))
         {
-            from_date += direction;
-            if (is_business_day(from_date))
-            {
-                ++actualBusinessDays;
-            }
+            --remaining;
         }
-        // For the (a,b] convention: when stepping backward from a non-business day
-        // the nth bday landed on is the open lower bound—go one extra step so it
-        // falls inside the half-open interval (from_date, original_from].
-        if (direction < 0 && !is_business_day(from))
-        {
-            from_date += direction;
-        }
-        return from_date;
     }
-
-    auto to_date = from_date + number_of_business_days;
-
-    if (use_weekends_)
-    {
-        const auto number_of_weeks = (number_of_business_days / number_of_business_days_per_week_);
-
-        to_date = from_date + 7 * number_of_weeks;
-
-        number_of_business_days = number_of_business_days % number_of_business_days_per_week_;
-    }
-    else
-    {
-        number_of_business_days = 0;
-    }
-    if (!dates_.empty())
-    {
-        date start = std::min(from_date, to_date);
-        date end   = std::max(from_date, to_date);
-
-        // Find the positions using binary search
-        auto lower = std::upper_bound(dates_.begin(), dates_.end(), start);  // First element >= m
-        auto upper = std::upper_bound(dates_.begin(), dates_.end(), end);    // First element > n
-        int  weekend_to_exclude = 0;
-        if (use_weekends_)
-        {
-            for (auto itr = lower; itr != upper; ++itr)
-            {
-                if (is_weekend(*itr))
-                {
-                    ++weekend_to_exclude;
-                }
-            }
-        }
-        number_of_business_days += direction * (std::distance(lower, upper) - weekend_to_exclude);
-    }
-
-    if (!is_business_day(to_date) && number_of_business_days == 0)
-    {
-        to_date = direction > 0 ? next_business_day(to_date) : previous_business_day(to_date);
-        return to_date;
-    }
-
-    return add_business_days(to_date, number_of_business_days);
+    return current;
 }
 
 //-----------------------------------------------------------------------------
@@ -376,8 +344,9 @@ date calendar::previous_business_day(const date& date) const
 //-----------------------------------------------------------------------------
 int calendar::number_of_business_days(const date& from_date, const date& to_date) const
 {
-    // Convention: half-open interval (from_date, to_date] — from_date excluded, to_date included.
-    // This is the standard for accrual day counts (BUS/252) and matches add_business_days.
+    // Convention: half-open interval [from_date, to_date) — from_date included,
+    // to_date excluded, as Strata HolidayCalendar::daysBetween and QuantLib
+    // businessDaysBetween (includeFirst = true, includeLast = false).
     if (from_date == to_date)
     {
         return 0;
@@ -395,14 +364,9 @@ int calendar::number_of_business_days(const date& from_date, const date& to_date
         return (to_date - from_date).count();
     }
 
-    // Closed interval [a, b] = (from_date, to_date] where a = from_date + 1.
-    const date a = from_date + 1;
-    const date b = to_date;
-
-    if (a > b)
-    {
-        return 0;
-    }
+    // Closed interval [a, b] = [from_date, to_date) where b = to_date - 1.
+    const date a = from_date;
+    const date b = to_date - 1;
 
     int total_days = (b - a).count() + 1;
     int count      = 0;
@@ -452,10 +416,7 @@ int calendar::number_of_business_days(const date& from_date, const date& to_date
 //-----------------------------------------------------------------------------
 int calendar::number_of_business_days_in_year(int year) const
 {
-    const date startOfYear(year - 1, 12, 31);
-    const date endOfYear(year, 12, 31);
-
-    return number_of_business_days(startOfYear, endOfYear);
+    return number_of_business_days(date(year, 1, 1), date(year + 1, 1, 1));
 };
 
 //-----------------------------------------------------------------------------

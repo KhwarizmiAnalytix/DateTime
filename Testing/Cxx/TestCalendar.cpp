@@ -74,66 +74,72 @@ int test_calendar(const ptr_const<calendar>& cal)
     if (has_holiday)
         EXPECT_FALSE(cal->is_business_day(d));
 
-    // Test various business day shifts and business day counting
+    // Test various business day shifts and business day counting.
+    // Strata semantics: shift never counts its start and number_of_business_days
+    // counts [start, end), so count(d, shift(d, n)) == n from a business day.
+    // From a non-business day (d is a holiday here) a forward shift's count
+    // is one short, since the start contributes nothing.
+    const auto expected_count = [&](int n)
+    { return (n > 0 && !cal->is_business_day(d)) ? n - 1 : n; };
     {
         int  shift = 7;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test 7-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = -7;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test negative 7-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = 6;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test 6-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = -6;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test negative 6-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = 5;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test 5-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = -5;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test negative 5-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = 30;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test 30-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = -30;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test negative 30-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = 326;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test long-term 326-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
     {
         int  shift = -326;
         auto d1    = cal->add_business_days(d, shift);
         int  num   = cal->number_of_business_days(d, d1);  // Test negative long-term 326-day shift
-        EXPECT_TRUE(num == shift);
+        EXPECT_EQ(num, expected_count(shift));
     }
 
     // Log business day information for this year
@@ -365,4 +371,109 @@ DATETIMETEST(Util, Calendar)
 
     END_LOG_TO_FILE_NAME(Calendar);
     END_TEST();
+}
+
+namespace
+{
+// Reference implementations, one calendar day at a time, of Strata's
+// HolidayCalendar::shift and HolidayCalendar::daysBetween.
+date reference_shift(const calendar& cal, date d, int n)
+{
+    for (; n > 0; --n)
+    {
+        d = cal.next_business_day(d + 1);
+    }
+    for (; n < 0; ++n)
+    {
+        d = cal.previous_business_day(d - 1);
+    }
+    return d;
+}
+
+int reference_count(const calendar& cal, const date& from, const date& to)
+{
+    int count = 0;
+    for (date d = from; d < to; ++d)
+    {
+        count += cal.is_business_day(d) ? 1 : 0;
+    }
+    return count;
+}
+}  // namespace
+
+TEST(Calendar, AddBusinessDaysFollowsStrataShift)
+{
+    const calendar weekends(weekend_enum::SATURDAY_SUNDAY);
+
+    // Saturday 21 November 2026.
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), -1), date(2026, 11, 20));
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 1), date(2026, 11, 23));
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 10), date(2026, 12, 4));
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), -10), date(2026, 11, 9));
+    // Zero returns the input, even on a weekend.
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 0), date(2026, 11, 21));
+    // From a business day.
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 20), 1), date(2026, 11, 23));
+    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 23), -1), date(2026, 11, 20));
+}
+
+TEST(Calendar, AddBusinessDaysAndCountMatchDayByDayReference)
+{
+    // Holidays on weekdays, on weekends and in a consecutive block, which
+    // stress the week-jump path in add_business_days.
+    const std::vector<date> holidays{
+        date(2026, 1, 1),   date(2026, 4, 3),   date(2026, 4, 6),   date(2026, 5, 25),
+        date(2026, 7, 4),   date(2026, 8, 31),  date(2026, 12, 24), date(2026, 12, 25),
+        date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30), date(2026, 12, 31),
+        date(2027, 1, 1),   date(2027, 1, 4),   date(2027, 3, 26),  date(2027, 3, 27)};
+
+    const std::vector<calendar> calendars{
+        calendar(weekend_enum::SATURDAY_SUNDAY),
+        calendar(weekend_enum::SATURDAY_SUNDAY, holidays),
+        calendar(weekend_enum::FRIDAY_SATURDAY, holidays),
+        calendar(weekend_enum::SUNDAY, holidays),
+        calendar(weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY, holidays),
+        calendar(weekend_enum::NONE, holidays),
+    };
+
+    std::vector<int> offsets;
+    for (int n = -25; n <= 25; ++n)
+    {
+        offsets.push_back(n);
+    }
+    for (int n : {60, 100, 252, 326})
+    {
+        offsets.push_back(n);
+        offsets.push_back(-n);
+    }
+
+    int mismatches = 0;
+    for (const auto& cal : calendars)
+    {
+        for (date start(2026, 1, 1); start <= date(2026, 12, 31); ++start)
+        {
+            for (int n : offsets)
+            {
+                const date expected = reference_shift(cal, start, n);
+                const date actual   = cal.add_business_days(start, n);
+                if (actual != expected && ++mismatches <= 10)
+                {
+                    ADD_FAILURE() << "add_business_days(" << start.to_string() << ", " << n
+                                  << ") = " << actual.to_string() << ", expected "
+                                  << expected.to_string();
+                }
+
+                const int expected_count = n >= 0 ? reference_count(cal, start, expected)
+                                                  : -reference_count(cal, expected, start);
+                const int actual_count = cal.number_of_business_days(start, expected);
+                if (actual_count != expected_count && ++mismatches <= 10)
+                {
+                    ADD_FAILURE() << "number_of_business_days(" << start.to_string() << ", "
+                                  << expected.to_string() << ") = " << actual_count
+                                  << ", expected " << expected_count;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(mismatches, 0);
 }

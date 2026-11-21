@@ -33,7 +33,9 @@ enum class day_count_convention_enum : int
     /**< Actual/360 day count convention. */
     ACT_360 = 1,
 
-    /**< Actual/Actual day count convention. */
+    /**< Actual/Actual ISDA: the period is split at each 1 January and each part is
+         divided by its own year length (365 or 366). This is not Act/Act ICMA, which
+         needs coupon-schedule information. */
     ACT_ACT = 2,
 
     /**< 30/360 (Bond Basis) day count convention. */
@@ -78,7 +80,9 @@ enum class day_count_convention_enum : int
     /**< Actual/360 day count convention. */
     ACT_1230D = 16,
 
-    /**< 30U/360 day count convention. */
+    /**< 30U/360 (Strata THIRTY_U_360, end-of-month): Bond Basis plus the February rule.
+         If the start is the last day of February it counts as the 30th, and so does the
+         end if it is also the last day of February. */
     B_30U_360 = 17,
 
     /**< 1/1 day count convention. */

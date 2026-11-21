@@ -1,0 +1,180 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ *
+ * This file is part of Datetime and is licensed under a dual-license model:
+ *
+ *   - Open-source License (GPLv3):
+ *       Free for personal, academic, and research use under the terms of
+ *       the GNU General Public License v3.0 or later.
+ *
+ *   - Commercial License:
+ *       A commercial license is required for proprietary, closed-source,
+ *       or SaaS usage. Contact us to obtain a commercial agreement.
+ *
+ * Contact: licensing@datetime.co.uk
+ * Website: https://www.datetime.co.uk
+ */
+
+// IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD).
+// Expected values follow OpenGamma Strata's StandardRollConventions.
+
+#include <stdexcept>
+#include <vector>
+
+#include "business_day_convention/business_day_convention.h"
+#include "business_day_convention/business_day_convention_enum.h"
+#include "business_day_convention/business_day_convention_from_convention.h"
+#include "calendar.h"
+#include "date.h"
+#include "datetimeTest.h"
+
+using namespace datetime;
+
+namespace
+{
+using bdc = business_day_convention_enum;
+
+date imm_adjust(bdc convention, const date& d)
+{
+    return business_day_convention_from_convention(convention).adjust(d);
+}
+
+void register_business_centre(const char* code, const std::vector<date>& holidays = {})
+{
+    calendar::register_calendar(code, calendar(weekend_enum::SATURDAY_SUNDAY, holidays));
+}
+}  // namespace
+
+// Runs before any test below registers a business centre. Skipped if something
+// else in the process has already registered one (e.g. under --gtest_shuffle).
+DATETIMETEST(ImmConvention, UnregisteredCentresFallBackToWeekends)
+{
+    for (const char* code : {"AUSY", "GBLO", "CATO", "CAMO"})
+    {
+        if (calendar::is_registered(code))
+        {
+            GTEST_SKIP() << code << " already registered";
+        }
+    }
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 11));
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
+}
+
+DATETIMETEST(ImmConvention, ImmIsThirdWednesday)
+{
+    // Any day of the month maps to that month's third Wednesday.
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 1)), date(2021, 3, 17));
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 17)), date(2021, 3, 17));
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 31)), date(2021, 3, 17));
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 6, 30)), date(2021, 6, 16));
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 12, 1)), date(2021, 12, 15));
+    // Month starting on a Wednesday: the 1st counts as the first Wednesday.
+    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 9, 20)), date(2021, 9, 15));
+}
+
+DATETIMETEST(ImmConvention, ImmNzdIsWednesdayOnOrAfterNinth)
+{
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 3, 1)), date(2021, 3, 10));   // 9th is Tue
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 9, 30)), date(2021, 9, 15));  // 9th is Thu
+
+    // Boundary: the 9th is itself a Wednesday. Strata treats it as inclusive;
+    // a literal reading of FpML's "after the ninth" would give the 16th.
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 6, 1)), date(2021, 6, 9));
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2026, 12, 31)), date(2026, 12, 9));
+}
+
+DATETIMETEST(ImmConvention, ImmAudIsSydneyDayBeforeSecondFriday)
+{
+    // Second Friday of March 2021 is the 12th.
+    register_business_centre("AUSY");
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 11));
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2025, 3, 31)), date(2025, 3, 13));
+
+    // A Sydney holiday on the Thursday moves it earlier than Thursday.
+    register_business_centre("AUSY", {date(2021, 3, 11)});
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 10));
+
+    register_business_centre("AUSY", {date(2021, 3, 10), date(2021, 3, 11)});
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 9));
+
+    // Strictly before the Friday: a holiday on the Friday itself changes nothing.
+    register_business_centre("AUSY", {date(2021, 3, 12)});
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 11));
+}
+
+DATETIMETEST(ImmConvention, ImmCadShiftsOnLondonThenAdjustsOnCanada)
+{
+    // Third Wednesday of March 2021 is the 17th; two London days back is Mon 15th.
+    register_business_centre("GBLO");
+    register_business_centre("CATO");
+    register_business_centre("CAMO");
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
+
+    // London holiday inside the shift window pushes it back across the weekend.
+    register_business_centre("GBLO", {date(2021, 3, 16)});
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 12));
+
+    // London holiday on the Wednesday itself: shift counts strictly earlier days.
+    register_business_centre("GBLO", {date(2021, 3, 17)});
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
+    register_business_centre("GBLO");
+
+    // Toronto or Montreal holiday on the shifted day: preceding.
+    register_business_centre("CATO", {date(2021, 3, 15)});
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 12));
+    register_business_centre("CATO");
+
+    register_business_centre("CAMO", {date(2021, 3, 15)});
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 12));
+
+    // The day must be valid in both Toronto and Montreal.
+    register_business_centre("CATO", {date(2021, 3, 12)});
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 11));
+
+    // Canadian calendars apply only after the shift, never to London days.
+    register_business_centre("CATO", {date(2021, 3, 16)});
+    register_business_centre("CAMO");
+    EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
+    register_business_centre("CATO");
+}
+
+DATETIMETEST(ImmConvention, CalendarsResolvedAtConstruction)
+{
+    register_business_centre("AUSY");
+    const business_day_convention_from_convention aud(bdc::IMMAUD);
+
+    register_business_centre("AUSY", {date(2021, 3, 11)});
+    EXPECT_EQ(aud.adjust(date(2021, 3, 1)), date(2021, 3, 11));
+    EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 10));
+    register_business_centre("AUSY");
+}
+
+DATETIMETEST(ImmConvention, FromStringAcceptsFpmlNames)
+{
+    register_business_centre("AUSY");
+    register_business_centre("GBLO");
+    register_business_centre("CATO");
+    register_business_centre("CAMO");
+
+    const date d(2021, 6, 1);
+    EXPECT_EQ(business_day_convention::from_string("IMM")->adjust(d), date(2021, 6, 16));
+    EXPECT_EQ(business_day_convention::from_string("IMMAUD")->adjust(d), date(2021, 6, 10));
+    EXPECT_EQ(business_day_convention::from_string("IMMCAD")->adjust(d), date(2021, 6, 14));
+    EXPECT_EQ(business_day_convention::from_string("IMMNZD")->adjust(d), date(2021, 6, 9));
+
+    // Case-insensitive.
+    EXPECT_EQ(business_day_convention::from_string("immaud")->adjust(d), date(2021, 6, 10));
+    EXPECT_EQ(business_day_convention::from_string("ImmCad")->adjust(d), date(2021, 6, 14));
+    EXPECT_EQ(business_day_convention::from_string("immnzd")->adjust(d), date(2021, 6, 9));
+
+    // Only the FpML spellings are accepted; the legacy underscore names are rejected.
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_AUD"), std::invalid_argument);
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_CAD"), std::invalid_argument);
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_NZD"), std::invalid_argument);
+
+    // Composes in a sequence: roll to the 1st, then to that month's IMM date.
+    const auto seq = business_day_convention::from_string("(1) & IMM");
+    EXPECT_EQ(seq->adjust(date(2021, 9, 30)), date(2021, 9, 15));
+}

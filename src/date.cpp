@@ -475,9 +475,18 @@ date date::from_string(std::string_view str, const date& ref_date)
 {
     DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
 
-    // ISO 8601: YYYY-MM-DD, optionally followed by time (ignored).
+    // ISO 8601: YYYY-MM-DD, optionally followed by a time (validated, then ignored):
+    // 'T' or ' ', HH:MM[:SS[.fff…]], then an optional 'Z' or ±HH:MM offset.
+    // Anything else after the date is rejected, so "2026-11-21garbage" throws.
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
+        if (str.size() > 10)
+        {
+            static const std::regex time_suffix(
+                R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)");
+            const std::string suffix(str.substr(10));
+            DATETIME_CHECK(std::regex_match(suffix, time_suffix), "Invalid ISO date-time: ", str);
+        }
         if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
         {
             return date{*ymd};

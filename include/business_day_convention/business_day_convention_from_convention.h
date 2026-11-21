@@ -58,12 +58,22 @@ public:
      * @param convention The business day convention enum specifying the adjustment rule
      * @param holidays Calendar defining business days and holidays (required for most conventions)
      *
-     * @note For UNADJUSTED, LAST_DAY, and FIRST_DAY the holidays parameter may be null.
-     * @note For all other conventions, a valid calendar must be provided before calling adjust().
+     * @throws std::runtime_error if requires_calendar(convention) and @p holidays is null.
      */
     DATETIME_API business_day_convention_from_convention(
         business_day_convention_enum convention = business_day_convention_enum::UNADJUSTED,
         const ptr_const<calendar>&   holidays   = nullptr);
+
+    /**
+     * @brief True if @p convention adjusts against its own calendar.
+     *
+     * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING,
+     * LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY, FX_FORWARD, KOREAN and ISRAELI do.
+     * UNADJUSTED, LAST_DAY, FIRST_DAY and the IMM rules do not; the IMM rules
+     * read the registered business-centre calendars instead.
+     */
+    DATETIME_NODISCARD DATETIME_API static bool requires_calendar(
+        business_day_convention_enum convention) noexcept;
 
     /**
      * @brief Adjusts the date according to the specified business day convention.
@@ -74,7 +84,8 @@ public:
      * - FOLLOWING: Moves to the next business day if the date is a holiday/weekend
      * - PRECEDING: Moves to the previous business day if the date is a holiday/weekend
      * - MODIFIED_FOLLOWING: Like FOLLOWING, but if that moves to next month, use PRECEDING instead
-     * - MODIFIED_PRECEDING: Like PRECEDING, but if that moves to previous month, use FOLLOWING instead
+     * - MODIFIED_PRECEDING: Like PRECEDING, but if that moves to previous month, use FOLLOWING
+     * instead
      * - LAST_DAY: Moves to the last day of the month
      * - FIRST_DAY: Moves to the first day of the month
      * - LAST_BUSINESS_DAY: Moves to the last business day of the month
@@ -82,6 +93,29 @@ public:
      * - FX_FORWARD: Special convention for FX forward settlements
      * - KOREAN: Special convention for Korean markets
      * - ISRAELI: Special convention for Israeli markets
+     *
+     * IMM roll conventions follow FpML RollConventionEnum and OpenGamma Strata's
+     * StandardRollConventions. Each one maps any date to that month's IMM date:
+     *
+     * | Enum (= FpML) | Rule                                                        |
+     * |---------------|-------------------------------------------------------------|
+     * | `IMM`         | Third Wednesday                                             |
+     * | `IMMAUD`      | Sydney business day strictly before the second Friday       |
+     * | `IMMCAD`      | Two London business days before the third Wednesday, then   |
+     * |               | preceding-or-same on Toronto + Montreal                     |
+     * | `IMMNZD`      | First Wednesday on or after the 9th                         |
+     *
+     * IMM rules do not use the convention's own calendar. IMMAUD and IMMCAD
+     * read the calendars registered (calendar::register_calendar) under the
+     * FpML business-centre codes `AUSY`, `GBLO`, `CATO` and `CAMO`. They are
+     * resolved once, when the convention is constructed. If a code is not
+     * registered, a Saturday/Sunday weekend calendar is used instead, as in Strata.
+     *
+     * IMMNZD treats the 9th as inclusive, as Strata does. FpML's text says
+     * "first Wednesday after the ninth", so a month whose 9th is a Wednesday
+     * rolls to the 9th here, not the 16th.
+     *
+     * IMM_CDS is not supported yet.
      *
      * @param d The date to adjust
      * @return The adjusted date according to the convention
@@ -105,13 +139,21 @@ private:
     /**
      * @brief Initialization method called during construction.
      */
-    void initialize() { validate(); }
+    void initialize();
 
     /**
      * @brief The business day convention enum specifying the adjustment rule.
      */
     business_day_convention_enum convention_ = business_day_convention_enum::UNADJUSTED;
 
+    /**
+     * @brief Market calendars for IMMAUD and IMMCAD, resolved at construction.
+     *
+     * IMMAUD: shift = AUSY. IMMCAD: shift = GBLO, adjust = CATO + CAMO.
+     * Null for every other convention.
+     */
+    ptr_const<calendar> imm_shift_calendar_;
+    ptr_const<calendar> imm_adjust_calendar_;
 };
 
 }  // namespace datetime

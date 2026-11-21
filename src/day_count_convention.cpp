@@ -32,11 +32,11 @@ namespace
 {
 enum class dcc_30_360_type : int
 {
-    US            = 0,
+    US            = 0,  // 30/360 ISDA (Bond Basis): no February rule
     EUROPEAN      = 1,
-    EUROPEAN_PLUS = 2
+    EUROPEAN_PLUS = 2,
+    US_EOM        = 3  // 30U/360: February rule, then the 30/360 ISDA rules
 };
-
 
 DATETIME_NODISCARD double days_between_dates_30_360(
     const date& start_date,
@@ -52,6 +52,21 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     // Adjust days to account for 30/360 rule
     int d1 = start_date.day();
     int d2 = end_date.day();
+
+    if (meth == dcc_30_360_type::US_EOM)
+    {
+        // Strata THIRTY_U_360 (two-arg yearFraction uses EOM = true), applied
+        // before the ISDA rules: if d1 is the last day of February, d1 = 30, and
+        // if d2 is also the last day of February, d2 = 30.
+        if (start_date.month() == 2 && start_date.is_end_of_month())
+        {
+            if (end_date.month() == 2 && end_date.is_end_of_month())
+            {
+                d2 = 30;
+            }
+            d1 = 30;
+        }
+    }
 
     if (d1 == 31)
     {
@@ -75,6 +90,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         }
         break;
     case dcc_30_360_type::US:
+    case dcc_30_360_type::US_EOM:
         // US 30/360: only set d2=30 when d1 was already set to 30 (i.e. d1 was 31).
         if (d1 == 30 && d2 == 31)
         {
@@ -196,10 +212,13 @@ double day_count_convention::days_between_dates(
     switch (type_)
     {
     case day_count_convention_enum::B_30_360:
-    case day_count_convention_enum::B_30U_360:
     case day_count_convention_enum::B_30_360_1:
     case day_count_convention_enum::ISMA:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
+
+    case day_count_convention_enum::B_30U_360:
+        // 30U/360 differs from Bond Basis only by the February end-of-month rule.
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US_EOM);
 
     case day_count_convention_enum::B_30E_360:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN);
@@ -210,6 +229,8 @@ double day_count_convention::days_between_dates(
 
     case day_count_convention_enum::ACT_ACT:
     {
+        // Act/Act ISDA: split at 1 January, each part over its own year length.
+        // Not Act/Act ICMA, which needs the coupon schedule fraction() cannot take.
         // Handle reversed dates: compute forward then negate, consistent with ACT/365 sign.
         if (start_date > end_date)
         {
@@ -231,6 +252,12 @@ double day_count_convention::days_between_dates(
     }
     case day_count_convention_enum::ACT_29:
     {
+        // Antisymmetric, like ACT_ACT: the reversed period uses the same base.
+        if (start_date > end_date)
+        {
+            return -days_between_dates(end_date, start_date);
+        }
+
         const double days = days_between(start_date, end_date);
 
         // Leap year to test: the start year if leap, else the end year if leap.
