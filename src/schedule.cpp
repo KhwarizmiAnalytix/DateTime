@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <variant>
 
 namespace datetime
 {
@@ -159,6 +160,17 @@ std::vector<date> grid(const date&            start,
     return result;
 }
 
+date resolve(const adjustable_or_relative_date& d, const std::optional<date>& anchor)
+{
+    if (const auto* dt = std::get_if<date>(&d))
+    {
+        return *dt;
+    }
+    require(anchor.has_value(),
+        "anchor_date_ is required when effective_date_ or termination_date_ is a tenor");
+    return *anchor + std::get<tenor>(d);
+}
+
 void validate_relative_to(pay_relative_to_enum value)
 {
     require(value == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE ||
@@ -186,11 +198,13 @@ bool regular_periods(const std::vector<date>& dates, const schedule_parameters& 
 
 std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters& parameters)
 {
-    const auto& p = parameters;
-    require(valid_date(p.effective_date_) && valid_date(p.termination_date_),
+    const auto& p                = parameters;
+    const date  unadjusted_effective_date   = resolve(p.effective_date_, p.anchor_date_);
+    const date  unadjusted_termination_date = resolve(p.termination_date_, unadjusted_effective_date);
+    require(valid_date(unadjusted_effective_date) && valid_date(unadjusted_termination_date),
         "Schedule requires valid effective and termination dates");
-    require(
-        p.effective_date_ < p.termination_date_, "Effective date must precede termination date");
+    require(unadjusted_effective_date < unadjusted_termination_date,
+        "Effective date must precede termination date");
     require(p.max_periods_ > 0 &&
                 p.max_periods_ < static_cast<std::size_t>(std::numeric_limits<int>::max()),
         "Schedule max_periods is out of range");
@@ -200,17 +214,17 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
                 p.stub_period_type_ == stub_period_type_enum::SHORT_FINAL ||
                 p.stub_period_type_ == stub_period_type_enum::LONG_FINAL,
         "Invalid schedule stub type");
-    const auto start = p.first_period_start_date_.value_or(p.effective_date_);
-    require(valid_date(start) && start <= p.effective_date_,
+    const auto start = p.first_period_start_date_.value_or(unadjusted_effective_date);
+    require(valid_date(start) && start <= unadjusted_effective_date,
         "firstPeriodStartDate must not follow effectiveDate");
     const auto regular_start = p.first_regular_period_start_date_.value_or(start);
-    const auto regular_end   = p.last_regular_period_end_date_.value_or(p.termination_date_);
+    const auto regular_end   = p.last_regular_period_end_date_.value_or(unadjusted_termination_date);
     require(valid_date(regular_start) && valid_date(regular_end) && start <= regular_start &&
-                regular_start < regular_end && regular_end <= p.termination_date_,
+                regular_start < regular_end && regular_end <= unadjusted_termination_date,
         "Regular schedule boundaries must lie within the accrual range");
     require(!p.first_regular_period_start_date_ || regular_start > start,
         "firstRegularPeriodStartDate must define an initial stub");
-    require(!p.last_regular_period_end_date_ || regular_end < p.termination_date_,
+    require(!p.last_regular_period_end_date_ || regular_end < unadjusted_termination_date,
         "lastRegularPeriodEndDate must define a final stub");
     const bool explicit_stubs =
         p.first_regular_period_start_date_ || p.last_regular_period_end_date_;
@@ -221,7 +235,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
         require(!explicit_stubs && p.stub_period_type_ == stub_period_type_enum::NONE &&
                     !p.roll_convention_,
             "Term frequency cannot have regular roll or stub terms");
-        return {start, p.termination_date_};
+        return {start, unadjusted_termination_date};
     }
     const auto step  = frequency(*p.calculation_period_frequency_);
     auto dates = grid(regular_start, regular_end, step, p.roll_convention_, p.stub_period_type_, p.max_periods_);
@@ -229,9 +243,9 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
     {
         dates.insert(dates.begin(), start);
     }
-    if (regular_end != p.termination_date_)
+    if (regular_end != unadjusted_termination_date)
     {
-        dates.push_back(p.termination_date_);
+        dates.push_back(unadjusted_termination_date);
     }
     require(dates.size() - 1 <= p.max_periods_, "Schedule exceeds max_periods");
     return dates;

@@ -14,10 +14,15 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace datetime
 {
+/// FpML AdjustableOrRelativeDate: an absolute date or a tenor relative to
+/// schedule_parameters::anchor_date_.
+using adjustable_or_relative_date = std::variant<date, tenor>;
+
 enum class stub_period_type_enum : int
 {
     NONE,
@@ -64,8 +69,10 @@ struct reset_dates
 /// caller. Construct one schedule per fixed or floating leg.
 struct schedule_parameters
 {
-    date effective_date_;
-    date termination_date_;
+    adjustable_or_relative_date effective_date_;
+    adjustable_or_relative_date termination_date_;
+    /// Required when either date is a tenor; the tenor is added to this anchor.
+    std::optional<date> anchor_date_;
     /// Unspecified means FpML frequency T (one calculation period).
     std::optional<tenor> calculation_period_frequency_;
     /// Null means no rolling (NONE). Use business_day_convention::from_string for EOM, IMM, etc.

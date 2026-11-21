@@ -194,7 +194,7 @@ TEST(Schedule, TermAccrualAndTermPayment)
     const dt::schedule value(p);
     ASSERT_EQ(value.payments().size(), 1);
     EXPECT_EQ(value.payments()[0].period_count_, value.periods().size());
-    EXPECT_EQ(value.payments()[0].payment_date_, p.termination_date_);
+    EXPECT_EQ(value.payments()[0].payment_date_, std::get<dt::date>(p.termination_date_));
 }
 
 TEST(Schedule, WeeklyDailyAndImmRolls)
@@ -274,7 +274,7 @@ TEST(Schedule, RejectsInvalidRangesFrequenciesAndRolls)
 TEST(Schedule, RejectsInvalidExplicitBoundariesAndPeriodLimit)
 {
     auto p                             = parameters({2024, 1, 31}, {2025, 1, 31});
-    p.first_regular_period_start_date_ = p.effective_date_;
+    p.first_regular_period_start_date_ = std::get<dt::date>(p.effective_date_);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.first_regular_period_start_date_ = dt::date(2025, 2, 28);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
