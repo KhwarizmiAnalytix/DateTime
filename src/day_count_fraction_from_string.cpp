@@ -39,15 +39,17 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ACT/360",            day_count_fraction_enum::ACT_360    },
         { "ACT/365.FIXED",      day_count_fraction_enum::ACT_365    },
         { "ACT/ACT.ISDA",       day_count_fraction_enum::ACT_ACT    },
-        { "ACT/ACT.AFB",        day_count_fraction_enum::ACT_ACT    },
+        { "ACT/ACT.AFB",        day_count_fraction_enum::ACT_ACT_AFB },
         { "ACT/ACT.ICMA",       day_count_fraction_enum::ISMA       },
         { "ACT/ACT.ISMA",       day_count_fraction_enum::ISMA       },
         { "30/360",             day_count_fraction_enum::B_30_360   },
-        { "30E/360",            day_count_fraction_enum::B_30E_360  },
-        { "30E/360.ISDA",       day_count_fraction_enum::B_30E_360  },
+        { "30E/360",            day_count_fraction_enum::B_30E_360      },
+        { "30E/360.ISDA",       day_count_fraction_enum::B_30E_360_ISDA },
         { "30E+/360",           day_count_fraction_enum::B_30G_360  },
         { "BUS/252",            day_count_fraction_enum::BUS_252    },
-        { "ACT/365L",           day_count_fraction_enum::ACT_365_A  },
+        { "ACT/365A",           day_count_fraction_enum::ACT_365_A  },
+        // ACT/365L (FpML §4.16(i)): denominator 366 when end-date's year is a leap year.
+        { "ACT/365L",           day_count_fraction_enum::ACT_365L   },
         { "1/1",                day_count_fraction_enum::B_1_1      },
 
         // ── GS Quant camelCase (DayCountFraction.*) ─────────────────────────
@@ -58,14 +60,14 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ActualActual",       day_count_fraction_enum::ACT_ACT    },
         { "ActualActualISDA",   day_count_fraction_enum::ACT_ACT    },
         { "ActActISDA",         day_count_fraction_enum::ACT_ACT    },
-        { "ActualActualAFB",    day_count_fraction_enum::ACT_ACT    },
+        { "ActualActualAFB",    day_count_fraction_enum::ACT_ACT_AFB },
         { "ActualActualICMA",   day_count_fraction_enum::ISMA       },
         { "ActActICMA",         day_count_fraction_enum::ISMA       },
         { "Thirty360",          day_count_fraction_enum::B_30_360   },
         { "ThirtyE360",         day_count_fraction_enum::B_30E_360  },
-        { "ThirtyE360ISDA",     day_count_fraction_enum::B_30E_360  },
+        { "ThirtyE360ISDA",     day_count_fraction_enum::B_30E_360_ISDA },
         { "ThirtyEPlus360",     day_count_fraction_enum::B_30G_360  },
-        { "ThirtyU360",         day_count_fraction_enum::B_30U_360  },
+        { "ThirtyU360",         day_count_fraction_enum::B_30U_360  },  // GS Quant: EOM variant
         { "Business252",        day_count_fraction_enum::BUS_252    },
 
         // ── Strata shorthand / common aliases ───────────────────────────────
@@ -74,16 +76,26 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ACT/ACT ISDA",       day_count_fraction_enum::ACT_ACT    },
         { "ACT/ACT",            day_count_fraction_enum::ACT_ACT    },
         { "ACT/ACT ICMA",       day_count_fraction_enum::ISMA       },
-        { "30/360 ISDA",        day_count_fraction_enum::B_30_360   },
+        { "ACT/ACT AFB",        day_count_fraction_enum::ACT_ACT_AFB },
+        { "30/360 ISDA",        day_count_fraction_enum::B_30_360       },
+        { "30E/360 ISDA",       day_count_fraction_enum::B_30E_360_ISDA },
         { "30/360 US",          day_count_fraction_enum::B_30_360_1 },
-        { "30U/360",            day_count_fraction_enum::B_30U_360  },
-        { "30U/360 EOM",        day_count_fraction_enum::B_30U_360  },
+        { "30U/360",            day_count_fraction_enum::B_30U_360_NOEOM },  // no EOM
+        { "30U/360 EOM",        day_count_fraction_enum::B_30U_360  },        // EOM variant
         { "NL/365",             day_count_fraction_enum::NL_365     },
-        { "ACT/365A",           day_count_fraction_enum::ACT_365_A  },
+        { "NL/360",             day_count_fraction_enum::NL_360     },
         { "ACT/364",            day_count_fraction_enum::ACT_364    },
         { "ACT/365.25",         day_count_fraction_enum::ACT_365_25 },
         { "1/2",                day_count_fraction_enum::B_1_2      },
         { "1/4",                day_count_fraction_enum::B_1_4      },
+
+        // ── Strata mixed-case aliases ────────────────────────────────────────
+        { "Act/360",            day_count_fraction_enum::ACT_360    },
+        { "Act/365F",           day_count_fraction_enum::ACT_365    },
+        { "Act/365 Fixed",      day_count_fraction_enum::ACT_365    },
+        { "ACT/365 (Fixed)",    day_count_fraction_enum::ACT_365    },
+        { "Act/Act ISDA",       day_count_fraction_enum::ACT_ACT    },
+        { "Act/Act",            day_count_fraction_enum::ACT_ACT    },
 
         // ── Non-FpML fractions — stable custom names ─────────────────────────
         { "Fixed360",           day_count_fraction_enum::FIXED_360  },
@@ -116,17 +128,22 @@ std::string_view to_string(day_count_fraction_enum e)
     case day_count_fraction_enum::ACT_360:    return "ACT/360";
     case day_count_fraction_enum::ACT_365:    return "ACT/365.FIXED";
     case day_count_fraction_enum::ACT_ACT:    return "ACT/ACT.ISDA";
+    case day_count_fraction_enum::ACT_ACT_AFB: return "ACT/ACT.AFB";
     case day_count_fraction_enum::ISMA:       return "ACT/ACT.ICMA";
     case day_count_fraction_enum::B_30_360:   return "30/360";
-    case day_count_fraction_enum::B_30E_360:  return "30E/360";
+    case day_count_fraction_enum::B_30E_360:      return "30E/360";
+    case day_count_fraction_enum::B_30E_360_ISDA: return "30E/360.ISDA";
     case day_count_fraction_enum::B_30G_360:  return "30E+/360";
     case day_count_fraction_enum::BUS_252:    return "BUS/252";
-    case day_count_fraction_enum::ACT_365_A:  return "ACT/365L";
+    case day_count_fraction_enum::ACT_365_A:  return "ACT/365A";
     case day_count_fraction_enum::B_1_1:      return "1/1";
     // Strata-sourced (no FpML equivalent)
-    case day_count_fraction_enum::B_30U_360:  return "30U/360";
+    case day_count_fraction_enum::ACT_365L:        return "ACT/365L";
+    case day_count_fraction_enum::B_30U_360:       return "30U/360 EOM";
+    case day_count_fraction_enum::B_30U_360_NOEOM: return "30U/360";
     case day_count_fraction_enum::B_30_360_1: return "30/360 US";
     case day_count_fraction_enum::NL_365:     return "NL/365";
+    case day_count_fraction_enum::NL_360:     return "NL/360";
     case day_count_fraction_enum::ACT_364:    return "ACT/364";
     case day_count_fraction_enum::ACT_365_25: return "ACT/365.25";
     case day_count_fraction_enum::B_1_2:      return "1/2";

@@ -673,6 +673,39 @@ TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
                      bond.fraction(date(2024, 1, 15), date(2024, 7, 31)));
 }
 
+TEST(DayCountConvention, ThirtyE360IsdaAppliesFebruaryRule)
+{
+    // §4.16(f): last day of February is treated as 30 on both endpoints,
+    // unconditionally. Plain 30E/360 (§4.16(e)) has no such rule.
+    const day_count_fraction e360_isda(day_count_fraction_enum::B_30E_360_ISDA);
+    const day_count_fraction e360(day_count_fraction_enum::B_30E_360);
+
+    // start = last day of Feb (non-leap): d1 → 30 under ISDA, stays 28 under plain.
+    // end = 2023-03-31: d2=31 → 30 under both.
+    // ISDA: (30-30) + 1*30 = 30  → 30/360
+    // plain: (30-28) + 1*30 = 32  → 32/360
+    EXPECT_DOUBLE_EQ(e360_isda.fraction(date(2023,2,28), date(2023,3,31)), 30.0/360.0);
+    EXPECT_DOUBLE_EQ(e360.fraction(date(2023,2,28), date(2023,3,31)),      32.0/360.0);
+
+    // start = last day of Feb (leap year, Feb-29): d1 → 30 under ISDA, stays 29 plain.
+    // end = 2024-03-31: d2=31 → 30 under both.
+    // ISDA: (30-30) + 1*30 = 30  → 30/360
+    // plain: (30-29) + 1*30 = 31  → 31/360
+    EXPECT_DOUBLE_EQ(e360_isda.fraction(date(2024,2,29), date(2024,3,31)), 30.0/360.0);
+    EXPECT_DOUBLE_EQ(e360.fraction(date(2024,2,29), date(2024,3,31)),      31.0/360.0);
+
+    // end = last day of Feb: d2 → 30 under ISDA, stays 28 under plain.
+    // start = 2023-01-15 (d1=15, neither 31 nor last-of-Feb).
+    // ISDA: (30-15) + 1*30 = 45  → 45/360
+    // plain: (28-15) + 1*30 = 43  → 43/360
+    EXPECT_DOUBLE_EQ(e360_isda.fraction(date(2023,1,15), date(2023,2,28)), 45.0/360.0);
+    EXPECT_DOUBLE_EQ(e360.fraction(date(2023,1,15), date(2023,2,28)),      43.0/360.0);
+
+    // Away from February both conventions agree.
+    EXPECT_DOUBLE_EQ(e360_isda.fraction(date(2023,1,31), date(2023,3,31)),
+                     e360.fraction(date(2023,1,31), date(2023,3,31)));
+}
+
 TEST(DayCountConvention, Act29IsAntisymmetric)
 {
     const day_count_fraction act29(day_count_fraction_enum::ACT_29);
@@ -686,6 +719,46 @@ TEST(DayCountConvention, Act29IsAntisymmetric)
     }
 }
 
+TEST(DayCountConvention, ActActAfbExactValues)
+{
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction afb(day_count_fraction_enum::ACT_ACT_AFB);
+    const day_count_fraction isda(day_count_fraction_enum::ACT_ACT);
+
+    // Within non-leap year: same as ISDA (whole period in 2023, no Feb-29).
+    EXPECT_NEAR(afb.fraction(D(2023,1,1), D(2023,7,1)), 181.0/365.0, 1e-10);
+    EXPECT_NEAR(afb.fraction(D(2023,1,1), D(2023,7,1)),
+                isda.fraction(D(2023,1,1), D(2023,7,1)), 1e-10);
+
+    // Period containing Feb-29, all within 2024: same result.
+    // AFB: 182 / 366 (prev = 2023-07-01 < start 2024-01-01 → base case).
+    EXPECT_NEAR(afb.fraction(D(2024,1,1), D(2024,7,1)), 182.0/366.0, 1e-10);
+    EXPECT_NEAR(afb.fraction(D(2024,1,1), D(2024,7,1)),
+                isda.fraction(D(2024,1,1), D(2024,7,1)), 1e-10);
+
+    // The divergence case: 2003-02-28 → 2004-02-29 (366 days, contains Feb-29).
+    // AFB: prev = sub_one_year(2004-02-29) = 2003-02-28 = start → base case.
+    //      366 days, leap_days_between > 0 → denom 366 → 366/366 = 1.0.
+    // ISDA: 307/365 + 59/366 > 1.0.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2003,2,28), D(2004,2,29)), 1.0);
+    EXPECT_NEAR(isda.fraction(D(2003,2,28), D(2004,2,29)),
+                307.0/365.0 + 59.0/366.0, 1e-10);
+    EXPECT_GT(isda.fraction(D(2003,2,28), D(2004,2,29)), 1.0);
+
+    // Antisymmetric.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2004,2,29), D(2003,2,28)),
+                     -afb.fraction(D(2003,2,28), D(2004,2,29)));
+
+    // Same date → 0.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2024,3,15), D(2024,3,15)), 0.0);
+
+    // Multi-year: 2003-11-01 → 2005-11-01.
+    // Step back: prev = 2004-11-01; recurse AFB(2003-11-01, 2004-11-01).
+    //   prev = 2003-11-01 ≤ start → base: 366 days (crosses Feb-29 2004) / 366 = 1.
+    // Total: 1 + 1 = 2.
+    EXPECT_NEAR(afb.fraction(D(2003,11,1), D(2005,11,1)), 2.0, 1e-10);
+}
+
 // ============================================================================
 // from_string tests (FpML strings → day_count_fraction_enum)
 //
@@ -697,15 +770,15 @@ TEST(DayCountConventionFromString, FpMLCanonicalNames)
     EXPECT_EQ(from_string("ACT/360"),        day_count_fraction_enum::ACT_360);
     EXPECT_EQ(from_string("ACT/365.FIXED"),  day_count_fraction_enum::ACT_365);
     EXPECT_EQ(from_string("ACT/ACT.ISDA"),   day_count_fraction_enum::ACT_ACT);
-    EXPECT_EQ(from_string("ACT/ACT.AFB"),    day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ACT/ACT.AFB"),    day_count_fraction_enum::ACT_ACT_AFB);
     EXPECT_EQ(from_string("ACT/ACT.ICMA"),   day_count_fraction_enum::ISMA);
     EXPECT_EQ(from_string("ACT/ACT.ISMA"),   day_count_fraction_enum::ISMA);
     EXPECT_EQ(from_string("30/360"),         day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("30E/360"),        day_count_fraction_enum::B_30E_360);
-    EXPECT_EQ(from_string("30E/360.ISDA"),   day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("30E/360.ISDA"),   day_count_fraction_enum::B_30E_360_ISDA);
     EXPECT_EQ(from_string("30E+/360"),       day_count_fraction_enum::B_30G_360);
     EXPECT_EQ(from_string("BUS/252"),        day_count_fraction_enum::BUS_252);
-    EXPECT_EQ(from_string("ACT/365L"),       day_count_fraction_enum::ACT_365_A);
+    EXPECT_EQ(from_string("ACT/365L"),       day_count_fraction_enum::ACT_365L);
     EXPECT_EQ(from_string("1/1"),            day_count_fraction_enum::B_1_1);
 }
 
@@ -718,12 +791,12 @@ TEST(DayCountConventionFromString, GsQuantCamelCase)
     EXPECT_EQ(from_string("ActualActual"),     day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ActualActualISDA"), day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ActActISDA"),       day_count_fraction_enum::ACT_ACT);
-    EXPECT_EQ(from_string("ActualActualAFB"),  day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ActualActualAFB"),  day_count_fraction_enum::ACT_ACT_AFB);
     EXPECT_EQ(from_string("ActualActualICMA"), day_count_fraction_enum::ISMA);
     EXPECT_EQ(from_string("ActActICMA"),       day_count_fraction_enum::ISMA);
     EXPECT_EQ(from_string("Thirty360"),        day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("ThirtyE360"),       day_count_fraction_enum::B_30E_360);
-    EXPECT_EQ(from_string("ThirtyE360ISDA"),   day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("ThirtyE360ISDA"),   day_count_fraction_enum::B_30E_360_ISDA);
     EXPECT_EQ(from_string("ThirtyEPlus360"),   day_count_fraction_enum::B_30G_360);
     EXPECT_EQ(from_string("ThirtyU360"),       day_count_fraction_enum::B_30U_360);
     EXPECT_EQ(from_string("Business252"),      day_count_fraction_enum::BUS_252);
@@ -738,9 +811,10 @@ TEST(DayCountConventionFromString, StrataAndAliases)
     EXPECT_EQ(from_string("ACT/ACT ICMA"), day_count_fraction_enum::ISMA);
     EXPECT_EQ(from_string("30/360 ISDA"),  day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("30/360 US"),    day_count_fraction_enum::B_30_360_1);
-    EXPECT_EQ(from_string("30U/360"),      day_count_fraction_enum::B_30U_360);
+    EXPECT_EQ(from_string("30U/360"),      day_count_fraction_enum::B_30U_360_NOEOM);
     EXPECT_EQ(from_string("30U/360 EOM"),  day_count_fraction_enum::B_30U_360);
     EXPECT_EQ(from_string("NL/365"),       day_count_fraction_enum::NL_365);
+    EXPECT_EQ(from_string("NL/360"),       day_count_fraction_enum::NL_360);
     EXPECT_EQ(from_string("ACT/365A"),     day_count_fraction_enum::ACT_365_A);
     EXPECT_EQ(from_string("ACT/364"),      day_count_fraction_enum::ACT_364);
     EXPECT_EQ(from_string("ACT/365.25"),   day_count_fraction_enum::ACT_365_25);
@@ -790,6 +864,11 @@ TEST(DayCountConventionToString, RoundTrip)
         day_count_fraction_enum::ACT_29,
         day_count_fraction_enum::ACT_3656,
         day_count_fraction_enum::ACT_1230D,
+        day_count_fraction_enum::ACT_ACT_AFB,
+        day_count_fraction_enum::B_30E_360_ISDA,
+        day_count_fraction_enum::ACT_365L,
+        day_count_fraction_enum::B_30U_360_NOEOM,
+        day_count_fraction_enum::NL_360,
     };
     for (auto e : values)
     {
@@ -800,4 +879,198 @@ TEST(DayCountConventionToString, RoundTrip)
 TEST(DayCountConventionToString, InvalidThrows)
 {
     EXPECT_THROW(to_string(day_count_fraction_enum::INVALID), std::invalid_argument);
+}
+
+// ============================================================================
+// ACT/365L (FpML §4.16(i)): denominator 366 when end-date's year is a leap year.
+// ============================================================================
+
+TEST(DayCountConvention, Act365LEndYearLeapRule)
+{
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction l(day_count_fraction_enum::ACT_365L);
+
+    // End year 2023 (non-leap): denom = 365.
+    // 2023-01-01 → 2023-07-01: 181 days / 365
+    EXPECT_NEAR(l.fraction(D(2023,1,1), D(2023,7,1)), 181.0 / 365.0, 1e-10)
+        << "ACT/365L: non-leap end year must use 365";
+
+    // End year 2024 (leap): denom = 366.
+    // 2024-01-01 → 2024-07-01: 182 days / 366
+    EXPECT_NEAR(l.fraction(D(2024,1,1), D(2024,7,1)), 182.0 / 366.0, 1e-10)
+        << "ACT/365L: leap end year must use 366";
+
+    // Key distinction from ACT/365A:
+    // 2024-03-01 → 2024-04-01 (31 days, no Feb-29 in period, end year is leap).
+    // ACT/365L: end year 2024 is leap → 31/366.
+    // ACT/365A: no Feb-29 in period    → 31/365.
+    const day_count_fraction a(day_count_fraction_enum::ACT_365_A);
+    EXPECT_NEAR(l.fraction(D(2024,3,1), D(2024,4,1)), 31.0 / 366.0, 1e-10)
+        << "ACT/365L vs ACT/365A: post-Feb period in leap year";
+    EXPECT_NEAR(a.fraction(D(2024,3,1), D(2024,4,1)), 31.0 / 365.0, 1e-10)
+        << "ACT/365A: no Feb-29 in period uses 365 regardless of year";
+
+    // Cross-year period ending in a leap year: 2023-11-01 → 2024-05-01 (182 days).
+    EXPECT_NEAR(l.fraction(D(2023,11,1), D(2024,5,1)), 182.0 / 366.0, 1e-10)
+        << "ACT/365L: cross-year ending in leap year uses 366";
+
+    // Reversed: same magnitude, opposite sign.
+    EXPECT_NEAR(l.fraction(D(2024,7,1), D(2024,1,1)), -(182.0 / 366.0), 1e-10)
+        << "ACT/365L reversed: for reversed period use start date (which was the end)";
+}
+
+TEST(DayCountConventionFromString, Act365LRouting)
+{
+    EXPECT_EQ(from_string("ACT/365L"),   day_count_fraction_enum::ACT_365L);
+    EXPECT_EQ(to_string(day_count_fraction_enum::ACT_365L), "ACT/365L");
+}
+
+// ============================================================================
+// 30U/360 split: no-EOM (B_30U_360_NOEOM) vs EOM (B_30U_360).
+// ============================================================================
+
+TEST(DayCountConvention, ThirtyU360SplitNoEomAndEom)
+{
+    const day_count_fraction noeom(day_count_fraction_enum::B_30U_360_NOEOM);
+    const day_count_fraction eom(day_count_fraction_enum::B_30U_360);
+    const day_count_fraction bond(day_count_fraction_enum::B_30_360);
+
+    // Away from February: all three agree.
+    EXPECT_DOUBLE_EQ(noeom.fraction(date(2024,1,31), date(2024,3,31)),
+                     bond.fraction(date(2024,1,31), date(2024,3,31)));
+    EXPECT_DOUBLE_EQ(eom.fraction(date(2024,1,31), date(2024,3,31)),
+                     bond.fraction(date(2024,1,31), date(2024,3,31)));
+
+    // Last day of February start: EOM adjusts d1→30, no-EOM and bond do not.
+    // end = 2024-03-31: d2=31 → 30 (US rule, d1 was already 30 for EOM).
+    // EOM:   d1=30, d2=30 → (30-30) + 1*30 = 30  → 30/360
+    // no-EOM and bond: d1=29 (Feb-29), d2=31 → d1<30 so d2 stays 31 → (31-29)+30=32 → 32/360
+    EXPECT_DOUBLE_EQ(eom.fraction(date(2024,2,29), date(2024,3,31)),   30.0 / 360.0);
+    EXPECT_DOUBLE_EQ(noeom.fraction(date(2024,2,29), date(2024,3,31)), 32.0 / 360.0);
+    EXPECT_DOUBLE_EQ(bond.fraction(date(2024,2,29), date(2024,3,31)),  32.0 / 360.0);
+
+    // Both endpoints last day of February: EOM → d1=d2=30, noeom/bond: d1=28,d2=29 → different.
+    EXPECT_DOUBLE_EQ(eom.fraction(date(2023,2,28), date(2024,2,29)), 1.0);
+    EXPECT_DOUBLE_EQ(noeom.fraction(date(2023,2,28), date(2024,2,29)),
+                     bond.fraction(date(2023,2,28), date(2024,2,29)));
+}
+
+TEST(DayCountConventionFromString, ThirtyU360SplitStrings)
+{
+    EXPECT_EQ(from_string("30U/360"),     day_count_fraction_enum::B_30U_360_NOEOM);
+    EXPECT_EQ(from_string("30U/360 EOM"), day_count_fraction_enum::B_30U_360);
+    EXPECT_EQ(to_string(day_count_fraction_enum::B_30U_360),       "30U/360 EOM");
+    EXPECT_EQ(to_string(day_count_fraction_enum::B_30U_360_NOEOM), "30U/360");
+}
+
+// ============================================================================
+// NL/360: actual days minus Feb-29, denominator 360.
+// ============================================================================
+
+TEST(DayCountConvention, NL360ExactValues)
+{
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction nl360(day_count_fraction_enum::NL_360);
+    const day_count_fraction nl365(day_count_fraction_enum::NL_365);
+
+    // 2024-02-01 → 2024-03-01: 29 actual days, minus 1 (Feb-29) = 28 days / 360.
+    EXPECT_NEAR(nl360.fraction(D(2024,2,1), D(2024,3,1)), 28.0 / 360.0, 1e-10)
+        << "NL/360: Feb-29 excluded, denominator 360";
+
+    // 2023-02-01 → 2023-03-01: 28 actual days, no Feb-29 = 28 days / 360.
+    EXPECT_NEAR(nl360.fraction(D(2023,2,1), D(2023,3,1)), 28.0 / 360.0, 1e-10)
+        << "NL/360: non-leap year same numerator as leap year";
+
+    // NL/365 and NL/360 have the same numerator, different denominator.
+    const double num = 28.0;
+    EXPECT_NEAR(nl365.fraction(D(2024,2,1), D(2024,3,1)), num / 365.0, 1e-10);
+    EXPECT_NEAR(nl360.fraction(D(2024,2,1), D(2024,3,1)), num / 360.0, 1e-10);
+
+    // Away from Feb-29 the numerator is just actual days.
+    EXPECT_NEAR(nl360.fraction(D(2024,3,1), D(2024,4,1)), 31.0 / 360.0, 1e-10);
+}
+
+// ============================================================================
+// Mixed-case aliases (Priority 3).
+// ============================================================================
+
+TEST(DayCountConventionFromString, MixedCaseAliases)
+{
+    EXPECT_EQ(from_string("Act/360"),         day_count_fraction_enum::ACT_360);
+    EXPECT_EQ(from_string("Act/365F"),        day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("Act/365 Fixed"),   day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("ACT/365 (Fixed)"), day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("Act/Act ISDA"),    day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("Act/Act"),         day_count_fraction_enum::ACT_ACT);
+}
+
+// ============================================================================
+// Priority-4 exact-value tests: B_30G_360, FIXED_360, ACT_3656, B_1_4.
+// ============================================================================
+
+TEST(DayCountConvention, ThirtyGPlus360ExactValues)
+{
+    // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 → d2=1, m2++; EOM Feb rule on both endpoints.
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction g(day_count_fraction_enum::B_30G_360);
+
+    // 2023-01-31 → 2023-03-31:
+    // d1=31→30; d2=31 (EUROPEAN_PLUS) → d2=1, m2=4;
+    // (2023-2023)*360 + (4-1)*30 + (1-30) = 90 - 29 = 61 → 61/360
+    EXPECT_NEAR(g.fraction(D(2023,1,31), D(2023,3,31)), 61.0 / 360.0, 1e-10)
+        << "30E+/360: d2=31 rolls to 1st of next month";
+
+    // 2024-01-31 → 2024-02-29 (EOM Feb end):
+    // d1=31→30; d2=29 not 31, no roll; eom: end is last of Feb → d2=30;
+    // (0)*360 + (2-1)*30 + (30-30) = 30 → 30/360
+    EXPECT_NEAR(g.fraction(D(2024,1,31), D(2024,2,29)), 30.0 / 360.0, 1e-10)
+        << "30E+/360: EOM Feb end treated as 30";
+
+    // 2023-01-15 → 2023-02-28 (last of Feb in non-leap; EOM → d2=30):
+    // d1=15 (not 31); d2=28, not 31; eom: end is last of Feb → d2=30;
+    // (0)*360 + (2-1)*30 + (30-15) = 30 + 15 = 45 → 45/360
+    EXPECT_NEAR(g.fraction(D(2023,1,15), D(2023,2,28)), 45.0 / 360.0, 1e-10)
+        << "30E+/360: EOM Feb applies when start is not last of Feb";
+}
+
+TEST(DayCountConvention, Fixed360ExactValues)
+{
+    // FIXED_360: actual calendar days / 360.
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction f(day_count_fraction_enum::FIXED_360);
+
+    // 2023-01-01 → 2023-04-01: 90 actual days / 360
+    EXPECT_NEAR(f.fraction(D(2023,1,1), D(2023,4,1)), 90.0 / 360.0, 1e-10);
+
+    // Non-leap year 2023-01-01 → 2024-01-01: 365 / 360
+    EXPECT_NEAR(f.fraction(D(2023,1,1), D(2024,1,1)), 365.0 / 360.0, 1e-10);
+
+    // Leap year 2024-01-01 → 2025-01-01: 366 / 360
+    EXPECT_NEAR(f.fraction(D(2024,1,1), D(2025,1,1)), 366.0 / 360.0, 1e-10);
+}
+
+TEST(DayCountConvention, Act3656ExactValues)
+{
+    // ACT/365.6: actual calendar days / 365.6.
+    auto D = [](int y, int m, int d) { return date(y, m, d); };
+    const day_count_fraction f(day_count_fraction_enum::ACT_3656);
+
+    // Non-leap: 365 / 365.6
+    EXPECT_NEAR(f.fraction(D(2023,1,1), D(2024,1,1)), 365.0 / 365.6, 1e-10);
+
+    // Leap: 366 / 365.6
+    EXPECT_NEAR(f.fraction(D(2024,1,1), D(2025,1,1)), 366.0 / 365.6, 1e-10);
+
+    // Partial: 2023-01-01 → 2023-07-01: 181 days / 365.6
+    EXPECT_NEAR(f.fraction(D(2023,1,1), D(2023,7,1)), 181.0 / 365.6, 1e-10);
+}
+
+TEST(DayCountConvention, B1_4ExactValues)
+{
+    // B_1_4: always returns 1/4 = 0.25, regardless of dates.
+    const day_count_fraction q(day_count_fraction_enum::B_1_4);
+
+    EXPECT_DOUBLE_EQ(q.fraction(date(2023,1,1), date(2023,4,1)),   0.25);
+    EXPECT_DOUBLE_EQ(q.fraction(date(2024,1,1), date(2025,1,1)),   0.25);
+    EXPECT_DOUBLE_EQ(q.fraction(date(2023,6,15), date(2023,6,15)), 0.25);
 }

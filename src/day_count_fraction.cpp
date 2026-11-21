@@ -35,7 +35,8 @@ enum class dcc_30_360_type : int
     US            = 0,  // 30/360 ISDA (Bond Basis): no February rule
     EUROPEAN      = 1,
     EUROPEAN_PLUS = 2,
-    US_EOM        = 3  // 30U/360: February rule, then the 30/360 ISDA rules
+    US_EOM        = 3,  // 30U/360: February rule, then the 30/360 ISDA rules
+    EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
 };
 
 DATETIME_NODISCARD double days_between_dates_30_360(
@@ -68,6 +69,20 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         }
     }
 
+    if (meth == dcc_30_360_type::EUROPEAN_ISDA)
+    {
+        // §4.16(f): last day of February is treated as 30 for both endpoints,
+        // regardless of whether the other endpoint is also last-of-February.
+        if (start_date.month() == 2 && start_date.is_end_of_month())
+        {
+            d1 = 30;
+        }
+        if (end_date.month() == 2 && end_date.is_end_of_month())
+        {
+            d2 = 30;
+        }
+    }
+
     if (d1 == 31)
     {
         d1 = 30;
@@ -84,6 +99,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         }
         break;
     case dcc_30_360_type::EUROPEAN:
+    case dcc_30_360_type::EUROPEAN_ISDA:
         if (d2 == 31)
         {
             d2 = 30;
@@ -123,6 +139,39 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 
     return nDays;
 }
+// Subtract one year from d, clamping Feb-29 to Feb-28 in a non-leap target year.
+DATETIME_NODISCARD date sub_one_year(const date& d)
+{
+    const int y   = d.year() - 1;
+    const int m   = d.month();
+    const int day = (m == 2 && d.day() == 29 && !date::is_leap_year(y)) ? 28 : d.day();
+    return date(y, m, day);
+}
+
+// ACT/ACT AFB (Association Française des Banques, Strata ACT_ACT_AFB).
+// stub ≤ 1 year : actual / (366 if any Feb-29 is in (start,end], else 365).
+// > 1 year      : 1 + AFB(start, end − 1 year).
+DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
+{
+    if (start == end)
+    {
+        return 0.0;
+    }
+    if (start > end)
+    {
+        return -year_fraction_afb(end, start);
+    }
+
+    const date prev = sub_one_year(end);
+    if (prev <= start)
+    {
+        const double actual = static_cast<double>((end - start).count());
+        const double denom  = date::leap_days_between(start, end) > 0 ? 366.0 : 365.0;
+        return actual / denom;
+    }
+    return 1.0 + year_fraction_afb(start, prev);
+}
+
 }  // namespace
 
 //-----------------------------------------------------------------------------
@@ -153,21 +202,26 @@ void day_count_fraction::initialize()
     {
     case day_count_fraction_enum::B_30_360:
     case day_count_fraction_enum::B_30E_360:
+    case day_count_fraction_enum::B_30E_360_ISDA:
     case day_count_fraction_enum::FIXED_360:
     case day_count_fraction_enum::B_30_360_1:
     case day_count_fraction_enum::ISMA:
     case day_count_fraction_enum::B_30G_360:
     case day_count_fraction_enum::B_30U_360:
+    case day_count_fraction_enum::B_30U_360_NOEOM:
     case day_count_fraction_enum::ACT_360:
     case day_count_fraction_enum::ACT_1230D:
+    case day_count_fraction_enum::NL_360:
         denominator_ = 360.0;
         break;
     case day_count_fraction_enum::ACT_ACT:
+    case day_count_fraction_enum::ACT_ACT_AFB:
     case day_count_fraction_enum::ACT_29:
         denominator_ = 1.;
         break;
     case day_count_fraction_enum::ACT_365:
     case day_count_fraction_enum::ACT_365_A:
+    case day_count_fraction_enum::ACT_365L:
     case day_count_fraction_enum::NL_365:
         denominator_ = 365.0;
         break;
@@ -217,15 +271,25 @@ double day_count_fraction::days_between_dates(
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
 
     case day_count_fraction_enum::B_30U_360:
-        // 30U/360 differs from Bond Basis only by the February end-of-month rule.
+        // 30U/360 EOM: Bond Basis plus February end-of-month rule.
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US_EOM);
+
+    case day_count_fraction_enum::B_30U_360_NOEOM:
+        // 30U/360 (no EOM): identical to Bond Basis — no February adjustment.
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
 
     case day_count_fraction_enum::B_30E_360:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN);
 
+    case day_count_fraction_enum::B_30E_360_ISDA:
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_ISDA);
+
     case day_count_fraction_enum::B_30G_360:
         // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 becomes d2=1, m2 advances; EOM Feb rule.
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_PLUS, /*eom=*/true);
+
+    case day_count_fraction_enum::ACT_ACT_AFB:
+        return year_fraction_afb(start_date, end_date);
 
     case day_count_fraction_enum::ACT_ACT:
     {
@@ -293,8 +357,10 @@ double day_count_fraction::days_between_dates(
         return days_between(start_date, end_date);
 
     case day_count_fraction_enum::NL_365:
+    case day_count_fraction_enum::NL_360:
     {
-        // NL/365 (No-Leap): actual days excluding any Feb-29 in (start, end].
+        // NL/365 and NL/360: actual days excluding any Feb-29 in (start, end].
+        // The denominator (365 or 360) is handled by fraction() dividing by denominator_.
         // leap_days_between is signed, so reversed periods negate the exclusion.
         return days_between(start_date, end_date) -
                static_cast<double>(date::leap_days_between(start_date, end_date));
@@ -302,16 +368,21 @@ double day_count_fraction::days_between_dates(
 
     case day_count_fraction_enum::ACT_365_A:
     {
-        // ACT/365A (Actual/365A): denominator is 366 if Feb-29 falls in the period,
-        // otherwise 365.  This is different from plain ACT/365F.
-        // Returned value is actual days; fraction() divides by denominator_.
-        // We override denominator_ dynamically here by returning pre-divided result.
+        // ACT/365A: denominator 366 if any Feb-29 falls in (start, end], else 365.
         const double actual = days_between(start_date, end_date);
         const date&  lo     = std::min(start_date, end_date);
         const date&  hi     = std::max(start_date, end_date);
         const double denom  = date::leap_days_between(lo, hi) > 0 ? 366.0 : 365.0;
-        // Return pre-divided so fraction() (which divides by denominator_=365) gets
-        // the right answer: actual/denom = (actual/denom * 365) / 365.
+        return actual * (365.0 / denom);
+    }
+
+    case day_count_fraction_enum::ACT_365L:
+    {
+        // ACT/365L (FpML §4.16(i)): denominator 366 if end-date's year is a leap year,
+        // else 365.  Pre-divided trick keeps fraction() generic (denominator_=365).
+        const double actual = days_between(start_date, end_date);
+        const date&  end    = actual >= 0.0 ? end_date : start_date;
+        const double denom  = date::is_leap_year(end.year()) ? 366.0 : 365.0;
         return actual * (365.0 / denom);
     }
 
@@ -332,7 +403,8 @@ double day_count_fraction::fraction(const date& start_date, const date& end_date
 {
     const auto days = days_between_dates(start_date, end_date);
 
-    if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT)
+    if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT
+        || type_ == day_count_fraction_enum::ACT_ACT_AFB)
     {
         return days;
     }

@@ -67,7 +67,10 @@ enum class day_count_fraction_enum : int
     /**< Actual/365.25 day count fraction. */
     ACT_365_25 = 10,
 
-    /**< Actual/365A day count fraction. */
+    /**< Actual/365A day count fraction: denominator is 366 when any Feb-29 falls in
+         the period (start, end], otherwise 365. This is Strata ACT_365_ACTUAL /
+         "Act/365 Actual". The FpML name "ACT/365L" describes a different rule
+         (denominator 366 when end-date's year is a leap year) and is an alias only. */
     ACT_365_A = 11,
 
     /**< No leap year 365 day count fraction. */
@@ -85,7 +88,7 @@ enum class day_count_fraction_enum : int
     /**< Actual/360 day count fraction. */
     ACT_1230D = 16,
 
-    /**< 30U/360 (Strata THIRTY_U_360, end-of-month): Bond Basis plus the February rule.
+    /**< 30U/360 EOM (Strata THIRTY_U_360_EOM): Bond Basis plus the February EOM rule.
          If the start is the last day of February it counts as the 30th, and so does the
          end if it is also the last day of February. */
     B_30U_360 = 17,
@@ -98,6 +101,28 @@ enum class day_count_fraction_enum : int
 
     /**< 1/4 day count fraction. */
     B_1_4 = 20,
+
+    /**< Actual/Actual AFB (Association Française des Banques): for a stub of at most
+         one year the denominator is 366 when any Feb-29 falls in (start, end], else 365;
+         for multi-year periods whole years are counted by stepping back one year at a time
+         from end. Distinct from ACT/ACT ISDA (which splits at 1 January). */
+    ACT_ACT_AFB = 21,
+
+    /**< 30E/360 ISDA (ISDA 2006 §4.16(f)): like 30E/360 (Eurobond) but additionally
+         treats the last day of February as 30 for both endpoints, unconditionally. */
+    B_30E_360_ISDA = 22,
+
+    /**< ACT/365L (FpML §4.16(i)): denominator is 366 when the end-date's year is a leap
+         year, otherwise 365. Distinct from ACT_365_A, which uses 366 when any Feb-29
+         falls in the period (start, end]. */
+    ACT_365L = 23,
+
+    /**< 30U/360 (Strata THIRTY_U_360, no EOM): identical to Bond Basis (ISDA US rules,
+         ISDA 2006 §4.16(a)). No February end-of-month adjustment. */
+    B_30U_360_NOEOM = 24,
+
+    /**< NL/360: actual days excluding any Feb-29 in (start, end], denominator 360. */
+    NL_360 = 25,
 
     INVALID = -1
 };
