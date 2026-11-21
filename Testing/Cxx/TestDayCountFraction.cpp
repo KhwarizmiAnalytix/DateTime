@@ -842,10 +842,10 @@ TEST(DayCountConventionFromString, NonFpMLNames)
 
 TEST(DayCountConventionFromString, UnknownStringThrows)
 {
-    EXPECT_THROW(from_string(""),              std::invalid_argument);
-    EXPECT_THROW(from_string("ACT/252"),       std::invalid_argument);
-    EXPECT_THROW(from_string("actual365fixed"),std::invalid_argument);  // case-sensitive
-    EXPECT_THROW(from_string("30/360EOM"),     std::invalid_argument);
+    EXPECT_THROW((void)from_string(""),              std::invalid_argument);
+    EXPECT_THROW((void)from_string("ACT/252"),       std::invalid_argument);
+    EXPECT_THROW((void)from_string("actual365fixed"),std::invalid_argument);  // case-sensitive
+    EXPECT_THROW((void)from_string("30/360EOM"),     std::invalid_argument);
 }
 
 TEST(DayCountConventionToString, RoundTrip)
@@ -887,7 +887,7 @@ TEST(DayCountConventionToString, RoundTrip)
 
 TEST(DayCountConventionToString, InvalidThrows)
 {
-    EXPECT_THROW(to_string(day_count_fraction_enum::INVALID), std::invalid_argument);
+    EXPECT_THROW((void)to_string(day_count_fraction_enum::INVALID), std::invalid_argument);
 }
 
 // ============================================================================

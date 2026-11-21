@@ -3,13 +3,23 @@ Checks: >
   -*,
   bugprone-*,
   performance-*,
+  -performance-enum-size,
   portability-*,
   modernize-use-nullptr,
   modernize-use-override,
   modernize-use-equals-default,
   readability-braces-around-statements,
+  readability-identifier-naming,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions
-WarningsAsErrors: ''
+WarningsAsErrors: 'readability-identifier-naming'
 HeaderFilterRegex: ''
 FormatStyle: none
+CheckOptions:
+  readability-identifier-naming.EnumConstantCase: UPPER_CASE
+  readability-identifier-naming.ScopedEnumConstantCase: UPPER_CASE
+  readability-identifier-naming.MemberSuffix: '_'
+  readability-identifier-naming.ConstantMemberSuffix: '_'
+  readability-identifier-naming.ClassMemberSuffix: '_'
+  readability-identifier-naming.ClassConstantSuffix: '_'
+  readability-identifier-naming.ClassConstexprSuffix: '_'

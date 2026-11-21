@@ -1,8 +1,9 @@
 #include <iostream>
 
 #include "calendar.h"
-#include "tenor.h"
 #include "date.h"
+#include "schedule.h"
+#include "tenor.h"
 
 int main()
 {
@@ -15,6 +16,16 @@ int main()
     if (to != ::datetime::date(2027, 2, 16) || !business_days.is_business_day(from) ||
         business_days.is_business_day(saturday) ||
         business_days.next_business_day(saturday) != monday)
+    {
+        return 1;
+    }
+    schedule_parameters parameters;
+    parameters.effective_date_               = from;
+    parameters.termination_date_             = to;
+    parameters.calculation_period_frequency_ = tenor("1M");
+    const schedule accruals(parameters);
+    if (accruals.periods().size() != 3 || accruals.unadjusted_dates().front() != from ||
+        accruals.unadjusted_dates().back() != to)
     {
         return 1;
     }

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "Testing" / "Reference" / "strata" / "fixtures"
-FILES = ("day_counts.inc", "business_days.inc", "calendars.inc")
+FILES = ("day_counts.inc", "business_days.inc", "calendars.inc", "schedules.inc")
 
 
 def main() -> int:

@@ -153,7 +153,7 @@ int test_calendar(const ptr_const<calendar>& cal)
     EXPECT_FALSE(::datetime::calendar::is_leap_year(year));
     EXPECT_TRUE(::datetime::calendar::is_leap_year(2020));
 
-    return ::datetime::datetimeTesting::PASSED;
+    return ::datetime::datetimeTesting::PASSED_;
 }
 }  // namespace
 

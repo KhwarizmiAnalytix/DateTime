@@ -556,7 +556,7 @@ bool date::is_date(const std::string& str)
         int second = 0;
         int millis = 0;
 
-        if (sscanf(
+        if (sscanf(  // NOLINT(bugprone-unchecked-string-to-number-conversion)
                 str.c_str(),
                 "%4d-%2d-%2dT%2d:%2d:%2d.%3d",
                 &year,

@@ -13,4 +13,10 @@
 #ifndef INFO
 #define INFO 0
 #endif
-namespace datetime { struct datetimeTesting { static constexpr int PASSED = 0; }; }
+namespace datetime
+{
+struct datetimeTesting
+{
+    static constexpr int PASSED_ = 0;
+};
+}  // namespace datetime

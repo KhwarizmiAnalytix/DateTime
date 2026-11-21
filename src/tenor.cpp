@@ -33,8 +33,10 @@ namespace datetime
 {
 static constexpr std::array<char, 5> UNIT_CHARS = {'d', 'b', 'w', 'm', 'y'};
 
-static const std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>
-    FREQUENCY_TO_TENOR = {
+using frequency_to_tenor_map_t = std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>;
+static const frequency_to_tenor_map_t& FREQUENCY_TO_TENOR()
+{
+    static const frequency_to_tenor_map_t map = {
         {frequency_enum::ANNUAL, {tenor_unit_enum::YEAR, 1}},
         {frequency_enum::SEMIANNUAL, {tenor_unit_enum::MONTH, 6}},
         {frequency_enum::FOURMONTHLY, {tenor_unit_enum::MONTH, 4}},
@@ -45,57 +47,69 @@ static const std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>
         {frequency_enum::BIWEEKLY, {tenor_unit_enum::WEEK, 2}},
         {frequency_enum::WEEKLY, {tenor_unit_enum::WEEK, 1}},
         {frequency_enum::DAILY, {tenor_unit_enum::DAY, 1}},
-};
+    };
+    return map;
+}
 
-static const std::unordered_map<std::pair<int, tenor_unit_enum>, std::string> SPECIAL_CASES = {
-    {{2, tenor_unit_enum::MONTH}, "2m"},
-    {{2, tenor_unit_enum::WEEK}, "2w"},
-    {{3, tenor_unit_enum::MONTH}, "3m"},
-    {{4, tenor_unit_enum::MONTH}, "4m"},
-    {{4, tenor_unit_enum::WEEK}, "4w"},
-    {{6, tenor_unit_enum::MONTH}, "6m"},
-    /*{{2, tenor_unit_enum::MONTH}, "BIMONTHLY"},
-    {{2, tenor_unit_enum::WEEK}, "BIWEEKLY"},
-    {{3, tenor_unit_enum::MONTH}, "QUARTERLY"},
-    {{4, tenor_unit_enum::MONTH}, "FOURMONTHLY"},
-    {{4, tenor_unit_enum::WEEK}, "FOURWEEKLY"},
-    {{6, tenor_unit_enum::MONTH}, "SEMIANNUAL"},*/
-};
+using special_cases_map_t = std::unordered_map<std::pair<int, tenor_unit_enum>, std::string>;
+static const special_cases_map_t& SPECIAL_CASES()
+{
+    static const special_cases_map_t map = {
+        {{2, tenor_unit_enum::MONTH}, "2m"},
+        {{2, tenor_unit_enum::WEEK}, "2w"},
+        {{3, tenor_unit_enum::MONTH}, "3m"},
+        {{4, tenor_unit_enum::MONTH}, "4m"},
+        {{4, tenor_unit_enum::WEEK}, "4w"},
+        {{6, tenor_unit_enum::MONTH}, "6m"},
+        /*{{2, tenor_unit_enum::MONTH}, "BIMONTHLY"},
+        {{2, tenor_unit_enum::WEEK}, "BIWEEKLY"},
+        {{3, tenor_unit_enum::MONTH}, "QUARTERLY"},
+        {{4, tenor_unit_enum::MONTH}, "FOURMONTHLY"},
+        {{4, tenor_unit_enum::WEEK}, "FOURWEEKLY"},
+        {{6, tenor_unit_enum::MONTH}, "SEMIANNUAL"},*/
+    };
+    return map;
+}
 
-static const std::unordered_map<std::string_view, std::pair<tenor_unit_enum, int>> KNOWN_TENORS = {
-    {"annual", {tenor_unit_enum::YEAR, 1}},
-    {"semi_annual", {tenor_unit_enum::MONTH, 6}},
-    {"every_fourth_month", {tenor_unit_enum::MONTH, 4}},
-    {"quarterly", {tenor_unit_enum::MONTH, 3}},
-    {"bimonthly", {tenor_unit_enum::MONTH, 2}},
-    {"monthly", {tenor_unit_enum::MONTH, 1}},
-    {"fourweekly", {tenor_unit_enum::WEEK, 4}},
-    {"biweekly", {tenor_unit_enum::WEEK, 2}},
-    {"weekly", {tenor_unit_enum::WEEK, 1}},
-    {"daily", {tenor_unit_enum::DAY, 1}},
-    {"1B", {tenor_unit_enum::BUSINESS_DAY, 1}},
-    {"1b", {tenor_unit_enum::BUSINESS_DAY, 1}},
-    {"2B", {tenor_unit_enum::BUSINESS_DAY, 2}},
-    {"2b", {tenor_unit_enum::BUSINESS_DAY, 2}},
-    {"ANNUAL", {tenor_unit_enum::YEAR, 1}},
-    {"SEMIANNUAL", {tenor_unit_enum::MONTH, 6}},
-    {"EVERY_FOURTH_MONTH", {tenor_unit_enum::MONTH, 4}},
-    {"QUARTERLY", {tenor_unit_enum::MONTH, 3}},
-    {"BIMONTHLY", {tenor_unit_enum::MONTH, 2}},
-    {"MONTHLY", {tenor_unit_enum::MONTH, 1}},
-    {"FOURWEEKLY", {tenor_unit_enum::WEEK, 4}},
-    {"BIWEEKLY", {tenor_unit_enum::WEEK, 2}},
-    {"WEEKLY", {tenor_unit_enum::WEEK, 1}},
-    {"DAILY", {tenor_unit_enum::DAY, 1}},
-};
+using known_tenors_map_t = std::unordered_map<std::string_view, std::pair<tenor_unit_enum, int>>;
+static const known_tenors_map_t& KNOWN_TENORS()
+{
+    static const known_tenors_map_t map = {
+        {"annual", {tenor_unit_enum::YEAR, 1}},
+        {"semi_annual", {tenor_unit_enum::MONTH, 6}},
+        {"every_fourth_month", {tenor_unit_enum::MONTH, 4}},
+        {"quarterly", {tenor_unit_enum::MONTH, 3}},
+        {"bimonthly", {tenor_unit_enum::MONTH, 2}},
+        {"monthly", {tenor_unit_enum::MONTH, 1}},
+        {"fourweekly", {tenor_unit_enum::WEEK, 4}},
+        {"biweekly", {tenor_unit_enum::WEEK, 2}},
+        {"weekly", {tenor_unit_enum::WEEK, 1}},
+        {"daily", {tenor_unit_enum::DAY, 1}},
+        {"1B", {tenor_unit_enum::BUSINESS_DAY, 1}},
+        {"1b", {tenor_unit_enum::BUSINESS_DAY, 1}},
+        {"2B", {tenor_unit_enum::BUSINESS_DAY, 2}},
+        {"2b", {tenor_unit_enum::BUSINESS_DAY, 2}},
+        {"ANNUAL", {tenor_unit_enum::YEAR, 1}},
+        {"SEMIANNUAL", {tenor_unit_enum::MONTH, 6}},
+        {"EVERY_FOURTH_MONTH", {tenor_unit_enum::MONTH, 4}},
+        {"QUARTERLY", {tenor_unit_enum::MONTH, 3}},
+        {"BIMONTHLY", {tenor_unit_enum::MONTH, 2}},
+        {"MONTHLY", {tenor_unit_enum::MONTH, 1}},
+        {"FOURWEEKLY", {tenor_unit_enum::WEEK, 4}},
+        {"BIWEEKLY", {tenor_unit_enum::WEEK, 2}},
+        {"WEEKLY", {tenor_unit_enum::WEEK, 1}},
+        {"DAILY", {tenor_unit_enum::DAY, 1}},
+    };
+    return map;
+}
 
 // Implementation of member functions
 
 //-----------------------------------------------------------------------------
 tenor::tenor(int n, frequency_enum freq) : n_(n)
 {
-    auto it = FREQUENCY_TO_TENOR.find(freq);
-    if (it != FREQUENCY_TO_TENOR.end())
+    auto it = FREQUENCY_TO_TENOR().find(freq);
+    if (it != FREQUENCY_TO_TENOR().end())
     {
         unit_ = (tenor_unit_enum)it->second.first;
         n_ *= it->second.second;
@@ -172,10 +186,10 @@ std::string tenor::to_string() const
     {
         return "INVALID";
     }
-    if (!SPECIAL_CASES.empty())
+    if (!SPECIAL_CASES().empty())
     {
-        auto it = SPECIAL_CASES.find({n_, unit_});
-        if (it != SPECIAL_CASES.end())
+        auto it = SPECIAL_CASES().find({n_, unit_});
+        if (it != SPECIAL_CASES().end())
         {
             return it->second;
         }
@@ -200,10 +214,10 @@ tenor tenor::from_string(std::string_view t)
         return out;
     }
 
-    if (!KNOWN_TENORS.empty())
+    if (!KNOWN_TENORS().empty())
     {
-        auto it = KNOWN_TENORS.find(t);
-        if (it != KNOWN_TENORS.end())
+        auto it = KNOWN_TENORS().find(t);
+        if (it != KNOWN_TENORS().end())
         {
             out.unit_ = it->second.first;
             out.n_    = it->second.second;
@@ -227,7 +241,7 @@ tenor tenor::from_string(std::string_view t)
             digits.remove_prefix(1);
         }
         const char* const last = digits.data() + digits.size();
-        const auto [ptr, ec]   = std::from_chars(digits.data(), last, out.n_);
+        const auto [ptr, ec]   = std::from_chars(digits.data(), last, out.n_);  // NOLINT(bugprone-suspicious-stringview-data-usage)
         DATETIME_CHECK(
             ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '", t, "'");
     }

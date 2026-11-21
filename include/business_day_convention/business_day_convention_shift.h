@@ -1,0 +1,30 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#pragma once
+
+#include "business_day_convention/business_day_convention.h"
+
+namespace datetime
+{
+
+/// Shifts a date by a fixed number of business days using an explicit holiday calendar.
+/// String form: "NB,CAL" (e.g. "2B,USNY", "-2B,GBLO,USNY").
+/// N may be negative for backward shifts. N == 0 is a no-op.
+class DATETIME_VISIBILITY business_day_convention_shift final : public business_day_convention
+{
+public:
+    DATETIME_API business_day_convention_shift(int days, ptr_const<calendar> holidays);
+    DATETIME_API ~business_day_convention_shift() override;
+
+    DATETIME_API date adjust(const date& base_date) const override;
+
+    int days() const noexcept { return days_; }
+
+private:
+    int days_;
+};
+
+}  // namespace datetime

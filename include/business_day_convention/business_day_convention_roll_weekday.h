@@ -43,14 +43,14 @@ class DATETIME_VISIBILITY business_day_convention_roll_weekday
     : public business_day_convention_weekday
 {
 public:
-    enum class mode
+    enum class mode : int
     {
-        SAME,     ///< Same ISO week
-        PREVIOUS, ///< Nearest WD on or before base date
-        NEXT,     ///< Nearest WD on or after base date
-        BEFORE,   ///< On or before anchor day of month
-        AFTER,    ///< On or after anchor day of month
-        LAST      ///< Last in month
+        SAME,      ///< Same ISO week
+        PREVIOUS,  ///< Nearest WD on or before base date
+        NEXT,      ///< Nearest WD on or after base date
+        BEFORE,    ///< On or before anchor day of month
+        AFTER,     ///< On or after anchor day of month
+        LAST       ///< Last in month
     };
 
     DATETIME_API ~business_day_convention_roll_weekday() override;

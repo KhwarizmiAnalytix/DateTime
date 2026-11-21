@@ -76,6 +76,12 @@ output root. `//:DateTime` selects static/shared linkage, and
 coverage reporting; install it before using the `coverage` token. Bazel coverage
 uses Logging's LLVM-native collection and LCOV validation.
 
+## Swap schedules
+
+`datetime::schedule` generates accrual, payment, reset and fixing dates from
+resolved FpML swap-leg terms, using the existing calendars, BDCs and DCFs.
+See the [C++ example, FpML field mapping and supported rules](docs/swap-schedules.md).
+
 ## Linting
 
 DateTime uses Logging's `.lintrunner.toml` and `lint_tool.adapters` approach.

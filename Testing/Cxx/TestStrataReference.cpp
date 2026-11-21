@@ -27,7 +27,7 @@ datetime::date unpack_date(int packed)
     return datetime::date(packed / 10000, packed / 100 % 100, packed % 100);
 }
 
-enum class calendar_id
+enum class calendar_id : int
 {
 #define STRATA_CALENDAR(name, weekend, ...) name,
 #include "../Reference/strata/fixtures/calendars.inc"
@@ -59,11 +59,11 @@ datetime::ptr_const<datetime::calendar> reference_calendar(calendar_id id)
 
 struct day_count_case
 {
-    day_count_fraction_enum convention;
-    calendar_id             calendar;
-    int                     start;
-    int                     end;
-    double                  expected;
+    day_count_fraction_enum convention_;
+    calendar_id             calendar_;
+    int                     start_;
+    int                     end_;
+    double                  expected_;
 };
 
 constexpr day_count_case day_count_cases[] = {
@@ -75,10 +75,10 @@ constexpr day_count_case day_count_cases[] = {
 
 struct business_day_case
 {
-    business_day_convention_enum convention;
-    calendar_id                  calendar;
-    int                          input;
-    int                          expected;
+    business_day_convention_enum convention_;
+    calendar_id                  calendar_;
+    int                          input_;
+    int                          expected_;
 };
 
 constexpr business_day_case business_day_cases[] = {
@@ -90,17 +90,19 @@ constexpr business_day_case business_day_cases[] = {
 
 void check_day_count_case(const day_count_case& row)
 {
-    SCOPED_TRACE(::testing::Message() << "Strata 2.12.78: enum=" << static_cast<int>(row.convention)
-                                      << " calendar=" << static_cast<int>(row.calendar)
-                                      << " start=" << row.start << " end=" << row.end);
-    const datetime::day_count_fraction convention(row.convention, reference_calendar(row.calendar));
-    const double actual = convention.fraction(unpack_date(row.start), unpack_date(row.end));
+    SCOPED_TRACE(::testing::Message()
+                 << "Strata 2.12.78: enum=" << static_cast<int>(row.convention_)
+                 << " calendar=" << static_cast<int>(row.calendar_) << " start=" << row.start_
+                 << " end=" << row.end_);
+    const datetime::day_count_fraction convention(
+        row.convention_, reference_calendar(row.calendar_));
+    const double actual = convention.fraction(unpack_date(row.start_), unpack_date(row.end_));
     ASSERT_TRUE(std::isfinite(actual));
     // Double.toString preserves the JVM double exactly. Allow a few operations'
     // rounding (e.g. ACT_365_A's intermediate scaling), scaled to the year fraction.
     const double tolerance =
-        32 * std::numeric_limits<double>::epsilon() * std::max(1.0, std::abs(row.expected));
-    EXPECT_NEAR(actual, row.expected, tolerance);
+        32 * std::numeric_limits<double>::epsilon() * std::max(1.0, std::abs(row.expected_));
+    EXPECT_NEAR(actual, row.expected_, tolerance);
 }
 
 void check_day_count(day_count_fraction_enum convention)
@@ -108,7 +110,7 @@ void check_day_count(day_count_fraction_enum convention)
     int checked = 0;
     for (const auto& row : day_count_cases)
     {
-        if (row.convention == convention)
+        if (row.convention_ == convention)
         {
             check_day_count_case(row);
             ++checked;
@@ -122,15 +124,15 @@ void check_business_day(business_day_convention_enum convention)
     int checked = 0;
     for (const auto& row : business_day_cases)
     {
-        if (row.convention == convention)
+        if (row.convention_ == convention)
         {
             SCOPED_TRACE(::testing::Message()
-                         << "Strata 2.12.78: enum=" << static_cast<int>(row.convention)
-                         << " calendar=" << static_cast<int>(row.calendar)
-                         << " input=" << row.input);
+                         << "Strata 2.12.78: enum=" << static_cast<int>(row.convention_)
+                         << " calendar=" << static_cast<int>(row.calendar_)
+                         << " input=" << row.input_);
             const datetime::business_day_convention_from_convention adjustment(
-                row.convention, reference_calendar(row.calendar));
-            EXPECT_EQ(adjustment.adjust(unpack_date(row.input)), unpack_date(row.expected));
+                row.convention_, reference_calendar(row.calendar_));
+            EXPECT_EQ(adjustment.adjust(unpack_date(row.input_)), unpack_date(row.expected_));
             ++checked;
         }
     }

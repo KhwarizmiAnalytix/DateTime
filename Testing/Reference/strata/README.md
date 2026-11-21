@@ -56,9 +56,16 @@ Date comparisons are exact. DCF comparisons allow
 `32 * double_epsilon * max(1, abs(expected))`, accommodating rounding in a few
 arithmetic operations while remaining far below a one-day convention error.
 
-There are 12,744 reference rows: 3,552 DCF and 9,192 BDC. The default suite has
+The BDC/DCF fixtures contain 12,744 rows: 3,552 DCF and 9,192 BDC. Their suite has
 28 enabled tests checking every row. There are no disabled reference tests or
 excluded compatibility categories.
+
+The schedule extension adds 13 scenarios with 43 generated period rows in
+`schedules.inc`, compared by `StrataReference.SwapSchedules`. They cover regular,
+initial/final/both-stub, EOM/day/IMM/weekday, term and daily/weekly schedules,
+including adjusted accruals, year fractions and business-day payment/fixing
+offsets. Expected dates come from Strata's actual `PeriodicSchedule` and
+`DaysAdjustment` APIs. See [swap schedule generation](../../../docs/swap-schedules.md).
 
 To save the full comparison as JSON:
 
@@ -98,8 +105,9 @@ it does not cover Strata features that DateTime cannot express.
 
 There are 148 periods per mapping, covering forward/reverse/equal dates,
 February 28/29, month ends, multi-year periods, and the 1900/2000/2100 leap-year
-rules. DCF calendar indices are 0 = NoHolidays, 1 = SatSun, 2 = FriSat,
-3 = Synthetic (the last is only used for BDC).
+rules. DCF calendar indices are 0 = `NO_HOLIDAYS`, 1 = `SAT_SUN`, 2 = `FRI_SAT`,
+3 = `SYNTHETIC` (the last is only used for BDC). These C++ enum identifiers follow
+the repository's uppercase enum rule; the Strata calendar IDs are unchanged.
 
 DateTime's 30/360 conventions and `B_1_1` now match Strata's
 `relativeYearFraction`: reversed periods negate the forward result after applying
@@ -196,13 +204,13 @@ the offline cache. Scoped C++ formatting used `clang-format --lines` selected
 from `git diff --unified=0`, since `git-clang-format` could not create its
 temporary index under the workspace's read-only `.git` permission.
 
-After the corrections, all 186 CMake tests passed with none disabled, including
-all 28 reference tests and all 12,744 comparison rows. The Bazel C++ suite
-passed independently. The saved JSON comparison reports 28 tests, zero failures,
-and zero disabled tests. Fixture regeneration passed the offline byte-for-byte
-check. Ruff, scoped C++ formatting, and `git diff --check` passed. Clang-tidy
-completed with one existing `performance-enum-size` warning for the internal
-`dcc_30_360_type` enum; no new diagnostic was reported for these corrections.
+After the schedule extension, all 202 CMake tests passed with none disabled,
+including the 29 reference groups: 12,744 BDC/DCF rows and 43 schedule period
+rows. The Bazel C++ suite and consumer target passed independently. Fixture
+regeneration passed the offline byte-for-byte check. Ruff, C++ formatting and
+`git diff --check` passed. Clang-tidy for the earlier day-count correction
+reported one existing `performance-enum-size` warning for `dcc_30_360_type`;
+the new schedule implementation passed clang-tidy without diagnostics.
 
 No install/export changes were made. External Market/PDE and legacy Python
 integration tests were not run.

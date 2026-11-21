@@ -5,6 +5,32 @@ implementations in `src/`, and unit tests in `Testing/Cxx/`. Preserve the
 `datetime` namespace and public API names. Use `DATETIME_API` for exported
 functions and the repository's formatter configuration for C++.
 
+## C++ enum rule
+
+- Every project-owned C++ enum must explicitly use `int` as its underlying type:
+  `enum class example : int { FIRST_VALUE, SECOND_VALUE };`.
+- Enumerator names must use `UPPER_SNAKE_CASE`, including public, internal,
+  nested, local, test and generated enums. Keep enum type names in the existing
+  `snake_case` style and preserve numeric values when renaming enumerators.
+- Apply the same names in implementations, examples, documentation and fixture
+  generators. Regenerate generated fixtures after changing their generator.
+- This repository rule overrides the shared guidance suggesting lowercase enum
+  values. Clang-tidy checks enum naming; do not replace `int` with a smaller type
+  to satisfy an enum-size optimization suggestion.
+
+## C++ data-member rule
+
+- Every project-owned class or struct data member must end with `_`, including
+  public, protected, private, static, constant and `constexpr` data members.
+  Examples: `effective_date_`, `holidays_`, `PASSED_`.
+- Update declarations and all uses together, including examples, tests,
+  documentation and generated C++ fixture consumers. Preserve field order,
+  values and behavior when renaming.
+- Member functions, type aliases and enumerators follow their own naming rules;
+  the trailing underscore applies to data members. Clang-tidy enforces it.
+
+## Build and verification
+
 Read the relevant shared AI-Engineering rules and skills before changing build,
 package, or test behavior. They are guidance; verify commands against this
 repository's actual scripts and CMake/Bazel definitions.

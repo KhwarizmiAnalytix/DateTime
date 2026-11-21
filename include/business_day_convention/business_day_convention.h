@@ -162,8 +162,8 @@ protected:
      *
      * @param holidays Calendar used for business day calculations (can be null for conventions that don't need it)
      */
-    explicit business_day_convention(const ptr_const<calendar>& holidays = nullptr)
-        : holidays_(holidays)
+    explicit business_day_convention(ptr_const<calendar> holidays = nullptr)
+        : holidays_(std::move(holidays))
     {
     }
 

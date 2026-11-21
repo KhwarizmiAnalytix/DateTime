@@ -33,7 +33,7 @@ namespace datetime
 day_count_fraction_enum from_string(std::string_view str)
 {
     // clang-format off
-    struct entry { std::string_view name; day_count_fraction_enum value; };
+    struct entry { std::string_view name_; day_count_fraction_enum value_; };
     static constexpr entry table[] = {
         // ── FpML 5.x canonical (DayCountFraction enumeration) ──────────────
         { "ACT/360",            day_count_fraction_enum::ACT_360    },
@@ -108,9 +108,9 @@ day_count_fraction_enum from_string(std::string_view str)
 
     for (const auto& e : table)
     {
-        if (e.name == str)
+        if (e.name_ == str)
         {
-            return e.value;
+            return e.value_;
         }
     }
 

@@ -33,7 +33,7 @@ public:
 
 #ifndef __DATETIME_WRAP__
     // Static constant for dynamic extent
-    static constexpr size_type dynamic_extent = static_cast<size_type>(-1);
+    static constexpr size_type dynamic_extent_ = static_cast<size_type>(-1);
 #endif  // DEBUG
 
     // Constructors
@@ -129,10 +129,10 @@ public:
         return span<element_type>(data_ + (size_ - count), count);
     }
 
-    constexpr span<element_type> subspan(size_type offset, size_type count = dynamic_extent) const
+    constexpr span<element_type> subspan(size_type offset, size_type count = dynamic_extent_) const
     {
         assert(offset <= size_ && "offset out of range");
-        if (count == dynamic_extent)
+        if (count == dynamic_extent_)
         {
             count = size_ - offset;
         }

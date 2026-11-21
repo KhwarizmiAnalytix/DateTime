@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
 package datetime.reference;
 
+import com.opengamma.strata.basics.ReferenceData;
+import com.opengamma.strata.basics.date.BusinessDayAdjustment;
 import com.opengamma.strata.basics.date.BusinessDayConvention;
 import com.opengamma.strata.basics.date.DayCount;
+import com.opengamma.strata.basics.date.DayCounts;
+import com.opengamma.strata.basics.date.DaysAdjustment;
 import com.opengamma.strata.basics.date.HolidayCalendar;
 import com.opengamma.strata.basics.date.HolidayCalendarId;
+import com.opengamma.strata.basics.date.HolidayCalendarIds;
 import com.opengamma.strata.basics.date.ImmutableHolidayCalendar;
 import com.opengamma.strata.basics.schedule.Frequency;
+import com.opengamma.strata.basics.schedule.PeriodicSchedule;
+import com.opengamma.strata.basics.schedule.RollConvention;
+import com.opengamma.strata.basics.schedule.StubConvention;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +33,70 @@ public final class StrataReference {
   private record Pair(LocalDate start, LocalDate end) {}
   private record CalendarCase(String name, String cppWeekend, HolidayCalendar calendar,
                               List<LocalDate> holidays) {}
+  private record ScheduleCase(String name, String start, String end, String frequency,
+                              String roll, String stub, String firstRegular, String lastRegular,
+                              boolean adjusted) {}
+
+  private static final List<ScheduleCase> SCHEDULES = List.of(
+      new ScheduleCase("QuarterlyEom", "2024-01-31", "2025-01-31", "3M", "EOM", "NONE", null, null, true),
+      new ScheduleCase("Day31", "2024-01-31", "2024-05-31", "1M", "31", "NONE", null, null, true),
+      new ScheduleCase("AnchoredNone", "2024-01-30", "2024-07-30", "1M", "NONE", "NONE", null, null, true),
+      new ScheduleCase("ShortInitial", "2024-01-10", "2024-12-31", "3M", "EOM", "SHORT_INITIAL", null, null, true),
+      new ScheduleCase("LongInitial", "2024-01-10", "2024-12-31", "3M", "EOM", "LONG_INITIAL", null, null, true),
+      new ScheduleCase("ShortFinal", "2024-01-31", "2024-12-10", "3M", "EOM", "SHORT_FINAL", null, null, true),
+      new ScheduleCase("LongFinal", "2024-01-31", "2024-12-10", "3M", "EOM", "LONG_FINAL", null, null, true),
+      new ScheduleCase("BothStubs", "2024-01-10", "2024-12-10", "3M", "EOM", "NONE", "2024-03-31", "2024-09-30", true),
+      new ScheduleCase("Term", "2024-01-10", "2025-02-18", "T", "NONE", "NONE", null, null, true),
+      new ScheduleCase("Imm", "2024-03-20", "2024-12-18", "3M", "IMM", "NONE", null, null, true),
+      new ScheduleCase("Fortnightly", "2024-01-03", "2024-01-31", "2W", "NONE", "NONE", null, null, true),
+      new ScheduleCase("WednesdayRoll", "2024-01-03", "2024-01-31", "2W", "WED", "NONE", null, null, true),
+      new ScheduleCase("Daily", "2024-01-02", "2024-01-08", "2D", "NONE", "NONE", null, null, false));
+
+  private static void writeSchedules(Path output, String version) throws IOException {
+    StringBuilder rows = new StringBuilder(header(version));
+    ReferenceData data = ReferenceData.standard();
+    for (ScheduleCase input : SCHEDULES) {
+      String rollName = input.roll.equals("NONE") ? "None" : input.roll;
+      var builder = PeriodicSchedule.builder().startDate(LocalDate.parse(input.start))
+          .endDate(LocalDate.parse(input.end))
+          .frequency(input.frequency.equals("T") ? Frequency.TERM : Frequency.parse("P" + input.frequency))
+          .rollConvention(input.roll.equals("31") ? RollConvention.ofDayOfMonth(31) :
+              input.roll.equals("WED") ? RollConvention.ofDayOfWeek(DayOfWeek.WEDNESDAY) : RollConvention.of(rollName))
+          .stubConvention(input.firstRegular != null && input.lastRegular != null ? StubConvention.BOTH
+              : StubConvention.valueOf(input.stub.toUpperCase(java.util.Locale.ROOT)))
+          .businessDayAdjustment(BusinessDayAdjustment.of(BusinessDayConvention.of(
+              input.adjusted ? "Following" : "NoAdjust"), HolidayCalendarIds.SAT_SUN));
+      if (input.firstRegular != null) {
+        builder.firstRegularStartDate(LocalDate.parse(input.firstRegular));
+      }
+      if (input.lastRegular != null) {
+        builder.lastRegularEndDate(LocalDate.parse(input.lastRegular));
+      }
+      var schedule = builder.build().createSchedule(data);
+      rows.append("STRATA_SCHEDULE_INPUT(").append(input.name).append(", ")
+          .append(packed(LocalDate.parse(input.start))).append(", ")
+          .append(packed(LocalDate.parse(input.end))).append(", \"").append(input.frequency)
+          .append("\", \"").append(input.roll).append("\", ").append(input.stub).append(", ")
+          .append(input.firstRegular == null ? 0 : packed(LocalDate.parse(input.firstRegular))).append(", ")
+          .append(input.lastRegular == null ? 0 : packed(LocalDate.parse(input.lastRegular))).append(", ")
+          .append(input.adjusted ? "FOLLOWING" : "UNADJUSTED").append(")\n");
+      for (int i = 0; i < schedule.size(); ++i) {
+        var period = schedule.getPeriod(i);
+        LocalDate payment = DaysAdjustment.ofBusinessDays(2, HolidayCalendarIds.SAT_SUN)
+            .adjust(period.getEndDate(), data);
+        LocalDate fixing = DaysAdjustment.ofBusinessDays(-2, HolidayCalendarIds.SAT_SUN)
+            .adjust(period.getStartDate(), data);
+        double fraction = DayCounts.ACT_360.yearFraction(period.getStartDate(), period.getEndDate());
+        rows.append("STRATA_SCHEDULE_PERIOD(").append(input.name).append(", ").append(i).append(", ")
+            .append(packed(period.getUnadjustedStartDate())).append(", ")
+            .append(packed(period.getUnadjustedEndDate())).append(", ")
+            .append(packed(period.getStartDate())).append(", ").append(packed(period.getEndDate())).append(", ")
+            .append(packed(payment)).append(", ").append(packed(fixing)).append(", ")
+            .append(Double.toString(fraction)).append(")\n");
+      }
+    }
+    write(output, "schedules.inc", rows);
+  }
 
   private static final List<Mapping> DAY_COUNTS = List.of(
       new Mapping("ACT_365", "Act/365F"),
@@ -134,13 +206,13 @@ public final class StrataReference {
         LocalDate.of(2024, 5, 15), LocalDate.of(2024, 12, 25), LocalDate.of(2024, 12, 26),
         LocalDate.of(2025, 1, 1));
     List<CalendarCase> calendars = List.of(
-        new CalendarCase("NoHolidays", "NONE", HolidayCalendarId.of("NoHolidays").resolve(
+        new CalendarCase("NO_HOLIDAYS", "NONE", HolidayCalendarId.of("NoHolidays").resolve(
             com.opengamma.strata.basics.ReferenceData.standard()), List.of()),
-        new CalendarCase("SatSun", "SATURDAY_SUNDAY", HolidayCalendarId.of("Sat/Sun").resolve(
+        new CalendarCase("SAT_SUN", "SATURDAY_SUNDAY", HolidayCalendarId.of("Sat/Sun").resolve(
             com.opengamma.strata.basics.ReferenceData.standard()), List.of()),
-        new CalendarCase("FriSat", "FRIDAY_SATURDAY", HolidayCalendarId.of("Fri/Sat").resolve(
+        new CalendarCase("FRI_SAT", "FRIDAY_SATURDAY", HolidayCalendarId.of("Fri/Sat").resolve(
             com.opengamma.strata.basics.ReferenceData.standard()), List.of()),
-        new CalendarCase("Synthetic", "SATURDAY_SUNDAY", ImmutableHolidayCalendar.of(
+        new CalendarCase("SYNTHETIC", "SATURDAY_SUNDAY", ImmutableHolidayCalendar.of(
             HolidayCalendarId.of("Synthetic"), holidays, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), holidays));
 
     StringBuilder calendarRows = new StringBuilder(header(version));
@@ -161,7 +233,7 @@ public final class StrataReference {
       for (Pair pair : periods()) {
         LocalDate upper = pair.start.isAfter(pair.end) ? pair.start : pair.end;
         double expected = oracle.relativeYearFraction(pair.start, pair.end, schedule(upper));
-        dcf.append("STRATA_DCF(").append(mapping.cpp).append(", SatSun, ")
+        dcf.append("STRATA_DCF(").append(mapping.cpp).append(", SAT_SUN, ")
             .append(packed(pair.start)).append(", ").append(packed(pair.end)).append(", ")
             .append(Double.toString(expected)).append(")\n");
       }
@@ -193,7 +265,9 @@ public final class StrataReference {
       }
     }
     write(output, "business_days.inc", bdc);
+    writeSchedules(output, version);
     System.out.println("Generated Strata " + version + " reference fixtures (" + periods().size()
-        + " periods, 22 DCF mappings, 6 BDC mappings, 4 explicit calendars)");
+        + " periods, 22 DCF mappings, 6 BDC mappings, 4 explicit calendars, "
+        + SCHEDULES.size() + " schedule scenarios)");
   }
 }

@@ -25,6 +25,7 @@
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
+#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar.h"
 #include "date.h"
 #include "tenor.h"
@@ -131,12 +132,12 @@ std::chrono::weekday parse_weekday(std::string_view sv)
                                 std::string(sv) + "'");
 }
 
-// Splits "TYPE(arg1,arg2,...)" into {type="TYPE", args=["arg1","arg2",...]}.
+// Splits "TYPE(arg1,arg2,...)" into {type_="TYPE", args_=["arg1","arg2",...]}.
 // Returns false if the string has no parentheses (bare name).
 struct Parsed
 {
-    std::string              type;
-    std::vector<std::string> args;
+    std::string              type_;
+    std::vector<std::string> args_;
 };
 
 Parsed parse_call(std::string_view sv)
@@ -154,14 +155,14 @@ Parsed parse_call(std::string_view sv)
 }
 
     Parsed result;
-    result.type        = to_upper(trim(sv.substr(0, lparen)));
+    result.type_           = to_upper(trim(sv.substr(0, lparen)));
     std::string_view inner = sv.substr(lparen + 1, rparen - lparen - 1);
 
     // Split on commas.
     while (!inner.empty())
     {
         const auto comma = inner.find(',');
-        result.args.push_back(std::string(trim(inner.substr(0, comma))));
+        result.args_.push_back(std::string(trim(inner.substr(0, comma))));
         if (comma == std::string_view::npos) {
             break;
 }
@@ -192,11 +193,11 @@ std::vector<std::string_view> split_union(std::string_view sv)
 }
 
 // Splits "CONVENTION,CAL1[,CAL2...]" at the first comma outside parentheses.
-// `calendars` is empty when there is no such comma.
+// `calendars_` is empty when there is no such comma.
 struct ConventionAndCalendars
 {
-    std::string_view         convention;
-    std::vector<std::string> calendars;
+    std::string_view         convention_;
+    std::vector<std::string> calendars_;
 };
 
 ConventionAndCalendars split_calendars(std::string_view sv)
@@ -232,7 +233,7 @@ ConventionAndCalendars split_calendars(std::string_view sv)
                         "business_day_convention::from_string: unregistered calendar '" +
                         std::string(name) + "'");
                 }
-                result.calendars.emplace_back(name);
+                result.calendars_.emplace_back(name);
                 if (comma == std::string_view::npos)
                 {
                     break;
@@ -251,8 +252,8 @@ using mode = business_day_convention_roll_weekday::mode;
 // No prefix → mode::SAME.
 struct PrefixedWeekday
 {
-    mode                 m;
-    std::chrono::weekday wd;
+    mode                 m_;
+    std::chrono::weekday wd_;
 };
 
 PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
@@ -279,9 +280,9 @@ PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
 // Parses "MONDAY>15" (on/after) or "FRIDAY<15" (on/before).
 struct RelationalWeekday
 {
-    mode                 m;
-    std::chrono::weekday wd;
-    int                  anchor;
+    mode                 m_;
+    std::chrono::weekday wd_;
+    int                  anchor_;
 };
 
 std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view sv)
@@ -324,8 +325,37 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     // "CONVENTION,CALENDAR": the calendar is looked up by registered name.
     // Several names ("MODFOLLOWING,GBLO,USNY") are combined into one calendar.
     const auto [convention_str, calendar_names] = split_calendars(trim(str));
-    const Parsed p                              = parse_call(convention_str);
-    if (!calendar_names.empty() && (p.type.empty() || !p.args.empty()))
+
+    // "NB,CAL[,CAL2…]" → business_day_convention_shift
+    {
+        const std::string upper = to_upper(trim(convention_str));
+        if (!upper.empty() && upper.back() == 'B')
+        {
+            int        days   = 0;
+            const auto digits = upper.substr(0, upper.size() - 1);
+            const auto [ptr, ec] =
+                std::from_chars(digits.data(), digits.data() + digits.size(), days);
+            if (ec == std::errc{} && ptr == digits.data() + digits.size())
+            {
+                if (calendar_names.empty())
+                {
+                    throw std::invalid_argument(
+                        "business_day_convention::from_string: '" + upper +
+                        "' (shift) requires a calendar; write '" + upper + ",<CALENDAR>'");
+                }
+                std::string joined = calendar_names.front();
+                for (std::size_t i = 1; i < calendar_names.size(); ++i)
+                {
+                    joined += ',' + calendar_names[i];
+                }
+                return util::make_ptr_const<business_day_convention_shift>(
+                    days, util::make_ptr_const<calendar>(joined));
+            }
+        }
+    }
+
+    const Parsed p = parse_call(convention_str);
+    if (!calendar_names.empty() && (p.type_.empty() || !p.args_.empty()))
     {
         throw std::invalid_argument(
             "business_day_convention::from_string: a calendar name only applies to a bare "
@@ -345,31 +375,33 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     //   2 args (d,true)   → roll_day(d, ignore_ly)  e.g. (15,true)
     //   2 args (n,WD)     → roll_nth_weekday         e.g. (3,FRIDAY)
 
-    if (p.type.empty())
+    if (p.type_.empty())
     {
-        if (p.args.size() == 1)
+        if (p.args_.size() == 1)
         {
-            if (const auto d = try_parse_int(p.args[0])) {
+            if (const auto d = try_parse_int(p.args_[0]))
+            {
                 return util::make_ptr_const<business_day_convention_roll_day>(*d, false);
-}
-            if (const auto rel = try_parse_relational_weekday(p.args[0])) {
+            }
+            if (const auto rel = try_parse_relational_weekday(p.args_[0]))
+            {
                 return util::make_ptr_const<business_day_convention_roll_weekday>(
-                    rel->m, rel->anchor, rel->wd);
-}
-            const auto [m, wd] = parse_prefixed_weekday(p.args[0]);
+                    rel->m_, rel->anchor_, rel->wd_);
+            }
+            const auto [m, wd] = parse_prefixed_weekday(p.args_[0]);
             return util::make_ptr_const<business_day_convention_roll_weekday>(m, wd);
         }
-        if (p.args.size() == 2)
+        if (p.args_.size() == 2)
         {
-            if (const auto n = try_parse_int(p.args[0]))
+            if (const auto n = try_parse_int(p.args_[0]))
             {
-                const std::string a1 = to_upper(trim(p.args[1]));
+                const std::string a1 = to_upper(trim(p.args_[1]));
                 if (a1 == "TRUE" || a1 == "1" || a1 == "FALSE" || a1 == "0") {
                     return util::make_ptr_const<business_day_convention_roll_day>(
                         *n, a1 == "TRUE" || a1 == "1");
 }
-                return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
-                    *n, parse_weekday(p.args[1]));
+return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
+    *n, parse_weekday(p.args_[1]));
             }
             throw std::invalid_argument(
                 "business_day_convention::from_string: two-arg (...) expects integer as first argument");
@@ -380,10 +412,11 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
 
     // --- Bare names (FpML or internal) → from_convention --------------------
 
-    if (!p.args.empty()) {
+    if (!p.args_.empty())
+    {
         throw std::invalid_argument(
-            "business_day_convention::from_string: unknown parameterized type '" + p.type + "'");
-}
+            "business_day_convention::from_string: unknown parameterized type '" + p.type_ + "'");
+    }
 
     // FpML BusinessDayConventionEnum strings that differ from the internal enum names
     // (FOLLOWING / PRECEDING match directly and are handled by the fall-through below).
@@ -422,20 +455,21 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     std::optional<business_day_convention_enum> convention;
     for (const auto& [fpml, value] : fpml_map)
     {
-        if (p.type == fpml)
+        if (p.type_ == fpml)
         {
             convention = value;
         }
     }
     for (const auto& [name, value] : enum_names) {
-        if (p.type == name) {
+        if (p.type_ == name)
+        {
             convention = value;
         }
     }
     if (!convention)
     {
         throw std::invalid_argument(
-            "business_day_convention::from_string: unknown convention '" + p.type + "'");
+            "business_day_convention::from_string: unknown convention '" + p.type_ + "'");
     }
 
     const bool needs_calendar =
@@ -443,12 +477,12 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     if (!needs_calendar && !calendar_names.empty())
     {
         throw std::invalid_argument(
-            "business_day_convention::from_string: '" + p.type + "' does not take a calendar");
+            "business_day_convention::from_string: '" + p.type_ + "' does not take a calendar");
     }
     if (needs_calendar && calendar_names.empty())
     {
-        throw std::invalid_argument("business_day_convention::from_string: '" + p.type +
-                                    "' requires a calendar; write '" + p.type + ",<CALENDAR>'");
+        throw std::invalid_argument("business_day_convention::from_string: '" + p.type_ +
+                                    "' requires a calendar; write '" + p.type_ + ",<CALENDAR>'");
     }
 
     if (calendar_names.empty())

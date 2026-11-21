@@ -181,35 +181,34 @@ public:
         std::chrono::weekday day, bool forward_search) noexcept
     {
         const auto index = day.iso_encoding() - 1;
-        return forward_search ? forward_weekend_days[index] : backward_weekend_days[index];
+        return forward_search ? forward_weekend_days_[index] : backward_weekend_days_[index];
     }
 
     DATETIME_NODISCARD static constexpr std::array<int, 5> next_business_days(
         std::chrono::weekday day) noexcept
     {
-        constexpr std::array<std::array<int, 5>, 7> by_weekday = {
-            monday_days,
-            tuesday_days,
-            wednesday_days,
-            thursday_days,
-            friday_days,
-            saturday_days,
-            sunday_days};
+        constexpr std::array<std::array<int, 5>, 7> by_weekday = {monday_days_,
+            tuesday_days_,
+            wednesday_days_,
+            thursday_days_,
+            friday_days_,
+            saturday_days_,
+            sunday_days_};
         return by_weekday[day.iso_encoding() - 1];
     }
 
 private:
-    static inline constexpr std::array<int, 7> forward_weekend_days  = {5, 4, 3, 2, 1, 0, -1};
-    static inline constexpr std::array<int, 7> backward_weekend_days = {-1, -2, -3, -4, -5, -6, -7};
+    static inline constexpr std::array<int, 7> forward_weekend_days_  = {5, 4, 3, 2, 1, 0, -1};
+    static inline constexpr std::array<int, 7> backward_weekend_days_ = {
+        -1, -2, -3, -4, -5, -6, -7};
 
-    static inline constexpr std::array<int, 5> monday_days    = {0, 1, 2, 3, 4};
-    static inline constexpr std::array<int, 5> tuesday_days   = {0, 1, 2, 3, 6};
-    static inline constexpr std::array<int, 5> wednesday_days = {0, 1, 2, 5, 6};
-    static inline constexpr std::array<int, 5> thursday_days  = {0, 1, 4, 5, 6};
-    static inline constexpr std::array<int, 5> friday_days    = {0, 3, 4, 5, 6};
-    static inline constexpr std::array<int, 5> saturday_days  = {-1, 2, 3, 4, 5};
-    static inline constexpr std::array<int, 5> sunday_days    = {-2, 1, 2, 3, 4};
-
+    static inline constexpr std::array<int, 5> monday_days_    = {0, 1, 2, 3, 4};
+    static inline constexpr std::array<int, 5> tuesday_days_   = {0, 1, 2, 3, 6};
+    static inline constexpr std::array<int, 5> wednesday_days_ = {0, 1, 2, 5, 6};
+    static inline constexpr std::array<int, 5> thursday_days_  = {0, 1, 4, 5, 6};
+    static inline constexpr std::array<int, 5> friday_days_    = {0, 3, 4, 5, 6};
+    static inline constexpr std::array<int, 5> saturday_days_  = {-1, 2, 3, 4, 5};
+    static inline constexpr std::array<int, 5> sunday_days_    = {-2, 1, 2, 3, 4};
 
     /**
      * @brief Initializes the calendar's internal settings.
