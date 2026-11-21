@@ -606,9 +606,19 @@ TEST(BDCFactory, CalendarName_Errors)
     EXPECT_THROW(make_bdc("(15),BDCF_A"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_ImmCdsNotSupported)
+TEST(BDCFactory, ImmCdsIsSupported)
 {
-    EXPECT_ANY_THROW(make_bdc("IMM_CDS"));
+    // IMM_CDS was implemented in a049804; from_string("IMM_CDS") must succeed.
+    // CDS IMM dates are the 20th of March, June, September, December.
+    auto bdc = dt::business_day_convention::from_string("IMM_CDS");
+    // 2024-01-15 → next CDS IMM on or after = 2024-03-20
+    EXPECT_EQ(bdc->adjust(dt::date(2024, 1, 15)), dt::date(2024, 3, 20));
+    // 2024-03-20 → on the date itself = 2024-03-20
+    EXPECT_EQ(bdc->adjust(dt::date(2024, 3, 20)), dt::date(2024, 3, 20));
+    // 2024-03-21 → next = 2024-06-20
+    EXPECT_EQ(bdc->adjust(dt::date(2024, 3, 21)), dt::date(2024, 6, 20));
+    // 2024-12-25 → wraps into next year = 2025-03-20
+    EXPECT_EQ(bdc->adjust(dt::date(2024, 12, 25)), dt::date(2025, 3, 20));
 }
 
 TEST(BDCFactory, Error_UnknownBareType)
