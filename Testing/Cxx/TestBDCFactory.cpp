@@ -459,6 +459,75 @@ TEST(BDCFactory, Internal_LastDay)
     ASSERT_NE(dt::business_day_convention::from_string("LAST_DAY"), nullptr);
 }
 
+TEST(BDCFactory, Internal_NearestFollowing)
+{
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING")), nullptr);
+}
+
+TEST(BDCFactory, Internal_NearestPreceding)
+{
+    ASSERT_NE(dt::business_day_convention::from_string(on_weekends("NEAREST_PRECEDING")), nullptr);
+}
+
+// ─── NEAREST_FOLLOWING / NEAREST_PRECEDING adjust ───────────────────────────
+//
+// Uses a weekends-only calendar (Sat/Sun are non-business days).
+// Week: Mon 2023-07-10 … Sun 2023-07-16.
+
+TEST(BDCFactory, NearestFollowing_BusinessDay_Unchanged)
+{
+    // Monday is a business day → returned as-is.
+    const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING"));
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 10)), make_date(2023, 7, 10));
+}
+
+TEST(BDCFactory, NearestFollowing_Saturday_PrecedingCloser)
+{
+    // Saturday 2023-07-15: Mon 2023-07-17 is 2 days forward, Fri 2023-07-14 is 1 day back.
+    // Preceding is strictly closer → preceding (Friday).
+    const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING"));
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 15)), make_date(2023, 7, 14));
+}
+
+TEST(BDCFactory, NearestFollowing_Sunday_FollowingCloser)
+{
+    // Sunday 2023-07-16: Mon 2023-07-17 is 1 day forward, Fri 2023-07-14 is 2 days back.
+    // Following is strictly closer → following (Monday).
+    const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING"));
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 16)), make_date(2023, 7, 17));
+}
+
+TEST(BDCFactory, NearestFollowing_TieBreakGoesFollowing)
+{
+    // Calendar: weekends + Wednesday 2023-07-12 as a holiday.
+    // Equidistant: Tue 2023-07-11 (1 day back) and Thu 2023-07-13 (1 day forward).
+    // Tie → following (Thursday).
+    dt::calendar::register_calendar(
+        "BDCF_TIE_FWD",
+        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
+                     {dt::date(2023, 7, 12)}));
+    const auto bdc = dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_TIE_FWD");
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 13));
+}
+
+TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
+{
+    // Same equidistant scenario as above; NEAREST_PRECEDING → preceding (Tuesday).
+    dt::calendar::register_calendar(
+        "BDCF_TIE_BWD",
+        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
+                     {dt::date(2023, 7, 12)}));
+    const auto bdc = dt::business_day_convention::from_string("NEAREST_PRECEDING,BDCF_TIE_BWD");
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
+}
+
+TEST(BDCFactory, NearestPreceding_Saturday_PrecedingCloser)
+{
+    // Saturday 2023-07-15: preceding (Fri) is closer in both variants.
+    const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_PRECEDING"));
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 15)), make_date(2023, 7, 14));
+}
+
 // ─── Error paths ────────────────────────────────────────────────────────────
 
 // Helper: call factory and discard nodiscard result, used in EXPECT_THROW.

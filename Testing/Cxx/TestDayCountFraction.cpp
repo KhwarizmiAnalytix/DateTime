@@ -20,7 +20,8 @@
 #include "common/datetime_macros.h"
 #include "calendar.h"
 #include "date.h"
-#include "day_count_convention.h"
+#include "day_count_fraction.h"
+#include "day_count_fraction_enum.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
@@ -34,11 +35,11 @@ using namespace datetime;
 // Test constructor and basic functionality
 DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
 {
-    DATETIME_LOG_INFO("Testing day_count_convention constructor and basic functionality...");
+    DATETIME_LOG_INFO("Testing day_count_fraction constructor and basic functionality...");
 
     // Test default constructor (should default to ACT_365)
     {
-        day_count_convention default_conv;
+        day_count_fraction default_conv;
         ::datetime::date             from = ::datetime::date(2023, 1, 1);
         ::datetime::date             to   = ::datetime::date(2023, 12, 31);
 
@@ -54,7 +55,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
 
     // Test constructor with enum only
     {
-        day_count_convention act_360_conv(day_count_convention_enum::ACT_360);
+        day_count_fraction act_360_conv(day_count_fraction_enum::ACT_360);
         ::datetime::date             from = ::datetime::date(2023, 1, 1);
         ::datetime::date             to   = ::datetime::date(2023, 12, 31);
 
@@ -68,7 +69,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
     // Test constructor with calendar
     {
         auto                 cal = util::make_ptr_const<calendar>();
-        day_count_convention conv_with_cal(day_count_convention_enum::ACT_365, cal);
+        day_count_fraction conv_with_cal(day_count_fraction_enum::ACT_365, cal);
 
         EXPECT_TRUE(conv_with_cal.holiday_list() != nullptr);
         EXPECT_EQ(conv_with_cal.holiday_list(), cal);
@@ -82,7 +83,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_365_Convention)
 {
     DATETIME_LOG_INFO("Testing ACT/365 day count convention...");
 
-    day_count_convention conv(day_count_convention_enum::ACT_365);
+    day_count_fraction conv(day_count_fraction_enum::ACT_365);
 
     // Test exact one year
     ::datetime::date from     = ::datetime::date(2023, 1, 1);
@@ -117,7 +118,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_360_Convention)
 {
     DATETIME_LOG_INFO("Testing ACT/360 day count convention...");
 
-    day_count_convention conv(day_count_convention_enum::ACT_360);
+    day_count_fraction conv(day_count_fraction_enum::ACT_360);
 
     // Test exact one year
     ::datetime::date from     = ::datetime::date(2023, 1, 1);
@@ -143,7 +144,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_ACT_Convention)
 {
     DATETIME_LOG_INFO("Testing ACT/ACT day count convention...");
 
-    day_count_convention conv(day_count_convention_enum::ACT_ACT);
+    day_count_fraction conv(day_count_fraction_enum::ACT_ACT);
 
     // Test exact one year (non-leap)
     ::datetime::date from     = ::datetime::date(2023, 1, 1);
@@ -182,7 +183,7 @@ DATETIMETEST_VOID(DayCountConventionTest, B_30_360_Conventions)
 
     // Test B_30_360 (US/Bond basis)
     {
-        day_count_convention conv(day_count_convention_enum::B_30_360);
+        day_count_fraction conv(day_count_fraction_enum::B_30_360);
 
         // Test exact one year
         ::datetime::date from     = ::datetime::date(2023, 1, 1);
@@ -205,7 +206,7 @@ DATETIMETEST_VOID(DayCountConventionTest, B_30_360_Conventions)
 
     // Test B_30E_360 (European basis)
     {
-        day_count_convention conv(day_count_convention_enum::B_30E_360);
+        day_count_fraction conv(day_count_fraction_enum::B_30E_360);
 
         ::datetime::date from     = ::datetime::date(2023, 1, 1);
         ::datetime::date to       = ::datetime::date(2024, 1, 1);
@@ -230,7 +231,7 @@ DATETIMETEST_VOID(DayCountConventionTest, BUS_252_Convention)
     };
     auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
-    day_count_convention conv(day_count_convention_enum::BUS_252, cal);
+    day_count_fraction conv(day_count_fraction_enum::BUS_252, cal);
 
     // Test that calendar is properly set
     EXPECT_TRUE(conv.holiday_list() != nullptr);
@@ -262,7 +263,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
 
     // Test ACT/364
     {
-        day_count_convention conv(day_count_convention_enum::ACT_364);
+        day_count_fraction conv(day_count_fraction_enum::ACT_364);
         ::datetime::date             from     = ::datetime::date(2023, 1, 1);
         ::datetime::date             to       = ::datetime::date(2024, 1, 1);
         double               fraction = conv.fraction(from, to);
@@ -275,7 +276,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
 
     // Test ACT/365.25
     {
-        day_count_convention conv(day_count_convention_enum::ACT_365_25);
+        day_count_fraction conv(day_count_fraction_enum::ACT_365_25);
         ::datetime::date             from     = ::datetime::date(2023, 1, 1);
         ::datetime::date             to       = ::datetime::date(2024, 1, 1);
         double               fraction = conv.fraction(from, to);
@@ -288,7 +289,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
 
     // Test B_1_1 (always returns 1)
     {
-        day_count_convention conv(day_count_convention_enum::B_1_1);
+        day_count_fraction conv(day_count_fraction_enum::B_1_1);
         ::datetime::date             from     = ::datetime::date(2023, 1, 1);
         ::datetime::date             to       = ::datetime::date(2023, 6, 1);
         double               fraction = conv.fraction(from, to);
@@ -301,7 +302,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SpecializedConventions)
 
     // Test B_1_2 (always returns 0.5)
     {
-        day_count_convention conv(day_count_convention_enum::B_1_2);
+        day_count_fraction conv(day_count_fraction_enum::B_1_2);
         ::datetime::date             from     = ::datetime::date(2023, 1, 1);
         ::datetime::date             to       = ::datetime::date(2023, 6, 1);
         double               fraction = conv.fraction(from, to);
@@ -318,7 +319,7 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
 {
     DATETIME_LOG_INFO("Testing edge cases and boundary conditions...");
 
-    day_count_convention conv(day_count_convention_enum::ACT_365);
+    day_count_fraction conv(day_count_fraction_enum::ACT_365);
 
     // Test same date (should return 0)
     {
@@ -358,7 +359,7 @@ DATETIMETEST_VOID(DayCountConventionTest, EdgeCasesAndBoundaryConditions)
 
     // Test month-end dates for 30/360
     {
-        day_count_convention conv_30_360(day_count_convention_enum::B_30_360);
+        day_count_fraction conv_30_360(day_count_fraction_enum::B_30_360);
 
         // Test 31st to 31st (should be adjusted to 30th)
         ::datetime::date from     = ::datetime::date(2023, 1, 31);
@@ -377,7 +378,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_29_Convention)
 {
     DATETIME_LOG_INFO("Testing ACT/29 day count convention...");
 
-    day_count_convention conv(day_count_convention_enum::ACT_29);
+    day_count_fraction conv(day_count_fraction_enum::ACT_29);
 
     // Test non-leap year
     {
@@ -410,20 +411,20 @@ DATETIMETEST_VOID(DayCountConventionTest, ACT_29_Convention)
 DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
 {
 #if 0  // Serialization not available in this build
-    DATETIME_LOG_INFO("Testing day_count_convention serialization...");
+    DATETIME_LOG_INFO("Testing day_count_fraction serialization...");
 
     // Test serialization without calendar
     {
         auto original =
-            util::make_ptr_mutable<day_count_convention>(day_count_convention_enum::ACT_365);
+            util::make_ptr_mutable<day_count_fraction>(day_count_fraction_enum::ACT_365);
 
         // Test JSON serialization
         auto json_deserialized =
-            tester_helper::json_round_trip(original, "day_count_convention_act365.json");
+            tester_helper::json_round_trip(original, "day_count_fraction_act365.json");
 
         // Test binary serialization
         auto binary_deserialized =
-            tester_helper::binary_round_trip(original, "day_count_convention_act365.bin");
+            tester_helper::binary_round_trip(original, "day_count_fraction_act365.bin");
 
         // Test functionality after deserialization
         ::datetime::date from = ::datetime::date(2023, 1, 1);
@@ -441,15 +442,15 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
         auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
         auto original =
-            util::make_ptr_mutable<day_count_convention>(day_count_convention_enum::BUS_252, cal);
+            util::make_ptr_mutable<day_count_fraction>(day_count_fraction_enum::BUS_252, cal);
 
         // Test JSON serialization
         auto json_deserialized =
-            tester_helper::json_round_trip(original, "day_count_convention_bus252.json");
+            tester_helper::json_round_trip(original, "day_count_fraction_bus252.json");
 
         // Test binary serialization
         auto binary_deserialized =
-            tester_helper::binary_round_trip(original, "day_count_convention_bus252.bin");
+            tester_helper::binary_round_trip(original, "day_count_fraction_bus252.bin");
 
         // Test functionality after deserialization
         ::datetime::date from = ::datetime::date(2023, 1, 2);  // Monday
@@ -467,22 +468,22 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
 
     // Test serialization of different convention types
     {
-        std::vector<day_count_convention_enum> conventions = {
-            day_count_convention_enum::ACT_360,
-            day_count_convention_enum::ACT_ACT,
-            day_count_convention_enum::B_30_360,
-            day_count_convention_enum::B_30E_360,
-            day_count_convention_enum::ACT_364,
-            day_count_convention_enum::B_1_1};
+        std::vector<day_count_fraction_enum> conventions = {
+            day_count_fraction_enum::ACT_360,
+            day_count_fraction_enum::ACT_ACT,
+            day_count_fraction_enum::B_30_360,
+            day_count_fraction_enum::B_30E_360,
+            day_count_fraction_enum::ACT_364,
+            day_count_fraction_enum::B_1_1};
 
         for (auto conv_type : conventions)
         {
-            auto original = util::make_ptr_mutable<day_count_convention>(conv_type);
+            auto original = util::make_ptr_mutable<day_count_fraction>(conv_type);
 
             std::string json_filename =
-                "day_count_convention_" + std::to_string(static_cast<int>(conv_type)) + ".json";
+                "day_count_fraction_" + std::to_string(static_cast<int>(conv_type)) + ".json";
             std::string bin_filename =
-                "day_count_convention_" + std::to_string(static_cast<int>(conv_type)) + ".bin";
+                "day_count_fraction_" + std::to_string(static_cast<int>(conv_type)) + ".bin";
 
             auto json_deserialized   = tester_helper::json_round_trip(original, json_filename);
             auto binary_deserialized = tester_helper::binary_round_trip(original, bin_filename);
@@ -512,51 +513,51 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
     auto D = [](int y, int m, int d) {
         return ::datetime::date(y, m, d);
     };
-    auto dcc = [](day_count_convention_enum e) {
-        return day_count_convention(e);
+    auto dcc = [](day_count_fraction_enum e) {
+        return day_count_fraction(e);
     };
 
     // --- ACT/ACT ISDA (ISDA 2006 §4.16(b)) ---
     // 2024-01-01 → 2024-07-01: 182 days in leap year 366 → 182/366
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2024,1,1), D(2024,7,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_ACT).fraction(D(2024,1,1), D(2024,7,1)),
                 182.0 / 366.0, 1e-10)
         << "ACT/ACT ISDA 2024 H1: must use 366-day year for leap year";
 
     // 2023-01-01 → 2023-07-01: 181 days in non-leap year 365 → 181/365
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2023,1,1), D(2023,7,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_ACT).fraction(D(2023,1,1), D(2023,7,1)),
                 181.0 / 365.0, 1e-10)
         << "ACT/ACT ISDA 2023 H1: must use 365-day year for non-leap year";
 
     // ISDA reference example (§4.16(b)):
     // 2003-11-01 → 2004-05-01: 61/365 + 121/366
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2003,11,1), D(2004,5,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_ACT).fraction(D(2003,11,1), D(2004,5,1)),
                 61.0/365.0 + 121.0/366.0, 1e-10)
         << "ACT/ACT ISDA cross-year with leap year";
 
     // Reversed dates must return the negation
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_ACT).fraction(D(2024,7,1), D(2024,1,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_ACT).fraction(D(2024,7,1), D(2024,1,1)),
                 -(182.0 / 366.0), 1e-10)
         << "ACT/ACT reversed must return negative fraction";
 
     // --- NL/365 (No-Leap): Feb-29 not counted ---
     // 2024-02-01 → 2024-03-01: 29 calendar days, minus 1 (Feb-29) = 28 days / 365
-    EXPECT_NEAR(dcc(day_count_convention_enum::NL_365).fraction(D(2024,2,1), D(2024,3,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::NL_365).fraction(D(2024,2,1), D(2024,3,1)),
                 28.0 / 365.0, 1e-10)
         << "NL/365: Feb-29 must not be counted";
 
     // 2023-02-01 → 2023-03-01: 28 calendar days, no Feb-29 → 28/365
-    EXPECT_NEAR(dcc(day_count_convention_enum::NL_365).fraction(D(2023,2,1), D(2023,3,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::NL_365).fraction(D(2023,2,1), D(2023,3,1)),
                 28.0 / 365.0, 1e-10)
         << "NL/365: non-leap year must give same result as leap year";
 
     // --- ACT/365A: denominator 366 when Feb-29 is in the period ---
     // 2024-01-01 → 2024-04-01: 91 days, contains Feb-29 → 91/366
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_365_A).fraction(D(2024,1,1), D(2024,4,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_365_A).fraction(D(2024,1,1), D(2024,4,1)),
                 91.0 / 366.0, 1e-10)
         << "ACT/365A: must use 366 when Feb-29 falls in the period";
 
     // 2024-03-01 → 2024-04-01: 31 days, Feb-29 not in period → 31/365
-    EXPECT_NEAR(dcc(day_count_convention_enum::ACT_365_A).fraction(D(2024,3,1), D(2024,4,1)),
+    EXPECT_NEAR(dcc(day_count_fraction_enum::ACT_365_A).fraction(D(2024,3,1), D(2024,4,1)),
                 31.0 / 365.0, 1e-10)
         << "ACT/365A: must use 365 when Feb-29 is not in the period";
 
@@ -608,9 +609,9 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
 // Main test function that runs all day count convention tests
 DATETIMETEST(Util, DayCountConvention)
 {
-    START_LOG_TO_FILE_NAME(day_count_convention);
+    START_LOG_TO_FILE_NAME(day_count_fraction);
 
-    DATETIME_LOG_INFO("Starting comprehensive day_count_convention tests...");
+    DATETIME_LOG_INFO("Starting comprehensive day_count_fraction tests...");
 
     // Basic functionality tests
     DATETIMETEST_CALL(DayCountConventionTest, ConstructorAndBasicFunctionality)
@@ -633,9 +634,9 @@ DATETIMETEST(Util, DayCountConvention)
     // Serialization tests
     // DATETIMETEST_CALL(DayCountConventionTest, SerializationTests)  // Serialization not available
 
-    DATETIME_LOG_INFO("All day_count_convention tests completed successfully!");
+    DATETIME_LOG_INFO("All day_count_fraction tests completed successfully!");
 
-    END_LOG_TO_FILE_NAME(day_count_convention);
+    END_LOG_TO_FILE_NAME(day_count_fraction);
     END_TEST();
 }
 
@@ -643,7 +644,7 @@ TEST(DayCountConvention, Bus252CountsStartNotEnd)
 {
     // [start, end), as Strata Bus/252 and QuantLib Business252.
     const auto weekends = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY);
-    const day_count_convention bus(day_count_convention_enum::BUS_252, weekends);
+    const day_count_fraction bus(day_count_fraction_enum::BUS_252, weekends);
     EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 23), date(2024, 8, 24)), 1.0 / 252.0);  // Fri→Sat
     EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 24), date(2024, 8, 26)), 0.0);          // Sat→Mon
 }
@@ -651,8 +652,8 @@ TEST(DayCountConvention, Bus252CountsStartNotEnd)
 TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
 {
     // Strata THIRTY_U_360 (two-arg yearFraction, end-of-month convention true).
-    const day_count_convention u(day_count_convention_enum::B_30U_360);
-    const day_count_convention bond(day_count_convention_enum::B_30_360);
+    const day_count_fraction u(day_count_fraction_enum::B_30U_360);
+    const day_count_fraction bond(day_count_fraction_enum::B_30_360);
 
     // Last day of February start: d1 = 30, then d2 = 31 → 30.
     EXPECT_DOUBLE_EQ(u.fraction(date(2024, 2, 29), date(2024, 3, 31)), 30.0 / 360.0);
@@ -674,7 +675,7 @@ TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
 
 TEST(DayCountConvention, Act29IsAntisymmetric)
 {
-    const day_count_convention act29(day_count_convention_enum::ACT_29);
+    const day_count_fraction act29(day_count_fraction_enum::ACT_29);
     for (const auto& [a, b] : {std::pair{date(2024, 1, 15), date(2024, 6, 15)},
                                std::pair{date(2023, 11, 1), date(2024, 3, 1)},
                                std::pair{date(2024, 2, 29), date(2025, 2, 28)},
@@ -683,4 +684,120 @@ TEST(DayCountConvention, Act29IsAntisymmetric)
         EXPECT_DOUBLE_EQ(act29.fraction(b, a), -act29.fraction(a, b))
             << a.to_string() << " / " << b.to_string();
     }
+}
+
+// ============================================================================
+// from_string tests (FpML strings → day_count_fraction_enum)
+//
+// Not covered (no FpML representation): FIXED_360, ACT_29, ACT_3656, ACT_1230D.
+// ============================================================================
+
+TEST(DayCountConventionFromString, FpMLCanonicalNames)
+{
+    EXPECT_EQ(from_string("ACT/360"),        day_count_fraction_enum::ACT_360);
+    EXPECT_EQ(from_string("ACT/365.FIXED"),  day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("ACT/ACT.ISDA"),   day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ACT/ACT.AFB"),    day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ACT/ACT.ICMA"),   day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("ACT/ACT.ISMA"),   day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("30/360"),         day_count_fraction_enum::B_30_360);
+    EXPECT_EQ(from_string("30E/360"),        day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("30E/360.ISDA"),   day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("30E+/360"),       day_count_fraction_enum::B_30G_360);
+    EXPECT_EQ(from_string("BUS/252"),        day_count_fraction_enum::BUS_252);
+    EXPECT_EQ(from_string("ACT/365L"),       day_count_fraction_enum::ACT_365_A);
+    EXPECT_EQ(from_string("1/1"),            day_count_fraction_enum::B_1_1);
+}
+
+TEST(DayCountConventionFromString, GsQuantCamelCase)
+{
+    EXPECT_EQ(from_string("Actual360"),        day_count_fraction_enum::ACT_360);
+    EXPECT_EQ(from_string("Act360"),           day_count_fraction_enum::ACT_360);
+    EXPECT_EQ(from_string("Actual365Fixed"),   day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("Act365f"),          day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("ActualActual"),     day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ActualActualISDA"), day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ActActISDA"),       day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ActualActualAFB"),  day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ActualActualICMA"), day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("ActActICMA"),       day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("Thirty360"),        day_count_fraction_enum::B_30_360);
+    EXPECT_EQ(from_string("ThirtyE360"),       day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("ThirtyE360ISDA"),   day_count_fraction_enum::B_30E_360);
+    EXPECT_EQ(from_string("ThirtyEPlus360"),   day_count_fraction_enum::B_30G_360);
+    EXPECT_EQ(from_string("ThirtyU360"),       day_count_fraction_enum::B_30U_360);
+    EXPECT_EQ(from_string("Business252"),      day_count_fraction_enum::BUS_252);
+}
+
+TEST(DayCountConventionFromString, StrataAndAliases)
+{
+    EXPECT_EQ(from_string("ACT/365F"),     day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("ACT/365"),      day_count_fraction_enum::ACT_365);
+    EXPECT_EQ(from_string("ACT/ACT ISDA"), day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ACT/ACT"),      day_count_fraction_enum::ACT_ACT);
+    EXPECT_EQ(from_string("ACT/ACT ICMA"), day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("30/360 ISDA"),  day_count_fraction_enum::B_30_360);
+    EXPECT_EQ(from_string("30/360 US"),    day_count_fraction_enum::B_30_360_1);
+    EXPECT_EQ(from_string("30U/360"),      day_count_fraction_enum::B_30U_360);
+    EXPECT_EQ(from_string("30U/360 EOM"),  day_count_fraction_enum::B_30U_360);
+    EXPECT_EQ(from_string("NL/365"),       day_count_fraction_enum::NL_365);
+    EXPECT_EQ(from_string("ACT/365A"),     day_count_fraction_enum::ACT_365_A);
+    EXPECT_EQ(from_string("ACT/364"),      day_count_fraction_enum::ACT_364);
+    EXPECT_EQ(from_string("ACT/365.25"),   day_count_fraction_enum::ACT_365_25);
+    EXPECT_EQ(from_string("1/2"),          day_count_fraction_enum::B_1_2);
+    EXPECT_EQ(from_string("1/4"),          day_count_fraction_enum::B_1_4);
+}
+
+TEST(DayCountConventionFromString, NonFpMLNames)
+{
+    EXPECT_EQ(from_string("Fixed360"),  day_count_fraction_enum::FIXED_360);
+    EXPECT_EQ(from_string("Actual29"),  day_count_fraction_enum::ACT_29);
+    EXPECT_EQ(from_string("ACT/365.6"), day_count_fraction_enum::ACT_3656);
+    EXPECT_EQ(from_string("Actual3656"),day_count_fraction_enum::ACT_3656);
+    EXPECT_EQ(from_string("ACT/1230D"), day_count_fraction_enum::ACT_1230D);
+}
+
+TEST(DayCountConventionFromString, UnknownStringThrows)
+{
+    EXPECT_THROW(from_string(""),              std::invalid_argument);
+    EXPECT_THROW(from_string("ACT/252"),       std::invalid_argument);
+    EXPECT_THROW(from_string("actual365fixed"),std::invalid_argument);  // case-sensitive
+    EXPECT_THROW(from_string("30/360EOM"),     std::invalid_argument);
+}
+
+TEST(DayCountConventionToString, RoundTrip)
+{
+    // Every non-INVALID enum value must satisfy from_string(to_string(e)) == e.
+    const day_count_fraction_enum values[] = {
+        day_count_fraction_enum::ACT_360,
+        day_count_fraction_enum::ACT_365,
+        day_count_fraction_enum::ACT_ACT,
+        day_count_fraction_enum::B_30_360,
+        day_count_fraction_enum::B_30E_360,
+        day_count_fraction_enum::B_30G_360,
+        day_count_fraction_enum::B_30U_360,
+        day_count_fraction_enum::B_30_360_1,
+        day_count_fraction_enum::ISMA,
+        day_count_fraction_enum::BUS_252,
+        day_count_fraction_enum::NL_365,
+        day_count_fraction_enum::ACT_365_A,
+        day_count_fraction_enum::ACT_364,
+        day_count_fraction_enum::ACT_365_25,
+        day_count_fraction_enum::B_1_1,
+        day_count_fraction_enum::B_1_2,
+        day_count_fraction_enum::B_1_4,
+        day_count_fraction_enum::FIXED_360,
+        day_count_fraction_enum::ACT_29,
+        day_count_fraction_enum::ACT_3656,
+        day_count_fraction_enum::ACT_1230D,
+    };
+    for (auto e : values)
+    {
+        EXPECT_EQ(from_string(to_string(e)), e) << "round-trip failed for value " << static_cast<int>(e);
+    }
+}
+
+TEST(DayCountConventionToString, InvalidThrows)
+{
+    EXPECT_THROW(to_string(day_count_fraction_enum::INVALID), std::invalid_argument);
 }

@@ -18,7 +18,7 @@
  * Website: https://www.date.co.uk
  */
 
-#include "day_count_convention.h"
+#include "day_count_fraction.h"
 
 #include <algorithm>
 
@@ -126,73 +126,73 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 }  // namespace
 
 //-----------------------------------------------------------------------------
-day_count_convention::day_count_convention(
-    day_count_convention_enum type, ptr_const<calendar> holiday_list)
+day_count_fraction::day_count_fraction(
+    day_count_fraction_enum type, ptr_const<calendar> holiday_list)
     : type_(type), calendar_(std::move(holiday_list))
 {
     initialize();
 };
 
 //-----------------------------------------------------------------------------
-void day_count_convention::validate() const
+void day_count_fraction::validate() const
 {
-    if (type_ == day_count_convention_enum::BUS_252)
+    if (type_ == day_count_fraction_enum::BUS_252)
     {
         DATETIME_CHECK(
             calendar_ != nullptr,
-            "A calendar must be provided for the BUS/252 day count convention");
+            "A calendar must be provided for the BUS/252 day count fraction");
     }
 }
 
 //-----------------------------------------------------------------------------
-void day_count_convention::initialize()
+void day_count_fraction::initialize()
 {
     validate();
 
     switch (type_)
     {
-    case day_count_convention_enum::B_30_360:
-    case day_count_convention_enum::B_30E_360:
-    case day_count_convention_enum::FIXED_360:
-    case day_count_convention_enum::B_30_360_1:
-    case day_count_convention_enum::ISMA:
-    case day_count_convention_enum::B_30G_360:
-    case day_count_convention_enum::B_30U_360:
-    case day_count_convention_enum::ACT_360:
-    case day_count_convention_enum::ACT_1230D:
+    case day_count_fraction_enum::B_30_360:
+    case day_count_fraction_enum::B_30E_360:
+    case day_count_fraction_enum::FIXED_360:
+    case day_count_fraction_enum::B_30_360_1:
+    case day_count_fraction_enum::ISMA:
+    case day_count_fraction_enum::B_30G_360:
+    case day_count_fraction_enum::B_30U_360:
+    case day_count_fraction_enum::ACT_360:
+    case day_count_fraction_enum::ACT_1230D:
         denominator_ = 360.0;
         break;
-    case day_count_convention_enum::ACT_ACT:
-    case day_count_convention_enum::ACT_29:
+    case day_count_fraction_enum::ACT_ACT:
+    case day_count_fraction_enum::ACT_29:
         denominator_ = 1.;
         break;
-    case day_count_convention_enum::ACT_365:
-    case day_count_convention_enum::ACT_365_A:
-    case day_count_convention_enum::NL_365:
+    case day_count_fraction_enum::ACT_365:
+    case day_count_fraction_enum::ACT_365_A:
+    case day_count_fraction_enum::NL_365:
         denominator_ = 365.0;
         break;
 
-    case day_count_convention_enum::ACT_364:
+    case day_count_fraction_enum::ACT_364:
         denominator_ = 364.0;
         break;
-    case day_count_convention_enum::ACT_3656:
+    case day_count_fraction_enum::ACT_3656:
         denominator_ = 365.6;
         break;
-    case day_count_convention_enum::ACT_365_25:
+    case day_count_fraction_enum::ACT_365_25:
         denominator_ = 365.25;
         break;
 
-    case day_count_convention_enum::BUS_252:
+    case day_count_fraction_enum::BUS_252:
         denominator_ = 252.0;
         break;
-    case day_count_convention_enum::B_1_1:
+    case day_count_fraction_enum::B_1_1:
         denominator_ = 1.0;
         break;
 
-    case day_count_convention_enum::B_1_2:
+    case day_count_fraction_enum::B_1_2:
         denominator_ = 2.0;
         break;
-    case day_count_convention_enum::B_1_4:
+    case day_count_fraction_enum::B_1_4:
         denominator_ = 4.0;
         break;
     default:
@@ -206,28 +206,28 @@ inline double days_between(const date& from, const date& to)
     return static_cast<double>((to - from).count());
 }
 
-double day_count_convention::days_between_dates(
+double day_count_fraction::days_between_dates(
     const date& start_date, const date& end_date) const
 {
     switch (type_)
     {
-    case day_count_convention_enum::B_30_360:
-    case day_count_convention_enum::B_30_360_1:
-    case day_count_convention_enum::ISMA:
+    case day_count_fraction_enum::B_30_360:
+    case day_count_fraction_enum::B_30_360_1:
+    case day_count_fraction_enum::ISMA:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
 
-    case day_count_convention_enum::B_30U_360:
+    case day_count_fraction_enum::B_30U_360:
         // 30U/360 differs from Bond Basis only by the February end-of-month rule.
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US_EOM);
 
-    case day_count_convention_enum::B_30E_360:
+    case day_count_fraction_enum::B_30E_360:
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN);
 
-    case day_count_convention_enum::B_30G_360:
+    case day_count_fraction_enum::B_30G_360:
         // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 becomes d2=1, m2 advances; EOM Feb rule.
         return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_PLUS, /*eom=*/true);
 
-    case day_count_convention_enum::ACT_ACT:
+    case day_count_fraction_enum::ACT_ACT:
     {
         // Act/Act ISDA: split at 1 January, each part over its own year length.
         // Not Act/Act ICMA, which needs the coupon schedule fraction() cannot take.
@@ -250,7 +250,7 @@ double day_count_convention::days_between_dates(
                static_cast<double>(y2 - y1 - 1) +
                days_between(date(y2, 1, 1), end_date) / end_date.days_in_year();
     }
-    case day_count_convention_enum::ACT_29:
+    case day_count_fraction_enum::ACT_29:
     {
         // Antisymmetric, like ACT_ACT: the reversed period uses the same base.
         if (start_date > end_date)
@@ -283,16 +283,16 @@ double day_count_convention::days_between_dates(
         }
         return days / base;
     }
-    case day_count_convention_enum::ACT_360:
-    case day_count_convention_enum::ACT_365:
-    case day_count_convention_enum::ACT_3656:
-    case day_count_convention_enum::ACT_365_25:
-    case day_count_convention_enum::ACT_364:
-    case day_count_convention_enum::ACT_1230D:
-    case day_count_convention_enum::FIXED_360:
+    case day_count_fraction_enum::ACT_360:
+    case day_count_fraction_enum::ACT_365:
+    case day_count_fraction_enum::ACT_3656:
+    case day_count_fraction_enum::ACT_365_25:
+    case day_count_fraction_enum::ACT_364:
+    case day_count_fraction_enum::ACT_1230D:
+    case day_count_fraction_enum::FIXED_360:
         return days_between(start_date, end_date);
 
-    case day_count_convention_enum::NL_365:
+    case day_count_fraction_enum::NL_365:
     {
         // NL/365 (No-Leap): actual days excluding any Feb-29 in (start, end].
         // leap_days_between is signed, so reversed periods negate the exclusion.
@@ -300,7 +300,7 @@ double day_count_convention::days_between_dates(
                static_cast<double>(date::leap_days_between(start_date, end_date));
     }
 
-    case day_count_convention_enum::ACT_365_A:
+    case day_count_fraction_enum::ACT_365_A:
     {
         // ACT/365A (Actual/365A): denominator is 366 if Feb-29 falls in the period,
         // otherwise 365.  This is different from plain ACT/365F.
@@ -315,12 +315,12 @@ double day_count_convention::days_between_dates(
         return actual * (365.0 / denom);
     }
 
-    case day_count_convention_enum::BUS_252:
+    case day_count_fraction_enum::BUS_252:
         return (double)(calendar_->number_of_business_days(start_date, end_date));
 
-    case day_count_convention_enum::B_1_1:
-    case day_count_convention_enum::B_1_2:
-    case day_count_convention_enum::B_1_4:
+    case day_count_fraction_enum::B_1_1:
+    case day_count_fraction_enum::B_1_2:
+    case day_count_fraction_enum::B_1_4:
         return 1.0;
 
     default:
@@ -328,11 +328,11 @@ double day_count_convention::days_between_dates(
     }
 }
 
-double day_count_convention::fraction(const date& start_date, const date& end_date) const
+double day_count_fraction::fraction(const date& start_date, const date& end_date) const
 {
     const auto days = days_between_dates(start_date, end_date);
 
-    if (type_ == day_count_convention_enum::ACT_29 || type_ == day_count_convention_enum::ACT_ACT)
+    if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT)
     {
         return days;
     }
@@ -341,5 +341,5 @@ double day_count_convention::fraction(const date& start_date, const date& end_da
 }
 
 //-----------------------------------------------------------------------------
-DATETIME_SERIALIZATION_METHODES(day_count_convention);
+DATETIME_SERIALIZATION_METHODES(day_count_fraction);
 }  // namespace datetime

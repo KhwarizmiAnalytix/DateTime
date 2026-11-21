@@ -112,6 +112,29 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return adjusted;
     }
 
+    case business_day_convention_enum::NEAREST_FOLLOWING:
+    case business_day_convention_enum::NEAREST_PRECEDING:
+    {
+        DATETIME_CHECK_DEBUG(
+            holidays_ != nullptr,
+            "Calendar required for NEAREST convention but was not provided");
+
+        if (holidays_->is_business_day(d))
+        {
+            return d;
+        }
+        const date following = holidays_->next_business_day(d);
+        const date preceding = holidays_->previous_business_day(d);
+        const auto days_fwd  = (following - d).count();
+        const auto days_bwd  = (d - preceding).count();
+        // Ties: NEAREST_FOLLOWING → following wins; NEAREST_PRECEDING → preceding wins.
+        if (convention_ == business_day_convention_enum::NEAREST_PRECEDING)
+        {
+            return days_bwd <= days_fwd ? preceding : following;
+        }
+        return days_fwd <= days_bwd ? following : preceding;
+    }
+
     case business_day_convention_enum::LAST_DAY:
         return d.end_of_month();
 
@@ -206,6 +229,23 @@ date business_day_convention_from_convention::adjust(const date& d) const
         // First Wednesday on or after the 9th (inclusive, as in Strata).
         return d.with_day(9).next_or_same(std::chrono::Wednesday);
 
+    case business_day_convention_enum::IMM_CDS:
+    {
+        // CDS IMM dates are the 20th of March, June, September, December.
+        // Return the first one on or after d, as in Strata StandardRollConventions.IMM_CDS.
+        const int m         = d.month();
+        int       imm_month = (m <= 3 ? 3 : m <= 6 ? 6 : m <= 9 ? 9 : 12);
+        int       imm_year  = d.year();
+        date      candidate(imm_year, imm_month, 20);
+        if (candidate < d)
+        {
+            if (imm_month == 12) { imm_year += 1; imm_month = 3; }
+            else                 { imm_month += 3; }
+            candidate = date(imm_year, imm_month, 20);
+        }
+        return candidate;
+    }
+
     default:
         DATETIME_CHECK(false, "Unsupported business day convention: ", static_cast<int>(convention_));
         return d;  // Should never reach here
@@ -227,8 +267,6 @@ void business_day_convention_from_convention::validate() const
         "A calendar is required for business day convention ",
         static_cast<int>(convention_));
 
-    DATETIME_CHECK(convention_ != business_day_convention_enum::IMM_CDS,
-        "Business day convention IMM_CDS is not supported yet");
 }
 
 //-----------------------------------------------------------------------------
@@ -241,6 +279,8 @@ bool business_day_convention_from_convention::requires_calendar(
     case business_day_convention_enum::MODIFIED_FOLLOWING:
     case business_day_convention_enum::PRECEDING:
     case business_day_convention_enum::MODIFIED_PRECEDING:
+    case business_day_convention_enum::NEAREST_FOLLOWING:
+    case business_day_convention_enum::NEAREST_PRECEDING:
     case business_day_convention_enum::LAST_BUSINESS_DAY:
     case business_day_convention_enum::FIRST_BUSINESS_DAY:
     case business_day_convention_enum::FX_FORWARD:

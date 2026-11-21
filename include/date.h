@@ -41,7 +41,7 @@ inline constexpr std::chrono::weekday invalid_weekday{8};
  * |--------------------------|-------------------------------------------------------|
  * | business_day_convention  | start/end_of_month, with_day, same_month,             |
  * |                          | nth_weekday, last_weekday, previous/next_or_same      |
- * | day_count_convention     | year/month/day, is_end_of_month, days_in_year,        |
+ * | day_count_fraction       | year/month/day, is_end_of_month, days_in_year,        |
  * |                          | leap_days_between                                     |
  * | calendar                 | weekday, day arithmetic, ordering                     |
  * | tenor                    | add_months, add_years                                 |

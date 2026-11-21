@@ -27,7 +27,7 @@
 #include "common/datetime_export.h"
 #include "business_day_convention/business_day_convention_enum.h"
 #include "date.h"
-#include "day_count_convention_enum.h"
+#include "day_count_fraction_enum.h"
 
 namespace datetime
 {

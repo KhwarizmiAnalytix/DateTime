@@ -47,6 +47,14 @@ enum class business_day_convention_enum : int
     /**< Adjust to the preceding business day unless it belongs to the previous month, in which case adjust to the following business day. */
     MODIFIED_PRECEDING,
 
+    /**< Adjust to the nearest business day. If equidistant, adjust to the following business day.
+         Matches Strata NEAREST and GS Quant NearestFollowing. */
+    NEAREST_FOLLOWING,
+
+    /**< Adjust to the nearest business day. If equidistant, adjust to the preceding business day.
+         Matches GS Quant NearestPreceding. */
+    NEAREST_PRECEDING,
+
     /**< Adjust to the last day of the month. */
     LAST_DAY,
 

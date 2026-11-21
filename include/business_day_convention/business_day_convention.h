@@ -99,6 +99,8 @@ public:
      * | `MODPRECEDING`   | MODIFIED_PRECEDING      |
      * | `FRN`            | MODIFIED_FOLLOWING      |
      * | `EOM`            | LAST_DAY                |
+     * | `NEAREST_FOLLOWING` | NEAREST_FOLLOWING    |
+     * | `NEAREST_PRECEDING` | NEAREST_PRECEDING    |
      *
      * **FpML IMM roll names** (RollConventionEnum) — no calendar name;
      * see business_day_convention_from_convention::adjust for the rules and
@@ -113,6 +115,7 @@ public:
      *
      * Project-specific extensions (also accepted):
      * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_PRECEDING`,
+     * `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`,
      * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`,
      * `KOREAN`, `ISRAELI`, `FX_FORWARD`.
      *

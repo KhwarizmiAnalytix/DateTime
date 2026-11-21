@@ -44,7 +44,7 @@ DATETIMETEST(Util, ScheduleSerialization)
                              .with_frequency(tenor("6M"))
                              .with_business_day_convention(business_day_convention_enum::FOLLOWING)
                              .with_holiday_list(util::make_ptr_const<calendar>())
-                             .with_day_count_basis(day_count_convention_enum::ACT_365)
+                             .with_day_count_basis(day_count_fraction_enum::ACT_365)
                              .with_effective_date(effective_date)
                              .with_maturity_date(maturity_date)
                              .build();

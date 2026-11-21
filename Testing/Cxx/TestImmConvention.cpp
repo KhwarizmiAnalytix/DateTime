@@ -17,7 +17,7 @@
  * Website: https://www.datetime.co.uk
  */
 
-// IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD).
+// IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD / IMM_CDS).
 // Expected values follow OpenGamma Strata's StandardRollConventions.
 
 #include <stdexcept>
@@ -177,4 +177,61 @@ DATETIMETEST(ImmConvention, FromStringAcceptsFpmlNames)
     // Composes in a sequence: roll to the 1st, then to that month's IMM date.
     const auto seq = business_day_convention::from_string("(1) & IMM");
     EXPECT_EQ(seq->adjust(date(2021, 9, 30)), date(2021, 9, 15));
+}
+
+// ─── IMM_CDS ─────────────────────────────────────────────────────────────────
+//
+// CDS IMM dates: 20-Mar, 20-Jun, 20-Sep, 20-Dec.
+// Rule: return the first CDS IMM date on or after the input date.
+// Expected values cross-checked against Strata StandardRollConventions.IMM_CDS.
+
+DATETIMETEST(ImmConvention, ImmCds_OnImmDate)
+{
+    // On the 20th of an IMM month → return unchanged.
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 20)),  date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 20)),  date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 20)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 20)), date(2024, 12, 20));
+}
+
+DATETIMETEST(ImmConvention, ImmCds_BeforeImmDayInImmMonth)
+{
+    // Before the 20th of an IMM month → same month's 20th.
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 1)),  date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 19)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 1)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 1)), date(2024, 12, 20));
+}
+
+DATETIMETEST(ImmConvention, ImmCds_AfterImmDayInImmMonth)
+{
+    // After the 20th of an IMM month → next IMM quarter's 20th.
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 21)),  date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 21)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 21)),  date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 21)), date(2025, 3, 20));
+}
+
+DATETIMETEST(ImmConvention, ImmCds_NonImmMonth)
+{
+    // Non-IMM months roll to the same quarter's 20th.
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 1, 15)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 2, 1)),  date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 4, 1)),  date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 5, 31)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 7, 1)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 10, 1)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 11, 1)), date(2024, 12, 20));
+}
+
+DATETIMETEST(ImmConvention, ImmCds_YearEnd)
+{
+    // Dec 31 → first IMM date of the following year.
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 31)), date(2025, 3, 20));
+}
+
+DATETIMETEST(ImmConvention, ImmCds_FromString)
+{
+    EXPECT_EQ(business_day_convention::from_string("IMM_CDS")->adjust(date(2024, 1, 15)),
+              date(2024, 3, 20));
 }

@@ -1,6 +1,6 @@
 /*
  * Tests for the date members consumed by business_day_convention,
- * day_count_convention and calendar.
+ * day_count_fraction and calendar.
  */
 
 #include <chrono>

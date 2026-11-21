@@ -20,7 +20,7 @@
 #include "TestingDataSerializer.h"
 #include "business_day_convention.h"
 #include "calendar.h"
-#include "day_count_convention.h"
+#include "day_count_fraction.h"
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
 #include "date.h"

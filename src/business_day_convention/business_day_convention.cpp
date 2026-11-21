@@ -403,6 +403,8 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"PRECEDING", business_day_convention_enum::PRECEDING},
         {"MODIFIED_FOLLOWING", business_day_convention_enum::MODIFIED_FOLLOWING},
         {"MODIFIED_PRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
+        {"NEAREST_FOLLOWING", business_day_convention_enum::NEAREST_FOLLOWING},
+        {"NEAREST_PRECEDING", business_day_convention_enum::NEAREST_PRECEDING},
         {"LAST_DAY", business_day_convention_enum::LAST_DAY},
         {"FIRST_DAY", business_day_convention_enum::FIRST_DAY},
         {"LAST_BUSINESS_DAY", business_day_convention_enum::LAST_BUSINESS_DAY},
