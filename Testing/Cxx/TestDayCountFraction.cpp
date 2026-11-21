@@ -731,14 +731,13 @@ TEST(DayCountConvention, ActActAfbExactValues)
                 isda.fraction(D(2023,1,1), D(2023,7,1)), 1e-10);
 
     // Period containing Feb-29, all within 2024: same result.
-    // AFB: 182 / 366 (prev = 2023-07-01 < start 2024-01-01 → base case).
+    // AFB: the stub [2024-01-01, 2024-07-01) includes February 29.
     EXPECT_NEAR(afb.fraction(D(2024,1,1), D(2024,7,1)), 182.0/366.0, 1e-10);
     EXPECT_NEAR(afb.fraction(D(2024,1,1), D(2024,7,1)),
                 isda.fraction(D(2024,1,1), D(2024,7,1)), 1e-10);
 
     // The divergence case: 2003-02-28 → 2004-02-29 (366 days, contains Feb-29).
-    // AFB: prev = sub_one_year(2004-02-29) = 2003-02-28 = start → base case.
-    //      366 days, leap_days_between > 0 → denom 366 → 366/366 = 1.0.
+    // AFB: rolling the original end back one year reaches start, so one whole year.
     // ISDA: 307/365 + 59/366 > 1.0.
     EXPECT_DOUBLE_EQ(afb.fraction(D(2003,2,28), D(2004,2,29)), 1.0);
     EXPECT_NEAR(isda.fraction(D(2003,2,28), D(2004,2,29)),
@@ -753,10 +752,20 @@ TEST(DayCountConvention, ActActAfbExactValues)
     EXPECT_DOUBLE_EQ(afb.fraction(D(2024,3,15), D(2024,3,15)), 0.0);
 
     // Multi-year: 2003-11-01 → 2005-11-01.
-    // Step back: prev = 2004-11-01; recurse AFB(2003-11-01, 2004-11-01).
-    //   prev = 2003-11-01 ≤ start → base: 366 days (crosses Feb-29 2004) / 366 = 1.
-    // Total: 1 + 1 = 2.
+    // Two whole years are anchored to the original end date.
     EXPECT_NEAR(afb.fraction(D(2003,11,1), D(2005,11,1)), 2.0, 1e-10);
+
+    // The AFB stub includes its start and excludes its end, including leap days.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2024, 2, 28), D(2024, 2, 29)), 1.0 / 365.0);
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2024, 2, 29), D(2024, 3, 1)), 1.0 / 366.0);
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2024, 3, 1), D(2024, 2, 29)), -1.0 / 366.0);
+
+    // Every anniversary is derived from the original end date. Repeatedly
+    // subtracting one year would lose February 29 at the first non-leap year.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2004, 2, 29), D(2008, 2, 29)), 4.0);
+    // The one-day stub ends on February 29, so that leap day is excluded.
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2004, 2, 28), D(2008, 2, 29)), 4.0 + 1.0 / 365.0);
+    EXPECT_DOUBLE_EQ(afb.fraction(D(2004, 2, 29), D(2005, 2, 28)), 365.0 / 366.0);
 }
 
 // ============================================================================
@@ -1010,7 +1019,7 @@ TEST(DayCountConventionFromString, MixedCaseAliases)
 
 TEST(DayCountConvention, ThirtyGPlus360ExactValues)
 {
-    // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 → d2=1, m2++; EOM Feb rule on both endpoints.
+    // 30E+/360: d2=31 → d2=1, m2++; February endpoints are unchanged.
     auto D = [](int y, int m, int d) { return date(y, m, d); };
     const day_count_fraction g(day_count_fraction_enum::B_30G_360);
 
@@ -1020,17 +1029,13 @@ TEST(DayCountConvention, ThirtyGPlus360ExactValues)
     EXPECT_NEAR(g.fraction(D(2023,1,31), D(2023,3,31)), 61.0 / 360.0, 1e-10)
         << "30E+/360: d2=31 rolls to 1st of next month";
 
-    // 2024-01-31 → 2024-02-29 (EOM Feb end):
-    // d1=31→30; d2=29 not 31, no roll; eom: end is last of Feb → d2=30;
-    // (0)*360 + (2-1)*30 + (30-30) = 30 → 30/360
-    EXPECT_NEAR(g.fraction(D(2024,1,31), D(2024,2,29)), 30.0 / 360.0, 1e-10)
-        << "30E+/360: EOM Feb end treated as 30";
+    // 2024-01-31 → 2024-02-29: d1=30, d2=29, so 29/360.
+    EXPECT_NEAR(g.fraction(D(2024, 1, 31), D(2024, 2, 29)), 29.0 / 360.0, 1e-10)
+        << "30E+/360: leap February end remains 29";
 
-    // 2023-01-15 → 2023-02-28 (last of Feb in non-leap; EOM → d2=30):
-    // d1=15 (not 31); d2=28, not 31; eom: end is last of Feb → d2=30;
-    // (0)*360 + (2-1)*30 + (30-15) = 30 + 15 = 45 → 45/360
-    EXPECT_NEAR(g.fraction(D(2023,1,15), D(2023,2,28)), 45.0 / 360.0, 1e-10)
-        << "30E+/360: EOM Feb applies when start is not last of Feb";
+    // 2023-01-15 → 2023-02-28: neither endpoint changes, so 43/360.
+    EXPECT_NEAR(g.fraction(D(2023, 1, 15), D(2023, 2, 28)), 43.0 / 360.0, 1e-10)
+        << "30E+/360: non-leap February end remains 28";
 }
 
 TEST(DayCountConvention, Fixed360ExactValues)

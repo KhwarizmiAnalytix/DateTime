@@ -1,3 +1,4 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 package(default_visibility = ["//visibility:public"])
+filegroup(name = "strata_fixtures", srcs = glob(["Reference/strata/fixtures/*.inc"]))
 cc_library(name = "test_support", srcs = ["serialization_round_trip.cpp"], hdrs = ["datetimeTest.h", "datetimeTesting.h", "quarismaTesting.h", "serialization_round_trip.h"], includes = ["."], deps = ["//:DateTime", "@googletest//:gtest"])

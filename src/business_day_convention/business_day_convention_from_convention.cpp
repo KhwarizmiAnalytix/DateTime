@@ -113,6 +113,17 @@ date business_day_convention_from_convention::adjust(const date& d) const
     }
 
     case business_day_convention_enum::NEAREST_FOLLOWING:
+    {
+        DATETIME_CHECK_DEBUG(
+            holidays_ != nullptr, "Calendar required for NEAREST convention but was not provided");
+        // Strata Nearest chooses direction by weekday, even when the business
+        // day in that direction is farther away. Business days stay unchanged.
+        const auto weekday = d.weekday();
+        return weekday == std::chrono::Sunday || weekday == std::chrono::Monday
+                   ? holidays_->next_business_day(d)
+                   : holidays_->previous_business_day(d);
+    }
+
     case business_day_convention_enum::NEAREST_PRECEDING:
     {
         DATETIME_CHECK_DEBUG(
@@ -127,12 +138,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
         const date preceding = holidays_->previous_business_day(d);
         const auto days_fwd  = (following - d).count();
         const auto days_bwd  = (d - preceding).count();
-        // Ties: NEAREST_FOLLOWING → following wins; NEAREST_PRECEDING → preceding wins.
-        if (convention_ == business_day_convention_enum::NEAREST_PRECEDING)
-        {
-            return days_bwd <= days_fwd ? preceding : following;
-        }
-        return days_fwd <= days_bwd ? following : preceding;
+        return days_bwd <= days_fwd ? preceding : following;
     }
 
     case business_day_convention_enum::LAST_DAY:

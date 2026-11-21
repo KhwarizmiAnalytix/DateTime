@@ -41,14 +41,17 @@ enum class business_day_convention_enum : int
     /**< Adjust to the preceding business day. */
     PRECEDING,
 
-    /**< Adjust to the following business day unless it belongs to the next month, in which case adjust to the preceding business day. */
+    /**< Adjust to the following business day unless it belongs to the next month, in which case
+       adjust to the preceding business day. */
     MODIFIED_FOLLOWING,
 
-    /**< Adjust to the preceding business day unless it belongs to the previous month, in which case adjust to the following business day. */
+    /**< Adjust to the preceding business day unless it belongs to the previous month, in which case
+       adjust to the following business day. */
     MODIFIED_PRECEDING,
 
-    /**< Adjust to the nearest business day. If equidistant, adjust to the following business day.
-         Matches Strata NEAREST and GS Quant NearestFollowing. */
+    /**< Strata NEAREST: leave business days unchanged; move non-business Sundays
+         and Mondays forward, and other weekdays backward. The selected business
+         day is not necessarily the closest by distance. */
     NEAREST_FOLLOWING,
 
     /**< Adjust to the nearest business day. If equidistant, adjust to the preceding business day.
@@ -67,7 +70,8 @@ enum class business_day_convention_enum : int
     /**< Adjust to the first business day of the month. */
     FIRST_BUSINESS_DAY,
 
-    /**< Adjust using MODIFIED_FOLLOWING convention except for non business Saturdays, use MODIFIED_PRECEDING. */
+    /**< Adjust using MODIFIED_FOLLOWING convention except for non business Saturdays, use
+       MODIFIED_PRECEDING. */
     KOREAN,
 
     /**< Add 1 day if the date is not a holiday, otherwise adjust PRECEDING. */
@@ -83,10 +87,12 @@ enum class business_day_convention_enum : int
          date's month, then preceding-or-same on Toronto (CATO) and Montreal (CAMO) combined. */
     IMMCAD,
 
-    /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMM_CDS) = NextIMMDate(date, city). */
+    /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMM_CDS) = NextIMMDate(date,
+       city). */
     IMM_CDS,
 
-    /**< FpML IMMAUD: the Sydney (AUSY) business day before the second Friday of the date's month. */
+    /**< FpML IMMAUD: the Sydney (AUSY) business day before the second Friday of the date's month.
+     */
     IMMAUD,
 
     /**< FpML IMMNZD: the first Wednesday on or after the 9th of the date's month. */

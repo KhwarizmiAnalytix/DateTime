@@ -497,17 +497,17 @@ TEST(BDCFactory, NearestFollowing_Sunday_FollowingCloser)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 16)), make_date(2023, 7, 17));
 }
 
-TEST(BDCFactory, NearestFollowing_TieBreakGoesFollowing)
+TEST(BDCFactory, NearestFollowing_WednesdayHolidayGoesPreceding)
 {
     // Calendar: weekends + Wednesday 2023-07-12 as a holiday.
     // Equidistant: Tue 2023-07-11 (1 day back) and Thu 2023-07-13 (1 day forward).
-    // Tie → following (Thursday).
+    // Strata Nearest selects preceding on Wednesday, including a distance tie.
     dt::calendar::register_calendar(
         "BDCF_TIE_FWD",
         dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
                      {dt::date(2023, 7, 12)}));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_TIE_FWD");
-    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 13));
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
 
 TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
@@ -519,6 +519,21 @@ TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
                      {dt::date(2023, 7, 12)}));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_PRECEDING,BDCF_TIE_BWD");
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
+}
+
+TEST(BDCFactory, NearestFollowing_MondayUsesFollowingEvenWhenFarther)
+{
+    dt::calendar::register_calendar("BDCF_NEAREST_MONDAY",
+        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
+            {dt::date(2023, 7, 10),
+                dt::date(2023, 7, 11),
+                dt::date(2023, 7, 12),
+                dt::date(2023, 7, 13),
+                dt::date(2023, 7, 14)}));
+    const auto bdc =
+        dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_NEAREST_MONDAY");
+    // Friday 7th is three days away; Strata's Monday rule selects Monday 17th.
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 10)), make_date(2023, 7, 17));
 }
 
 TEST(BDCFactory, NearestPreceding_Saturday_PrecedingCloser)

@@ -79,10 +79,12 @@ enum class day_count_fraction_enum : int
     /**< Actual/364 day count fraction. */
     ACT_364 = 13,
 
-    /**< ISMA 30/360 day count fraction. */
+    /**< ISMA 30/360: 30E/360 (Eurobond), matching Strata THIRTY_E_360.
+         Legacy ACT/ACT ICMA string aliases do not supply coupon-schedule semantics. */
     ISMA = 14,
 
-    /**< 30G/360 day count fraction. */
+    /**< 30E+/360: adjust a start day of 31 to 30; roll an end day of 31 to
+         the first of the next month. February endpoints are unchanged. */
     B_30G_360 = 15,
 
     /**< Actual/360 day count fraction. */
@@ -93,7 +95,7 @@ enum class day_count_fraction_enum : int
          end if it is also the last day of February. */
     B_30U_360 = 17,
 
-    /**< 1/1 day count fraction. */
+    /**< 1/1: returns 1 for forward or equal dates, -1 for reversed dates. */
     B_1_1 = 18,
 
     /**< 1/2 day count fraction. */
@@ -102,10 +104,10 @@ enum class day_count_fraction_enum : int
     /**< 1/4 day count fraction. */
     B_1_4 = 20,
 
-    /**< Actual/Actual AFB (Association Française des Banques): for a stub of at most
-         one year the denominator is 366 when any Feb-29 falls in (start, end], else 365;
-         for multi-year periods whole years are counted by stepping back one year at a time
-         from end. Distinct from ACT/ACT ISDA (which splits at 1 January). */
+    /**< Actual/Actual AFB (Strata interpretation): count whole years backwards
+         from the original end date, clamping February 29 only in non-leap target
+         years. The remaining stub uses 366 when February 29 falls in [start, end),
+         otherwise 365. Distinct from ACT/ACT ISDA, which splits at 1 January. */
     ACT_ACT_AFB = 21,
 
     /**< 30E/360 ISDA (ISDA 2006 §4.16(f)): like 30E/360 (Eurobond) but additionally
