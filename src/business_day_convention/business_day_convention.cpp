@@ -87,6 +87,7 @@ date business_day_convention::roll(
 namespace
 {
 
+
 std::string to_upper(std::string_view sv)
 {
     std::string s(sv);
@@ -344,13 +345,28 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     // Several names ("MODFOLLOWING,GBLO,USNY") are combined into a calendar_sequence.
     const auto [convention_str, calendar_names] = split_calendars(trim(str));
 
-    // "NB,CAL[,CAL2…]" → business_day_convention_shift
+    // "NB,CAL[,CAL2…]", "NBD,CAL[,CAL2…]", or "ND,CAL[,CAL2…]" → business_day_convention_shift
     {
         const std::string upper = to_upper(trim(convention_str));
-        if (!upper.empty() && upper.back() == 'B')
+        // Determine suffix: "BD" > "B" > "D" (longest match first).
+        std::string_view suffix;
+        if (upper.size() >= 2 && upper.substr(upper.size() - 2) == "BD")
+        {
+            suffix = "BD";
+        }
+        else if (!upper.empty() && upper.back() == 'B')
+        {
+            suffix = "B";
+        }
+        else if (!upper.empty() && upper.back() == 'D')
+        {
+            suffix = "D";
+        }
+
+        if (!suffix.empty())
         {
             int        days   = 0;
-            const auto digits = upper.substr(0, upper.size() - 1);
+            const auto digits = upper.substr(0, upper.size() - suffix.size());
             const auto [ptr, ec] =
                 std::from_chars(digits.data(), digits.data() + digits.size(), days);
             if (ec == std::errc{} && ptr == digits.data() + digits.size())

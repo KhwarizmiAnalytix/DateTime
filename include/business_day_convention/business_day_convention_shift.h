@@ -11,7 +11,7 @@ namespace datetime
 {
 
 /// Shifts a date by a fixed number of business days using an explicit holiday calendar.
-/// String form: "NB,CAL" (e.g. "2B,USNY", "-2B,GBLO,USNY").
+/// String forms: "NB,CAL", "NBD,CAL", or "ND,CAL" (e.g. "2B,USNY", "2BD,USNY", "2D,USNY").
 /// N may be negative for backward shifts. N == 0 is a no-op.
 class DATETIME_VISIBILITY business_day_convention_shift final : public business_day_convention
 {

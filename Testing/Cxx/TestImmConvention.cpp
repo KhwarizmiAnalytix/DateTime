@@ -153,6 +153,18 @@ static void grouped_case_ImmConvention_CalendarsResolvedAtConstruction()
     register_business_centre("AUSY");
 }
 
+static void grouped_case_ImmConvention_ImmAudEqualsComposedForm()
+{
+    register_business_centre("AUSY");
+
+    // IMMAUD ≡ (2,FRIDAY) & -1D,AUSY: second Friday of the month, then back one Sydney BD.
+    const auto composed = business_day_convention::from_string("(2,FRIDAY) & -1D,AUSY");
+    for (const date& d : {date(2021, 3, 1), date(2025, 3, 31), date(2021, 6, 1), date(2026, 12, 31)})
+    {
+        EXPECT_EQ(composed->adjust(d), imm_adjust(bdc::IMMAUD, d));
+    }
+}
+
 static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
 {
     register_business_centre("AUSY");
@@ -273,6 +285,10 @@ TEST(ImmConvention, FpmlNamesAndComposition)
     {
         SCOPED_TRACE("FromStringAcceptsFpmlNames");
         EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_FromStringAcceptsFpmlNames());
+    }
+    {
+        SCOPED_TRACE("ImmAudEqualsComposedForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmAudEqualsComposedForm());
     }
 }
 

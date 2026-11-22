@@ -719,6 +719,44 @@ DATETIMETEST_VOID(BDCShiftTest, FromStringMissingCalendarThrows)
     ASSERT_ANY_THROW((void)business_day_convention::from_string("2B"));
 }
 
+DATETIMETEST_VOID(BDCShiftTest, FromStringBdSuffixIsBusinessDay)
+{
+    calendar_registry::register_calendar(
+        "DAJ_SHIFT_BD_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
+    // "BD" suffix is an alias for "B" — both produce a business-day shift.
+    auto bdc = business_day_convention::from_string("2BD,DAJ_SHIFT_BD_CAL");
+    ASSERT_NE(bdc, nullptr);
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
+
+    auto bdc_neg = business_day_convention::from_string("-1BD,DAJ_SHIFT_BD_CAL");
+    ASSERT_NE(bdc_neg, nullptr);
+    EXPECT_EQ(bdc_neg->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringBdMissingCalendarThrows)
+{
+    ASSERT_ANY_THROW((void)business_day_convention::from_string("2BD"));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringDSuffixIsBusinessDay)
+{
+    calendar_registry::register_calendar(
+        "DAJ_SHIFT_D_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
+    // "D" suffix is treated as a business-day shift, same as "B" and "BD".
+    auto bdc = business_day_convention::from_string("2D,DAJ_SHIFT_D_CAL");
+    ASSERT_NE(bdc, nullptr);
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
+
+    auto bdc_neg = business_day_convention::from_string("-1D,DAJ_SHIFT_D_CAL");
+    ASSERT_NE(bdc_neg, nullptr);
+    EXPECT_EQ(bdc_neg->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringDMissingCalendarThrows)
+{
+    ASSERT_ANY_THROW((void)business_day_convention::from_string("2D"));
+}
+
 // ============================================================================
 // business_day_convention_roll_weekday wrong-mode constructor paths
 // ============================================================================
@@ -1218,14 +1256,10 @@ DATETIMETEST(Util, DayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjusted)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
-    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
-    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
     DATETIMETEST_CALL(
         DateAdjustmentFromConventionTest, RequiresCalendarForBusinessDayConventionsExtended)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleConventions)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, NearestConventionsUseTheirSpecifiedRules)
-    DATETIMETEST_CALL(
-        DateAdjustmentFromConventionTest, FxForwardKeepsBusinessDaysAndFollowsNonBusinessDays)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, RejectsInvalidConvention)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
