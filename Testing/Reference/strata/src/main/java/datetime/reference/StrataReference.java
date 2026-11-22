@@ -266,6 +266,7 @@ public final class StrataReference {
     }
     write(output, "business_days.inc", bdc);
     writeSchedules(output, version);
+    FxScheduleReference.write(output, version);
     System.out.println("Generated Strata " + version + " reference fixtures (" + periods().size()
         + " periods, 22 DCF mappings, 6 BDC mappings, 4 explicit calendars, "
         + SCHEDULES.size() + " schedule scenarios)");

@@ -17,6 +17,11 @@
       <artifactId>strata-basics</artifactId>
       <version>${strata.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.opengamma.strata</groupId>
+      <artifactId>strata-product</artifactId>
+      <version>${strata.version}</version>
+    </dependency>
   </dependencies>
   <build>
     <!-- The Python entry point keeps all downloaded/compiled tools out of source. -->

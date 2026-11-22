@@ -13,6 +13,8 @@ writing results. See the [release source](https://github.com/OpenGamma/Strata/tr
 and [business-day API](https://strata.opengamma.io/apidocs/com/opengamma/strata/basics/date/BusinessDayConventions.html).
 Java and Maven are optional developer tools, outside the CMake/Bazel dependency
 graph. Ordinary C++ builds and tests use the fixtures offline.
+FX-reset fixtures additionally use `strata-product` at the same pinned version.
+Both packages' loaded runtime versions are checked before writing fixtures.
 
 ## Generate and verify
 
@@ -66,6 +68,28 @@ initial/final/both-stub, EOM/day/IMM/weekday, term and daily/weekly schedules,
 including adjusted accruals, year fractions and business-day payment/fixing
 offsets. Expected dates come from Strata's actual `PeriodicSchedule` and
 `DaysAdjustment` APIs. See [swap schedule generation](../../../docs/swap-schedules.md).
+
+The FX extension adds 43 scenarios (178 accrual, 162 payment and 222 exchange
+rows) in `fx_schedules.inc`, checked by
+`StrataReference.FxResetSchedules`. `FxScheduleReference.java` resolves real
+`RateCalculationSwapLeg` objects with `FxResetCalculation`, `NotionalSchedule`
+and `PaymentSchedule`, then exports accrual/rate fixing dates, payment groups,
+FX fixing dates and every principal exchange event. It exercises all seven
+nonempty exchange-flag combinations with start/end FX anchors and known/observed
+initial notionals, grouped/term payments, short/long initial/final stubs,
+positive/negative/zero business/calendar-day offsets and payment in advance.
+The constant-notional case checks that intermediate exchanges are omitted.
+Accrual, coupon and FX calendars are explicit and different, including holidays
+and a Friday/Saturday FX weekend; no market-calendar data are assumed.
+
+Each exported principal event is matched to its payment period using Strata's
+actual FX observation. Interim return/reset events remain separate and retain
+their respective fixing dates. Tests compare dates and indices exactly and
+verify that every generated row and every DateTime output is checked.
+This validates schedule dates and event linkage, not FX conversion, cashflow
+amounts, netting, pricing or arbitrary FpML relative-date references. The custom
+interim exchange offset is covered by a separate deterministic C++ test; Strata's
+resolved swap legs use the preceding coupon date without that extra offset.
 
 To save the full comparison as JSON:
 

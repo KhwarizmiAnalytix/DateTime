@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#include "schedule.h"
+#include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention.h"
 #include "day_count_fraction.h"
@@ -64,7 +64,6 @@ frequency_step frequency(const tenor& value)
     require(count <= std::numeric_limits<int>::max(), "Schedule frequency is too large");
     return {months, static_cast<int>(count)};
 }
-
 
 // Return no value when a step overshoots the requested interval. Check the
 // target month/day before constructing a date, including near chrono's limits.
@@ -134,8 +133,8 @@ std::vector<date> grid(const date&            start,
             next_date(anchor, limit, step, index, backwards ? -1 : 1, convention);
         if (!candidate)
         {
-            require(
-                stub != stub_period_type_enum::NONE, "Irregular schedule requires explicit stub terms");
+            require(stub != stub_period_type_enum::NONE,
+                "Irregular schedule requires explicit stub terms");
             irregular = true;
             result.push_back(limit);
             break;
@@ -195,12 +194,12 @@ bool regular_periods(const std::vector<date>& dates, const schedule_parameters& 
 }
 }  // namespace
 
-
 std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters& parameters)
 {
-    const auto& p                = parameters;
-    const date  unadjusted_effective_date   = resolve(p.effective_date_, p.anchor_date_);
-    const date  unadjusted_termination_date = resolve(p.termination_date_, unadjusted_effective_date);
+    const auto& p                         = parameters;
+    const date  unadjusted_effective_date = resolve(p.effective_date_, p.anchor_date_);
+    const date  unadjusted_termination_date =
+        resolve(p.termination_date_, unadjusted_effective_date);
     require(valid_date(unadjusted_effective_date) && valid_date(unadjusted_termination_date),
         "Schedule requires valid effective and termination dates");
     require(unadjusted_effective_date < unadjusted_termination_date,
@@ -218,7 +217,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
     require(valid_date(start) && start <= unadjusted_effective_date,
         "firstPeriodStartDate must not follow effectiveDate");
     const auto regular_start = p.first_regular_period_start_date_.value_or(start);
-    const auto regular_end   = p.last_regular_period_end_date_.value_or(unadjusted_termination_date);
+    const auto regular_end = p.last_regular_period_end_date_.value_or(unadjusted_termination_date);
     require(valid_date(regular_start) && valid_date(regular_end) && start <= regular_start &&
                 regular_start < regular_end && regular_end <= unadjusted_termination_date,
         "Regular schedule boundaries must lie within the accrual range");
@@ -238,7 +237,8 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
         return {start, unadjusted_termination_date};
     }
     const auto step  = frequency(*p.calculation_period_frequency_);
-    auto dates = grid(regular_start, regular_end, step, p.roll_convention_, p.stub_period_type_, p.max_periods_);
+    auto       dates = grid(
+        regular_start, regular_end, step, p.roll_convention_, p.stub_period_type_, p.max_periods_);
     if (regular_start != start)
     {
         dates.insert(dates.begin(), start);
@@ -255,19 +255,21 @@ schedule::schedule(const schedule_parameters& parameters)
     : unadjusted_dates_(generate_unadjusted_dates(parameters))
 {
     const auto& p = parameters;
+    require((!p.fx_resets_ && !p.principal_exchanges_) || p.payments_.has_value(),
+        "FX resets and principal exchanges require payment dates");
+    if (p.fx_resets_)
+    {
+        validate_relative_to(p.fx_resets_->fixing_relative_to_);
+    }
 
     auto do_adjust = [](const business_day_convention* bdc, const date& d) -> date
-    {
-        return bdc ? bdc->adjust(d) : d;
-    };
+    { return bdc ? bdc->adjust(d) : d; };
 
-    const business_day_convention* calculation_bdc =
-        p.calculation_period_dates_adjustments_.get();
-    const auto& first_ptr = p.first_period_start_date_
-                                ? p.first_period_start_date_adjustments_
-                                : p.effective_date_adjustments_;
-    const business_day_convention* first_bdc        = first_ptr.get();
-    const business_day_convention* termination_bdc  = p.termination_date_adjustments_.get();
+    const business_day_convention* calculation_bdc = p.calculation_period_dates_adjustments_.get();
+    const auto& first_ptr = p.first_period_start_date_ ? p.first_period_start_date_adjustments_
+                                                       : p.effective_date_adjustments_;
+    const business_day_convention* first_bdc       = first_ptr.get();
+    const business_day_convention* termination_bdc = p.termination_date_adjustments_.get();
 
     adjusted_dates_.reserve(unadjusted_dates_.size());
     for (std::size_t i = 0; i < unadjusted_dates_.size(); ++i)
@@ -302,19 +304,19 @@ schedule::schedule(const schedule_parameters& parameters)
             period.year_fraction_ =
                 p.use_adjusted_dates_for_day_count_
                     ? counter->fraction(period.adjusted_start_date_, period.adjusted_end_date_)
-                    : counter->fraction(
-                          period.unadjusted_start_date_, period.unadjusted_end_date_);
+                    : counter->fraction(period.unadjusted_start_date_, period.unadjusted_end_date_);
         }
         if (p.resets_)
         {
-            const auto& r           = *p.resets_;
+            const auto& r = *p.resets_;
             validate_relative_to(r.reset_relative_to_);
-            const auto base = r.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
-                                  ? period.adjusted_start_date_
-                                  : period.adjusted_end_date_;
+            const auto base =
+                r.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
+                    ? period.adjusted_start_date_
+                    : period.adjusted_end_date_;
             period.reset_date_  = do_adjust(r.reset_dates_adjustments_.get(), base);
             const auto shifted  = r.fixing_dates_ ? r.fixing_dates_->adjust(*period.reset_date_)
-                                                   : *period.reset_date_;
+                                                  : *period.reset_date_;
             period.fixing_date_ = do_adjust(r.fixing_dates_adjustments_.get(), shifted);
         }
         periods_.push_back(period);
@@ -352,11 +354,72 @@ schedule::schedule(const schedule_parameters& parameters)
                 payment.payment_days_offset_ ? payment.payment_days_offset_->adjust(base) : base;
             const auto payment_date =
                 do_adjust(payment.payment_dates_adjustments_.get(), shifted_base);
-            const auto index = payments_.size();
-            payments_.push_back(payment_calculation_period{first, group, base, payment_date});
+            const auto                 index = payments_.size();
+            payment_calculation_period output;
+            output.first_period_ = first;
+            output.period_count_ = group;
+            output.base_date_    = base;
+            output.payment_date_ = payment_date;
+            if (p.fx_resets_ && !(index == 0 && p.fx_resets_->initial_notional_known_))
+            {
+                const auto& fx = *p.fx_resets_;
+                output.fx_reset_date_ =
+                    fx.fixing_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
+                        ? periods_[first].adjusted_start_date_
+                        : periods_[first + group - 1].adjusted_end_date_;
+                const auto shifted =
+                    do_adjust(fx.fixing_days_offset_.get(), *output.fx_reset_date_);
+                output.fx_fixing_date_ = do_adjust(fx.fixing_dates_adjustments_.get(), shifted);
+                require(valid_date(*output.fx_fixing_date_), "FX fixing date is out of range");
+            }
+            payments_.push_back(output);
             for (std::size_t i = first; i < first + group; ++i)
             {
                 periods_[i].payment_index_ = index;
+            }
+        }
+    }
+    if (p.principal_exchanges_)
+    {
+        const auto& exchanges = *p.principal_exchanges_;
+        // As in Strata, retain both interim principal movements. They reference
+        // different FX observations and can only be netted after conversion.
+        const bool has_fx = std::any_of(payments_.begin(),
+            payments_.end(),
+            [](const auto& payment) { return payment.fx_fixing_date_.has_value(); });
+        auto add_exchange = [&](principal_exchange_type_enum type, std::size_t index, date when)
+        {
+            if (type == principal_exchange_type_enum::INTERMEDIATE_RETURN ||
+                type == principal_exchange_type_enum::INTERMEDIATE_RESET)
+            {
+                when = do_adjust(exchanges.intermediate_exchange_days_offset_.get(), when);
+                when = do_adjust(exchanges.intermediate_exchange_dates_adjustments_.get(), when);
+            }
+            require(valid_date(when), "Principal exchange date is out of range");
+            principal_exchanges_.push_back(
+                principal_exchange{type, index, when, payments_[index].fx_fixing_date_});
+        };
+        for (std::size_t i = 0; i < payments_.size(); ++i)
+        {
+            if (i == 0 && exchanges.initial_exchange_)
+            {
+                add_exchange(principal_exchange_type_enum::INITIAL, i, adjusted_dates_.front());
+            }
+            else if (i > 0 && has_fx && exchanges.intermediate_exchange_)
+            {
+                add_exchange(principal_exchange_type_enum::INTERMEDIATE_RESET,
+                    i,
+                    payments_[i - 1].payment_date_);
+            }
+            if (i + 1 == payments_.size() && exchanges.final_exchange_)
+            {
+                add_exchange(principal_exchange_type_enum::FINAL, i, payments_[i].payment_date_);
+            }
+            else if (i + 1 < payments_.size() && has_fx && exchanges.intermediate_exchange_)
+            {
+                add_exchange(principal_exchange_type_enum::INTERMEDIATE_RETURN,
+                    i,
+                    payments_[i].payment_date_);
             }
         }
     }

@@ -1,0 +1,27 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#pragma once
+
+#include "date.h"
+#include "schedule/schedule_enums.h"
+
+#include <cstddef>
+#include <optional>
+
+namespace datetime
+{
+/// A principal movement linked to a payment period's notional. INITIAL and
+/// INTERMEDIATE_RESET run opposite to the leg's pay/receive direction;
+/// INTERMEDIATE_RETURN and FINAL run with it. Amounts, currencies and netting
+/// belong to the caller.
+struct principal_exchange
+{
+    principal_exchange_type_enum type_          = principal_exchange_type_enum::INITIAL;
+    std::size_t                  payment_index_ = 0;
+    date                         payment_date_;
+    std::optional<date>          fx_fixing_date_;
+};
+}  // namespace datetime

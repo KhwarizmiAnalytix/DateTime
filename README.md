@@ -195,6 +195,13 @@ uses Logging's LLVM-native collection and LCOV validation.
 
 `datetime::schedule` generates accrual, payment, reset and fixing dates from
 resolved FpML swap-leg terms, using the existing calendars, BDCs and DCFs.
+The public API lives under `include/schedule/`; include `schedule/schedule.h`
+and use `schedule_parameters::builder().with_...(...).create()` to assemble
+parameters. The original `schedule.h` include and aggregate initialization remain
+available.
+Optional FX resets add independent fixing dates per payment period and principal
+exchange events for MTM cross-currency schedules. Amounts and valuation belong
+to the caller.
 See the [C++ example, FpML field mapping and supported rules](docs/swap-schedules.md).
 
 ## Linting
@@ -225,8 +232,9 @@ C++ linting can report existing source-style findings.
 parent Python-binding tests. They require those dependencies and are separate
 from the standalone unit suite.
 
-BDC and DCF correctness fixtures can be regenerated using a pinned OpenGamma
-Strata reference. The C++ tests run offline; Java/Maven are needed only to
+BDC, DCF, vanilla and FX-reset schedule correctness fixtures can be regenerated
+using a pinned OpenGamma Strata reference. The C++ tests run offline;
+Java/Maven are needed only to
 regenerate the fixtures. See [reference tooling, mappings, and coverage
 limits](Testing/Reference/strata/README.md).
 

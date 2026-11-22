@@ -1,0 +1,26 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#pragma once
+
+#include "date.h"
+
+#include <cstddef>
+#include <optional>
+
+namespace datetime
+{
+struct calculation_period
+{
+    date                       unadjusted_start_date_;
+    date                       unadjusted_end_date_;
+    date                       adjusted_start_date_;
+    date                       adjusted_end_date_;
+    double                     year_fraction_ = 0.0;
+    std::optional<std::size_t> payment_index_;
+    std::optional<date>        reset_date_;
+    std::optional<date>        fixing_date_;
+};
+}  // namespace datetime

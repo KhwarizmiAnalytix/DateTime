@@ -1,0 +1,208 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#pragma once
+
+#include "calendar/calendar.h"
+#include "date.h"
+#include "day_count_fraction.h"
+#include "schedule/fx_reset_dates.h"
+#include "schedule/payment_dates.h"
+#include "schedule/principal_exchange_dates.h"
+#include "schedule/reset_dates.h"
+#include "tenor.h"
+
+#include <cstddef>
+#include <optional>
+#include <utility>
+#include <variant>
+
+namespace datetime
+{
+class schedule_parameters_builder;
+
+/// FpML AdjustableOrRelativeDate: an absolute date or a tenor relative to
+/// schedule_parameters::anchor_date_.
+using adjustable_or_relative_date = std::variant<date, tenor>;
+
+/// Resolved FpML swap-leg terms. XML parsing and href resolution belong to the
+/// caller. Construct one schedule per fixed or floating leg.
+struct schedule_parameters
+{
+    DATETIME_NODISCARD DATETIME_API static schedule_parameters_builder builder();
+
+    adjustable_or_relative_date effective_date_;
+    adjustable_or_relative_date termination_date_;
+    /// Required when either date is a tenor; the tenor is added to this anchor.
+    std::optional<date> anchor_date_;
+    /// Unspecified means FpML frequency T (one calculation period).
+    std::optional<tenor> calculation_period_frequency_;
+    /// Null means no rolling (NONE). Use business_day_convention::from_string for EOM, IMM, etc.
+    ptr_const<business_day_convention> roll_convention_;
+    stub_period_type_enum              stub_period_type_ = stub_period_type_enum::NONE;
+    std::optional<date>                first_period_start_date_;
+    std::optional<date>                first_regular_period_start_date_;
+    std::optional<date>                last_regular_period_end_date_;
+    /// Null means UNADJUSTED.
+    ptr_const<business_day_convention> calculation_period_dates_adjustments_;
+    /// Null means not set (falls back to effective_date_adjustments_).
+    ptr_const<business_day_convention> effective_date_adjustments_;
+    /// Null means not set.
+    ptr_const<business_day_convention> termination_date_adjustments_;
+    /// Null means not set (overrides effective_date_adjustments_ when first_period_start_date_ is
+    /// set).
+    ptr_const<business_day_convention> first_period_start_date_adjustments_;
+    ptr_const<day_count_fraction>      day_count_fraction_;
+    bool                               use_adjusted_dates_for_day_count_ = true;
+    std::optional<payment_dates>       payments_;
+    std::optional<reset_dates>         resets_;
+    std::size_t                        max_periods_ = 100000;
+    /// Both optional extensions require payments_. Existing schedules are unchanged.
+    std::optional<fx_reset_dates>           fx_resets_;
+    std::optional<principal_exchange_dates> principal_exchanges_;
+};
+
+/// Fluent parameter assembly. Each setter replaces one field. create() returns
+/// an independent value snapshot without consuming the builder. Convention and
+/// calendar pointers retain their existing shared ownership. Validation and date
+/// generation occur when the parameters are passed to schedule.
+class schedule_parameters_builder final
+{
+public:
+    schedule_parameters_builder() = default;
+    /// Start from an existing configuration without modifying it.
+    DATETIME_API explicit schedule_parameters_builder(schedule_parameters parameters);
+
+    schedule_parameters_builder& with_effective_date(adjustable_or_relative_date value)
+    {
+        parameters_.effective_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_termination_date(adjustable_or_relative_date value)
+    {
+        parameters_.termination_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_anchor_date(std::optional<date> value)
+    {
+        parameters_.anchor_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_calculation_period_frequency(std::optional<tenor> value)
+    {
+        parameters_.calculation_period_frequency_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_roll_convention(ptr_const<business_day_convention> value)
+    {
+        parameters_.roll_convention_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_stub_period_type(stub_period_type_enum value)
+    {
+        parameters_.stub_period_type_ = value;
+        return *this;
+    }
+
+    schedule_parameters_builder& with_first_period_start_date(std::optional<date> value)
+    {
+        parameters_.first_period_start_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_first_regular_period_start_date(std::optional<date> value)
+    {
+        parameters_.first_regular_period_start_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_last_regular_period_end_date(std::optional<date> value)
+    {
+        parameters_.last_regular_period_end_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_calculation_period_dates_adjustments(
+        ptr_const<business_day_convention> value)
+    {
+        parameters_.calculation_period_dates_adjustments_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_effective_date_adjustments(
+        ptr_const<business_day_convention> value)
+    {
+        parameters_.effective_date_adjustments_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_termination_date_adjustments(
+        ptr_const<business_day_convention> value)
+    {
+        parameters_.termination_date_adjustments_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_first_period_start_date_adjustments(
+        ptr_const<business_day_convention> value)
+    {
+        parameters_.first_period_start_date_adjustments_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_day_count_fraction(ptr_const<day_count_fraction> value)
+    {
+        parameters_.day_count_fraction_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_use_adjusted_dates_for_day_count(bool value)
+    {
+        parameters_.use_adjusted_dates_for_day_count_ = value;
+        return *this;
+    }
+
+    schedule_parameters_builder& with_payments(std::optional<payment_dates> value)
+    {
+        parameters_.payments_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_resets(std::optional<reset_dates> value)
+    {
+        parameters_.resets_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_max_periods(std::size_t value)
+    {
+        parameters_.max_periods_ = value;
+        return *this;
+    }
+
+    schedule_parameters_builder& with_fx_resets(std::optional<fx_reset_dates> value)
+    {
+        parameters_.fx_resets_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_principal_exchanges(
+        std::optional<principal_exchange_dates> value)
+    {
+        parameters_.principal_exchanges_ = std::move(value);
+        return *this;
+    }
+
+    DATETIME_NODISCARD DATETIME_API schedule_parameters create() const;
+
+private:
+    schedule_parameters parameters_;
+};
+}  // namespace datetime
