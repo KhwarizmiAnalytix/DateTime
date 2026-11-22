@@ -12,21 +12,21 @@ DATETIMETEST(Date, Datetime)
 
     ::datetime::date d(2010, 3, 21);
 
-    EXPECT_EQ(year_of(d.ymd()), 2010);
-    EXPECT_EQ(month_of(d.ymd()), 3);
-    EXPECT_EQ(day_of(d.ymd()), 21);
+    EXPECT_EQ(static_cast<int>((d.ymd()).year()), 2010);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).month())), 3);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 21);
 
     DATETIME_LOGF(INFO, "date : %s", d.to_string().c_str());
 
     d = ::datetime::date(2010, 3, 21);
     d += 1;
-    EXPECT_EQ(day_of(d.ymd()), 22);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 22);
 
     ++d;
-    EXPECT_EQ(day_of(d.ymd()), 23);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 23);
 
     --d;
-    EXPECT_EQ(day_of(d.ymd()), 22);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 22);
 
     ::datetime::date rhs(2010, 3, 17);
     ::datetime::date lhs(2010, 3, 27);
@@ -138,11 +138,11 @@ DATETIMETEST(Date, Datetime)
     {
         ::datetime::date large_date(2173, 10, 14);
         EXPECT_FALSE(large_date.invalid());
-        EXPECT_EQ(year_of(large_date.ymd()), 2173);
+        EXPECT_EQ(static_cast<int>((large_date.ymd()).year()), 2173);
 
         ::datetime::date small_date(1899, 12, 31);
         EXPECT_FALSE(small_date.invalid());
-        EXPECT_EQ(year_of(small_date.ymd()), 1899);
+        EXPECT_EQ(static_cast<int>((small_date.ymd()).year()), 1899);
     }
 
     END_LOG_TO_FILE_NAME(Datetime);

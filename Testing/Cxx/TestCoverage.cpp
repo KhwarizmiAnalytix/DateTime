@@ -166,9 +166,9 @@ static void grouped_case_CovBDC_RollDay_Basic()
     dt::business_day_convention_roll_day roll15(15, false);
     dt::date                         base_july(2023, 7, 10);
     dt::date                         result = roll15.adjust(base_july);
-    EXPECT_EQ(dt::day_of(result.ymd()), 15);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
-    EXPECT_EQ(dt::year_of(result.ymd()), 2023);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 15);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
+    EXPECT_EQ(static_cast<int>((result.ymd()).year()), 2023);
 }
 
 static void grouped_case_CovBDC_RollDay_EndOfShortMonth()
@@ -176,8 +176,8 @@ static void grouped_case_CovBDC_RollDay_EndOfShortMonth()
     dt::business_day_convention_roll_day roll31(31, false);
     dt::date                         feb(2023, 2, 10);
     dt::date                         result = roll31.adjust(feb);
-    EXPECT_EQ(dt::month_of(result.ymd()), 2);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_CovBDC_RollDay_IgnoreLeapYear()
@@ -185,8 +185,8 @@ static void grouped_case_CovBDC_RollDay_IgnoreLeapYear()
     dt::business_day_convention_roll_day roll29(29, true);
     dt::date                         feb_leap(2024, 2, 10);
     dt::date                         result = roll29.adjust(feb_leap);
-    EXPECT_EQ(dt::month_of(result.ymd()), 2);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_CovBDC_RollNthWeekday_ThirdFriday()
@@ -195,9 +195,9 @@ static void grouped_case_CovBDC_RollNthWeekday_ThirdFriday()
     dt::date                                 base(2023, 7, 1);
     dt::date                                 result = nth3fri.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
-    EXPECT_EQ(dt::year_of(result.ymd()), 2023);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
+    EXPECT_EQ(static_cast<int>((result.ymd()).year()), 2023);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
 }
 
 static void grouped_case_CovBDC_RollNthWeekday_FirstMonday()
@@ -206,8 +206,8 @@ static void grouped_case_CovBDC_RollNthWeekday_FirstMonday()
     dt::date                                 base(2023, 2, 15);
     dt::date                                 result = nth1mon.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::month_of(result.ymd()), 2);
-    EXPECT_EQ(dt::day_of(result.ymd()), 6);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 6);
 }
 
 static void grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023()
@@ -216,8 +216,8 @@ static void grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023()
     dt::date                                   base(2023, 7, 10);
     dt::date                                   result = last_fri.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023()
@@ -226,8 +226,8 @@ static void grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023()
     dt::date                                   base(2023, 2, 10);
     dt::date                                   result = last_mon.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::month_of(result.ymd()), 2);
-    EXPECT_EQ(dt::day_of(result.ymd()), 27);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 27);
 }
 
 static void grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday()
@@ -236,7 +236,7 @@ static void grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday()
     dt::date                                   wed(2023, 7, 19);
     dt::date                                   result = same_mon.adjust(wed);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 17);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 17);
 }
 
 static void grouped_case_CovBDC_RollSameWeekday_SameDay()
@@ -253,8 +253,8 @@ static void grouped_case_CovBDC_RollAfterWeekday_MondayOnOrAfter15th()
     dt::date                                    base(2023, 7, 1);
     dt::date                                    result = after.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_GE(dt::day_of(result.ymd()), 15);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
+    EXPECT_GE(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 15);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
 }
 
 static void grouped_case_CovBDC_RollBeforeWeekday_FridayOnOrBefore15th()
@@ -263,8 +263,8 @@ static void grouped_case_CovBDC_RollBeforeWeekday_FridayOnOrBefore15th()
     dt::date                                     base(2023, 7, 1);
     dt::date                                     result = before.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_LE(dt::day_of(result.ymd()), 15);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
+    EXPECT_LE(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 15);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
 }
 
 static void grouped_case_CovBDC_Sequence_RollDayThenNthWeekday()
@@ -278,8 +278,8 @@ static void grouped_case_CovBDC_Sequence_RollDayThenNthWeekday()
     dt::date                         base(2023, 7, 15);
     dt::date                         result = seq.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Wednesday);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
-    EXPECT_EQ(dt::day_of(result.ymd()), 12);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 12);
 }
 
 // Related cases share scenario-level test results; each helper keeps fatal failures local.

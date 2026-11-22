@@ -18,13 +18,13 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
 
             for (int day = 1; day <= maxDay; ++day)
             {
-                dates.push_back(make_ymd(year, month, day));
+                dates.push_back(::datetime::date(year, month, day).ymd());
                 index++;
             }
         }
     }
 
-    auto tmp = make_ymd(2004, 01, 01);
+    auto tmp = ::datetime::date(2004, 01, 01).ymd();
 
     ::datetime::date d(2004, 1, 1);
     ::datetime::date end(2006, 1, 1);
@@ -34,9 +34,11 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
     {
         const auto     tmp2 = dates[i++];
         auto mdy = ::datetime::date(d).ymd();
-        EXPECT_EQ(year_of(mdy), year_of(tmp2));
-        EXPECT_EQ(month_of(mdy), month_of(tmp2));
-        EXPECT_EQ(day_of(mdy), day_of(tmp2));
+        EXPECT_EQ(static_cast<int>((mdy).year()), static_cast<int>((tmp2).year()));
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())),
+            static_cast<int>(static_cast<unsigned>((tmp2).month())));
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())),
+            static_cast<int>(static_cast<unsigned>((tmp2).day())));
 
         EXPECT_EQ(d, ::datetime::date(tmp2));
 
@@ -46,114 +48,114 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
     ::datetime::date       dt(2020, 1, 1);
     auto mdy = dt.ymd();
 
-    EXPECT_EQ(year_of(mdy), 2020);
-    EXPECT_EQ(month_of(mdy), 1);
-    EXPECT_EQ(day_of(mdy), 1);
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 1);
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromInts)
 {
-    auto mdy = make_ymd(2020, 1, 1);
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
 
-    EXPECT_EQ(year_of(mdy), 2020);
-    EXPECT_EQ(month_of(mdy), 1);
-    EXPECT_EQ(day_of(mdy), 1);
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 1);
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromString)
 {
     // Test ISO8601 date format
     auto mdy = ::datetime::date::from_string("2020-01-01T12:00:00.000").ymd();
-    EXPECT_EQ(year_of(mdy), 2020);
-    EXPECT_EQ(month_of(mdy), 1);
-    EXPECT_EQ(day_of(mdy), 1);
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 1);
 
     // Test ISO8601 date without time
     auto mdy2 = ::datetime::date::from_string("2020-01-01").ymd();
-    EXPECT_EQ(year_of(mdy2), 2020);
-    EXPECT_EQ(month_of(mdy2), 1);
-    EXPECT_EQ(day_of(mdy2), 1);
+    EXPECT_EQ(static_cast<int>((mdy2).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy2).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy2).day())), 1);
 
     // Test month abbreviation format
     auto mdy3 = ::datetime::date(2020, 1, 1).ymd();
-    EXPECT_EQ(year_of(mdy3), 2020);
-    EXPECT_EQ(month_of(mdy3), 1);
-    EXPECT_EQ(day_of(mdy3), 1);
+    EXPECT_EQ(static_cast<int>((mdy3).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy3).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy3).day())), 1);
 
     // Test with reference date for two-digit year
     auto mdy4 = ::datetime::date::from_string("Jan99", ::datetime::date(2020, 1, 1)).ymd();
-    EXPECT_EQ(year_of(mdy4), 2099);
-    EXPECT_EQ(month_of(mdy4), 1);
-    EXPECT_EQ(day_of(mdy4), 1);
+    EXPECT_EQ(static_cast<int>((mdy4).year()), 2099);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy4).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy4).day())), 1);
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, Normalize)
 {
     // Test month overflow
-    auto mdy = make_ymd(2020, 15, 1);
-    EXPECT_EQ(year_of(mdy), 2021);
-    EXPECT_EQ(month_of(mdy), 3);
-    EXPECT_EQ(day_of(mdy), 1);
+    auto mdy = ::datetime::date(2020, 15, 1).ymd();
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2021);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 3);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 1);
 
     // Test month underflow
-    auto mdy2 = make_ymd(2020, -2, 15);
-    EXPECT_EQ(year_of(mdy2), 2019);
-    EXPECT_EQ(month_of(mdy2), 10);
-    EXPECT_EQ(day_of(mdy2), 15);
+    auto mdy2 = ::datetime::date(2020, -2, 15).ymd();
+    EXPECT_EQ(static_cast<int>((mdy2).year()), 2019);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy2).month())), 10);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy2).day())), 15);
 
     // Test multiple year overflow
-    auto mdy3 = make_ymd(2020, 36, 10);
-    EXPECT_EQ(year_of(mdy3), 2022);
-    EXPECT_EQ(month_of(mdy3), 12);
-    EXPECT_EQ(day_of(mdy3), 10);
+    auto mdy3 = ::datetime::date(2020, 36, 10).ymd();
+    EXPECT_EQ(static_cast<int>((mdy3).year()), 2022);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy3).month())), 12);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy3).day())), 10);
 
     // Test day overflow in non-leap year
-    auto mdy4 = make_ymd(2019, 2, 29);
-    EXPECT_EQ(year_of(mdy4), 2019);
-    EXPECT_EQ(month_of(mdy4), 3);
-    EXPECT_EQ(day_of(mdy4), 1);
+    auto mdy4 = ::datetime::date(2019, 2, 29).ymd();
+    EXPECT_EQ(static_cast<int>((mdy4).year()), 2019);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy4).month())), 3);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy4).day())), 1);
 
     // Test day overflow in leap year
-    auto mdy5 = make_ymd(2020, 2, 30);
-    EXPECT_EQ(year_of(mdy5), 2020);
-    EXPECT_EQ(month_of(mdy5), 3);
-    EXPECT_EQ(day_of(mdy5), 1);
+    auto mdy5 = ::datetime::date(2020, 2, 30).ymd();
+    EXPECT_EQ(static_cast<int>((mdy5).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy5).month())), 3);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy5).day())), 1);
 
     // Test complex case with both month and day overflow
-    auto mdy6 = make_ymd(2020, 13, 32);
-    EXPECT_EQ(year_of(mdy6), 2021);
-    EXPECT_EQ(month_of(mdy6), 2);
-    EXPECT_EQ(day_of(mdy6), 1);
+    auto mdy6 = ::datetime::date(2020, 13, 32).ymd();
+    EXPECT_EQ(static_cast<int>((mdy6).year()), 2021);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy6).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy6).day())), 1);
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 {
     // Test current date
-    auto mdy = make_ymd(2020, 1, 1);
+    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
     auto           dt = ::datetime::date(mdy);
-    EXPECT_EQ(year_of(dt.ymd()), 2020);
-    EXPECT_EQ(month_of(dt.ymd()), 1);
-    EXPECT_EQ(day_of(dt.ymd()), 1);
+    EXPECT_EQ(static_cast<int>((dt.ymd()).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt.ymd()).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt.ymd()).day())), 1);
 
     // Test historical date - 1900-01-01
-    auto historical = make_ymd(1900, 1, 1);
+    auto           historical    = ::datetime::date(1900, 1, 1).ymd();
     auto           dt_historical = ::datetime::date(historical);
     auto historical2 = dt_historical.ymd();
     EXPECT_EQ(dt_historical, ::datetime::date(historical2));
 
     // Test historical date - 1800-01-01 (pre-1900)
-    auto pre1900 = make_ymd(1800, 1, 1);
+    auto           pre1900    = ::datetime::date(1800, 1, 1).ymd();
     auto           dt_pre1900 = ::datetime::date(pre1900);
-    EXPECT_EQ(year_of(dt_pre1900.ymd()), 1800);
-    EXPECT_EQ(month_of(dt_pre1900.ymd()), 1);
-    EXPECT_EQ(day_of(dt_pre1900.ymd()), 1);
+    EXPECT_EQ(static_cast<int>((dt_pre1900.ymd()).year()), 1800);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_pre1900.ymd()).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_pre1900.ymd()).day())), 1);
 
     // Test future date - 2100-01-01
-    auto future = make_ymd(2100, 1, 1);
+    auto           future    = ::datetime::date(2100, 1, 1).ymd();
     auto           dt_future = ::datetime::date(future);
-    EXPECT_EQ(year_of(dt_future.ymd()), 2100);
-    EXPECT_EQ(month_of(dt_future.ymd()), 1);
-    EXPECT_EQ(day_of(dt_future.ymd()), 1);
+    EXPECT_EQ(static_cast<int>((dt_future.ymd()).year()), 2100);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_future.ymd()).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_future.ymd()).day())), 1);
 
     // Test round-trip conversion
     for (int year : {1900, 1950, 2000, 2020, 2050, 2100})
@@ -168,13 +170,16 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
                     continue;
                 }
 
-                auto original = make_ymd(year, month, day);
+                auto           original     = ::datetime::date(year, month, day).ymd();
                 auto           dt_converted = ::datetime::date(original);
                 auto roundtrip = ::datetime::date(dt_converted).ymd();
 
-                EXPECT_EQ(year_of(roundtrip), year_of(original));
-                EXPECT_EQ(month_of(roundtrip), month_of(original));
-                EXPECT_EQ(day_of(roundtrip), day_of(original));
+                EXPECT_EQ(
+                    static_cast<int>((roundtrip).year()), static_cast<int>((original).year()));
+                EXPECT_EQ(static_cast<int>(static_cast<unsigned>((roundtrip).month())),
+                    static_cast<int>(static_cast<unsigned>((original).month())));
+                EXPECT_EQ(static_cast<int>(static_cast<unsigned>((roundtrip).day())),
+                    static_cast<int>(static_cast<unsigned>((original).day())));
             }
         }
     }
@@ -182,7 +187,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 
 DATETIMETEST_VOID(MonthDayYearTest, WeekDay)
 {
-    auto mdy = make_ymd(2020, 1, 1);
+    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
     auto           wd = ::datetime::date(mdy).weekday();
 
     EXPECT_EQ(wd, std::chrono::Wednesday);
@@ -193,61 +198,61 @@ DATETIMETEST_VOID(MonthDayYearTest, IsWeekend)
     // Create a standard SATURDAY_SUNDAY weekend calendar for testing
     calendar_single cal(weekend_enum::SATURDAY_SUNDAY);
 
-    auto mdy = make_ymd(2020, 1, 4);  // Saturday
+    auto mdy = ::datetime::date(2020, 1, 4).ymd();  // Saturday
     EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));
 
-    mdy = make_ymd(2020, 1, 5);  // Sunday
+    mdy = ::datetime::date(2020, 1, 5).ymd();  // Sunday
     EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));
 
-    mdy = make_ymd(2020, 1, 6);  // Monday
+    mdy = ::datetime::date(2020, 1, 6).ymd();  // Monday
     EXPECT_FALSE(cal.is_weekend(::datetime::date(mdy)));
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, MoveToEndOfMonth)
 {
-    auto mdy = make_ymd(2020, 2, 10);
+    auto mdy = ::datetime::date(2020, 2, 10).ymd();
     mdy      = ::datetime::date(mdy).end_of_month().ymd();
 
-    EXPECT_EQ(year_of(mdy), 2020);
-    EXPECT_EQ(month_of(mdy), 2);
-    EXPECT_EQ(day_of(mdy), 29);  // Leap year
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 2);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 29);  // Leap year
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, MoveToFirstOfMonth)
 {
-    auto mdy = make_ymd(2020, 1, 15);
+    auto mdy = ::datetime::date(2020, 1, 15).ymd();
     mdy      = ::datetime::date(mdy).start_of_month().ymd();
 
-    EXPECT_EQ(year_of(mdy), 2020);
-    EXPECT_EQ(month_of(mdy), 1);
-    EXPECT_EQ(day_of(mdy), 1);
+    EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).day())), 1);
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, IsEndOfMonth)
 {
-    auto mdy = make_ymd(2020, 1, 31);
+    auto mdy = ::datetime::date(2020, 1, 31).ymd();
     EXPECT_TRUE(::datetime::date(mdy).is_end_of_month());
 
-    mdy = make_ymd(2020, 1, 30);
+    mdy = ::datetime::date(2020, 1, 30).ymd();
     EXPECT_FALSE(::datetime::date(mdy).is_end_of_month());
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, DaysInMonth)
 {
-    auto mdy = make_ymd(2020, 2, 1);
+    auto mdy = ::datetime::date(2020, 2, 1).ymd();
     EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 29);  // Leap year
 
-    mdy = make_ymd(2020, 2, 1);
+    mdy = ::datetime::date(2020, 2, 1).ymd();
     EXPECT_EQ(::datetime::date(mdy).days_in_month(true), 28);  // Leap year
 
-    mdy = make_ymd(2019, 2, 1);
+    mdy = ::datetime::date(2019, 2, 1).ymd();
     EXPECT_EQ(::datetime::date(mdy).days_in_month(false), 28);  // Non-leap year
 }
 
 DATETIMETEST_VOID(MonthDayYearTest, ToString)
 {
     // Test standard ISO date format
-    auto mdy = make_ymd(2020, 1, 1);
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
     EXPECT_EQ(format_date(mdy, "%Y-%m-%d"), "2020-01-01");
 
     // Test with custom format strings
@@ -257,7 +262,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToString)
     EXPECT_EQ(format_date(mdy, "%m/%d/%Y"), "01/01/2020");
 
     // Test with single-digit months and days
-    auto mdy2 = make_ymd(2020, 5, 7);
+    auto mdy2 = ::datetime::date(2020, 5, 7).ymd();
     EXPECT_EQ(format_date(mdy2, "%Y-%m-%d"), "2020-05-07");
     EXPECT_EQ(format_date(mdy2, "%Y/%m/%d"), "2020/05/07");
 
@@ -273,7 +278,7 @@ DATETIMETEST_VOID(MonthDayYearTest, ToString)
     EXPECT_EQ(format_date(mdy, "%Y_%m_%d"), "2020_01_01");
 
     // Test with leap year date
-    auto leap_day = make_ymd(2020, 2, 29);
+    auto leap_day = ::datetime::date(2020, 2, 29).ymd();
     EXPECT_EQ(format_date(leap_day, "%Y-%m-%d"), "2020-02-29");
     EXPECT_EQ(format_date(leap_day, "%B %d, %Y"), "February 29, 2020");
 }

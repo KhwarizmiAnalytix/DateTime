@@ -1,6 +1,4 @@
-#include <cstddef>
 #include <string>
-#include <vector>
 
 #include "common/datetime_macros.h"
 #include "date.h"
@@ -15,11 +13,11 @@ DATETIMETEST(Date, DatetimeHelper)
 {
     START_LOG_TO_FILE_NAME(DatetimeHelper);
 
-    auto d = make_ymd(2021, 12, 8);
+    auto d = ::datetime::date(2021, 12, 8).ymd();
 
-    int year  = year_of(d);
-    int month = month_of(d);
-    int day   = day_of(d);
+    int year  = static_cast<int>((d).year());
+    int month = static_cast<int>(static_cast<unsigned>((d).month()));
+    int day   = static_cast<int>(static_cast<unsigned>((d).day()));
 
     EXPECT_EQ(year, 2021);
     EXPECT_EQ(month, 12);
@@ -32,25 +30,25 @@ DATETIMETEST(Date, DatetimeHelper)
 
     auto date2 = date + ::datetime::tenor("5d");
     auto d2    = ::datetime::date(date2).ymd();
-    EXPECT_EQ(day_of(d2), 13);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).day())), 13);
 
     date2 = date + ::datetime::tenor("1M");
     d2    = ::datetime::date(date2).ymd();
-    EXPECT_EQ(day_of(d2), 8);
-    EXPECT_EQ(month_of(d2), 1);
-    EXPECT_EQ(year_of(d2), 2022);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).day())), 8);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).month())), 1);
+    EXPECT_EQ(static_cast<int>((d2).year()), 2022);
 
     date2 = date + ::datetime::tenor("12M");
     d2    = ::datetime::date(date2).ymd();
-    EXPECT_EQ(day_of(d2), 8);
-    EXPECT_EQ(month_of(d2), 12);
-    EXPECT_EQ(year_of(d2), 2022);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).day())), 8);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).month())), 12);
+    EXPECT_EQ(static_cast<int>((d2).year()), 2022);
 
     date2 = date + ::datetime::tenor("1Y");
     d2    = ::datetime::date(date2).ymd();
-    EXPECT_EQ(day_of(d2), 8);
-    EXPECT_EQ(month_of(d2), 12);
-    EXPECT_EQ(year_of(d2), 2022);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).day())), 8);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d2).month())), 12);
+    EXPECT_EQ(static_cast<int>((d2).year()), 2022);
 
     EXPECT_TRUE(::datetime::date::is_date("2021-12-08T16:56:43"));
     EXPECT_TRUE(::datetime::date::is_date("2021-12-08"));
@@ -87,41 +85,11 @@ DATETIMETEST(Date, DatetimeHelper)
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-120-8"));
 #endif
 
-    std::vector<::datetime::date> subset_dates = {
-        ::datetime::date(1911, 8, 28),
-        ::datetime::date(1915, 12, 11),
-    };
-    std::vector<::datetime::date> dates = {
-        ::datetime::date(1911, 7, 13),
-        ::datetime::date(1911, 8, 28),
-        ::datetime::date(1915, 12, 1),
-        ::datetime::date(1915, 12, 11),
-        ::datetime::date(1917, 2, 17)};
-
-    std::vector<size_t> indexs;
-
-    ::datetime::index_subset_dates(subset_dates, dates, indexs);
-    EXPECT_EQ(indexs[0], 1);
-    EXPECT_EQ(indexs[1], 3);
-
-    std::vector<::datetime::date> subset_dates2 = {
-        ::datetime::date(1911, 7, 13), ::datetime::date(1915, 12, 1), ::datetime::date(1917, 2, 17)};
-
-    std::vector<::datetime::date> ret;
-    ::datetime::merge_dates(subset_dates2, subset_dates, ret);
-    EXPECT_EQ(ret, dates);
-
-    std::vector<size_t> indexs2;
-    ::datetime::interpolate_from_subset_dates(dates, subset_dates, indexs2);
-
-    for (size_t i = 0; i < dates.size(); ++i)
-        EXPECT_EQ(::datetime::date_offset(dates[i], dates), i);
-
     ::datetime::date       d_(2004, 2, 29);
     auto ymd = d_.ymd();
-    EXPECT_EQ(day_of(ymd), 29);
-    EXPECT_EQ(month_of(ymd), 2);
-    EXPECT_EQ(year_of(ymd), 2004);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((ymd).day())), 29);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((ymd).month())), 2);
+    EXPECT_EQ(static_cast<int>((ymd).year()), 2004);
 
     // Test add_tenor with various tenor types and edge cases
     {
@@ -141,9 +109,9 @@ DATETIMETEST(Date, DatetimeHelper)
         auto month_tenor       = ::datetime::tenor("2M");
         auto result_cross_year = dec_date + month_tenor;
         auto result_ymd = ::datetime::date(result_cross_year).ymd();
-        EXPECT_EQ(year_of(result_ymd), 2024);
-        EXPECT_EQ(month_of(result_ymd), 2);
-        EXPECT_EQ(day_of(result_ymd), 15);
+        EXPECT_EQ(static_cast<int>((result_ymd).year()), 2024);
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_ymd).month())), 2);
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_ymd).day())), 15);
     }
 
     // Test leap year edge cases
@@ -163,9 +131,9 @@ DATETIMETEST(Date, DatetimeHelper)
         auto year_later  = leap_feb29 + ::datetime::tenor("12M");
         auto result_leap = ::datetime::date(year_later).ymd();
         // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025
-        EXPECT_EQ(year_of(result_leap), 2025);
-        EXPECT_EQ(month_of(result_leap), 2);
-        EXPECT_EQ(day_of(result_leap), 28);
+        EXPECT_EQ(static_cast<int>((result_leap).year()), 2025);
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_leap).month())), 2);
+        EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_leap).day())), 28);
     }
 
     // Test weekend detection with various weekend types

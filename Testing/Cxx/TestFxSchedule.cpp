@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#include "schedule.h"
+#include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_shift.h"

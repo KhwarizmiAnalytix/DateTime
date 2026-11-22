@@ -56,7 +56,9 @@ static void grouped_case_BDCFactory_RollDay_Basic()
     const auto bdc = dt::business_day_convention::from_string("(15)");
     ASSERT_NE(bdc, nullptr);
     // July 10 → July 15
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 15);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 10)).ymd()).day())),
+        15);
 }
 
 static void grouped_case_BDCFactory_RollDay_ClampShortMonth()
@@ -64,7 +66,9 @@ static void grouped_case_BDCFactory_RollDay_ClampShortMonth()
     const auto bdc = dt::business_day_convention::from_string("(31)");
     ASSERT_NE(bdc, nullptr);
     // Feb → clamped to 28
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 2, 1)).ymd()), 28);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 2, 1)).ymd()).day())),
+        28);
 }
 
 static void grouped_case_BDCFactory_RollDay_IgnoreLY_True()
@@ -72,14 +76,18 @@ static void grouped_case_BDCFactory_RollDay_IgnoreLY_True()
     const auto bdc = dt::business_day_convention::from_string("(29,true)");
     ASSERT_NE(bdc, nullptr);
     // Feb 2024 (leap) with ignore_ly=true → clamped to 28
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 28);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2024, 2, 1)).ymd()).day())),
+        28);
 }
 
 static void grouped_case_BDCFactory_RollDay_IgnoreLY_One()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,1)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 28);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2024, 2, 1)).ymd()).day())),
+        28);
 }
 
 static void grouped_case_BDCFactory_RollDay_IgnoreLY_False()
@@ -87,14 +95,18 @@ static void grouped_case_BDCFactory_RollDay_IgnoreLY_False()
     const auto bdc = dt::business_day_convention::from_string("(29,false)");
     ASSERT_NE(bdc, nullptr);
     // Feb 2024 (leap) with ignore_ly=false → 29 is valid
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 29);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2024, 2, 1)).ymd()).day())),
+        29);
 }
 
 static void grouped_case_BDCFactory_RollDay_IgnoreLY_Zero()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,0)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 29);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2024, 2, 1)).ymd()).day())),
+        29);
 }
 
 // ─── (n,WD) → roll_nth_weekday ──────────────────────────────────────────────
@@ -105,15 +117,17 @@ static void grouped_case_BDCFactory_NthWeekday_ThirdFriday()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
-    EXPECT_EQ(dt::month_of(result.ymd()), 7);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).month())), 7);
 }
 
 static void grouped_case_BDCFactory_NthWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(3,FRI)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 21);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
+        21);
 }
 
 static void grouped_case_BDCFactory_NthWeekday_FirstMonday()
@@ -122,7 +136,7 @@ static void grouped_case_BDCFactory_NthWeekday_FirstMonday()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 2, 15));
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 6);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 6);
 }
 
 // ─── (WD) → roll_weekday same ───────────────────────────────────────────────
@@ -134,14 +148,16 @@ static void grouped_case_BDCFactory_SameWeekday_Friday()
     // July 19 (Wednesday) → Friday of same ISO week = July 21
     const auto result = bdc->adjust(make_date(2023, 7, 19));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
 }
 
 static void grouped_case_BDCFactory_SameWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRI)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 19)).ymd()), 21);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 19)).ymd()).day())),
+        21);
 }
 
 static void grouped_case_BDCFactory_SameWeekday_AlreadyOnDay()
@@ -161,14 +177,16 @@ static void grouped_case_BDCFactory_LastWeekday_LastFriday()
     // Last Friday of July 2023 = July 28
     const auto result = bdc->adjust(make_date(2023, 7, 10));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_BDCFactory_LastWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(LAST_FRI)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 28);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 10)).ymd()).day())),
+        28);
 }
 
 static void grouped_case_BDCFactory_LastWeekday_LastMonday()
@@ -178,7 +196,7 @@ static void grouped_case_BDCFactory_LastWeekday_LastMonday()
     // Last Monday of Feb 2023 = Feb 27
     const auto result = bdc->adjust(make_date(2023, 2, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 27);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 27);
 }
 
 // ─── (PREVIOUS_WD) → roll_weekday previous ──────────────────────────────────
@@ -190,7 +208,7 @@ static void grouped_case_BDCFactory_PreviousWeekday_AlreadyOnDay()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 21));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
 }
 
 static void grouped_case_BDCFactory_PreviousWeekday_RollsBack()
@@ -200,14 +218,16 @@ static void grouped_case_BDCFactory_PreviousWeekday_RollsBack()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 24));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
 }
 
 static void grouped_case_BDCFactory_PreviousWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRI)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 24)).ymd()), 21);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 24)).ymd()).day())),
+        21);
 }
 
 // ─── (NEXT_WD) → roll_weekday next ──────────────────────────────────────────
@@ -219,7 +239,7 @@ static void grouped_case_BDCFactory_NextWeekday_AlreadyOnDay()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 21));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 21);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 21);
 }
 
 static void grouped_case_BDCFactory_NextWeekday_RollsForward()
@@ -229,14 +249,16 @@ static void grouped_case_BDCFactory_NextWeekday_RollsForward()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 24));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_BDCFactory_NextWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(NEXT_FRI)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 24)).ymd()), 28);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 24)).ymd()).day())),
+        28);
 }
 
 // ─── (WD>d) → roll_weekday after ────────────────────────────────────────────
@@ -248,15 +270,17 @@ static void grouped_case_BDCFactory_AfterWeekday_MondayAfter15()
     // July 15, 2023 is Saturday → first Monday on/after = July 17
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_GE(dt::day_of(result.ymd()), 15);
-    EXPECT_EQ(dt::day_of(result.ymd()), 17);
+    EXPECT_GE(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 15);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 17);
 }
 
 static void grouped_case_BDCFactory_AfterWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(MON>15)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 17);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
+        17);
 }
 
 static void grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor()
@@ -266,7 +290,7 @@ static void grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 17);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 17);
 }
 
 // ─── (WD<d) → roll_weekday before ───────────────────────────────────────────
@@ -278,15 +302,17 @@ static void grouped_case_BDCFactory_BeforeWeekday_FridayBefore15()
     // July 15, 2023 is Saturday → last Friday on/before = July 14
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_LE(dt::day_of(result.ymd()), 15);
-    EXPECT_EQ(dt::day_of(result.ymd()), 14);
+    EXPECT_LE(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 15);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 14);
 }
 
 static void grouped_case_BDCFactory_BeforeWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRI<15)");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 14);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
+        14);
 }
 
 static void grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor()
@@ -296,7 +322,7 @@ static void grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 14);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 14);
 }
 
 // ─── Case insensitivity ─────────────────────────────────────────────────────
@@ -338,14 +364,18 @@ static void grouped_case_BDCFactory_Whitespace_RollDay()
 {
     const auto bdc = dt::business_day_convention::from_string("  ( 15 )  ");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 15);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 10)).ymd()).day())),
+        15);
 }
 
 static void grouped_case_BDCFactory_Whitespace_NthWeekday()
 {
     const auto bdc = dt::business_day_convention::from_string("( 3 , FRIDAY )");
     ASSERT_NE(bdc, nullptr);
-    EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 21);
+    EXPECT_EQ(
+        static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
+        21);
 }
 
 // ─── A & B → sequence ───────────────────────────────────────────────────────
@@ -358,7 +388,7 @@ static void grouped_case_BDCFactory_Sequence_TwoElements()
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 10));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
-    EXPECT_EQ(dt::day_of(result.ymd()), 28);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 28);
 }
 
 static void grouped_case_BDCFactory_Sequence_ThreeElements()

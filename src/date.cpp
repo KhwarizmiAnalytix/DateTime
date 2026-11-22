@@ -4,9 +4,7 @@
 #include "common/hash.h"
 #include "tenor.h"
 
-#include <algorithm>
 #include <iomanip>
-#include <iterator>
 #include <optional>
 #include <regex>
 #include <sstream>
@@ -346,29 +344,6 @@ int date::leap_days_between(const date& from, const date& to) noexcept
     return leap_days_through(to) - leap_days_through(from);
 }
 
-//-----------------------------------------------------------------------------
-// Free functions
-//-----------------------------------------------------------------------------
-int year_of(const std::chrono::year_month_day& d) noexcept
-{
-    return static_cast<int>(d.year());
-}
-
-int month_of(const std::chrono::year_month_day& d) noexcept
-{
-    return static_cast<int>(static_cast<unsigned>(d.month()));
-}
-
-int day_of(const std::chrono::year_month_day& d) noexcept
-{
-    return static_cast<int>(static_cast<unsigned>(d.day()));
-}
-
-std::chrono::year_month_day make_ymd(int y, int m, int d) noexcept
-{
-    return date(y, m, d).ymd();
-}
-
 std::ostream& operator<<(std::ostream& os, const date& dt)
 {
     os << dt.to_string();
@@ -588,172 +563,6 @@ if (day < 1 || day > date::days_in_month(year, month))
 
     return false;
 }
-
-//-----------------------------------------------------------------------------
-namespace
-{
-size_t get_index(const std::vector<date>& dates, const date& d, size_t start)
-{
-    auto it = std::find(dates.begin() + start, dates.end(), d);  //NOLINT
-    return std::distance(dates.begin(), it);
-}
-}  // namespace
-
-//-----------------------------------------------------------------------------
-std::pair<date, date> date_bracket(const date& d, const tenor& frequency, int day_of_month)
-{
-    const int  month = d.month();
-    const int  year  = d.year();
-    int        startMonth;
-    int        endMonth;
-
-    if (frequency.unit() == tenor_unit_enum::YEAR)
-    {
-        startMonth = 1;
-        endMonth   = 12;
-    }
-    else if (frequency.unit() == tenor_unit_enum::MONTH)
-    {
-        const int n = frequency.n();
-
-        if (n == 1)
-        {
-            startMonth = endMonth = month;
-        }
-        else if (n == 3)
-        {
-            startMonth = ((month - 1) / 3) * 3 + 1;
-            endMonth   = startMonth + 2;
-        }
-        else if (n == 6)
-        {
-            startMonth = month <= 6 ? 1 : 7;
-            endMonth   = startMonth + 5;
-        }
-        else
-        {
-            DATETIME_THROW("error");
-        }
-    }
-    else
-    {
-        DATETIME_THROW("error");
-    }
-
-    const date startDate(year, startMonth, day_of_month);
-    const date endDate = day_of_month == 1 ? date{year, endMonth, 1}.end_of_month()
-                                           : date{year, endMonth, day_of_month - 1};
-
-    return std::make_pair(startDate, endDate);
-}
-
-#ifndef __DATETIME_WRAP__
-
-//-----------------------------------------------------------------------------
-void merge_dates(
-    const std::vector<date>& array1,
-    const std::vector<date>& array2,
-    std::vector<date>&       ret)
-{
-    if (!array1.empty()) {
-        ret.insert(ret.end(), array1.begin(), array1.end());
-}
-    if (!array2.empty()) {
-        ret.insert(ret.end(), array2.begin(), array2.end());
-}
-
-    std::sort(ret.begin(), ret.end());
-    ret.erase(std::unique(ret.begin(), ret.end()), ret.end());
-}
-
-//-----------------------------------------------------------------------------
-void index_subset_dates(
-    const std::vector<date>& subset_dates,
-    const std::vector<date>& dates,
-    std::vector<size_t>&     indices)
-{
-    indices.clear();
-    indices.reserve(subset_dates.size());
-
-    size_t start = 0;
-    for (const auto& d : subset_dates)
-    {
-        start = get_index(dates, d, start);
-        indices.push_back(start);
-    }
-}
-
-//-----------------------------------------------------------------------------
-void interpolate_from_subset_dates(
-    const std::vector<date>& dates,
-    const std::vector<date>& subset_dates,
-    std::vector<size_t>&     indices)
-{
-    indices.clear();
-    indices.reserve(dates.size() + 1);
-
-    for (const auto& d : dates)
-    {
-        if (d < subset_dates.front()) {
-            indices.push_back(0);
-        } else if (d >= subset_dates.back()) {
-            indices.push_back(subset_dates.size() - 1);
-        } else
-        {
-            auto iter = std::lower_bound(subset_dates.begin(), subset_dates.end(), d);
-            indices.push_back(std::distance(subset_dates.begin(), iter));
-        }
-    }
-    indices.push_back(subset_dates.size() - 1);
-}
-
-//-----------------------------------------------------------------------------
-size_t find_index(const date& t, std::span<const date> model_dates, bool right) noexcept
-{
-    if (t < model_dates.front()) {
-        return 0UL;
-}
-
-    if (model_dates.back() <= t) {
-        return model_dates.size() - 1UL;
-}
-
-    auto offset = static_cast<size_t>(
-        std::upper_bound(model_dates.begin(), model_dates.end(), t) - model_dates.begin());
-
-    return right ? offset : offset - 1;
-}
-
-//-----------------------------------------------------------------------------
-size_t date_offset(const date& t, const std::vector<date>& model_dates, bool left)
-{
-    if (t <= model_dates.front()) {
-        return 0UL;
-}
-
-    if (t >= model_dates.back()) {
-        return model_dates.size() - 1;
-}
-
-    if (left)
-    {
-        auto offset = static_cast<size_t>(
-            std::lower_bound(model_dates.begin(), model_dates.end(), t) - model_dates.begin());
-
-        DATETIME_CHECK_DEBUG(model_dates.size() > offset, " offset out of bounds");
-
-        return t >= model_dates[offset] ? offset : offset - 1;
-    }
-
-    auto offset = static_cast<size_t>(
-        std::lower_bound(model_dates.begin(), model_dates.end(), t) - model_dates.begin());
-
-    DATETIME_CHECK_DEBUG(model_dates.size() > offset, " offset out of bounds");
-
-    return t <= model_dates[offset] ? offset : offset + 1;
-}
-
-#endif  // __DATETIME_WRAP__
 
 }  // namespace datetime
 

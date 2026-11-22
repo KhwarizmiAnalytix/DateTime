@@ -4,7 +4,7 @@
  */
 
 #include "calendar/calendar_single.h"
-#include "schedule.h"
+#include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_shift.h"

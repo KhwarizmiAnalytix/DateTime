@@ -19,6 +19,7 @@ ACTIONS = {
     "lint",
     "lint-init",
 }
+FEATURES = {"clangtidy", "iwyu", "cppcheck", "icecc", "sccache", "lto"}
 
 
 def boolean(value):
@@ -32,7 +33,12 @@ def boolean(value):
 def argument_parser():
     parser = argparse.ArgumentParser(
         description="Build DateTime with Bazel. Named options override dotted shortcuts.",
-        epilog="Examples: build.test.release; config.shared --target //:DateTime; coverage --compiler clang",
+        epilog=(
+            "Examples: build.test.release; config.shared --target //:DateTime; "
+            "coverage --compiler clang. Feature tokens: clangtidy, iwyu, cppcheck, "
+            "ICECC, SCCACHE, lto. Coverage/sanitizers disable LTO; ICECC takes "
+            "precedence over SCCACHE. ICECC=disable selects local compilation."
+        ),
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -55,6 +61,11 @@ def argument_parser():
     parser.add_argument("--sanitizer", choices=("address", "undefined"))
     parser.add_argument("--install-prefix", type=Path)
     parser.add_argument("--lockfile-mode", choices=("error", "update", "off"), default="error")
+    parser.add_argument(
+        "--analysis-dir",
+        type=Path,
+        help="Analysis logs and compilation database (default: build-bazel-analysis)",
+    )
     return parser
 
 
@@ -73,6 +84,7 @@ def parse_arguments(arguments):
         standard="20",
         linkage="static",
         test_output="errors",
+        features=set(),
     )
     actions = set()
     tokens = []
@@ -85,6 +97,8 @@ def parse_arguments(arguments):
     for token in tokens:
         if token in ACTIONS:
             actions.add(token)
+        elif token in FEATURES:
+            legacy["features"].add(token)
         elif token in ("debug", "release", "relwithdebinfo"):
             legacy["mode"] = {
                 "debug": "dbg",
@@ -160,6 +174,8 @@ class BazelBuild:
     def __init__(self, arguments, root=None):
         self.options, self.settings, self.actions = parse_arguments(arguments)
         self.root = Path(root or Path(__file__).resolve().parents[2]).resolve()
+        if self.settings["features"] and self.settings["compiler"] == "default":
+            self.settings["compiler"] = "clang"
         executable = shutil.which("bazelisk") or shutil.which("bazel")
         if not executable:
             raise RuntimeError("Install bazelisk or bazel")
@@ -204,6 +220,12 @@ class BazelBuild:
         }.items():
             self.flags.append(f"--define={key}={str(value).lower()}")
         self.targets = self.options.target or ["//..."]
+        self.feature_tools = None
+        if self.settings["features"]:
+            from .bazel_features import BazelFeatures
+
+            self.feature_tools = BazelFeatures(self)
+            self.feature_tools.configure()
 
     def run(self, action, extra=(), targets=True, capture=False):
         command = self.prefix + [action] + (self.flags if action != "clean" else []) + list(extra)
@@ -288,8 +310,11 @@ class BazelBuild:
                     "--output-directory",
                     str(coverage_dir / "html"),
                     "--ignore-errors",
-                    "inconsistent,corrupt,unsupported",
+                    # LLVM macro expansions can end at EOF+1 in generated
+                    # fixture includes; genhtml must not abort on that boundary.
+                    "inconsistent,corrupt,unsupported,range",
                 ],
+                cwd=self.root,
                 check=True,
             )
 
@@ -319,6 +344,8 @@ class BazelBuild:
                 self.run("build")
             if "test" in self.actions:
                 self.run("test", ["--test_output=" + self.settings["test_output"]])
+        if self.feature_tools:
+            self.feature_tools.analyze()
         return 0
 
 

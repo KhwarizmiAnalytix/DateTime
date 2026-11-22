@@ -22,14 +22,14 @@
 #include <string>
 #include <vector>
 
-#include "common/datetime_macros.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
+#include "common/datetime_macros.h"
 #include "date.h"
-#include "schedule.h"
+#include "datetimeTest.h"
+#include "schedule/schedule.h"
 #include "schedule_parameters_builder.h"
 #include "tenor.h"
-#include "datetimeTest.h"
 
 using namespace datetime;
 

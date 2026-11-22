@@ -181,6 +181,32 @@ python3 Scripts/setup_bazel.py build.test.shared.cxx23 --target=//Testing/Cxx:Da
 python3 Scripts/setup_bazel.py build --target=//:datetime_pkg_tar
 ```
 
+Bazel also accepts the analysis and launcher feature tokens:
+
+```sh
+ICECC=disable python3 Scripts/setup_bazel.py \
+  build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto.config \
+  --batch --output-root=/tmp/datetime-bazel --jobs=4
+```
+
+Clang-tidy, IWYU and cppcheck run over first-party library compilation commands
+extracted from Bazel's action graph. Reports and `compile_commands.json` are
+written to `build-bazel-analysis/` (override with `--analysis-dir`). IWYU uses
+the selected compiler's system-header search paths. Compiler/parser errors and
+the repository's clang-tidy errors fail the command; nonfatal tool suggestions
+remain in the reports. A missing requested tool is an error.
+
+As in CMake, coverage/sanitizers disable LTO and ICECC takes precedence over
+SCCACHE; use a separate run without ICECC to exercise SCCACHE. Launcher wrappers
+preserve the selected C/C++ drivers, launch only first-party compilations, and
+bypass dependency compilation and linking. `ICECC=disable` is forwarded to
+compiler actions and selects ICECC's documented local mode without contacting
+workers. Omit it only when using an explicitly trusted ICECC cluster.
+When coverage is requested it performs the instrumented build and test run;
+the helper then writes LCOV and optional HTML reports. LLVM macro coverage may
+refer to an EOF+1 boundary in generated fixture includes; HTML generation
+tolerates that range diagnostic while retaining the LCOV report.
+
 `--target` may be repeated. Compiler selection uses Bazel repository environment
 flags so its C++ toolchain follows the requested compiler. Lockfiles default to
 `error`, matching Logging; intentional dependency updates use

@@ -12,21 +12,21 @@ DATETIMETEST(Util, Datetime)
 
     ::datetime::date d(2010, 3, 21);
 
-    EXPECT_EQ(year_of(d.ymd()), 2010);
-    EXPECT_EQ(month_of(d.ymd()), 3);
-    EXPECT_EQ(day_of(d.ymd()), 21);
+    EXPECT_EQ(static_cast<int>((d.ymd()).year()), 2010);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).month())), 3);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 21);
 
     DATETIME_LOGF(INFO, "date : %s", d.to_string().c_str());
 
     d = ::datetime::date(2010, 3, 21);
     d += 1;
-    EXPECT_EQ(day_of(d.ymd()), 22);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 22);
 
     ++d;
-    EXPECT_EQ(day_of(d.ymd()), 23);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 23);
 
     --d;
-    EXPECT_EQ(day_of(d.ymd()), 22);
+    EXPECT_EQ(static_cast<int>(static_cast<unsigned>((d.ymd()).day())), 22);
 
     ::datetime::date rhs(2010, 3, 17);
     ::datetime::date lhs(2010, 3, 27);

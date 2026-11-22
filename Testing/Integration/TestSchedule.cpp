@@ -21,14 +21,14 @@
 #include "business_day_convention.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
-#include "day_count_fraction.h"
-#include "schedule.h"
-#include "schedule_parameters_builder.h"
 #include "date.h"
+#include "datetimeTest.h"
+#include "day_count_fraction.h"
 #include "ir/common/future_convention.h"
 #include "ir/common/swap_convention.h"
+#include "schedule/schedule.h"
+#include "schedule_parameters_builder.h"
 #include "util/flat_hash.h"
-#include "datetimeTest.h"
 
 using namespace datetime;
 

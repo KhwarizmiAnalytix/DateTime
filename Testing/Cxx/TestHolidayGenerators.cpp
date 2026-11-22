@@ -179,7 +179,7 @@ void test_multiple_calendar_types()
         holiday_generators::create_calendar("TOK", start_year - 1, end_year);
 
     const auto d = uk->add_business_days(
-        make_ymd(2023, 1, 15), -20);  // Add a business day to the calendar
+        ::datetime::date(2023, 1, 15).ymd(), -20);  // Add a business day to the calendar
     auto tmp = ::datetime::date(d).ymd();
     EXPECT_TRUE(uk->is_business_day(d));
 

@@ -523,6 +523,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RequiresCalendarForBusinessD
         ::datetime::business_day_convention_enum::MODIFIED_FOLLOWING, nullptr).adjust(d));
     ASSERT_ANY_THROW(business_day_convention_from_convention(
         ::datetime::business_day_convention_enum::PRECEDING, nullptr).adjust(d));
+    ASSERT_ANY_THROW(business_day_convention_from_convention(
+        ::datetime::business_day_convention_enum::MODIFIED_PRECEDING, nullptr));
+    ASSERT_ANY_THROW(business_day_convention_from_convention(
+        ::datetime::business_day_convention_enum::NEAREST_FOLLOWING, nullptr));
+    ASSERT_ANY_THROW(business_day_convention_from_convention(
+        ::datetime::business_day_convention_enum::NEAREST_PRECEDING, nullptr));
+    ASSERT_ANY_THROW(business_day_convention_from_convention(
+        ::datetime::business_day_convention_enum::FX_FORWARD, nullptr));
 }
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjusted)
@@ -578,6 +586,14 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
     ::datetime::date base_date     = ::datetime::date(2023, 7, 29);  // Saturday
     ::datetime::date expected_date = ::datetime::date(2023, 8, 1);   // Previous Friday
     EXPECT_EQ(adj.adjust(base_date), expected_date);
+
+    calendar_single saturday_business(
+        weekend_enum::SUNDAY, std::vector<::datetime::date>{::datetime::date(2023, 7, 14)});
+    business_day_convention_from_convention korean_with_saturday(
+        ::datetime::business_day_convention_enum::KOREAN,
+        std::make_shared<calendar_single>(saturday_business));
+    EXPECT_EQ(
+        korean_with_saturday.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 15));
 }
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
@@ -631,6 +647,39 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleC
     // Test LAST_DAY
     ::datetime::date expected_last = ::datetime::date(2023, 7, 31);
     EXPECT_EQ(last_day.adjust(base_date), expected_last);
+}
+
+DATETIMETEST_VOID(DateAdjustmentFromConventionTest, NearestConventionsUseTheirSpecifiedRules)
+{
+    const auto calendar = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY,
+        std::vector<::datetime::date>{::datetime::date(2023, 7, 17)});
+    const ::datetime::date sunday(2023, 7, 16);
+
+    business_day_convention_from_convention nearest_following(
+        ::datetime::business_day_convention_enum::NEAREST_FOLLOWING, calendar);
+    business_day_convention_from_convention nearest_preceding(
+        ::datetime::business_day_convention_enum::NEAREST_PRECEDING, calendar);
+
+    EXPECT_EQ(nearest_following.adjust(sunday), ::datetime::date(2023, 7, 18));
+    EXPECT_EQ(nearest_preceding.adjust(sunday), ::datetime::date(2023, 7, 14));
+}
+
+DATETIMETEST_VOID(
+    DateAdjustmentFromConventionTest, FxForwardKeepsBusinessDaysAndFollowsNonBusinessDays)
+{
+    const auto calendar = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY,
+        std::vector<::datetime::date>{::datetime::date(2023, 7, 17)});
+    business_day_convention_from_convention fx_forward(
+        ::datetime::business_day_convention_enum::FX_FORWARD, calendar);
+
+    EXPECT_EQ(fx_forward.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 14));
+    EXPECT_EQ(fx_forward.adjust(::datetime::date(2023, 7, 15)), ::datetime::date(2023, 7, 18));
+}
+
+DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RejectsInvalidConvention)
+{
+    ASSERT_ANY_THROW(business_day_convention_from_convention(
+        ::datetime::business_day_convention_enum::INVALID, nullptr));
 }
 
 // Edge case tests for business day conventions
@@ -995,6 +1044,12 @@ DATETIMETEST(Util, DayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentRollBeforeWeekDayTest, AdjustsToOnOrBeforeWeekday)
     DATETIMETEST_CALL(DateAdjustmentRollAfterWeekDayTest, AdjustsToOnOrAfterWeekday)
     DATETIMETEST_CALL(DateAdjustmentRollSameWeekDayTest, AdjustsToSameWeekWeekday)
+    DATETIMETEST_CALL(DateAdjustmentRollNextWeekdayTest, AlreadyOnTargetDay)
+    DATETIMETEST_CALL(DateAdjustmentRollNextWeekdayTest, RollsForwardFromMonday)
+    DATETIMETEST_CALL(DateAdjustmentRollNextWeekdayTest, RollsForwardFromSunday)
+    DATETIMETEST_CALL(DateAdjustmentRollPreviousWeekdayTest, AlreadyOnTargetDay)
+    DATETIMETEST_CALL(DateAdjustmentRollPreviousWeekdayTest, RollsBackFromMonday)
+    DATETIMETEST_CALL(DateAdjustmentRollPreviousWeekdayTest, RollsBackFromSunday)
 
     // Comprehensive edge case tests
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
@@ -1026,6 +1081,19 @@ DATETIMETEST(Util, DayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentValidationTest, NthWeekdayValidation)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, RequiresCalendarForBusinessDayConventions)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjusted)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
+    DATETIMETEST_CALL(
+        DateAdjustmentFromConventionTest, RequiresCalendarForBusinessDayConventionsExtended)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleConventions)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, NearestConventionsUseTheirSpecifiedRules)
+    DATETIMETEST_CALL(
+        DateAdjustmentFromConventionTest, FxForwardKeepsBusinessDaysAndFollowsNonBusinessDays)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, RejectsInvalidConvention)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
+    DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 
     // Business day convention serialization tests
     // DATETIMETEST_CALL(BusinessDayConventionSerializationTest, FromConvention)

@@ -165,8 +165,11 @@ date resolve(const adjustable_or_relative_date& d, const std::optional<date>& an
     {
         return *dt;
     }
-    require(anchor.has_value(),
-        "anchor_date_ is required when effective_date_ or termination_date_ is a tenor");
+    if (!anchor)
+    {
+        throw std::invalid_argument(
+            "anchor_date_ is required when effective_date_ or termination_date_ is a tenor");
+    }
     return *anchor + std::get<tenor>(d);
 }
 

@@ -257,7 +257,6 @@ date business_day_convention_from_convention::adjust(const date& d) const
 
     default:
         DATETIME_CHECK(false, "Unsupported business day convention: ", static_cast<int>(convention_));
-        return d;  // Should never reach here
     }
 }
 

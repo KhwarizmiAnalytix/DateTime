@@ -211,10 +211,10 @@ ptr_const<calendar> make_calendar(const std::vector<std::string>& names)
     }
     std::vector<ptr_const<calendar>> calendars;
     calendars.reserve(names.size());
-    for (const auto& name : names)
-    {
-        calendars.push_back(calendar_registry::from_string(name));
-    }
+    std::transform(names.begin(),
+        names.end(),
+        std::back_inserter(calendars),
+        [](const auto& name) { return calendar_registry::from_string(name); });
     return util::make_ptr_const<calendar_sequence>(std::move(calendars));
 }
 

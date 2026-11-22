@@ -19,6 +19,8 @@
 
 #include "day_count_fraction_enum.h"
 
+#include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -106,12 +108,11 @@ day_count_fraction_enum from_string(std::string_view str)
     };
     // clang-format on
 
-    for (const auto& e : table)
+    const auto found = std::find_if(
+        std::begin(table), std::end(table), [str](const auto& e) { return e.name_ == str; });
+    if (found != std::end(table))
     {
-        if (e.name_ == str)
-        {
-            return e.value_;
-        }
+        return found->value_;
     }
 
     throw std::invalid_argument(

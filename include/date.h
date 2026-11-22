@@ -7,12 +7,10 @@
 #include <functional>
 #include <limits>
 #include <ostream>
-#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 #include "common/constants.h"
 #include "common/datetime_export.h"
@@ -250,49 +248,10 @@ private:
 static_assert(sizeof(date) == sizeof(std::chrono::sys_days), "date must stay a bare day serial");
 static_assert(std::is_trivially_copyable_v<date>, "date must be trivially copyable");
 
-// ----------------------------------------------------------------------------
-// Integer accessors for raw std::chrono::year_month_day values (chrono interop).
-// Prefer the date members when holding a date.
-// ----------------------------------------------------------------------------
-
-DATETIME_NODISCARD DATETIME_API int year_of(const std::chrono::year_month_day& d) noexcept;
-DATETIME_NODISCARD DATETIME_API int month_of(const std::chrono::year_month_day& d) noexcept;
-DATETIME_NODISCARD DATETIME_API int day_of(const std::chrono::year_month_day& d) noexcept;
-
-/**
- * @brief Builds a civil date from integer components, rolling over
- * out-of-range months and days (same rules as date(int, int, int)).
- */
-DATETIME_NODISCARD DATETIME_API std::chrono::year_month_day make_ymd(int y, int m, int d) noexcept;
-
 /// Formats with %Y, %m, %d, %b (Jan) and %B (January); other specifiers pass through.
 DATETIME_NODISCARD DATETIME_API std::string format_date(const date& d, std::string_view format);
 
 DATETIME_API std::ostream& operator<<(std::ostream& os, const date& dt);
-
-DATETIME_API std::pair<date, date> date_bracket(
-    const date& d, const tenor& frequency, int day_of_month);
-
-DATETIME_API void merge_dates(
-    const std::vector<date>& array1,
-    const std::vector<date>& array2,
-    std::vector<date>&       ret);
-
-DATETIME_API void index_subset_dates(
-    const std::vector<date>& subset_dates,
-    const std::vector<date>& dates,
-    std::vector<std::size_t>&    indices);
-
-DATETIME_API void interpolate_from_subset_dates(
-    const std::vector<date>& dates,
-    const std::vector<date>& subset_dates,
-    std::vector<std::size_t>&    indices);
-
-DATETIME_NODISCARD DATETIME_API std::size_t find_index(
-    const date& t, std::span<const date> model_dates, bool right) noexcept;
-
-DATETIME_NODISCARD DATETIME_API std::size_t date_offset(
-    const date& t, const std::vector<date>& model_dates, bool left = true);
 
 }  // namespace datetime
 
