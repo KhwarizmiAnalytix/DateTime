@@ -30,7 +30,7 @@ business_day_convention_sequence::business_day_convention_sequence(
     std::vector<ptr_const<business_day_convention>>&& adjustments)
     : adjustments_(std::move(adjustments))
 {
-    validate();
+    initialize();
 }
 
 //-----------------------------------------------------------------------------

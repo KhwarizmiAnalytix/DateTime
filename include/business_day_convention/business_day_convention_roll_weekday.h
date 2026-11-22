@@ -79,6 +79,7 @@ public:
 
 private:
     void validate() const;
+    void initialize() { validate(); }
     business_day_convention_roll_weekday() = default;
 
     mode mode_      = mode::SAME;

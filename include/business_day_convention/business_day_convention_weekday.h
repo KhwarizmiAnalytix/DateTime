@@ -84,11 +84,6 @@ protected:
     void validate() const;
 
     /**
-     * @brief Initialization method called during construction.
-     */
-    void initialize() { validate(); }
-
-    /**
      * @brief The target day of the week for the adjustment.
      *
      * This specifies which day of the week the adjusted date should fall on.

@@ -24,6 +24,9 @@ public:
     int days() const noexcept { return days_; }
 
 private:
+    void validate() const;
+    void initialize() { validate(); }
+
     int days_;
 };
 

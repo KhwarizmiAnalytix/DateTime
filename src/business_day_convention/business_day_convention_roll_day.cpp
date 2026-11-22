@@ -32,7 +32,7 @@ business_day_convention_roll_day::business_day_convention_roll_day(
     int roll_day, bool ignore_leap_years)
     : roll_day_(roll_day), ignore_leap_years_(ignore_leap_years)
 {
-    validate();
+    initialize();
 }
 
 //-----------------------------------------------------------------------------

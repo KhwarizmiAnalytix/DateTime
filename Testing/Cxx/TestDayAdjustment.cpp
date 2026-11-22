@@ -23,7 +23,9 @@
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
+#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar.h"
+#include "calendar/calendar_registry.h"
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_sequence.h"
 #include "date.h"
@@ -721,6 +723,198 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 }
 
 // ============================================================================
+// business_day_convention_shift
+// ============================================================================
+
+DATETIMETEST_VOID(BDCShiftTest, NullCalendarThrows)
+{
+    ASSERT_ANY_THROW(business_day_convention_shift(2, nullptr));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, ZeroDaysIsNoOp)
+{
+    auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
+    business_day_convention_shift shift(0, cal);
+    const ::datetime::date d(2023, 7, 14);  // Friday
+    EXPECT_EQ(shift.adjust(d), d);
+}
+
+DATETIMETEST_VOID(BDCShiftTest, ForwardShift)
+{
+    auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
+    business_day_convention_shift shift(2, cal);
+    // Friday 2023-07-14 + 2 business days → Tuesday 2023-07-18
+    EXPECT_EQ(shift.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, BackwardShift)
+{
+    auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
+    business_day_convention_shift shift(-2, cal);
+    // Tuesday 2023-07-18 - 2 business days → Friday 2023-07-14
+    EXPECT_EQ(shift.adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 14));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringForwardShift)
+{
+    calendar_registry::register_calendar(
+        "DAJ_SHIFT_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
+    auto bdc = business_day_convention::from_string("2B,DAJ_SHIFT_CAL");
+    ASSERT_NE(bdc, nullptr);
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringBackwardShift)
+{
+    calendar_registry::register_calendar(
+        "DAJ_SHIFT_CAL2", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
+    auto bdc = business_day_convention::from_string("-1B,DAJ_SHIFT_CAL2");
+    ASSERT_NE(bdc, nullptr);
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
+}
+
+DATETIMETEST_VOID(BDCShiftTest, FromStringMissingCalendarThrows)
+{
+    ASSERT_ANY_THROW((void)business_day_convention::from_string("2B"));
+}
+
+// ============================================================================
+// business_day_convention_roll_weekday wrong-mode constructor paths
+// ============================================================================
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, TwoArgCtorRejectsBEFORE)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::BEFORE, std::chrono::Friday));
+}
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, TwoArgCtorRejectsAFTER)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::AFTER, std::chrono::Friday));
+}
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, ThreeArgCtorRejectsSAME)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::SAME, 15, std::chrono::Friday));
+}
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, ThreeArgCtorRejectsPREVIOUS)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::PREVIOUS, 15, std::chrono::Friday));
+}
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, ThreeArgCtorRejectsNEXT)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::NEXT, 15, std::chrono::Friday));
+}
+
+DATETIMETEST_VOID(BDCRollWeekdayModeTest, ThreeArgCtorRejectsLAST)
+{
+    ASSERT_ANY_THROW(business_day_convention_roll_weekday(
+        business_day_convention_roll_weekday::mode::LAST, 15, std::chrono::Friday));
+}
+
+// ============================================================================
+// IMM roll conventions — adjust() paths
+// ============================================================================
+
+DATETIMETEST_VOID(IMMConventionTest, IMMThirdWednesday)
+{
+    // IMM: third Wednesday of the month.  July 2023 → 2023-07-19.
+    auto bdc = business_day_convention::from_string("IMM");
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 1)),  ::datetime::date(2023, 7, 19));
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 19)), ::datetime::date(2023, 7, 19));
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 9, 10)), ::datetime::date(2023, 9, 20));
+}
+
+DATETIMETEST_VOID(IMMConventionTest, IMMNZDFirstWednesdayOnOrAfterNinth)
+{
+    // IMMNZD: first Wednesday on or after the 9th (inclusive).
+    // July 2023: 9th is Sunday, first Wed on/after = 2023-07-12.
+    auto bdc = business_day_convention::from_string("IMMNZD");
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 1)),  ::datetime::date(2023, 7, 12));
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 12)), ::datetime::date(2023, 7, 12));
+    // March 2023: 9th is Thursday, first Wed on/after = 2023-03-15.
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 3, 1)),  ::datetime::date(2023, 3, 15));
+    // September 2023: 9th is Saturday, first Wed on/after = 2023-09-13.
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 9, 1)),  ::datetime::date(2023, 9, 13));
+}
+
+DATETIMETEST_VOID(IMMConventionTest, IMMCADWithUnregisteredCalendarsUsesSaturdaySunday)
+{
+    // IMMCAD with no registered GBLO/CATO/CAMO falls back to Sat/Sun weekends.
+    // Third Wednesday of July 2023 = 2023-07-19.
+    // Two London Sat/Sun strict previous steps from 2023-07-19:
+    //   previous strict of 2023-07-19 (Wed) = 2023-07-18 (Tue)
+    //   previous strict of 2023-07-18 (Tue) = 2023-07-17 (Mon)
+    // then preceding-or-same (Sat/Sun) on 2023-07-17 → 2023-07-17.
+    auto bdc = business_day_convention::from_string("IMMCAD");
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 1)), ::datetime::date(2023, 7, 17));
+}
+
+DATETIMETEST_VOID(IMMConventionTest, IMMAUDWithUnregisteredCalendarUsesSaturdaySunday)
+{
+    // IMMAUD with no registered AUSY falls back to Sat/Sun weekends.
+    // Second Friday of July 2023 = 2023-07-14.
+    // Previous strict of 2023-07-14 (Fri) = 2023-07-13 (Thu).
+    auto bdc = business_day_convention::from_string("IMMAUD");
+    EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 1)), ::datetime::date(2023, 7, 13));
+}
+
+// ============================================================================
+// business_day_convention::roll() — base-class method paths
+// ============================================================================
+
+DATETIMETEST_VOID(BDCRollTest, ZeroTenorCallsAdjust)
+{
+    // Zero tenor: delegates to adjust(d). roll_day(15) on a zero-day tenor
+    // should return the 15th of the same month.
+    business_day_convention_roll_day bdc(15, false);
+    const tenor t(0, tenor_unit_enum::DAY);
+    EXPECT_EQ(bdc.roll(::datetime::date(2023, 7, 10), t), ::datetime::date(2023, 7, 15));
+}
+
+DATETIMETEST_VOID(BDCRollTest, CalendarDayTenorSkipsAdjust)
+{
+    // Calendar-day tenor: simple date arithmetic, no business-day adjustment.
+    business_day_convention_roll_day bdc(15, false);
+    const tenor t(3, tenor_unit_enum::DAY);
+    // 2023-07-10 + 3 days = 2023-07-13 (no roll to 15th).
+    EXPECT_EQ(bdc.roll(::datetime::date(2023, 7, 10), t), ::datetime::date(2023, 7, 13));
+}
+
+DATETIMETEST_VOID(BDCRollTest, BusinessDayTenorWithoutCalendarThrows)
+{
+    business_day_convention_from_convention bdc(
+        ::datetime::business_day_convention_enum::UNADJUSTED, nullptr);
+    const tenor t(2, tenor_unit_enum::BUSINESS_DAY);
+    ASSERT_ANY_THROW(bdc.roll(::datetime::date(2023, 7, 10), t));
+}
+
+DATETIMETEST_VOID(BDCRollTest, BusinessDayTenorWithCalendar)
+{
+    auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
+    business_day_convention_from_convention bdc(
+        ::datetime::business_day_convention_enum::UNADJUSTED, cal);
+    const tenor t(2, tenor_unit_enum::BUSINESS_DAY);
+    // 2023-07-14 (Fri) + 2 business days = 2023-07-18 (Tue)
+    EXPECT_EQ(bdc.roll(::datetime::date(2023, 7, 14), t), ::datetime::date(2023, 7, 18));
+}
+
+DATETIMETEST_VOID(BDCRollTest, PeriodTenorAppliesAdjust)
+{
+    // Month tenor: add period then adjust.
+    // roll_day(31): 2023-07-14 + 1M = 2023-08-14, then roll to 31st → 2023-08-31.
+    business_day_convention_roll_day bdc(31, false);
+    const tenor t(1, tenor_unit_enum::MONTH);
+    EXPECT_EQ(bdc.roll(::datetime::date(2023, 7, 14), t), ::datetime::date(2023, 8, 31));
+}
+
+// ============================================================================
 #if 0  // Serialization not available in this build
 // SERIALIZATION TESTS FOR BUSINESS DAY CONVENTION CLASSES
 // ============================================================================
@@ -1094,6 +1288,36 @@ DATETIMETEST(Util, DayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, RejectsInvalidConvention)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
+
+    // business_day_convention_shift
+    DATETIMETEST_CALL(BDCShiftTest, NullCalendarThrows)
+    DATETIMETEST_CALL(BDCShiftTest, ZeroDaysIsNoOp)
+    DATETIMETEST_CALL(BDCShiftTest, ForwardShift)
+    DATETIMETEST_CALL(BDCShiftTest, BackwardShift)
+    DATETIMETEST_CALL(BDCShiftTest, FromStringForwardShift)
+    DATETIMETEST_CALL(BDCShiftTest, FromStringBackwardShift)
+    DATETIMETEST_CALL(BDCShiftTest, FromStringMissingCalendarThrows)
+
+    // roll_weekday wrong-mode constructor rejection
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, TwoArgCtorRejectsBEFORE)
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, TwoArgCtorRejectsAFTER)
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, ThreeArgCtorRejectsSAME)
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, ThreeArgCtorRejectsPREVIOUS)
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, ThreeArgCtorRejectsNEXT)
+    DATETIMETEST_CALL(BDCRollWeekdayModeTest, ThreeArgCtorRejectsLAST)
+
+    // IMM roll convention adjust() paths
+    DATETIMETEST_CALL(IMMConventionTest, IMMThirdWednesday)
+    DATETIMETEST_CALL(IMMConventionTest, IMMNZDFirstWednesdayOnOrAfterNinth)
+    DATETIMETEST_CALL(IMMConventionTest, IMMCADWithUnregisteredCalendarsUsesSaturdaySunday)
+    DATETIMETEST_CALL(IMMConventionTest, IMMAUDWithUnregisteredCalendarUsesSaturdaySunday)
+
+    // business_day_convention::roll() base-class paths
+    DATETIMETEST_CALL(BDCRollTest, ZeroTenorCallsAdjust)
+    DATETIMETEST_CALL(BDCRollTest, CalendarDayTenorSkipsAdjust)
+    DATETIMETEST_CALL(BDCRollTest, BusinessDayTenorWithoutCalendarThrows)
+    DATETIMETEST_CALL(BDCRollTest, BusinessDayTenorWithCalendar)
+    DATETIMETEST_CALL(BDCRollTest, PeriodTenorAppliesAdjust)
 
     // Business day convention serialization tests
     // DATETIMETEST_CALL(BusinessDayConventionSerializationTest, FromConvention)

@@ -38,7 +38,7 @@ business_day_convention_roll_weekday::business_day_convention_roll_weekday(
                    "business_day_convention_roll_weekday: "
                    "mode::SAME, mode::PREVIOUS, mode::NEXT, or mode::LAST expected "
                    "for the two-argument constructor");
-    validate();
+    initialize();
 }
 
 //-----------------------------------------------------------------------------
@@ -49,7 +49,7 @@ business_day_convention_roll_weekday::business_day_convention_roll_weekday(
     DATETIME_CHECK(m == mode::BEFORE || m == mode::AFTER,
                    "business_day_convention_roll_weekday: "
                    "mode::BEFORE or mode::AFTER expected for the three-argument constructor");
-    validate();
+    initialize();
 }
 
 //-----------------------------------------------------------------------------

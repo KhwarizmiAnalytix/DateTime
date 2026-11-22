@@ -32,7 +32,7 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
     int n, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), n_(n)
 {
-    validate();
+    initialize();
 }
 
 //-----------------------------------------------------------------------------

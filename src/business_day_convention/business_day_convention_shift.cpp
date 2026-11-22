@@ -16,6 +16,11 @@ business_day_convention_shift::business_day_convention_shift(int days, ptr_const
     : business_day_convention(std::move(holidays))
     , days_(days)
 {
+    initialize();
+}
+
+void business_day_convention_shift::validate() const
+{
     if (holidays_ == nullptr)
     {
         throw std::invalid_argument("business_day_convention_shift requires a calendar");
