@@ -15,7 +15,8 @@
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "date.h"
 #include "datetimeTest.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "tenor.h"
 
 namespace dt = ::datetime;
@@ -88,14 +89,14 @@ TEST(CovDatetimeHelper, NextBusinessDaysAllWeekdays)
     for (unsigned i = 1; i <= 7; ++i)
     {
         std::chrono::weekday wd{i % 7};
-        auto                 arr = dt::calendar::next_business_days(wd);
+        auto                 arr = dt::calendar_single::next_business_days(wd);
         EXPECT_EQ(arr.size(), 5u);
     }
 }
 
 TEST(CovCalendar, IsWeekendNone)
 {
-    dt::calendar cal(dt::weekend_enum::NONE);
+    dt::calendar_single cal(dt::weekend_enum::NONE);
     dt::date     monday(2024, 1, 15);
     EXPECT_FALSE(cal.is_weekend(monday));
     dt::date saturday(2024, 1, 20);
@@ -104,7 +105,7 @@ TEST(CovCalendar, IsWeekendNone)
 
 TEST(CovCalendar, IsWeekendThursdayFridaySunday)
 {
-    dt::calendar cal(dt::weekend_enum::THURSDAY_FRIDAY_SUNDAY);
+    dt::calendar_single cal(dt::weekend_enum::THURSDAY_FRIDAY_SUNDAY);
     dt::date     thursday(2024, 1, 11);
     dt::date     friday(2024, 1, 12);
     dt::date     sunday(2024, 1, 14);
@@ -120,7 +121,7 @@ TEST(CovCalendar, InvalidWeekendTypeThrowsOnConstruction)
 {
     // calendar::initialize() validates the enum, so an invalid weekend type
     // throws during construction rather than inside is_weekend.
-    EXPECT_THROW(dt::calendar(static_cast<dt::weekend_enum>(999)), std::exception);
+    EXPECT_THROW(dt::calendar_single(static_cast<dt::weekend_enum>(999)), std::exception);
 }
 
 TEST(CovDatetimeHelper, DayOfMonth)

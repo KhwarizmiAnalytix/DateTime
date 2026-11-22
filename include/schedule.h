@@ -6,7 +6,7 @@
 #pragma once
 
 #include "business_day_convention/business_day_convention.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
 #include "date.h"
 #include "day_count_fraction.h"
 #include "tenor.h"

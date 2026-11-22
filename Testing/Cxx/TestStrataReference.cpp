@@ -4,7 +4,8 @@
  */
 
 #include "business_day_convention/business_day_convention_from_convention.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "day_count_fraction.h"
 #include "day_count_fraction_enum.h"
@@ -42,7 +43,7 @@ datetime::ptr_const<datetime::calendar> make_calendar(
     {
         dates.push_back(unpack_date(holiday));
     }
-    return datetime::util::make_ptr_const<datetime::calendar>(weekend, dates);
+    return datetime::util::make_ptr_const<datetime::calendar_single>(weekend, dates);
 }
 
 datetime::ptr_const<datetime::calendar> reference_calendar(calendar_id id)

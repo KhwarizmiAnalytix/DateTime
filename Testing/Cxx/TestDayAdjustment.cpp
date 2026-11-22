@@ -23,7 +23,9 @@
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_sequence.h"
 #include "date.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
@@ -35,7 +37,7 @@ using namespace datetime;
 DATETIMETEST_VOID(CalendarConstructorTest, OptionalDatesParameter)
 {
     // Test with only use_weekends parameter
-    calendar weekend_only(weekend_enum::SATURDAY_SUNDAY);
+    calendar_single weekend_only(weekend_enum::SATURDAY_SUNDAY);
     EXPECT_EQ(
         weekend_only.is_business_day(::datetime::date(2025, 4, 23)),
         true);  // Wednesday
@@ -47,7 +49,7 @@ DATETIMETEST_VOID(CalendarConstructorTest, OptionalDatesParameter)
     std::vector<::datetime::date> holidays{
         ::datetime::date(2025, 4, 23)  // Make Wednesday a holiday
     };
-    calendar with_holidays(weekend_enum::SATURDAY_SUNDAY, holidays);
+    calendar_single with_holidays(weekend_enum::SATURDAY_SUNDAY, holidays);
     EXPECT_EQ(
         with_holidays.is_business_day(::datetime::date(2025, 4, 23)),
         false);  // Holiday
@@ -66,11 +68,11 @@ DATETIMETEST_VOID(CalendarConstructorTest, MergesCalendars)
         ::datetime::date(2025, 4, 24)  // Thursday
     };
 
-    auto cal1 = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays1);
-    auto cal2 = util::make_ptr_const<calendar>(weekend_enum::NONE, holidays2);
+    auto cal1 = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY, holidays1);
+    auto cal2 = util::make_ptr_const<calendar_single>(weekend_enum::NONE, holidays2);
 
     // Create merged calendar
-    calendar merged_cal(cal1, cal2);
+    calendar_sequence merged_cal(std::vector<ptr_const<calendar>>{cal1, cal2});
 
     // Test that merged calendar respects holidays from both calendars
     EXPECT_EQ(
@@ -114,11 +116,11 @@ DATETIMETEST_VOID(DateAdjustmentSequenceTest, ThrowsExceptionForEmptySequence)
 // Tests for business_day_convention_from_convention
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FollowsBusinessDayConvention)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});
     business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::FOLLOWING, std::make_shared<calendar>(holidays));
+        ::datetime::business_day_convention_enum::FOLLOWING, std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date = ::datetime::date(2023, 7, 4);  // A holiday
     ::datetime::date expected_date =
@@ -128,12 +130,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FollowsBusinessDayConvention
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedFollowingAdjustsWithinSameMonth)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_FOLLOWING,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date = ::datetime::date(2023, 7, 30);  // Day before a holiday
     ::datetime::date expected_date =
@@ -231,11 +233,11 @@ DATETIMETEST_VOID(DateAdjustmentRollSameWeekDayTest, AdjustsToSameWeekWeekday)
 // Tests for business_day_convention_from_convention edge cases
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 3)});  // Monday holiday
     business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::PRECEDING, std::make_shared<calendar>(holidays));
+        ::datetime::business_day_convention_enum::PRECEDING, std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date     = ::datetime::date(2023, 7, 3);   // Monday holiday
     ::datetime::date expected_date = ::datetime::date(2023, 6, 30);  // Previous Friday
@@ -244,12 +246,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, PrecedingAdjustsCorrectly)
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, ModifiedPrecedingStaysInSameMonth)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 3)});  // First Monday of month
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::MODIFIED_PRECEDING,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date = ::datetime::date(2023, 7, 3);  // First Monday (holiday)
     ::datetime::date expected_date =
@@ -535,12 +537,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjus
 // Tests for additional business day convention enum values
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});  // Last day is holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date = ::datetime::date(2023, 7, 15);  // Mid-month
     ::datetime::date expected_date =
@@ -550,13 +552,13 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, LastBusinessDayAdjustment)
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{
             ::datetime::date(2023, 7, 3)});  // First Monday is holiday
     business_day_convention_from_convention adj(
         ::datetime::business_day_convention_enum::FIRST_BUSINESS_DAY,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     ::datetime::date base_date = ::datetime::date(2023, 7, 15);  // Mid-month
     ::datetime::date expected_date =
@@ -566,11 +568,11 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});  // Monday holiday
     business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::KOREAN, std::make_shared<calendar>(holidays));
+        ::datetime::business_day_convention_enum::KOREAN, std::make_shared<calendar_single>(holidays));
 
     // Test with a Saturday (should use MODIFIED_PRECEDING for non-business Saturdays)
     ::datetime::date base_date     = ::datetime::date(2023, 7, 29);  // Saturday
@@ -580,11 +582,11 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
 {
-    calendar holidays(
+    calendar_single holidays(
         weekend_enum::SATURDAY_SUNDAY,
         std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});  // Tuesday holiday
     business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::ISRAELI, std::make_shared<calendar>(holidays));
+        ::datetime::business_day_convention_enum::ISRAELI, std::make_shared<calendar_single>(holidays));
 
     // Test with a business day (should add 1 day)
     ::datetime::date base_date     = ::datetime::date(2023, 7, 5);  // Wednesday (business day)
@@ -634,12 +636,12 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForSimpleC
 // Edge case tests for business day conventions
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
 {
-    calendar holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
+    calendar_single holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
 
     // Test MODIFIED_FOLLOWING at end of month
     business_day_convention_from_convention mod_following(
         ::datetime::business_day_convention_enum::MODIFIED_FOLLOWING,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     // July 31, 2023 is a Monday - should stay the same
     ::datetime::date end_of_month = ::datetime::date(2023, 7, 31);
@@ -653,10 +655,10 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrec
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 {
-    calendar holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
+    calendar_single holidays(weekend_enum::SATURDAY_SUNDAY, std::vector<::datetime::date>{});
     business_day_convention_from_convention last_bday(
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY,
-        std::make_shared<calendar>(holidays));
+        std::make_shared<calendar_single>(holidays));
 
     // Test leap year February (2024)
     ::datetime::date leap_feb           = ::datetime::date(2024, 2, 15);
@@ -702,12 +704,12 @@ DATETIMETEST_VOID(BusinessDayConventionSerializationTest, FromConvention)
 
     // Test FOLLOWING convention (requires calendar)
     {
-        calendar holidays(
+        calendar_single holidays(
             weekend_enum::SATURDAY_SUNDAY,
             std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});
 
         auto original = util::make_ptr_mutable<business_day_convention_from_convention>(
-            business_day_convention_enum::FOLLOWING, std::make_shared<calendar>(holidays));
+            business_day_convention_enum::FOLLOWING, std::make_shared<calendar_single>(holidays));
 
         // Test JSON serialization
         auto json_deserialized = tester_helper::json_round_trip(

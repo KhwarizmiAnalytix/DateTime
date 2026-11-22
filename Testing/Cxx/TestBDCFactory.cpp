@@ -23,7 +23,9 @@
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_registry.h"
 #include "date.h"
 #include "datetimeTest.h"
 
@@ -42,8 +44,8 @@ dt::date make_date(int y, int m, int d) { return dt::date(y, m, d); }
 // registers a weekends-only calendar and returns "<convention>,BDCF_WEEKENDS".
 std::string on_weekends(std::string_view convention)
 {
-    dt::calendar::register_calendar(
-        "BDCF_WEEKENDS", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY));
+    dt::calendar_registry::register_calendar(
+        "BDCF_WEEKENDS", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY)));
     return std::string(convention) + ",BDCF_WEEKENDS";
 }
 
@@ -502,10 +504,10 @@ TEST(BDCFactory, NearestFollowing_WednesdayHolidayGoesPreceding)
     // Calendar: weekends + Wednesday 2023-07-12 as a holiday.
     // Equidistant: Tue 2023-07-11 (1 day back) and Thu 2023-07-13 (1 day forward).
     // Strata Nearest selects preceding on Wednesday, including a distance tie.
-    dt::calendar::register_calendar(
+    dt::calendar_registry::register_calendar(
         "BDCF_TIE_FWD",
-        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
-                     {dt::date(2023, 7, 12)}));
+        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
+                     {dt::date(2023, 7, 12)})));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_TIE_FWD");
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
@@ -513,23 +515,23 @@ TEST(BDCFactory, NearestFollowing_WednesdayHolidayGoesPreceding)
 TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
 {
     // Same equidistant scenario as above; NEAREST_PRECEDING → preceding (Tuesday).
-    dt::calendar::register_calendar(
+    dt::calendar_registry::register_calendar(
         "BDCF_TIE_BWD",
-        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
-                     {dt::date(2023, 7, 12)}));
+        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
+                     {dt::date(2023, 7, 12)})));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_PRECEDING,BDCF_TIE_BWD");
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
 
 TEST(BDCFactory, NearestFollowing_MondayUsesFollowingEvenWhenFarther)
 {
-    dt::calendar::register_calendar("BDCF_NEAREST_MONDAY",
-        dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY,
+    dt::calendar_registry::register_calendar("BDCF_NEAREST_MONDAY",
+        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
             {dt::date(2023, 7, 10),
                 dt::date(2023, 7, 11),
                 dt::date(2023, 7, 12),
                 dt::date(2023, 7, 13),
-                dt::date(2023, 7, 14)}));
+                dt::date(2023, 7, 14)})));
     const auto bdc =
         dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_NEAREST_MONDAY");
     // Friday 7th is three days away; Strata's Monday rule selects Monday 17th.
@@ -569,10 +571,10 @@ void register_test_calendars()
 {
     // Sat 2023-07-15; Mon 2023-07-17 is a holiday on BDCF_A only and
     // Tue 2023-07-18 on BDCF_B only.
-    dt::calendar::register_calendar(
-        "BDCF_A", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 17)}));
-    dt::calendar::register_calendar(
-        "BDCF_B", dt::calendar(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 18)}));
+    dt::calendar_registry::register_calendar(
+        "BDCF_A", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 17)})));
+    dt::calendar_registry::register_calendar(
+        "BDCF_B", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 18)})));
 }
 }  // namespace
 

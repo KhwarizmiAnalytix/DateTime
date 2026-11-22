@@ -1,5 +1,6 @@
 #include "date.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -150,13 +151,13 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, MonthLength)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextWeekendDaysEnum)
 {
-    EXPECT_EQ(calendar::next_weekend_days(std::chrono::Monday, true), 5);
-    EXPECT_EQ(calendar::next_weekend_days(std::chrono::Monday, false), -1);
+    EXPECT_EQ(calendar_single::next_weekend_days(std::chrono::Monday, true), 5);
+    EXPECT_EQ(calendar_single::next_weekend_days(std::chrono::Monday, false), -1);
 }
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, NextBusinessDaysEnum)
 {
-    auto business_days = calendar::next_business_days(std::chrono::Monday);
+    auto business_days = calendar_single::next_business_days(std::chrono::Monday);
 
     std::array<int, 5> expected_days = {0, 1, 2, 3, 4};
 

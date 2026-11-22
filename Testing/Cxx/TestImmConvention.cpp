@@ -26,7 +26,9 @@
 #include "business_day_convention/business_day_convention.h"
 #include "business_day_convention/business_day_convention_enum.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_registry.h"
 #include "date.h"
 #include "datetimeTest.h"
 
@@ -43,7 +45,7 @@ date imm_adjust(bdc convention, const date& d)
 
 void register_business_centre(const char* code, const std::vector<date>& holidays = {})
 {
-    calendar::register_calendar(code, calendar(weekend_enum::SATURDAY_SUNDAY, holidays));
+    calendar_registry::register_calendar(code, util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY, holidays)));
 }
 }  // namespace
 
@@ -53,7 +55,7 @@ DATETIMETEST(ImmConvention, UnregisteredCentresFallBackToWeekends)
 {
     for (const char* code : {"AUSY", "GBLO", "CATO", "CAMO"})
     {
-        if (calendar::is_registered(code))
+        if (calendar_registry::is_registered(code))
         {
             GTEST_SKIP() << code << " already registered";
         }

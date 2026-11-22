@@ -77,7 +77,7 @@ public:
      * **FpML bare names** (BusinessDayConventionEnum) — maps to
      * business_day_convention_from_convention.  Every convention except
      * NONE / NOTAPPLICABLE / EOM needs a calendar, written after a comma as a
-     * name registered with calendar::register_calendar:
+     * name registered with calendar_registry::register_calendar:
      *
      * | String                | Meaning                                         |
      * |-----------------------|-------------------------------------------------|

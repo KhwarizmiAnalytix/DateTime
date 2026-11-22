@@ -57,6 +57,121 @@ project identity intact. Embedded tests are off by default; enable
 `DATETIME_ENABLE_TESTING` when needed. Dependencies remain pinned in
 `Cmake/DateTimeDependencies.cmake` and `MODULE.bazel`.
 
+## Date calendars, business-day conventions and day-count fractions
+
+DateTime separates calendar and date-adjustment rules:
+
+- `datetime::date` is the calendar-date value type. It uses
+  `std::chrono::year_month_day` and supports date arithmetic and string parsing.
+- `datetime::calendar` determines weekends and holidays.
+  `datetime::calendar_single` combines a `datetime::weekend_enum` with holiday
+  dates; `datetime::calendar_sequence` combines multiple calendars so a date
+  must be a business day in every one of them.
+- `datetime::business_day_convention` moves dates according to
+  `datetime::business_day_convention_enum` and/or a registered holiday calendar.
+- `datetime::day_count_fraction` calculates the year fraction between two
+  dates using `datetime::day_count_fraction_enum`.
+
+```cpp
+#include "business_day_convention/business_day_convention.h"
+#include "calendar/calendar_registry.h"
+#include "calendar/calendar_single.h"
+#include "day_count_fraction.h"
+
+namespace dt = datetime;
+
+auto calendar = dt::util::make_ptr_const<dt::calendar_single>(
+    dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY));
+dt::calendar_registry::register_calendar("MY_CALENDAR", calendar);
+
+const dt::date start(2024, 1, 31);
+const dt::date end(2024, 7, 31);
+
+const dt::day_count_fraction act360(
+    dt::day_count_fraction_enum::ACT_360, calendar);
+double year_fraction = act360.fraction(start, end);
+
+const auto convention =
+    dt::business_day_convention::from_string("MODFOLLOWING,MY_CALENDAR");
+dt::date adjusted = convention->adjust(dt::date(2024, 8, 31));
+```
+
+### Date calendars
+
+Create a single calendar with a weekend rule and optional holiday dates:
+
+```cpp
+const auto calendar = dt::util::make_ptr_const<dt::calendar_single>(
+    dt::calendar_single(
+        dt::weekend_enum::SATURDAY_SUNDAY,
+        {dt::date(2024, 1, 1), dt::date(2024, 12, 25)}));
+```
+
+The weekend enum includes `NONE`, `SATURDAY`, `SUNDAY`,
+`SATURDAY_SUNDAY`, `FRIDAY_SATURDAY`, `THURSDAY_FRIDAY`,
+`FRIDAY_SATURDAY_SUNDAY`, `THURSDAY_FRIDAY_SATURDAY`,
+`THURSDAY_FRIDAY_SUNDAY`, and `THURSDAY_FRIDAY_SATURDAY_SUNDAY`.
+Register named calendars with `calendar_registry::register_calendar`; the
+convention factory accepts comma-separated names such as
+`"MODFOLLOWING,GBLO,USNY"` to combine them. Calendar operations include
+`is_business_day`, `next_business_day`, `previous_business_day`,
+`add_business_days`, and half-open business-day counts in
+`[from_date, to_date)`.
+
+### Business-day conventions
+
+Use `business_day_convention::from_string` for FpML names and the library's
+roll conventions. Calendar-adjusting conventions require a registered calendar
+name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO,USNY"`.
+
+Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
+`MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
+`NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `LAST_DAY`/`EOM`,
+`FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`, and `KOREAN`.
+Special roll conventions include `(15)` for a fixed day of month,
+`(3,FRIDAY)` for the third Friday, `(LAST_FRIDAY)`, and sequences such as
+`"(15) & (LAST_FRIDAY)"`. FpML IMM rolls include `IMM`, `IMMCAD`,
+`IMMAUD`, `IMMNZD`, and `IMM_CDS`.
+
+The enum `datetime::business_day_convention_enum` exposes these conventions
+for C++ configuration. Its names use `UPPER_SNAKE_CASE`; the convention
+factory also accepts case-insensitive FpML and project-specific strings.
+
+### Day-count fractions
+
+Construct `day_count_fraction` from a
+`day_count_fraction_enum` and, when the selected rule counts business days,
+an optional holiday calendar:
+
+```cpp
+day_count_fraction act365(day_count_fraction_enum::ACT_365);
+day_count_fraction business252(day_count_fraction_enum::BUS_252, calendar);
+
+double value = act365.fraction(start, end);
+```
+
+Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
+`ACT_ACT`, `ACT_ACT_AFB`, `ACT_365_A`, `ACT_365L`, `ACT_364`, `ACT_29`,
+`ACT_365_25`, `ACT_1230D`), fixed 30/360 rules (`B_30_360`,
+`B_30E_360`, `B_30E_360_ISDA`, `B_30G_360`, `B_30U_360`,
+`B_30U_360_NOEOM`, `B_30_360_1`), business-day and no-leap rules
+(`BUS_252`, `NL_365`, `NL_360`), and fixed numerators such as `B_1_1`,
+`B_1_2`, `B_1_4`, and `FIXED_360`.
+
+`day_count_fraction::fraction(start, end)` returns the year fraction.
+`day_count_fraction::from_string` accepts FpML names such as
+`"Actual365Fixed"`, `"ACT/360"`, `"ACT/ACT.ISDA"`, `"30/360"`,
+`"30E/360"`, and `"BUS/252"`; `to_string` returns the canonical name.
+When a fraction is calendar-based, pass the relevant calendar to the
+constructor. ACT/ACT ICMA aliases are recognized, but they do not supply
+coupon-schedule semantics in the standalone API.
+
+For the complete rule definitions and accepted string forms, see:
+
+- [Business-day conventions](docs/business-day-conventions.md)
+- [Day-count fractions](docs/day-count-fractions.md)
+- [Code comments and calculation guidance](docs/code-comments-and-calculations.md)
+
 ## Bazel
 
 ```sh

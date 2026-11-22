@@ -23,7 +23,7 @@
 #include <algorithm>
 
 // for DATETIME_SERIAL...
-#include "calendar.h"                // for calendar
+#include "calendar/calendar.h"                // for calendar
 #include "date.h"                // for date
 
 namespace datetime

@@ -21,7 +21,7 @@
 
 #include "business_day_convention.h"
 #include "business_day_convention/business_day_convention_enum.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
 
 namespace datetime
 {
@@ -106,7 +106,7 @@ public:
      * | `IMMNZD`      | First Wednesday on or after the 9th                         |
      *
      * IMM rules do not use the convention's own calendar. IMMAUD and IMMCAD
-     * read the calendars registered (calendar::register_calendar) under the
+     * read the calendars registered (calendar_registry::register_calendar) under the
      * FpML business-centre codes `AUSY`, `GBLO`, `CATO` and `CAMO`. They are
      * resolved once, when the convention is constructed. If a code is not
      * registered, a Saturday/Sunday weekend calendar is used instead, as in Strata.

@@ -46,7 +46,7 @@ void print_leg(std::string_view name, const datetime::schedule& leg)
 int main()
 {
     namespace dt = datetime;
-    const auto cal = dt::util::make_ptr_const<dt::calendar>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
 
     dt::schedule_parameters floating;
     floating.effective_date_ = dt::date(2024, 1, 31);
@@ -109,9 +109,15 @@ Class and struct data members, including public configuration fields, end in
 | `resetDatesAdjustments` | `resets_->reset_dates_adjustments_` |
 | `fixingDates` | `resets_->fixing_dates_` plus `fixing_dates_adjustments_` |
 
-Calendars are explicit `ptr_const<calendar>` values. Registered market calendars
-can be combined using the existing calendar API before passing them to a
-schedule. A nonzero business-day offset requires a calendar even if it has no
+Calendars are explicit `ptr_const<calendar>` values. `calendar`
+(`calendar/calendar.h`) is the interface; `calendar_single` holds one weekend
+rule and holiday list, and `calendar_sequence` combines several calendars: a
+date is a business day only if it is one in every calendar, as Strata's
+`CombinedHolidayCalendar`. Named calendars live in `calendar_registry`;
+`calendar_registry::from_string("GBLO,USNY")` returns a `calendar_sequence` for
+a list of names.
+
+A nonzero business-day offset requires a calendar even if it has no
 holidays. A zero offset leaves the anchor unchanged; its separate date
 adjustment can still roll it.
 

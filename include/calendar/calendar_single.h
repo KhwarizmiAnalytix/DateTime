@@ -24,10 +24,9 @@
 #include <vector>
 #include <string>
 
+#include "calendar/calendar.h"
 #include "common/datetime_export.h"
-#include "business_day_convention/business_day_convention_enum.h"
 #include "date.h"
-#include "day_count_fraction_enum.h"
 
 namespace datetime
 {
@@ -46,42 +45,30 @@ enum class weekend_enum : int
 };
 
 /**
- * @brief Calendar class used to handle business days calculations and holiday schedules.
+ * @brief A single holiday calendar: a weekend rule plus a list of holidays.
  *
- * This class manages business days, weekends, and holidays to determine valid business days
- * and perform date calculations within a business calendar context.
+ * Strata's ImmutableHolidayCalendar. Business-day counts and shifts jump whole
+ * weeks and binary-search the sorted holidays.
  */
-class DATETIME_VISIBILITY calendar
+class DATETIME_VISIBILITY calendar_single : public calendar
 {
 public:
-    DATETIME_API explicit calendar(const std::string& registered_names);
-    DATETIME_API static void register_calendar(const std::string& name, const calendar& value);
-
-    /// True if @p name was registered with register_calendar.
-    DATETIME_NODISCARD DATETIME_API static bool is_registered(const std::string& name);
     /**
      * @brief Constructs a calendar with specified weekend type and holiday dates.
      *
      * @param weekend_type The type of weekend configuration (NONE, SATURDAY, SUNDAY, or SATURDAY_SUNDAY)
      * @param dates A vector of date objects representing holidays or non-business days
      */
-    DATETIME_API calendar(
-        weekend_enum                    weekend_type = weekend_enum::NONE,
-        const std::vector<date>& dates  = {});
+    DATETIME_API explicit calendar_single(
+        weekend_enum             weekend_type = weekend_enum::NONE,
+        const std::vector<date>& dates        = {});
 
-    /**
-     * @brief Constructs a calendar by combining two existing calendars.
-     *
-     * Creates a new calendar that combines the weekend settings and holiday dates
-     * from the two source calendars. The resulting calendar uses the most restrictive
-     * weekend type and the union of both calendars' holiday dates.
-     *
-     * @param cal1 First source calendar
-     * @param cal2 Second source calendar
-     */
-    DATETIME_API calendar(const ptr_const<calendar>& cal1, const ptr_const<calendar>& cal2);
+    DATETIME_API ~calendar_single() override;
 
-    virtual ~calendar() = default;
+    calendar_single(const calendar_single&)            = default;
+    calendar_single& operator=(const calendar_single&) = default;
+    calendar_single(calendar_single&&)                 = default;
+    calendar_single& operator=(calendar_single&&)      = default;
 
     /**
      * @brief Adds a specified number of business days to a given date.
@@ -100,7 +87,7 @@ public:
      * @param number_of_business_days Number of business days to add (can be negative)
      * @return date The resulting date after adding the specified business days
      */
-    DATETIME_API date add_business_days(const date& from, int number_of_business_days) const;
+    DATETIME_API date add_business_days(const date& from, int number_of_business_days) const override;
 
     /**
      * @brief Checks if a date is a business day.
@@ -111,7 +98,7 @@ public:
      * @param date The date to check
      * @return true if the date is a business day, false otherwise
      */
-    DATETIME_API bool is_business_day(const date& date) const;
+    DATETIME_API bool is_business_day(const date& date) const override;
 
     /**
      * @brief Finds the next business day from a given date.
@@ -119,7 +106,7 @@ public:
      * @param date The starting date
      * @return date The next business day (could be the same date if it's already a business day)
      */
-    DATETIME_API date next_business_day(const date& date) const;
+    DATETIME_API date next_business_day(const date& date) const override;
 
     /**
      * @brief Finds the previous business day from a given date.
@@ -127,7 +114,7 @@ public:
      * @param date The starting date
      * @return date The previous business day (could be the same date if it's already a business day)
      */
-    DATETIME_API date previous_business_day(const date& date) const;
+    DATETIME_API date previous_business_day(const date& date) const override;
 
     /**
      * @brief Counts the number of business days between two dates.
@@ -144,7 +131,7 @@ public:
      * @param to_date The ending date (excluded)
      * @return int The number of business days in [from_date, to_date)
      */
-    DATETIME_API int number_of_business_days(const date& from_date, const date& to_date) const;
+    DATETIME_API int number_of_business_days(const date& from_date, const date& to_date) const override;
 
     /**
      * @brief Checks if a date falls on a weekend.
@@ -155,15 +142,7 @@ public:
      * @param date The date to check
      * @return true if the date is a weekend day, false otherwise
      */
-    DATETIME_API bool is_weekend(const date& date) const;
-
-    /**
-     * @brief Calculates the total number of business days in a specified year.
-     *
-     * @param year The year to calculate business days for
-     * @return int The number of business days in the specified year
-     */
-    DATETIME_API int number_of_business_days_in_year(int year) const;
+    DATETIME_API bool is_weekend(const date& date) const override;
 
     /**
      * @brief Checks if a year is a leap year.
@@ -173,9 +152,11 @@ public:
      */
     DATETIME_API static bool is_leap_year(int year);
 
-    bool has_weekends() const noexcept { return use_weekends_; }
+    /// True if some weekday is a weekend day.
+    DATETIME_API bool has_weekends() const noexcept override;
 
-    bool has_holidays() const noexcept { return !dates_.empty(); }
+    /// True if the calendar has at least one holiday.
+    DATETIME_API bool has_holidays() const noexcept override;
 
     DATETIME_NODISCARD static inline constexpr int next_weekend_days(
         std::chrono::weekday day, bool forward_search) noexcept

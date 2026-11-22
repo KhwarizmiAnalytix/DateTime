@@ -1,4 +1,5 @@
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "datetimeTest.h"
 
@@ -190,7 +191,7 @@ DATETIMETEST_VOID(MonthDayYearTest, WeekDay)
 DATETIMETEST_VOID(MonthDayYearTest, IsWeekend)
 {
     // Create a standard SATURDAY_SUNDAY weekend calendar for testing
-    calendar cal(weekend_enum::SATURDAY_SUNDAY);
+    calendar_single cal(weekend_enum::SATURDAY_SUNDAY);
 
     auto mdy = make_ymd(2020, 1, 4);  // Saturday
     EXPECT_TRUE(cal.is_weekend(::datetime::date(mdy)));

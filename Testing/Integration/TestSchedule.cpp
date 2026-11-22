@@ -19,7 +19,8 @@
 
 #include "TestingDataSerializer.h"
 #include "business_day_convention.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "day_count_fraction.h"
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
@@ -39,7 +40,7 @@ DATETIMETEST(Util, Schedule)
     date effective_date = date(2023, 2, 3);
     date maturity       = date(2033, 2, 3);
 
-    const auto& hols = util::make_ptr_const<calendar>();
+    const auto& hols = util::make_ptr_const<calendar_single>();
 
     const auto& fixed_params_schedule =
         schedule_parameters_builder()

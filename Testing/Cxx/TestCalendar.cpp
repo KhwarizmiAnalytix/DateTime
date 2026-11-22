@@ -22,7 +22,9 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_sequence.h"
 #include "date.h"
 #include "tenor.h"
 #include "datetimeTest.h"
@@ -150,8 +152,8 @@ int test_calendar(const ptr_const<calendar>& cal)
         cal->number_of_business_days_in_year(year));
 
     // Test leap year functionality
-    EXPECT_FALSE(::datetime::calendar::is_leap_year(year));
-    EXPECT_TRUE(::datetime::calendar::is_leap_year(2020));
+    EXPECT_FALSE(::datetime::calendar_single::is_leap_year(year));
+    EXPECT_TRUE(::datetime::calendar_single::is_leap_year(2020));
 
     return ::datetime::datetimeTesting::PASSED_;
 }
@@ -163,80 +165,80 @@ DATETIMETEST(Util, Calendar)
 
     auto type = ::datetime::weekend_enum::NONE;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::FRIDAY_SATURDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::FRIDAY_SATURDAY_SUNDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::SATURDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::SATURDAY_SUNDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::SUNDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::THURSDAY_FRIDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::THURSDAY_FRIDAY_SATURDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     type = ::datetime::weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY;
     {
-        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type, calendar_dates);
+        auto cal_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type, calendar_dates);
         test_calendar(cal_h);
-        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar>(type);
+        auto cal_no_h = ::datetime::util::make_ptr_const<::datetime::calendar_single>(type);
         test_calendar(cal_no_h);
     }
 
     // Testing the new weekend_enum functionality
     DATETIME_LOG(INFO, "Testing weekend_enum::SATURDAY calendar");
     auto cal_sat =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_enum::SATURDAY);
+        ::datetime::util::make_ptr_const<::datetime::calendar_single>(::datetime::weekend_enum::SATURDAY);
 
     // Check that only Saturday is a weekend day
     auto saturday = ::datetime::date(year, 2, 20);  // Saturday
@@ -246,7 +248,7 @@ DATETIMETEST(Util, Calendar)
 
     DATETIME_LOG(INFO, "Testing weekend_enum::SUNDAY calendar");
     auto cal_sun =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_enum::SUNDAY);
+        ::datetime::util::make_ptr_const<::datetime::calendar_single>(::datetime::weekend_enum::SUNDAY);
 
     // Check that only Sunday is a weekend day
     EXPECT_TRUE(cal_sun->is_business_day(saturday));
@@ -254,7 +256,7 @@ DATETIMETEST(Util, Calendar)
 
     DATETIME_LOG(INFO, "Testing weekend_enum::SATURDAY_SUNDAY calendar");
     auto cal_sat_sun =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_enum::SATURDAY_SUNDAY);
+        ::datetime::util::make_ptr_const<::datetime::calendar_single>(::datetime::weekend_enum::SATURDAY_SUNDAY);
 
     // Check that both Saturday and Sunday are weekend days
     EXPECT_FALSE(cal_sat_sun->is_business_day(saturday));
@@ -263,7 +265,7 @@ DATETIMETEST(Util, Calendar)
     // Test the FRIDAY_SATURDAY weekend type
     DATETIME_LOG(INFO, "Testing weekend_enum::FRIDAY_SATURDAY calendar");
     auto cal_fri_sat =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_enum::FRIDAY_SATURDAY);
+        ::datetime::util::make_ptr_const<::datetime::calendar_single>(::datetime::weekend_enum::FRIDAY_SATURDAY);
 
     // Set up days for testing
     auto friday = ::datetime::date(year, 2, 19);  // Friday
@@ -278,7 +280,7 @@ DATETIMETEST(Util, Calendar)
     // Test the THURSDAY_FRIDAY weekend type
     DATETIME_LOG(INFO, "Testing weekend_enum::THURSDAY_FRIDAY calendar");
     auto cal_thu_fri =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(::datetime::weekend_enum::THURSDAY_FRIDAY);
+        ::datetime::util::make_ptr_const<::datetime::calendar_single>(::datetime::weekend_enum::THURSDAY_FRIDAY);
 
     // Set up Thursday for testing
     auto thursday = ::datetime::date(year, 2, 18);  // Thursday
@@ -313,14 +315,16 @@ DATETIMETEST(Util, Calendar)
 
     // Test merging calendars with different weekend types
     DATETIME_LOG(INFO, "Testing merged calendars with different weekend types");
-    auto merged_sat_sun = ::datetime::util::make_ptr_const<::datetime::calendar>(cal_sat, cal_sun);
+    auto merged_sat_sun = ::datetime::util::make_ptr_const<::datetime::calendar_sequence>(
+        std::vector<::datetime::ptr_const<::datetime::calendar>>{cal_sat, cal_sun});
 
     // Merged calendar should treat both Saturday and Sunday as weekends
     EXPECT_FALSE(merged_sat_sun->is_business_day(saturday));
     EXPECT_FALSE(merged_sat_sun->is_business_day(sunday));
 
     // Test merging calendars with FRIDAY_SATURDAY and SUNDAY weekend types
-    auto merged_fri_sat_sun = ::datetime::util::make_ptr_const<::datetime::calendar>(cal_fri_sat, cal_sun);
+    auto merged_fri_sat_sun = ::datetime::util::make_ptr_const<::datetime::calendar_sequence>(
+        std::vector<::datetime::ptr_const<::datetime::calendar>>{cal_fri_sat, cal_sun});
 
     // Merged calendar should treat Friday, Saturday and Sunday as weekends
     EXPECT_FALSE(merged_fri_sat_sun->is_business_day(friday));
@@ -330,7 +334,8 @@ DATETIMETEST(Util, Calendar)
     // Test merging calendars with THURSDAY_FRIDAY and SATURDAY_SUNDAY weekend types
     DATETIME_LOG(INFO, "Testing merging of THURSDAY_FRIDAY and SATURDAY_SUNDAY weekend types");
     auto merged_thu_fri_sat_sun =
-        ::datetime::util::make_ptr_const<::datetime::calendar>(cal_thu_fri, cal_sat_sun);
+        ::datetime::util::make_ptr_const<::datetime::calendar_sequence>(
+        std::vector<::datetime::ptr_const<::datetime::calendar>>{cal_thu_fri, cal_sat_sun});
 
     // Merged calendar should treat Thursday, Friday, Saturday and Sunday as weekends
     EXPECT_FALSE(merged_thu_fri_sat_sun->is_business_day(thursday));
@@ -353,7 +358,7 @@ DATETIMETEST(Util, Calendar)
     next_day = merged_thu_fri_sat_sun->add_business_days(wednesday_for_test, 2);
     EXPECT_EQ(next_day, tuesday);
 
-    auto cal3_empty = ::datetime::util::make_ptr_const<::datetime::calendar>();
+    auto cal3_empty = ::datetime::util::make_ptr_const<::datetime::calendar_single>();
 
     auto d1 = cal3_empty->add_business_days(valuation_date, 2);
     EXPECT_EQ(d1, valuation_date + 2);
@@ -403,7 +408,7 @@ int reference_count(const calendar& cal, const date& from, const date& to)
 
 TEST(Calendar, AddBusinessDaysFollowsStrataShift)
 {
-    const calendar weekends(weekend_enum::SATURDAY_SUNDAY);
+    const calendar_single weekends(weekend_enum::SATURDAY_SUNDAY);
 
     // Saturday 21 November 2026.
     EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), -1), date(2026, 11, 20));
@@ -427,13 +432,13 @@ TEST(Calendar, AddBusinessDaysAndCountMatchDayByDayReference)
         date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30), date(2026, 12, 31),
         date(2027, 1, 1),   date(2027, 1, 4),   date(2027, 3, 26),  date(2027, 3, 27)};
 
-    const std::vector<calendar> calendars{
-        calendar(weekend_enum::SATURDAY_SUNDAY),
-        calendar(weekend_enum::SATURDAY_SUNDAY, holidays),
-        calendar(weekend_enum::FRIDAY_SATURDAY, holidays),
-        calendar(weekend_enum::SUNDAY, holidays),
-        calendar(weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY, holidays),
-        calendar(weekend_enum::NONE, holidays),
+    const std::vector<calendar_single> calendars{
+        calendar_single(weekend_enum::SATURDAY_SUNDAY),
+        calendar_single(weekend_enum::SATURDAY_SUNDAY, holidays),
+        calendar_single(weekend_enum::FRIDAY_SATURDAY, holidays),
+        calendar_single(weekend_enum::SUNDAY, holidays),
+        calendar_single(weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY, holidays),
+        calendar_single(weekend_enum::NONE, holidays),
     };
 
     std::vector<int> offsets;

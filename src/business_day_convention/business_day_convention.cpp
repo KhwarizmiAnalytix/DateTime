@@ -26,7 +26,9 @@
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_registry.h"
+#include "calendar/calendar_sequence.h"
 #include "date.h"
 #include "tenor.h"
 
@@ -200,6 +202,22 @@ struct ConventionAndCalendars
     std::vector<std::string> calendars_;
 };
 
+// One registered name gives that calendar; several give their calendar_sequence.
+ptr_const<calendar> make_calendar(const std::vector<std::string>& names)
+{
+    if (names.size() == 1)
+    {
+        return calendar_registry::from_string(names.front());
+    }
+    std::vector<ptr_const<calendar>> calendars;
+    calendars.reserve(names.size());
+    for (const auto& name : names)
+    {
+        calendars.push_back(calendar_registry::from_string(name));
+    }
+    return util::make_ptr_const<calendar_sequence>(std::move(calendars));
+}
+
 ConventionAndCalendars split_calendars(std::string_view sv)
 {
     int depth = 0;
@@ -227,7 +245,7 @@ ConventionAndCalendars split_calendars(std::string_view sv)
                         "business_day_convention::from_string: empty calendar name in '" +
                         std::string(sv) + "'");
                 }
-                if (!calendar::is_registered(std::string(name)))
+                if (!calendar_registry::is_registered(std::string(name)))
                 {
                     throw std::invalid_argument(
                         "business_day_convention::from_string: unregistered calendar '" +
@@ -323,7 +341,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     }
 
     // "CONVENTION,CALENDAR": the calendar is looked up by registered name.
-    // Several names ("MODFOLLOWING,GBLO,USNY") are combined into one calendar.
+    // Several names ("MODFOLLOWING,GBLO,USNY") are combined into a calendar_sequence.
     const auto [convention_str, calendar_names] = split_calendars(trim(str));
 
     // "NB,CAL[,CAL2…]" → business_day_convention_shift
@@ -343,13 +361,8 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
                         "business_day_convention::from_string: '" + upper +
                         "' (shift) requires a calendar; write '" + upper + ",<CALENDAR>'");
                 }
-                std::string joined = calendar_names.front();
-                for (std::size_t i = 1; i < calendar_names.size(); ++i)
-                {
-                    joined += ',' + calendar_names[i];
-                }
                 return util::make_ptr_const<business_day_convention_shift>(
-                    days, util::make_ptr_const<calendar>(joined));
+                    days, make_calendar(calendar_names));
             }
         }
     }
@@ -490,13 +503,8 @@ return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
         return util::make_ptr_const<business_day_convention_from_convention>(*convention);
     }
 
-    std::string joined = calendar_names.front();
-    for (std::size_t i = 1; i < calendar_names.size(); ++i)
-    {
-        joined += ',' + calendar_names[i];
-    }
     return util::make_ptr_const<business_day_convention_from_convention>(
-        *convention, util::make_ptr_const<calendar>(joined));
+        *convention, make_calendar(calendar_names));
 }
 
 }  // namespace datetime

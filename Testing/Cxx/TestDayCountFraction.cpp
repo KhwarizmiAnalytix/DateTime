@@ -18,7 +18,8 @@
  */
 
 #include "common/datetime_macros.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "day_count_fraction.h"
 #include "day_count_fraction_enum.h"
@@ -68,7 +69,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
 
     // Test constructor with calendar
     {
-        auto                 cal = util::make_ptr_const<calendar>();
+        auto                 cal = util::make_ptr_const<calendar_single>();
         day_count_fraction conv_with_cal(day_count_fraction_enum::ACT_365, cal);
 
         EXPECT_TRUE(conv_with_cal.holiday_list() != nullptr);
@@ -229,7 +230,7 @@ DATETIMETEST_VOID(DayCountConventionTest, BUS_252_Convention)
         ::datetime::date(2023, 7, 4),   // Independence Day
         ::datetime::date(2023, 12, 25)  // Christmas
     };
-    auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
+    auto cal = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
     day_count_fraction conv(day_count_fraction_enum::BUS_252, cal);
 
@@ -439,7 +440,7 @@ DATETIMETEST_VOID(DayCountConventionTest, SerializationTests)
     // Test serialization with calendar
     {
         std::vector<::datetime::date> holidays = {::datetime::date(2023, 7, 4)};
-        auto cal = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY, holidays);
+        auto cal = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY, holidays);
 
         auto original =
             util::make_ptr_mutable<day_count_fraction>(day_count_fraction_enum::BUS_252, cal);
@@ -589,7 +590,7 @@ DATETIMETEST_VOID(DayCountConventionTest, ExactValueRegressionTests)
 
     // --- number_of_business_days: [a,b) convention (Strata daysBetween) ---
     {
-        calendar w(weekend_enum::SATURDAY_SUNDAY, {});
+        calendar_single w(weekend_enum::SATURDAY_SUNDAY, {});
         // Wed 2024-08-21 → Mon 2024-08-26: Wed, Thu, Fri = 3 (Sat, Sun excluded; Mon excluded)
         EXPECT_EQ(w.number_of_business_days(D(2024,8,21), D(2024,8,26)), 3)
             << "Wed→Mon: Wed, Thu, Fri = 3 business days";
@@ -643,7 +644,7 @@ DATETIMETEST(Util, DayCountConvention)
 TEST(DayCountConvention, Bus252CountsStartNotEnd)
 {
     // [start, end), as Strata Bus/252 and QuantLib Business252.
-    const auto weekends = util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY);
+    const auto weekends = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
     const day_count_fraction bus(day_count_fraction_enum::BUS_252, weekends);
     EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 23), date(2024, 8, 24)), 1.0 / 252.0);  // Fri→Sat
     EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 24), date(2024, 8, 26)), 0.0);          // Sat→Mon

@@ -24,7 +24,9 @@
 
 #include "TestingDataSerializer.h"
 #include "common/currency_mapping_config.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_sequence.h"
 #include "date.h"
 #include "holiday_generators.h"
 #include "datetimeTest.h"
@@ -157,7 +159,7 @@ void test_basic_calendar_creation()
 /**
  * @brief Test multiple calendar types
  *
- * Tests the creation of different calendar types (NYSE, UK, TARGET, Japan)
+ * Tests the creation of different calendar_single types (NYSE, UK, TARGET, Japan)
  * and verifies that country-specific holidays are correctly identified.
  */
 void test_multiple_calendar_types()
@@ -177,7 +179,7 @@ void test_multiple_calendar_types()
         holiday_generators::create_calendar("TOK", start_year - 1, end_year);
 
     const auto d = uk->add_business_days(
-        date(2023, 1, 15), -20);  // Add a business day to the calendar
+        date(2023, 1, 15), -20);  // Add a business day to the calendar_single
     EXPECT_TRUE(uk->is_business_day(d));
 
     EXPECT_TRUE(nyse != nullptr);
@@ -221,7 +223,7 @@ void test_calendar_merging()
     ptr_const<calendar> uk   = holiday_generators::create_calendar("LDN", start_year, end_year);
 
     // Create merged calendar using constructor
-    ptr_const<calendar> merged = util::make_ptr_const<calendar>(nyse, uk);
+    ptr_const<calendar> merged = util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{nyse, uk});
 
     // Test US-specific holidays
     date independence_day = date(2023, 7, 4);  // Independence Day
@@ -230,7 +232,7 @@ void test_calendar_merging()
     date bank_holiday = date(2023, 5, 1);    // Early May Bank Holiday
     date boxing_day   = date(2023, 12, 26);  // Boxing Day
 
-    // Both should be holidays in the merged calendar
+    // Both should be holidays in the merged calendar_single
     EXPECT_FALSE(merged->is_business_day(independence_day));
     EXPECT_FALSE(merged->is_business_day(bank_holiday));
     EXPECT_FALSE(merged->is_business_day(boxing_day));
@@ -399,7 +401,7 @@ void test_holidays_list_function()
     ptr_const<calendar> nyse_calendar =
         holiday_generators::create_calendar("NYSE", start_year, end_year);
 
-    // Check that all holidays from holidays_list are recognized by the calendar
+    // Check that all holidays from holidays_list are recognized by the calendar_single
     for (const auto& holiday : nyse_holidays)
     {
         EXPECT_FALSE(nyse_calendar->is_business_day(holiday));
@@ -467,7 +469,7 @@ void test_testing_data_serializer_calendars()
         "HKHK"   // Hong Kong
     };
 
-    // Create and test each calendar
+    // Create and test each calendar_single
     for (const auto& code : calendar_codes)
     {
         DATETIME_LOG(INFO, "Creating calendar for " << code);

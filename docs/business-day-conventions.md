@@ -1,0 +1,181 @@
+# Business-day conventions
+
+Business-day conventions convert a date according to financial-market
+calendar rules. They are represented by
+`datetime::business_day_convention_enum` and can also be selected by
+`datetime::business_day_convention::from_string`.
+
+## Calendars
+
+Conventions that inspect or shift across business days require a
+`datetime::calendar`. Create and register named calendars so string factory
+names can resolve them:
+
+```cpp
+namespace dt = datetime;
+
+const auto calendar = dt::util::make_ptr_const<dt::calendar_single>(
+    dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY));
+dt::calendar_registry::register_calendar("GBLO", calendar);
+```
+
+One calendar name selects one calendar. A comma-separated list creates a
+combined calendar, where a date is a business day only when it is a business
+day in every calendar in the list:
+
+```cpp
+auto gblo_usny =
+    dt::business_day_convention::from_string("MODFOLLOWING,GBLO,USNY");
+```
+
+The convention factory enforces that calendar-requiring conventions have a
+calendar and that calendar-free conventions do not receive one.
+
+## Enum conventions
+
+The following table gives the behavior of every public
+`business_day_convention_enum` value.
+
+| Enum | Calendar required | Rule |
+| --- | --- | --- |
+| `UNADJUSTED` | No | Return the date unchanged. |
+| `FOLLOWING` | Yes | Move to the next business day on or after the date. A date that is already a business day is unchanged. |
+| `PRECEDING` | Yes | Move to the previous business day on or before the date. A date that is already a business day is unchanged. |
+| `MODIFIED_FOLLOWING` | Yes | Apply `FOLLOWING`; if the result is in a different month, apply `PRECEDING` to the original date instead. |
+| `MODIFIED_PRECEDING` | Yes | Apply `PRECEDING`; if the result is in a different month, apply `FOLLOWING` to the original date instead. |
+| `NEAREST_FOLLOWING` | Yes | Strata-style nearest rule: business days are unchanged; Sunday or Monday moves following, and other weekdays move preceding. The selected business day is not necessarily the geometrically nearest date. |
+| `NEAREST_PRECEDING` | Yes | Leave an existing business day unchanged. Otherwise calculate both adjacent business days and choose the preceding date if the two distances are equal or the preceding date is closer; otherwise choose the following date. |
+| `LAST_DAY` | No | Return the final calendar day of the date's month. |
+| `FIRST_DAY` | No | Return the first calendar day of the date's month. |
+| `LAST_BUSINESS_DAY` | Yes | Return the last business day on or before the final calendar day of the date's month. |
+| `FIRST_BUSINESS_DAY` | Yes | Return the first business day on or after the first calendar day of the date's month. |
+| `KOREAN` | Yes | Apply `FOLLOWING`; if the resulting date is Saturday, apply `PRECEDING` to that adjusted date. |
+| `ISRAELI` | Yes | If the original date is a business day, return the next business day strictly after it. Otherwise return the previous business day strictly before it. |
+| `FX_FORWARD` | Yes | Leave an existing business day unchanged; otherwise move to the next business day on or after the date. |
+| `IMM` | No | Return the third Wednesday of the date's month. |
+| `IMMCAD` | Registered calendars | Shift back two London (`GBLO`) business days from the third Wednesday, then return the preceding-or-same date in the Toronto/Montreal combined calendar (`CATO+CAMO`). |
+| `IMM_CDS` | No | Return the 20th of March, June, September or December on or after the date. |
+| `IMMAUD` | Registered calendars | Return the Sydney (`AUSY`) business day strictly before the second Friday of the date's month. |
+| `IMMNZD` | No | Return the first Wednesday on or after the 9th of the date's month, including the 9th if it is Wednesday. |
+| `INVALID` | No | Invalid sentinel value; it cannot be constructed or adjusted. |
+
+For `IMMAUD` and `IMMCAD`, registered calendars are resolved by their
+business-centre codes. If `AUSY`, `GBLO`, `CATO`, or `CAMO` is not registered,
+the corresponding convention uses a Saturday/Sunday weekend calendar.
+
+## FpML and project string names
+
+Names are case-insensitive for bare factory strings.
+
+| String | Result |
+| --- | --- |
+| `NONE`, `NOTAPPLICABLE` | `UNADJUSTED` |
+| `UNADJUSTED` | `UNADJUSTED` |
+| `FOLLOWING` | `FOLLOWING` |
+| `PRECEDING` | `PRECEDING` |
+| `MODFOLLOWING`, `MODIFIED_FOLLOWING`, `FRN` | `MODIFIED_FOLLOWING` |
+| `MODPRECEDING`, `MODIFIED_PRECEDING` | `MODIFIED_PRECEDING` |
+| `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |
+| `NEAREST_PRECEDING` | `NEAREST_PRECEDING` |
+| `EOM`, `LAST_DAY` | `LAST_DAY` |
+| `FIRST_DAY` | `FIRST_DAY` |
+| `LAST_BUSINESS_DAY` | `LAST_BUSINESS_DAY` |
+| `FIRST_BUSINESS_DAY` | `FIRST_BUSINESS_DAY` |
+| `KOREAN` | `KOREAN` |
+| `ISRAELI` | `ISRAELI` |
+| `FX_FORWARD` | `FX_FORWARD` |
+| `IMM`, `IMM_CDS`, `IMMCAD`, `IMMAUD`, `IMMNZD` | Matching IMM enum |
+
+Calendar-adjusting names require a registered calendar:
+
+```cpp
+auto following = dt::business_day_convention::from_string("FOLLOWING,GBLO");
+auto modified  = dt::business_day_convention::from_string(
+    "MODFOLLOWING,GBLO,USNY");
+```
+
+Calendar names are case-sensitive. The convention names before the first comma
+are case-insensitive. A calendar is not accepted by `NONE`, `EOM`, day-only
+rules, or IMM rules.
+
+## Roll-by-month-day rules
+
+Parenthesized strings roll to a day or weekday in the base date's month.
+Month-day values are clamped to the month length.
+
+| Factory string | Rule |
+| --- | --- |
+| `(d)` | Replace the day with `d`, clamped to the month's final valid day. |
+| `(d,true)` or `(d,1)` | As `(d)`, but February 29 clamps to February 28 in leap years. |
+| `(d,false)` or `(d,0)` | As `(d)`, preserving February 29 in a leap year. |
+| `(n,WD)` | Return the nth occurrence of weekday `WD` in the month. `n` is 1 through 7 in the implementation, and the nth occurrence must exist. |
+
+Weekday names accept full names or three-letter abbreviations, for example
+`MONDAY`/`MON`, `FRIDAY`/`FRI`, and `SATURDAY`/`SAT`.
+
+## Roll-by-weekday rules
+
+| Factory string | Mode | Rule |
+| --- | --- | --- |
+| `(WD)` | Same ISO week | Return the target weekday in the same ISO week as the base date. |
+| `(PREVIOUS_WD)` | Previous | Return the target weekday on or before the base date. |
+| `(NEXT_WD)` | Next | Return the target weekday on or after the base date. |
+| `(LAST_WD)` | Last in month | Return the last target weekday in the base date's month. |
+| `(WD>d)` | On or after anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the first target weekday on or after it. |
+| `(WD<d)` | On or before anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the last target weekday on or before it. |
+
+Examples:
+
+```cpp
+dt::business_day_convention::from_string("(15)");
+dt::business_day_convention::from_string("(29,true)");
+dt::business_day_convention::from_string("(3,FRIDAY)");
+dt::business_day_convention::from_string("(LAST_FRIDAY)");
+dt::business_day_convention::from_string("(NEXT_FRIDAY)");
+dt::business_day_convention::from_string("(MONDAY>15)");
+dt::business_day_convention::from_string("(FRIDAY<15)");
+```
+
+## Business-day shift
+
+Use `NB,CALENDAR` to shift strictly by a fixed number of business days:
+
+```cpp
+auto add_two = dt::business_day_convention::from_string("2B,USNY");
+auto subtract_two =
+    dt::business_day_convention::from_string("-2B,GBLO,USNY");
+```
+
+Positive values move forward, negative values move backward, and `0B` returns
+the original date. For a nonzero shift, the original date is not counted:
+the result is the next or previous business day, repeated `N` times.
+
+## Sequences
+
+Separate conventions with `&` to apply them in order. Every result becomes
+the input to the next convention:
+
+```cpp
+auto sequence =
+    dt::business_day_convention::from_string("(15) & (LAST_FRIDAY)");
+```
+
+## Tenor rolling
+
+`business_day_convention::roll(date, tenor)` has three behaviors:
+
+| Tenor | Result |
+| --- | --- |
+| Zero tenor | Apply `adjust` to the original date. |
+| Calendar-day tenor | Add the tenor directly and do not apply a business-day convention. |
+| Business-day tenor | Use the convention's calendar to add or subtract business days; the convention `adjust` is not applied. |
+| Week, month or year tenor | Add the tenor first, then apply `adjust` to the resulting date. |
+
+## C++ usage
+
+```cpp
+const auto convention =
+    dt::business_day_convention::from_string("MODFOLLOWING,GBLO");
+
+dt::date adjusted = convention->adjust(dt::date(2024, 8, 31));
+```

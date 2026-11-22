@@ -23,7 +23,8 @@
 #include <vector>
 
 #include "common/datetime_macros.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "schedule.h"
 #include "schedule_parameters_builder.h"
@@ -43,7 +44,7 @@ DATETIMETEST(Util, ScheduleSerialization)
     const auto& params = schedule_parameters_builder()
                              .with_frequency(tenor("6M"))
                              .with_business_day_convention(business_day_convention_enum::FOLLOWING)
-                             .with_holiday_list(util::make_ptr_const<calendar>())
+                             .with_holiday_list(util::make_ptr_const<calendar_single>())
                              .with_day_count_basis(day_count_fraction_enum::ACT_365)
                              .with_effective_date(effective_date)
                              .with_maturity_date(maturity_date)

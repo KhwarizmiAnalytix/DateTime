@@ -5,7 +5,7 @@
 
 #include "business_day_convention/business_day_convention_shift.h"
 
-#include "calendar.h"
+#include "calendar/calendar.h"
 
 #include <stdexcept>
 

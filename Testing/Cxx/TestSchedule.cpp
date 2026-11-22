@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
+#include "calendar/calendar_single.h"
 #include "schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
@@ -107,7 +108,7 @@ TEST(Schedule, NoImplicitStubsAndRegularAnchorMustMatchRoll)
 TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
 {
     auto       p   = parameters({2024, 1, 31}, {2024, 5, 31}, "1M");
-    const auto cal = dt::util::make_ptr_const<dt::calendar>(
+    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 4, 1}});
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
@@ -141,7 +142,7 @@ TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
 TEST(Schedule, EndpointAdjustmentsAndFirstPeriodStart)
 {
     auto       p   = parameters({2024, 6, 30}, {2024, 8, 31}, "1M");
-    const auto cal = dt::util::make_ptr_const<dt::calendar>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal);
@@ -222,7 +223,7 @@ TEST(Schedule, NullOffsetLeavesBaseDateUnchangedBeforeAdjustment)
     p.payments_->payment_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING,
-            dt::util::make_ptr_const<dt::calendar>(dt::weekend_enum::SATURDAY_SUNDAY));
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
     // Last payment base = 2024-05-31 (Friday) → no offset → FOLLOWING → 2024-05-31
     EXPECT_EQ(dt::schedule(p).payments().back().payment_date_, dt::date(2024, 5, 31));
 }
@@ -238,7 +239,7 @@ TEST(Schedule, RejectsMissingCalendarsAndCollapsedAccruals)
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING,
-            dt::util::make_ptr_const<dt::calendar>(dt::weekend_enum::SATURDAY_SUNDAY));
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // business_day_convention_shift requires a non-null calendar at construction
     EXPECT_THROW(
@@ -363,7 +364,7 @@ dt::date unpack(int value)
 
 TEST(StrataReference, SwapSchedules)
 {
-    const auto cal = dt::util::make_ptr_const<dt::calendar>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
     for (const auto& input : reference_inputs)
     {
         SCOPED_TRACE(input.name_);

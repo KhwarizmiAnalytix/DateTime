@@ -19,7 +19,10 @@
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_registry.h"
+#include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 
 #include <chrono>
@@ -34,11 +37,11 @@ namespace
 // StandardRollConventions does, so an IMM rule never fails for missing data.
 ptr_const<calendar> business_centre(const std::string& code)
 {
-    if (calendar::is_registered(code))
+    if (calendar_registry::is_registered(code))
     {
-        return util::make_ptr_const<calendar>(code);
+        return calendar_registry::from_string(code);
     }
-    return util::make_ptr_const<calendar>(weekend_enum::SATURDAY_SUNDAY);
+    return util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
 }
 
 // Strata HolidayCalendar::previous: the last business day strictly before d.
@@ -312,7 +315,8 @@ void business_day_convention_from_convention::initialize()
     case business_day_convention_enum::IMMCAD:
         imm_shift_calendar_ = business_centre("GBLO");
         imm_adjust_calendar_ =
-            util::make_ptr_const<calendar>(business_centre("CATO"), business_centre("CAMO"));
+            util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{
+                business_centre("CATO"), business_centre("CAMO")});
         break;
 
     default:

@@ -4,7 +4,9 @@
 #include <gtest/gtest.h>
 
 #include "common/interpolator_double_factory.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_registry.h"
 #include "date.h"
 #include "tenor.h"
 #include "matrix_operation/linear_solver.h"
@@ -65,12 +67,12 @@ TEST(Standalone, PivotedLinearSolveReusesItsFactorization)
 TEST(Standalone, NamedCalendarsRequireExplicitHolidayData)
 {
     auto holiday = ::datetime::date(2026, 12, 25);
-    calendar source(weekend_enum::SATURDAY_SUNDAY, {holiday});
-    calendar::register_calendar("standalone-test", source);
-    calendar restored("standalone-test");
-    EXPECT_FALSE(restored.is_business_day(holiday));
-    EXPECT_EQ(restored.next_business_day(holiday), ::datetime::date(2026, 12, 28));
-    EXPECT_THROW(calendar("unregistered-test-calendar"), exception);
+    calendar_single source(weekend_enum::SATURDAY_SUNDAY, {holiday});
+    calendar_registry::register_calendar("standalone-test", util::make_ptr_const<calendar_single>(source));
+    const auto restored = calendar_registry::from_string("standalone-test");
+    EXPECT_FALSE(restored->is_business_day(holiday));
+    EXPECT_EQ(restored->next_business_day(holiday), ::datetime::date(2026, 12, 28));
+    EXPECT_THROW((void)calendar_registry::from_string("unregistered-test-calendar"), exception);
 }
 
 TEST(Standalone, MatrixSerializationRetainsDimensionsAndValues)

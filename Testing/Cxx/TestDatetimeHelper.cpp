@@ -4,7 +4,8 @@
 
 #include "common/datetime_macros.h"
 #include "date.h"
-#include "calendar.h"
+#include "calendar/calendar.h"
+#include "calendar/calendar_single.h"
 #include "tenor.h"
 #include "datetimeTest.h"
 
@@ -173,12 +174,12 @@ DATETIMETEST(Date, DatetimeHelper)
         ::datetime::date thursday(2023, 1, 5);
 
         // Test FRIDAY_SATURDAY weekend
-        ::datetime::calendar fri_sat_cal(::datetime::weekend_enum::FRIDAY_SATURDAY);
+        ::datetime::calendar_single fri_sat_cal(::datetime::weekend_enum::FRIDAY_SATURDAY);
         EXPECT_TRUE(fri_sat_cal.is_weekend(friday));
         EXPECT_FALSE(fri_sat_cal.is_weekend(thursday));
 
         // Test THURSDAY_FRIDAY weekend
-        ::datetime::calendar thu_fri_cal(::datetime::weekend_enum::THURSDAY_FRIDAY);
+        ::datetime::calendar_single thu_fri_cal(::datetime::weekend_enum::THURSDAY_FRIDAY);
         EXPECT_TRUE(thu_fri_cal.is_weekend(friday));
         EXPECT_TRUE(thu_fri_cal.is_weekend(thursday));
     }
