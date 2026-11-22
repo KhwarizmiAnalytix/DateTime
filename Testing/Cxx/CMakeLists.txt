@@ -1,5 +1,6 @@
 include(DateTimeDependencies)
 datetime_setup_gtest()
+datetime_setup_test_xml()
 file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp"
 )
@@ -10,6 +11,12 @@ target_include_directories(
 )
 target_link_libraries(
   DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main
+                           tinyxml2::tinyxml2
+)
+target_compile_definitions(
+  DateTimeCxxTests
+  PRIVATE
+    DATETIME_FPML_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Reference/fpml"
 )
 if(MSVC)
   target_compile_options(DateTimeCxxTests PRIVATE /bigobj)

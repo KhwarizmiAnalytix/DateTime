@@ -64,7 +64,7 @@ DATETIMETEST(ImmConvention, UnregisteredCentresFallBackToWeekends)
     EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
 }
 
-DATETIMETEST(ImmConvention, ImmIsThirdWednesday)
+static void grouped_case_ImmConvention_ImmIsThirdWednesday()
 {
     // Any day of the month maps to that month's third Wednesday.
     EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 1)), date(2021, 3, 17));
@@ -76,7 +76,7 @@ DATETIMETEST(ImmConvention, ImmIsThirdWednesday)
     EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 9, 20)), date(2021, 9, 15));
 }
 
-DATETIMETEST(ImmConvention, ImmNzdIsWednesdayOnOrAfterNinth)
+static void grouped_case_ImmConvention_ImmNzdIsWednesdayOnOrAfterNinth()
 {
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 3, 1)), date(2021, 3, 10));   // 9th is Tue
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 9, 30)), date(2021, 9, 15));  // 9th is Thu
@@ -87,7 +87,7 @@ DATETIMETEST(ImmConvention, ImmNzdIsWednesdayOnOrAfterNinth)
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2026, 12, 31)), date(2026, 12, 9));
 }
 
-DATETIMETEST(ImmConvention, ImmAudIsSydneyDayBeforeSecondFriday)
+static void grouped_case_ImmConvention_ImmAudIsSydneyDayBeforeSecondFriday()
 {
     // Second Friday of March 2021 is the 12th.
     register_business_centre("AUSY");
@@ -106,7 +106,7 @@ DATETIMETEST(ImmConvention, ImmAudIsSydneyDayBeforeSecondFriday)
     EXPECT_EQ(imm_adjust(bdc::IMMAUD, date(2021, 3, 1)), date(2021, 3, 11));
 }
 
-DATETIMETEST(ImmConvention, ImmCadShiftsOnLondonThenAdjustsOnCanada)
+static void grouped_case_ImmConvention_ImmCadShiftsOnLondonThenAdjustsOnCanada()
 {
     // Third Wednesday of March 2021 is the 17th; two London days back is Mon 15th.
     register_business_centre("GBLO");
@@ -142,7 +142,7 @@ DATETIMETEST(ImmConvention, ImmCadShiftsOnLondonThenAdjustsOnCanada)
     register_business_centre("CATO");
 }
 
-DATETIMETEST(ImmConvention, CalendarsResolvedAtConstruction)
+static void grouped_case_ImmConvention_CalendarsResolvedAtConstruction()
 {
     register_business_centre("AUSY");
     const business_day_convention_from_convention aud(bdc::IMMAUD);
@@ -153,7 +153,7 @@ DATETIMETEST(ImmConvention, CalendarsResolvedAtConstruction)
     register_business_centre("AUSY");
 }
 
-DATETIMETEST(ImmConvention, FromStringAcceptsFpmlNames)
+static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
 {
     register_business_centre("AUSY");
     register_business_centre("GBLO");
@@ -187,7 +187,7 @@ DATETIMETEST(ImmConvention, FromStringAcceptsFpmlNames)
 // Rule: return the first CDS IMM date on or after the input date.
 // Expected values cross-checked against Strata StandardRollConventions.IMM_CDS.
 
-DATETIMETEST(ImmConvention, ImmCds_OnImmDate)
+static void grouped_case_ImmConvention_ImmCds_OnImmDate()
 {
     // On the 20th of an IMM month → return unchanged.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 20)),  date(2024, 3, 20));
@@ -196,7 +196,7 @@ DATETIMETEST(ImmConvention, ImmCds_OnImmDate)
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 20)), date(2024, 12, 20));
 }
 
-DATETIMETEST(ImmConvention, ImmCds_BeforeImmDayInImmMonth)
+static void grouped_case_ImmConvention_ImmCds_BeforeImmDayInImmMonth()
 {
     // Before the 20th of an IMM month → same month's 20th.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 1)),  date(2024, 3, 20));
@@ -205,7 +205,7 @@ DATETIMETEST(ImmConvention, ImmCds_BeforeImmDayInImmMonth)
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 1)), date(2024, 12, 20));
 }
 
-DATETIMETEST(ImmConvention, ImmCds_AfterImmDayInImmMonth)
+static void grouped_case_ImmConvention_ImmCds_AfterImmDayInImmMonth()
 {
     // After the 20th of an IMM month → next IMM quarter's 20th.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 21)),  date(2024, 6, 20));
@@ -214,7 +214,7 @@ DATETIMETEST(ImmConvention, ImmCds_AfterImmDayInImmMonth)
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 21)), date(2025, 3, 20));
 }
 
-DATETIMETEST(ImmConvention, ImmCds_NonImmMonth)
+static void grouped_case_ImmConvention_ImmCds_NonImmMonth()
 {
     // Non-IMM months roll to the same quarter's 20th.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 1, 15)), date(2024, 3, 20));
@@ -226,14 +226,80 @@ DATETIMETEST(ImmConvention, ImmCds_NonImmMonth)
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 11, 1)), date(2024, 12, 20));
 }
 
-DATETIMETEST(ImmConvention, ImmCds_YearEnd)
+static void grouped_case_ImmConvention_ImmCds_YearEnd()
 {
     // Dec 31 → first IMM date of the following year.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 31)), date(2025, 3, 20));
 }
 
-DATETIMETEST(ImmConvention, ImmCds_FromString)
+static void grouped_case_ImmConvention_ImmCds_FromString()
 {
     EXPECT_EQ(business_day_convention::from_string("IMM_CDS")->adjust(date(2024, 1, 15)),
               date(2024, 3, 20));
+}
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(ImmConvention, StandardRollDates)
+{
+    {
+        SCOPED_TRACE("ImmIsThirdWednesday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmIsThirdWednesday());
+    }
+    {
+        SCOPED_TRACE("ImmNzdIsWednesdayOnOrAfterNinth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmNzdIsWednesdayOnOrAfterNinth());
+    }
+}
+
+TEST(ImmConvention, BusinessCenterRollDates)
+{
+    {
+        SCOPED_TRACE("ImmAudIsSydneyDayBeforeSecondFriday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmAudIsSydneyDayBeforeSecondFriday());
+    }
+    {
+        SCOPED_TRACE("ImmCadShiftsOnLondonThenAdjustsOnCanada");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_ImmConvention_ImmCadShiftsOnLondonThenAdjustsOnCanada());
+    }
+    {
+        SCOPED_TRACE("CalendarsResolvedAtConstruction");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_CalendarsResolvedAtConstruction());
+    }
+}
+
+TEST(ImmConvention, FpmlNamesAndComposition)
+{
+    {
+        SCOPED_TRACE("FromStringAcceptsFpmlNames");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_FromStringAcceptsFpmlNames());
+    }
+}
+
+TEST(ImmConvention, CdsImmDateRules)
+{
+    {
+        SCOPED_TRACE("ImmCds_OnImmDate");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_OnImmDate());
+    }
+    {
+        SCOPED_TRACE("ImmCds_BeforeImmDayInImmMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_BeforeImmDayInImmMonth());
+    }
+    {
+        SCOPED_TRACE("ImmCds_AfterImmDayInImmMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_AfterImmDayInImmMonth());
+    }
+    {
+        SCOPED_TRACE("ImmCds_NonImmMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_NonImmMonth());
+    }
+    {
+        SCOPED_TRACE("ImmCds_YearEnd");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_YearEnd());
+    }
+    {
+        SCOPED_TRACE("ImmCds_FromString");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_FromString());
+    }
 }

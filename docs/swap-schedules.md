@@ -315,6 +315,12 @@ It checks all accrual/rate-fixing rows, payment groups, FX anchors/fixings and
 principal events exactly, including independent calendars, every nonempty
 exchange-flag combination, known initial notionals, stubs and grouped/term payments.
 See the [reference coverage](../Testing/Reference/strata/README.md) for details.
+`Testing/Cxx/TestFpmlSchedule.cpp` also builds both legs directly from the actual
+FpML vanilla, cross-currency and FX-reset swap XML examples at test runtime.
+Its test-only TinyXML2 adapter resolves the supported references and maps terms
+into the public builder. Three scenario tests check dates, day counts and
+principal events, known initial notionals, and invalid XML/references. See the
+[FpML fixture sources, calendars and commands](../Testing/Reference/fpml/README.md).
 
 Commands used in this checkout:
 

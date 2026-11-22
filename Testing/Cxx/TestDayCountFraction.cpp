@@ -641,7 +641,7 @@ DATETIMETEST(Util, DayCountConvention)
     END_TEST();
 }
 
-TEST(DayCountConvention, Bus252CountsStartNotEnd)
+static void grouped_case_DayCountConvention_Bus252CountsStartNotEnd()
 {
     // [start, end), as Strata Bus/252 and QuantLib Business252.
     const auto weekends = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
@@ -650,7 +650,7 @@ TEST(DayCountConvention, Bus252CountsStartNotEnd)
     EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 24), date(2024, 8, 26)), 0.0);          // Sat→Mon
 }
 
-TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
+static void grouped_case_DayCountConvention_ThirtyU360AppliesFebruaryRule()
 {
     // Strata THIRTY_U_360 (two-arg yearFraction, end-of-month convention true).
     const day_count_fraction u(day_count_fraction_enum::B_30U_360);
@@ -674,7 +674,7 @@ TEST(DayCountConvention, ThirtyU360AppliesFebruaryRule)
                      bond.fraction(date(2024, 1, 15), date(2024, 7, 31)));
 }
 
-TEST(DayCountConvention, ThirtyE360IsdaAppliesFebruaryRule)
+static void grouped_case_DayCountConvention_ThirtyE360IsdaAppliesFebruaryRule()
 {
     // §4.16(f): last day of February is treated as 30 on both endpoints,
     // unconditionally. Plain 30E/360 (§4.16(e)) has no such rule.
@@ -707,7 +707,7 @@ TEST(DayCountConvention, ThirtyE360IsdaAppliesFebruaryRule)
                      e360.fraction(date(2023,1,31), date(2023,3,31)));
 }
 
-TEST(DayCountConvention, Act29IsAntisymmetric)
+static void grouped_case_DayCountConvention_Act29IsAntisymmetric()
 {
     const day_count_fraction act29(day_count_fraction_enum::ACT_29);
     for (const auto& [a, b] : {std::pair{date(2024, 1, 15), date(2024, 6, 15)},
@@ -720,7 +720,7 @@ TEST(DayCountConvention, Act29IsAntisymmetric)
     }
 }
 
-TEST(DayCountConvention, ActActAfbExactValues)
+static void grouped_case_DayCountConvention_ActActAfbExactValues()
 {
     auto D = [](int y, int m, int d) { return date(y, m, d); };
     const day_count_fraction afb(day_count_fraction_enum::ACT_ACT_AFB);
@@ -775,7 +775,7 @@ TEST(DayCountConvention, ActActAfbExactValues)
 // Not covered (no FpML representation): FIXED_360, ACT_29, ACT_3656, ACT_1230D.
 // ============================================================================
 
-TEST(DayCountConventionFromString, FpMLCanonicalNames)
+static void grouped_case_DayCountConventionFromString_FpMLCanonicalNames()
 {
     EXPECT_EQ(from_string("ACT/360"),        day_count_fraction_enum::ACT_360);
     EXPECT_EQ(from_string("ACT/365.FIXED"),  day_count_fraction_enum::ACT_365);
@@ -792,7 +792,7 @@ TEST(DayCountConventionFromString, FpMLCanonicalNames)
     EXPECT_EQ(from_string("1/1"),            day_count_fraction_enum::B_1_1);
 }
 
-TEST(DayCountConventionFromString, GsQuantCamelCase)
+static void grouped_case_DayCountConventionFromString_GsQuantCamelCase()
 {
     EXPECT_EQ(from_string("Actual360"),        day_count_fraction_enum::ACT_360);
     EXPECT_EQ(from_string("Act360"),           day_count_fraction_enum::ACT_360);
@@ -812,7 +812,7 @@ TEST(DayCountConventionFromString, GsQuantCamelCase)
     EXPECT_EQ(from_string("Business252"),      day_count_fraction_enum::BUS_252);
 }
 
-TEST(DayCountConventionFromString, StrataAndAliases)
+static void grouped_case_DayCountConventionFromString_StrataAndAliases()
 {
     EXPECT_EQ(from_string("ACT/365F"),     day_count_fraction_enum::ACT_365);
     EXPECT_EQ(from_string("ACT/365"),      day_count_fraction_enum::ACT_365);
@@ -832,7 +832,7 @@ TEST(DayCountConventionFromString, StrataAndAliases)
     EXPECT_EQ(from_string("1/4"),          day_count_fraction_enum::B_1_4);
 }
 
-TEST(DayCountConventionFromString, NonFpMLNames)
+static void grouped_case_DayCountConventionFromString_NonFpMLNames()
 {
     EXPECT_EQ(from_string("Fixed360"),  day_count_fraction_enum::FIXED_360);
     EXPECT_EQ(from_string("Actual29"),  day_count_fraction_enum::ACT_29);
@@ -841,7 +841,7 @@ TEST(DayCountConventionFromString, NonFpMLNames)
     EXPECT_EQ(from_string("ACT/1230D"), day_count_fraction_enum::ACT_1230D);
 }
 
-TEST(DayCountConventionFromString, UnknownStringThrows)
+static void grouped_case_DayCountConventionFromString_UnknownStringThrows()
 {
     EXPECT_THROW((void)from_string(""),              std::invalid_argument);
     EXPECT_THROW((void)from_string("ACT/252"),       std::invalid_argument);
@@ -849,7 +849,7 @@ TEST(DayCountConventionFromString, UnknownStringThrows)
     EXPECT_THROW((void)from_string("30/360EOM"),     std::invalid_argument);
 }
 
-TEST(DayCountConventionToString, RoundTrip)
+static void grouped_case_DayCountConventionToString_RoundTrip()
 {
     // Every non-INVALID enum value must satisfy from_string(to_string(e)) == e.
     const day_count_fraction_enum values[] = {
@@ -886,7 +886,7 @@ TEST(DayCountConventionToString, RoundTrip)
     }
 }
 
-TEST(DayCountConventionToString, InvalidThrows)
+static void grouped_case_DayCountConventionToString_InvalidThrows()
 {
     EXPECT_THROW((void)to_string(day_count_fraction_enum::INVALID), std::invalid_argument);
 }
@@ -895,7 +895,7 @@ TEST(DayCountConventionToString, InvalidThrows)
 // ACT/365L (FpML §4.16(i)): denominator 366 when end-date's year is a leap year.
 // ============================================================================
 
-TEST(DayCountConvention, Act365LEndYearLeapRule)
+static void grouped_case_DayCountConvention_Act365LEndYearLeapRule()
 {
     auto D = [](int y, int m, int d) { return date(y, m, d); };
     const day_count_fraction l(day_count_fraction_enum::ACT_365L);
@@ -929,7 +929,7 @@ TEST(DayCountConvention, Act365LEndYearLeapRule)
         << "ACT/365L reversed: for reversed period use start date (which was the end)";
 }
 
-TEST(DayCountConventionFromString, Act365LRouting)
+static void grouped_case_DayCountConventionFromString_Act365LRouting()
 {
     EXPECT_EQ(from_string("ACT/365L"),   day_count_fraction_enum::ACT_365L);
     EXPECT_EQ(to_string(day_count_fraction_enum::ACT_365L), "ACT/365L");
@@ -939,7 +939,7 @@ TEST(DayCountConventionFromString, Act365LRouting)
 // 30U/360 split: no-EOM (B_30U_360_NOEOM) vs EOM (B_30U_360).
 // ============================================================================
 
-TEST(DayCountConvention, ThirtyU360SplitNoEomAndEom)
+static void grouped_case_DayCountConvention_ThirtyU360SplitNoEomAndEom()
 {
     const day_count_fraction noeom(day_count_fraction_enum::B_30U_360_NOEOM);
     const day_count_fraction eom(day_count_fraction_enum::B_30U_360);
@@ -965,7 +965,7 @@ TEST(DayCountConvention, ThirtyU360SplitNoEomAndEom)
                      bond.fraction(date(2023,2,28), date(2024,2,29)));
 }
 
-TEST(DayCountConventionFromString, ThirtyU360SplitStrings)
+static void grouped_case_DayCountConventionFromString_ThirtyU360SplitStrings()
 {
     EXPECT_EQ(from_string("30U/360"),     day_count_fraction_enum::B_30U_360_NOEOM);
     EXPECT_EQ(from_string("30U/360 EOM"), day_count_fraction_enum::B_30U_360);
@@ -977,7 +977,7 @@ TEST(DayCountConventionFromString, ThirtyU360SplitStrings)
 // NL/360: actual days minus Feb-29, denominator 360.
 // ============================================================================
 
-TEST(DayCountConvention, NL360ExactValues)
+static void grouped_case_DayCountConvention_NL360ExactValues()
 {
     auto D = [](int y, int m, int d) { return date(y, m, d); };
     const day_count_fraction nl360(day_count_fraction_enum::NL_360);
@@ -1004,7 +1004,7 @@ TEST(DayCountConvention, NL360ExactValues)
 // Mixed-case aliases (Priority 3).
 // ============================================================================
 
-TEST(DayCountConventionFromString, MixedCaseAliases)
+static void grouped_case_DayCountConventionFromString_MixedCaseAliases()
 {
     EXPECT_EQ(from_string("Act/360"),         day_count_fraction_enum::ACT_360);
     EXPECT_EQ(from_string("Act/365F"),        day_count_fraction_enum::ACT_365);
@@ -1018,7 +1018,7 @@ TEST(DayCountConventionFromString, MixedCaseAliases)
 // Priority-4 exact-value tests: B_30G_360, FIXED_360, ACT_3656, B_1_4.
 // ============================================================================
 
-TEST(DayCountConvention, ThirtyGPlus360ExactValues)
+static void grouped_case_DayCountConvention_ThirtyGPlus360ExactValues()
 {
     // 30E+/360: d2=31 → d2=1, m2++; February endpoints are unchanged.
     auto D = [](int y, int m, int d) { return date(y, m, d); };
@@ -1039,7 +1039,7 @@ TEST(DayCountConvention, ThirtyGPlus360ExactValues)
         << "30E+/360: non-leap February end remains 28";
 }
 
-TEST(DayCountConvention, Fixed360ExactValues)
+static void grouped_case_DayCountConvention_Fixed360ExactValues()
 {
     // FIXED_360: actual calendar days / 360.
     auto D = [](int y, int m, int d) { return date(y, m, d); };
@@ -1055,7 +1055,7 @@ TEST(DayCountConvention, Fixed360ExactValues)
     EXPECT_NEAR(f.fraction(D(2024,1,1), D(2025,1,1)), 366.0 / 360.0, 1e-10);
 }
 
-TEST(DayCountConvention, Act3656ExactValues)
+static void grouped_case_DayCountConvention_Act3656ExactValues()
 {
     // ACT/365.6: actual calendar days / 365.6.
     auto D = [](int y, int m, int d) { return date(y, m, d); };
@@ -1071,7 +1071,7 @@ TEST(DayCountConvention, Act3656ExactValues)
     EXPECT_NEAR(f.fraction(D(2023,1,1), D(2023,7,1)), 181.0 / 365.6, 1e-10);
 }
 
-TEST(DayCountConvention, B1_4ExactValues)
+static void grouped_case_DayCountConvention_B1_4ExactValues()
 {
     // B_1_4: always returns 1/4 = 0.25, regardless of dates.
     const day_count_fraction q(day_count_fraction_enum::B_1_4);
@@ -1079,4 +1079,114 @@ TEST(DayCountConvention, B1_4ExactValues)
     EXPECT_DOUBLE_EQ(q.fraction(date(2023,1,1), date(2023,4,1)),   0.25);
     EXPECT_DOUBLE_EQ(q.fraction(date(2024,1,1), date(2025,1,1)),   0.25);
     EXPECT_DOUBLE_EQ(q.fraction(date(2023,6,15), date(2023,6,15)), 0.25);
+}
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(DayCountConvention, ActualAndBusinessDayRules)
+{
+    {
+        SCOPED_TRACE("Bus252CountsStartNotEnd");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Bus252CountsStartNotEnd());
+    }
+    {
+        SCOPED_TRACE("Act29IsAntisymmetric");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Act29IsAntisymmetric());
+    }
+    {
+        SCOPED_TRACE("ActActAfbExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ActActAfbExactValues());
+    }
+    {
+        SCOPED_TRACE("Act365LEndYearLeapRule");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Act365LEndYearLeapRule());
+    }
+    {
+        SCOPED_TRACE("NL360ExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_NL360ExactValues());
+    }
+    {
+        SCOPED_TRACE("Fixed360ExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Fixed360ExactValues());
+    }
+    {
+        SCOPED_TRACE("Act3656ExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Act3656ExactValues());
+    }
+    {
+        SCOPED_TRACE("B1_4ExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_B1_4ExactValues());
+    }
+}
+
+TEST(DayCountConvention, Thirty360EndpointRules)
+{
+    {
+        SCOPED_TRACE("ThirtyU360AppliesFebruaryRule");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ThirtyU360AppliesFebruaryRule());
+    }
+    {
+        SCOPED_TRACE("ThirtyE360IsdaAppliesFebruaryRule");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_DayCountConvention_ThirtyE360IsdaAppliesFebruaryRule());
+    }
+    {
+        SCOPED_TRACE("ThirtyU360SplitNoEomAndEom");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ThirtyU360SplitNoEomAndEom());
+    }
+    {
+        SCOPED_TRACE("ThirtyGPlus360ExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ThirtyGPlus360ExactValues());
+    }
+}
+
+TEST(DayCountConventionFromString, AcceptedAliases)
+{
+    {
+        SCOPED_TRACE("FpMLCanonicalNames");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_FpMLCanonicalNames());
+    }
+    {
+        SCOPED_TRACE("GsQuantCamelCase");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_GsQuantCamelCase());
+    }
+    {
+        SCOPED_TRACE("StrataAndAliases");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_StrataAndAliases());
+    }
+    {
+        SCOPED_TRACE("NonFpMLNames");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_NonFpMLNames());
+    }
+    {
+        SCOPED_TRACE("Act365LRouting");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_Act365LRouting());
+    }
+    {
+        SCOPED_TRACE("ThirtyU360SplitStrings");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_ThirtyU360SplitStrings());
+    }
+    {
+        SCOPED_TRACE("MixedCaseAliases");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_MixedCaseAliases());
+    }
+}
+
+TEST(DayCountConventionFromString, RejectsUnknownNames)
+{
+    {
+        SCOPED_TRACE("UnknownStringThrows");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionFromString_UnknownStringThrows());
+    }
+}
+
+TEST(DayCountConventionToString, CanonicalNamesRoundTrip)
+{
+    {
+        SCOPED_TRACE("RoundTrip");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionToString_RoundTrip());
+    }
+    {
+        SCOPED_TRACE("InvalidThrows");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionToString_InvalidThrows());
+    }
 }

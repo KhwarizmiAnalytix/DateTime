@@ -1,0 +1,732 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#include "schedule/schedule.h"
+
+#include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_sequence.h"
+#include "business_day_convention/business_day_convention_shift.h"
+#include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
+
+#include "tinyxml2.h"
+#include <gtest/gtest.h>
+
+#include <charconv>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+
+namespace
+{
+namespace dt  = datetime;
+using element = tinyxml2::XMLElement;
+
+const element& child(const element& parent, const char* name)
+{
+    const auto* result = parent.FirstChildElement(name);
+    if (!result)
+    {
+        throw std::invalid_argument(std::string("Missing FpML element: ") + name);
+    }
+    return *result;
+}
+
+std::string text(const element& value)
+{
+    if (!value.GetText())
+    {
+        throw std::invalid_argument(std::string("Empty FpML element: ") + value.Name());
+    }
+    return value.GetText();
+}
+
+std::string attribute(const element& value, const char* name)
+{
+    const auto* result = value.Attribute(name);
+    if (!result)
+    {
+        throw std::invalid_argument(std::string("Missing FpML attribute: ") + name);
+    }
+    return result;
+}
+
+int integer(const element& value)
+{
+    const auto input        = text(value);
+    int        result       = 0;
+    const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), result);
+    if (error != std::errc{} || end != input.data() + input.size())
+    {
+        throw std::invalid_argument("Invalid FpML integer");
+    }
+    return result;
+}
+
+bool boolean(const element& value)
+{
+    const auto input = text(value);
+    if (input == "true" || input == "1")
+    {
+        return true;
+    }
+    if (input == "false" || input == "0")
+    {
+        return false;
+    }
+    throw std::invalid_argument("Invalid FpML boolean");
+}
+
+dt::tenor frequency(const element& value)
+{
+    return dt::tenor(
+        std::to_string(integer(child(value, "periodMultiplier"))) + text(child(value, "period")));
+}
+
+dt::pay_relative_to_enum relative_to(const element& value)
+{
+    const auto input = text(value);
+    if (input == "CalculationPeriodStartDate")
+    {
+        return dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
+    }
+    if (input == "CalculationPeriodEndDate")
+    {
+        return dt::pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
+    }
+    throw std::invalid_argument("Unsupported FpML relative-to date");
+}
+
+std::string read_fixture(const char* name)
+{
+#ifdef DATETIME_FPML_FIXTURE_DIR
+    const auto directory = std::filesystem::path(DATETIME_FPML_FIXTURE_DIR);
+#else
+    // Bazel places the declared data files under the workspace's runfiles root.
+    const auto directory = std::filesystem::path("Testing/Reference/fpml");
+#endif
+    std::ifstream input(directory / name);
+    if (!input)
+    {
+        throw std::runtime_error("Cannot open FpML fixture: " + (directory / name).string());
+    }
+    std::ostringstream output;
+    output << input.rdbuf();
+    return output.str();
+}
+
+struct loaded_leg
+{
+    std::string                id_;
+    std::string                currency_;
+    std::optional<std::string> reference_currency_;
+    dt::schedule               schedule_;
+};
+
+struct date_offset
+{
+    dt::ptr_const<dt::business_day_convention> shift_;
+    dt::ptr_const<dt::business_day_convention> adjustment_;
+};
+
+// Test-only adapter for these three parametric FpML examples. XML parsing and
+// reference resolution stay outside the public DateTime schedule API.
+class fpml_fixture
+{
+public:
+    explicit fpml_fixture(std::string_view xml)
+    {
+        if (document_.Parse(xml.data(), xml.size()) != tinyxml2::XML_SUCCESS)
+        {
+            throw std::invalid_argument("Malformed FpML XML");
+        }
+        const auto* root = document_.RootElement();
+        if (!root || std::string_view(root->Name()) != "dataDocument" ||
+            attribute(*root, "xmlns") != "http://www.fpml.org/FpML-5/confirmation")
+        {
+            throw std::invalid_argument("Expected FpML confirmation dataDocument");
+        }
+        index(*root);
+        // Illustrative, explicit calendars, not historical market holiday data.
+        calendars_.emplace("FRPA",
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY,
+                std::vector<dt::date>{{1995, 6, 14}, {1995, 12, 14}}));
+        calendars_.emplace("GBLO",
+            dt::util::make_ptr_const<dt::calendar_single>(
+                dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{1994, 12, 13}}));
+        calendars_.emplace("JPTO",
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY,
+                std::vector<dt::date>{{2006, 1, 10}, {2006, 4, 11}}));
+        calendars_.emplace("USNY",
+            dt::util::make_ptr_const<dt::calendar_single>(
+                dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2006, 1, 16}}));
+    }
+
+    std::vector<loaded_leg> build() const
+    {
+        const auto&             swap = child(child(*document_.RootElement(), "trade"), "swap");
+        std::vector<loaded_leg> result;
+        for (auto* stream = swap.FirstChildElement("swapStream"); stream;
+            stream        = stream->NextSiblingElement("swapStream"))
+        {
+            result.push_back(build_leg(*stream));
+        }
+        if (result.empty())
+        {
+            throw std::invalid_argument("FpML swap has no streams");
+        }
+        return result;
+    }
+
+private:
+    void index(const element& node)
+    {
+        if (const auto* id = node.Attribute("id"))
+        {
+            if (!ids_.emplace(id, &node).second)
+            {
+                throw std::invalid_argument("Duplicate FpML id");
+            }
+        }
+        for (const auto* nested = node.FirstChildElement(); nested;
+            nested              = nested->NextSiblingElement())
+        {
+            index(*nested);
+        }
+    }
+
+    const element& reference(const element& value, const char* expected) const
+    {
+        const auto found = ids_.find(attribute(value, "href"));
+        if (found == ids_.end() || std::string_view(found->second->Name()) != expected)
+        {
+            throw std::invalid_argument("Unresolved or wrong-type FpML reference");
+        }
+        return *found->second;
+    }
+
+    dt::ptr_const<dt::calendar> calendar(const element& value) const
+    {
+        const auto* centers = value.FirstChildElement("businessCenters");
+        if (const auto* ref = value.FirstChildElement("businessCentersReference"))
+        {
+            centers = &reference(*ref, "businessCenters");
+        }
+        if (!centers)
+        {
+            return nullptr;
+        }
+        std::vector<dt::ptr_const<dt::calendar>> selected;
+        for (const auto* center = centers->FirstChildElement("businessCenter"); center;
+            center              = center->NextSiblingElement("businessCenter"))
+        {
+            const auto found = calendars_.find(text(*center));
+            if (found == calendars_.end())
+            {
+                throw std::invalid_argument("Unknown FpML business center");
+            }
+            selected.push_back(found->second);
+        }
+        if (selected.empty())
+        {
+            throw std::invalid_argument("Empty FpML business centers");
+        }
+        if (selected.size() == 1)
+        {
+            return selected.front();
+        }
+        return dt::util::make_ptr_const<dt::calendar_sequence>(std::move(selected));
+    }
+
+    dt::ptr_const<dt::business_day_convention> adjustment(const element& value) const
+    {
+        const auto                       name = text(child(value, "businessDayConvention"));
+        dt::business_day_convention_enum convention;
+        if (name == "NONE")
+        {
+            convention = dt::business_day_convention_enum::UNADJUSTED;
+        }
+        else if (name == "MODFOLLOWING")
+        {
+            convention = dt::business_day_convention_enum::MODIFIED_FOLLOWING;
+        }
+        else if (name == "FOLLOWING")
+        {
+            convention = dt::business_day_convention_enum::FOLLOWING;
+        }
+        else if (name == "PRECEDING")
+        {
+            convention = dt::business_day_convention_enum::PRECEDING;
+        }
+        else
+        {
+            throw std::invalid_argument("Unsupported fixture business day convention");
+        }
+        return dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            convention, calendar(value));
+    }
+
+    date_offset offset(const element& value) const
+    {
+        if (text(child(value, "period")) != "D")
+        {
+            throw std::invalid_argument("Expected day offset");
+        }
+        date_offset result{nullptr, adjustment(value)};
+        const auto  count = integer(child(value, "periodMultiplier"));
+        if (count == 0)
+        {
+            return result;
+        }
+        const auto kind = text(child(value, "dayType"));
+        auto       days = calendar(value);
+        if (kind == "Calendar")
+        {
+            days = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE);
+        }
+        else if (kind != "Business")
+        {
+            throw std::invalid_argument("Unsupported FpML day type");
+        }
+        result.shift_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(count, days);
+        return result;
+    }
+
+    loaded_leg build_leg(const element& stream) const
+    {
+        const auto& dates       = child(stream, "calculationPeriodDates");
+        const auto& effective   = child(dates, "effectiveDate");
+        const auto& termination = child(dates, "terminationDate");
+        const auto& periods     = child(dates, "calculationPeriodFrequency");
+        auto        roll        = text(child(periods, "rollConvention"));
+        if (roll.front() >= '0' && roll.front() <= '9')
+        {
+            roll = "(" + roll + ")";
+        }
+        const auto& calculation = child(child(stream, "calculationPeriodAmount"), "calculation");
+        auto        builder     = dt::schedule_parameters::builder();
+        builder.with_effective_date(dt::date::from_string(text(child(effective, "unadjustedDate"))))
+            .with_termination_date(
+                dt::date::from_string(text(child(termination, "unadjustedDate"))))
+            .with_effective_date_adjustments(adjustment(child(effective, "dateAdjustments")))
+            .with_termination_date_adjustments(adjustment(child(termination, "dateAdjustments")))
+            .with_calculation_period_dates_adjustments(
+                adjustment(child(dates, "calculationPeriodDatesAdjustments")))
+            .with_calculation_period_frequency(frequency(periods))
+            .with_roll_convention(dt::business_day_convention::from_string(roll))
+            .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
+                dt::from_string(text(child(calculation, "dayCountFraction")))));
+        const auto& pay = child(stream, "paymentDates");
+        if (&reference(child(pay, "calculationPeriodDatesReference"), "calculationPeriodDates") !=
+            &dates)
+        {
+            throw std::invalid_argument("Payment reference points to another stream");
+        }
+        dt::payment_dates payments;
+        payments.payment_frequency_         = frequency(child(pay, "paymentFrequency"));
+        payments.pay_relative_to_           = relative_to(child(pay, "payRelativeTo"));
+        payments.payment_dates_adjustments_ = adjustment(child(pay, "paymentDatesAdjustments"));
+        if (const auto* lag = pay.FirstChildElement("paymentDaysOffset"))
+        {
+            const auto                                              parsed = offset(*lag);
+            std::vector<dt::ptr_const<dt::business_day_convention>> steps;
+            if (parsed.shift_)
+            {
+                steps.push_back(parsed.shift_);
+            }
+            steps.push_back(parsed.adjustment_);
+            payments.payment_days_offset_ =
+                dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps));
+        }
+        builder.with_payments(payments);
+        const auto*                    resets = stream.FirstChildElement("resetDates");
+        std::optional<dt::reset_dates> rate_resets;
+        if (resets)
+        {
+            if (&reference(child(*resets, "calculationPeriodDatesReference"),
+                    "calculationPeriodDates") != &dates ||
+                frequency(child(*resets, "resetFrequency")).to_string() !=
+                    frequency(periods).to_string())
+            {
+                throw std::invalid_argument("Unsupported reset schedule reference/frequency");
+            }
+            const auto& fixing = child(*resets, "fixingDates");
+            if (&reference(child(fixing, "dateRelativeTo"), "resetDates") != resets)
+            {
+                throw std::invalid_argument("Rate fixing references another reset schedule");
+            }
+            const auto parsed = offset(fixing);
+            rate_resets.emplace();
+            rate_resets->reset_relative_to_ = relative_to(child(*resets, "resetRelativeTo"));
+            rate_resets->reset_dates_adjustments_ =
+                adjustment(child(*resets, "resetDatesAdjustments"));
+            rate_resets->fixing_dates_             = parsed.shift_;
+            rate_resets->fixing_dates_adjustments_ = parsed.adjustment_;
+            builder.with_resets(rate_resets);
+        }
+        dt::principal_exchange_dates exchanges;
+        if (const auto* terms = stream.FirstChildElement("principalExchanges"))
+        {
+            exchanges.initial_exchange_      = boolean(child(*terms, "initialExchange"));
+            exchanges.intermediate_exchange_ = boolean(child(*terms, "intermediateExchange"));
+            exchanges.final_exchange_        = boolean(child(*terms, "finalExchange"));
+            builder.with_principal_exchanges(exchanges);
+        }
+        std::string                currency;
+        std::optional<std::string> reference_currency;
+        if (const auto* linked = calculation.FirstChildElement("fxLinkedNotionalSchedule"))
+        {
+            const auto& notional =
+                reference(child(*linked, "constantNotionalScheduleReference"), "notionalSchedule");
+            reference_currency = text(child(child(notional, "notionalStepSchedule"), "currency"));
+            currency           = text(child(*linked, "varyingNotionalCurrency"));
+            const auto& fixing = child(*linked, "varyingNotionalFixingDates");
+            if (!resets || !rate_resets ||
+                &reference(child(fixing, "dateRelativeTo"), "resetDates") != resets ||
+                payments.payment_frequency_->to_string() != frequency(periods).to_string())
+            {
+                throw std::invalid_argument("Unsupported FX fixing reference/frequency");
+            }
+            const auto         parsed = offset(fixing);
+            dt::fx_reset_dates fx;
+            fx.fixing_relative_to_ = rate_resets->reset_relative_to_;
+            std::vector<dt::ptr_const<dt::business_day_convention>> steps{
+                rate_resets->reset_dates_adjustments_};
+            if (parsed.shift_)
+            {
+                steps.push_back(parsed.shift_);
+            }
+            fx.fixing_days_offset_ =
+                dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps));
+            fx.fixing_dates_adjustments_ = parsed.adjustment_;
+            fx.initial_notional_known_   = linked->FirstChildElement("initialValue") != nullptr;
+            builder.with_fx_resets(fx);
+            const auto& interim = child(*linked, "varyingNotionalInterimExchangePaymentDates");
+            if (&reference(child(interim, "dateRelativeTo"), "paymentDates") != &pay)
+            {
+                throw std::invalid_argument("Interim exchanges reference another payment schedule");
+            }
+            const auto interim_offset                          = offset(interim);
+            exchanges.intermediate_exchange_days_offset_       = interim_offset.shift_;
+            exchanges.intermediate_exchange_dates_adjustments_ = interim_offset.adjustment_;
+            builder.with_principal_exchanges(exchanges);
+        }
+        else
+        {
+            currency = text(child(
+                child(child(calculation, "notionalSchedule"), "notionalStepSchedule"), "currency"));
+        }
+        return {
+            attribute(dates, "id"), currency, reference_currency, dt::schedule(builder.create())};
+    }
+
+    tinyxml2::XMLDocument                                        document_;
+    std::unordered_map<std::string, const element*>              ids_;
+    std::unordered_map<std::string, dt::ptr_const<dt::calendar>> calendars_;
+};
+
+void check_dates(const loaded_leg& leg,
+    const std::vector<dt::date>&   boundaries,
+    const std::vector<dt::date>&   rate_fixings = {},
+    const std::vector<dt::date>&   fx_fixings   = {})
+{
+    SCOPED_TRACE(leg.id_);
+    const auto& value = leg.schedule_;
+    ASSERT_EQ(value.periods().size() + 1, boundaries.size());
+    ASSERT_EQ(value.payments().size(), value.periods().size());
+    ASSERT_TRUE(rate_fixings.empty() || rate_fixings.size() == value.periods().size());
+    ASSERT_TRUE(fx_fixings.empty() || fx_fixings.size() == value.payments().size());
+    for (std::size_t i = 0; i < value.periods().size(); ++i)
+    {
+        SCOPED_TRACE(i);
+        EXPECT_EQ(value.periods()[i].adjusted_start_date_, boundaries[i]);
+        EXPECT_EQ(value.periods()[i].adjusted_end_date_, boundaries[i + 1]);
+        EXPECT_EQ(value.periods()[i].payment_index_, i);
+        EXPECT_EQ(value.payments()[i].payment_date_, boundaries[i + 1]);
+        EXPECT_EQ(value.periods()[i].fixing_date_,
+            rate_fixings.empty() ? std::nullopt : std::optional<dt::date>(rate_fixings[i]));
+        EXPECT_EQ(value.payments()[i].fx_fixing_date_,
+            fx_fixings.empty() ? std::nullopt : std::optional<dt::date>(fx_fixings[i]));
+    }
+}
+
+void check_constant_principal(const loaded_leg& leg)
+{
+    const auto& value = leg.schedule_;
+    ASSERT_EQ(value.principal_exchanges().size(), 2);
+    EXPECT_EQ(value.principal_exchanges().front().type_, dt::principal_exchange_type_enum::INITIAL);
+    EXPECT_EQ(value.principal_exchanges().front().payment_date_, value.adjusted_dates().front());
+    EXPECT_EQ(value.principal_exchanges().back().type_, dt::principal_exchange_type_enum::FINAL);
+    EXPECT_EQ(value.principal_exchanges().back().payment_date_, value.adjusted_dates().back());
+    for (const auto& event : value.principal_exchanges())
+    {
+        EXPECT_FALSE(event.fx_fixing_date_);
+    }
+}
+
+std::string replace_once(std::string input, const std::string& before, const std::string& after)
+{
+    const auto position = input.find(before);
+    if (position == std::string::npos)
+    {
+        throw std::logic_error("Fixture mutation target not found");
+    }
+    input.replace(position, before.size(), after);
+    return input;
+}
+
+TEST(FpmlSchedule, BuildsVanillaAndCrossCurrencySwapsFromXml)
+{
+    {
+        SCOPED_TRACE("vanilla swap");
+        const auto legs = fpml_fixture(read_fixture("ird-ex01-vanilla-swap.xml")).build();
+        ASSERT_EQ(legs.size(), 2);
+        EXPECT_EQ(legs[0].currency_, "EUR");
+        EXPECT_EQ(legs[1].currency_, "EUR");
+        check_dates(legs[0],
+            {{1994, 12, 14},
+                {1995, 6, 15},
+                {1995, 12, 15},
+                {1996, 6, 14},
+                {1996, 12, 16},
+                {1997, 6, 16},
+                {1997, 12, 15},
+                {1998, 6, 15},
+                {1998, 12, 14},
+                {1999, 6, 14},
+                {1999, 12, 14}},
+            {{1994, 12, 9},
+                {1995, 6, 13},
+                {1995, 12, 13},
+                {1996, 6, 12},
+                {1996, 12, 12},
+                {1997, 6, 12},
+                {1997, 12, 11},
+                {1998, 6, 11},
+                {1998, 12, 10},
+                {1999, 6, 10}});
+        check_dates(legs[1],
+            {{1994, 12, 14},
+                {1995, 12, 15},
+                {1996, 12, 16},
+                {1997, 12, 15},
+                {1998, 12, 14},
+                {1999, 12, 14}});
+        EXPECT_DOUBLE_EQ(legs[0].schedule_.periods().front().year_fraction_, 183.0 / 360.0);
+        EXPECT_DOUBLE_EQ(legs[1].schedule_.periods().front().year_fraction_, 361.0 / 360.0);
+        for (const auto& leg : legs)
+        {
+            EXPECT_TRUE(leg.schedule_.principal_exchanges().empty());
+        }
+    }
+
+    {
+        SCOPED_TRACE("cross-currency swap");
+        const auto legs = fpml_fixture(read_fixture("ird-ex06-xccy-swap.xml")).build();
+        ASSERT_EQ(legs.size(), 2);
+        EXPECT_EQ(legs[0].currency_, "USD");
+        EXPECT_EQ(legs[1].currency_, "JPY");
+        check_dates(legs[0],
+            {{1994, 12, 14},
+                {1995, 6, 14},
+                {1995, 12, 14},
+                {1996, 6, 14},
+                {1996, 12, 16},
+                {1997, 6, 16},
+                {1997, 12, 15},
+                {1998, 6, 15},
+                {1998, 12, 14},
+                {1999, 6, 14},
+                {1999, 12, 14}},
+            {{1994, 12, 9},
+                {1995, 6, 12},
+                {1995, 12, 12},
+                {1996, 6, 12},
+                {1996, 12, 12},
+                {1997, 6, 12},
+                {1997, 12, 11},
+                {1998, 6, 11},
+                {1998, 12, 10},
+                {1999, 6, 10}});
+        check_dates(legs[1],
+            {{1994, 12, 14},
+                {1995, 12, 14},
+                {1996, 12, 16},
+                {1997, 12, 15},
+                {1998, 12, 14},
+                {1999, 12, 14}});
+        EXPECT_DOUBLE_EQ(legs[0].schedule_.periods().front().year_fraction_, 182.0 / 360.0);
+        EXPECT_DOUBLE_EQ(legs[1].schedule_.periods().front().year_fraction_, 1.0);
+        for (const auto& leg : legs)
+        {
+            check_constant_principal(leg);
+        }
+    }
+}
+
+const std::vector<dt::date> mtm_boundaries{{2006, 1, 11},
+    {2006, 4, 12},
+    {2006, 7, 11},
+    {2006, 10, 11},
+    {2007, 1, 11},
+    {2007, 4, 11},
+    {2007, 7, 11},
+    {2007, 10, 11},
+    {2008, 1, 11},
+    {2008, 4, 11},
+    {2008, 7, 11},
+    {2008, 10, 13},
+    {2009, 1, 12},
+    {2009, 4, 13},
+    {2009, 7, 13},
+    {2009, 10, 12},
+    {2010, 1, 11},
+    {2010, 4, 12},
+    {2010, 7, 12},
+    {2010, 10, 11},
+    {2011, 1, 11}};
+const std::vector<dt::date> mtm_rate_fixings{{2006, 1, 9},
+    {2006, 4, 10},
+    {2006, 7, 7},
+    {2006, 10, 9},
+    {2007, 1, 9},
+    {2007, 4, 9},
+    {2007, 7, 9},
+    {2007, 10, 9},
+    {2008, 1, 9},
+    {2008, 4, 9},
+    {2008, 7, 9},
+    {2008, 10, 9},
+    {2009, 1, 8},
+    {2009, 4, 9},
+    {2009, 7, 9},
+    {2009, 10, 8},
+    {2010, 1, 7},
+    {2010, 4, 8},
+    {2010, 7, 8},
+    {2010, 10, 7}};
+const std::vector<dt::date> mtm_fx_fixings{{2006, 1, 6},
+    {2006, 4, 7},
+    {2006, 7, 7},
+    {2006, 10, 9},
+    {2007, 1, 9},
+    {2007, 4, 9},
+    {2007, 7, 9},
+    {2007, 10, 9},
+    {2008, 1, 9},
+    {2008, 4, 9},
+    {2008, 7, 9},
+    {2008, 10, 9},
+    {2009, 1, 8},
+    {2009, 4, 9},
+    {2009, 7, 9},
+    {2009, 10, 8},
+    {2010, 1, 7},
+    {2010, 4, 8},
+    {2010, 7, 8},
+    {2010, 10, 7}};
+
+TEST(FpmlSchedule, BuildsFxResetSchedulesWithAndWithoutKnownInitialNotional)
+{
+    {
+        SCOPED_TRACE("FX-reset schedule without known initial notional");
+        const auto legs = fpml_fixture(read_fixture("ird-ex25-fxnotional-swap.xml")).build();
+        ASSERT_EQ(legs.size(), 2);
+        EXPECT_EQ(legs[0].currency_, "JPY");
+        EXPECT_EQ(legs[1].currency_, "USD");
+        EXPECT_EQ(legs[1].reference_currency_, "JPY");
+        check_dates(legs[0],
+            {{2006, 1, 11},
+                {2006, 7, 11},
+                {2007, 1, 11},
+                {2007, 7, 11},
+                {2008, 1, 11},
+                {2008, 7, 11},
+                {2009, 1, 12},
+                {2009, 7, 13},
+                {2010, 1, 11},
+                {2010, 7, 12},
+                {2011, 1, 11}});
+        check_constant_principal(legs[0]);
+        check_dates(legs[1], mtm_boundaries, mtm_rate_fixings, mtm_fx_fixings);
+        EXPECT_DOUBLE_EQ(legs[0].schedule_.periods().front().year_fraction_, 181.0 / 365.0);
+        EXPECT_DOUBLE_EQ(legs[1].schedule_.periods().front().year_fraction_, 91.0 / 360.0);
+        const auto& events = legs[1].schedule_.principal_exchanges();
+        ASSERT_EQ(events.size(), 40);
+        for (std::size_t i = 0; i < 20; ++i)
+        {
+            SCOPED_TRACE(i);
+            const auto& start = events[2 * i];
+            const auto& end   = events[2 * i + 1];
+            EXPECT_EQ(start.type_,
+                i == 0 ? dt::principal_exchange_type_enum::INITIAL
+                       : dt::principal_exchange_type_enum::INTERMEDIATE_RESET);
+            EXPECT_EQ(end.type_,
+                i == 19 ? dt::principal_exchange_type_enum::FINAL
+                        : dt::principal_exchange_type_enum::INTERMEDIATE_RETURN);
+            EXPECT_EQ(start.payment_index_, i);
+            EXPECT_EQ(end.payment_index_, i);
+            EXPECT_EQ(start.payment_date_, mtm_boundaries[i]);
+            EXPECT_EQ(end.payment_date_, mtm_boundaries[i + 1]);
+            EXPECT_EQ(start.fx_fixing_date_, mtm_fx_fixings[i]);
+            EXPECT_EQ(end.fx_fixing_date_, mtm_fx_fixings[i]);
+        }
+    }
+
+    {
+        SCOPED_TRACE("FX-reset schedule with known initial notional");
+        const auto xml  = replace_once(read_fixture("ird-ex25-fxnotional-swap.xml"),
+            "<varyingNotionalCurrency>",
+            "<initialValue>8500000</initialValue><varyingNotionalCurrency>");
+        const auto legs = fpml_fixture(xml).build();
+        ASSERT_EQ(legs.size(), 2);
+        const auto& leg = legs[1].schedule_;
+        ASSERT_EQ(leg.payments().size(), 20);
+        ASSERT_EQ(leg.principal_exchanges().size(), 40);
+        EXPECT_FALSE(leg.payments()[0].fx_fixing_date_);
+        EXPECT_EQ(leg.payments()[1].fx_fixing_date_, dt::date(2006, 4, 7));
+        EXPECT_EQ(leg.periods()[0].fixing_date_, dt::date(2006, 1, 9));
+        EXPECT_FALSE(leg.principal_exchanges()[0].fx_fixing_date_);
+        EXPECT_FALSE(leg.principal_exchanges()[1].fx_fixing_date_);
+        EXPECT_EQ(leg.principal_exchanges()[2].fx_fixing_date_, dt::date(2006, 4, 7));
+    }
+}
+
+TEST(FpmlSchedule, RejectsMalformedOrUnsupportedFpmlInput)
+{
+    {
+        SCOPED_TRACE("malformed or unsupported XML");
+        EXPECT_THROW((void)fpml_fixture("<dataDocument>"), std::invalid_argument);
+        const auto original        = read_fixture("ird-ex01-vanilla-swap.xml");
+        const auto wrong_namespace = replace_once(
+            original, "xmlns=\"http://www.fpml.org/FpML-5/confirmation\"", "xmlns=\"urn:unknown\"");
+        EXPECT_THROW((void)fpml_fixture(wrong_namespace).build(), std::invalid_argument);
+        const auto wrong_calendar = replace_once(original,
+            "<businessCenter>FRPA</businessCenter>",
+            "<businessCenter>UNKNOWN</businessCenter>");
+        EXPECT_THROW((void)fpml_fixture(wrong_calendar).build(), std::invalid_argument);
+    }
+
+    {
+        SCOPED_TRACE("broken or wrong-type references");
+        const auto fx_original = read_fixture("ird-ex25-fxnotional-swap.xml");
+        for (const auto* href : {"missingNotional", "floatingPaymentDates"})
+        {
+            const auto xml = replace_once(
+                fx_original, "href=\"notionalScheduleJPY\"", "href=\"" + std::string(href) + "\"");
+            EXPECT_THROW((void)fpml_fixture(xml).build(), std::invalid_argument);
+        }
+        const auto wrong_fixing = replace_once(fx_original,
+            "<dateRelativeTo href=\"floatingResetDates\" />",
+            "<dateRelativeTo href=\"fixedCalcPeriodDates\" />");
+        EXPECT_THROW((void)fpml_fixture(wrong_fixing).build(), std::invalid_argument);
+    }
+}
+}  // namespace

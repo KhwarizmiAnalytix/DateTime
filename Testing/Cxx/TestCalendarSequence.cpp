@@ -118,7 +118,7 @@ void expect_matches_reference(const dt::calendar& seq, const calendars_t& cals)
 }
 }  // namespace
 
-TEST(CalendarSequence, MatchesDayByDayReference)
+static void grouped_case_CalendarSequence_MatchesDayByDayReference()
 {
     const calendars_t cals = {
         make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_, dt::date(2023, 7, 4)}),
@@ -129,7 +129,7 @@ TEST(CalendarSequence, MatchesDayByDayReference)
     EXPECT_EQ(seq.calendars().size(), 3U);
 }
 
-TEST(CalendarSequence, HolidaysOfAnyCalendarAreHolidays)
+static void grouped_case_CalendarSequence_HolidaysOfAnyCalendarAreHolidays()
 {
     const dt::calendar_sequence seq(calendars_t{
         make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
@@ -149,7 +149,7 @@ TEST(CalendarSequence, HolidaysOfAnyCalendarAreHolidays)
     EXPECT_TRUE(seq.has_weekends());
 }
 
-TEST(CalendarSequence, WeekendOfAnyCalendarIsWeekend)
+static void grouped_case_CalendarSequence_WeekendOfAnyCalendarIsWeekend()
 {
     const dt::calendar_sequence seq(calendars_t{make_cal(dt::weekend_enum::SATURDAY),
         make_cal(dt::weekend_enum::SUNDAY),
@@ -164,7 +164,7 @@ TEST(CalendarSequence, WeekendOfAnyCalendarIsWeekend)
     EXPECT_FALSE(seq.has_holidays());
 }
 
-TEST(CalendarSequence, NoWeekendsOrHolidays)
+static void grouped_case_CalendarSequence_NoWeekendsOrHolidays()
 {
     const dt::calendar_sequence seq(calendars_t{make_cal(dt::weekend_enum::NONE)});
     EXPECT_FALSE(seq.has_weekends());
@@ -173,7 +173,7 @@ TEST(CalendarSequence, NoWeekendsOrHolidays)
     EXPECT_EQ(seq.number_of_business_days_in_year(2023), 365);
 }
 
-TEST(CalendarSequence, NestedSequences)
+static void grouped_case_CalendarSequence_NestedSequences()
 {
     const calendars_t inner_cals = {make_cal(dt::weekend_enum::SATURDAY, {MON_})};
     const auto        inner      = dt::util::make_ptr_const<dt::calendar_sequence>(inner_cals);
@@ -184,7 +184,7 @@ TEST(CalendarSequence, NestedSequences)
     expect_matches_reference(outer, outer_cals);
 }
 
-TEST(CalendarSequence, UsedThroughBaseInterface)
+static void grouped_case_CalendarSequence_UsedThroughBaseInterface()
 {
     const calendars_t cals = {make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
         make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {TUE_})};
@@ -193,7 +193,7 @@ TEST(CalendarSequence, UsedThroughBaseInterface)
     EXPECT_EQ(cal->number_of_business_days_in_year(2023), 260 - 2);
 }
 
-TEST(CalendarSequence, FromRegisteredNames)
+static void grouped_case_CalendarSequence_FromRegisteredNames()
 {
     dt::calendar_registry::register_calendar(
         "CALSEQ_A", make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}));
@@ -236,4 +236,45 @@ TEST(CalendarSequence, Errors)
     EXPECT_ANY_THROW(
         dt::calendar_registry::register_calendar("A,B", make_cal(dt::weekend_enum::NONE)));
     EXPECT_ANY_THROW(dt::calendar_registry::register_calendar("CALSEQ_NULL", nullptr));
+}
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(CalendarSequence, BusinessDayIntersectionRules)
+{
+    {
+        SCOPED_TRACE("MatchesDayByDayReference");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_MatchesDayByDayReference());
+    }
+    {
+        SCOPED_TRACE("HolidaysOfAnyCalendarAreHolidays");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_HolidaysOfAnyCalendarAreHolidays());
+    }
+    {
+        SCOPED_TRACE("WeekendOfAnyCalendarIsWeekend");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_WeekendOfAnyCalendarIsWeekend());
+    }
+    {
+        SCOPED_TRACE("NoWeekendsOrHolidays");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_NoWeekendsOrHolidays());
+    }
+}
+
+TEST(CalendarSequence, CompositionAndBaseInterface)
+{
+    {
+        SCOPED_TRACE("NestedSequences");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_NestedSequences());
+    }
+    {
+        SCOPED_TRACE("UsedThroughBaseInterface");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_UsedThroughBaseInterface());
+    }
+}
+
+TEST(CalendarSequence, NamedCalendarResolution)
+{
+    {
+        SCOPED_TRACE("FromRegisteredNames");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CalendarSequence_FromRegisteredNames());
+    }
 }

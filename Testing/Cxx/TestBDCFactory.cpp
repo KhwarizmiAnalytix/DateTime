@@ -51,7 +51,7 @@ std::string on_weekends(std::string_view convention)
 
 // ─── (d) → roll_day ─────────────────────────────────────────────────────────
 
-TEST(BDCFactory, RollDay_Basic)
+static void grouped_case_BDCFactory_RollDay_Basic()
 {
     const auto bdc = dt::business_day_convention::from_string("(15)");
     ASSERT_NE(bdc, nullptr);
@@ -59,7 +59,7 @@ TEST(BDCFactory, RollDay_Basic)
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 15);
 }
 
-TEST(BDCFactory, RollDay_ClampShortMonth)
+static void grouped_case_BDCFactory_RollDay_ClampShortMonth()
 {
     const auto bdc = dt::business_day_convention::from_string("(31)");
     ASSERT_NE(bdc, nullptr);
@@ -67,7 +67,7 @@ TEST(BDCFactory, RollDay_ClampShortMonth)
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 2, 1)).ymd()), 28);
 }
 
-TEST(BDCFactory, RollDay_IgnoreLY_True)
+static void grouped_case_BDCFactory_RollDay_IgnoreLY_True()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,true)");
     ASSERT_NE(bdc, nullptr);
@@ -75,14 +75,14 @@ TEST(BDCFactory, RollDay_IgnoreLY_True)
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 28);
 }
 
-TEST(BDCFactory, RollDay_IgnoreLY_One)
+static void grouped_case_BDCFactory_RollDay_IgnoreLY_One()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,1)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 28);
 }
 
-TEST(BDCFactory, RollDay_IgnoreLY_False)
+static void grouped_case_BDCFactory_RollDay_IgnoreLY_False()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,false)");
     ASSERT_NE(bdc, nullptr);
@@ -90,7 +90,7 @@ TEST(BDCFactory, RollDay_IgnoreLY_False)
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2024, 2, 1)).ymd()), 29);
 }
 
-TEST(BDCFactory, RollDay_IgnoreLY_Zero)
+static void grouped_case_BDCFactory_RollDay_IgnoreLY_Zero()
 {
     const auto bdc = dt::business_day_convention::from_string("(29,0)");
     ASSERT_NE(bdc, nullptr);
@@ -99,7 +99,7 @@ TEST(BDCFactory, RollDay_IgnoreLY_Zero)
 
 // ─── (n,WD) → roll_nth_weekday ──────────────────────────────────────────────
 
-TEST(BDCFactory, NthWeekday_ThirdFriday)
+static void grouped_case_BDCFactory_NthWeekday_ThirdFriday()
 {
     const auto bdc = dt::business_day_convention::from_string("(3,FRIDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -109,14 +109,14 @@ TEST(BDCFactory, NthWeekday_ThirdFriday)
     EXPECT_EQ(dt::month_of(result.ymd()), 7);
 }
 
-TEST(BDCFactory, NthWeekday_ShortForm)
+static void grouped_case_BDCFactory_NthWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(3,FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 21);
 }
 
-TEST(BDCFactory, NthWeekday_FirstMonday)
+static void grouped_case_BDCFactory_NthWeekday_FirstMonday()
 {
     const auto bdc = dt::business_day_convention::from_string("(1,MONDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -127,7 +127,7 @@ TEST(BDCFactory, NthWeekday_FirstMonday)
 
 // ─── (WD) → roll_weekday same ───────────────────────────────────────────────
 
-TEST(BDCFactory, SameWeekday_Friday)
+static void grouped_case_BDCFactory_SameWeekday_Friday()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRIDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -137,14 +137,14 @@ TEST(BDCFactory, SameWeekday_Friday)
     EXPECT_EQ(dt::day_of(result.ymd()), 21);
 }
 
-TEST(BDCFactory, SameWeekday_ShortForm)
+static void grouped_case_BDCFactory_SameWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 19)).ymd()), 21);
 }
 
-TEST(BDCFactory, SameWeekday_AlreadyOnDay)
+static void grouped_case_BDCFactory_SameWeekday_AlreadyOnDay()
 {
     const auto bdc = dt::business_day_convention::from_string("(WEDNESDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -154,7 +154,7 @@ TEST(BDCFactory, SameWeekday_AlreadyOnDay)
 
 // ─── (LAST_WD) → roll_weekday last ──────────────────────────────────────────
 
-TEST(BDCFactory, LastWeekday_LastFriday)
+static void grouped_case_BDCFactory_LastWeekday_LastFriday()
 {
     const auto bdc = dt::business_day_convention::from_string("(LAST_FRIDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -164,14 +164,14 @@ TEST(BDCFactory, LastWeekday_LastFriday)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(BDCFactory, LastWeekday_ShortForm)
+static void grouped_case_BDCFactory_LastWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(LAST_FRI)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 28);
 }
 
-TEST(BDCFactory, LastWeekday_LastMonday)
+static void grouped_case_BDCFactory_LastWeekday_LastMonday()
 {
     const auto bdc = dt::business_day_convention::from_string("(LAST_MONDAY)");
     ASSERT_NE(bdc, nullptr);
@@ -183,7 +183,7 @@ TEST(BDCFactory, LastWeekday_LastMonday)
 
 // ─── (PREVIOUS_WD) → roll_weekday previous ──────────────────────────────────
 
-TEST(BDCFactory, PreviousWeekday_AlreadyOnDay)
+static void grouped_case_BDCFactory_PreviousWeekday_AlreadyOnDay()
 {
     // July 21, 2023 is a Friday → previous Friday = July 21 itself
     const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRIDAY)");
@@ -193,7 +193,7 @@ TEST(BDCFactory, PreviousWeekday_AlreadyOnDay)
     EXPECT_EQ(dt::day_of(result.ymd()), 21);
 }
 
-TEST(BDCFactory, PreviousWeekday_RollsBack)
+static void grouped_case_BDCFactory_PreviousWeekday_RollsBack()
 {
     // July 24, 2023 is Monday → previous Friday = July 21
     const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRIDAY)");
@@ -203,7 +203,7 @@ TEST(BDCFactory, PreviousWeekday_RollsBack)
     EXPECT_EQ(dt::day_of(result.ymd()), 21);
 }
 
-TEST(BDCFactory, PreviousWeekday_ShortForm)
+static void grouped_case_BDCFactory_PreviousWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(PREVIOUS_FRI)");
     ASSERT_NE(bdc, nullptr);
@@ -212,7 +212,7 @@ TEST(BDCFactory, PreviousWeekday_ShortForm)
 
 // ─── (NEXT_WD) → roll_weekday next ──────────────────────────────────────────
 
-TEST(BDCFactory, NextWeekday_AlreadyOnDay)
+static void grouped_case_BDCFactory_NextWeekday_AlreadyOnDay()
 {
     // July 21, 2023 is a Friday → next Friday = July 21 itself
     const auto bdc = dt::business_day_convention::from_string("(NEXT_FRIDAY)");
@@ -222,7 +222,7 @@ TEST(BDCFactory, NextWeekday_AlreadyOnDay)
     EXPECT_EQ(dt::day_of(result.ymd()), 21);
 }
 
-TEST(BDCFactory, NextWeekday_RollsForward)
+static void grouped_case_BDCFactory_NextWeekday_RollsForward()
 {
     // July 24, 2023 is Monday → next Friday = July 28
     const auto bdc = dt::business_day_convention::from_string("(NEXT_FRIDAY)");
@@ -232,7 +232,7 @@ TEST(BDCFactory, NextWeekday_RollsForward)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(BDCFactory, NextWeekday_ShortForm)
+static void grouped_case_BDCFactory_NextWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(NEXT_FRI)");
     ASSERT_NE(bdc, nullptr);
@@ -241,7 +241,7 @@ TEST(BDCFactory, NextWeekday_ShortForm)
 
 // ─── (WD>d) → roll_weekday after ────────────────────────────────────────────
 
-TEST(BDCFactory, AfterWeekday_MondayAfter15)
+static void grouped_case_BDCFactory_AfterWeekday_MondayAfter15()
 {
     const auto bdc = dt::business_day_convention::from_string("(MONDAY>15)");
     ASSERT_NE(bdc, nullptr);
@@ -252,14 +252,14 @@ TEST(BDCFactory, AfterWeekday_MondayAfter15)
     EXPECT_EQ(dt::day_of(result.ymd()), 17);
 }
 
-TEST(BDCFactory, AfterWeekday_ShortForm)
+static void grouped_case_BDCFactory_AfterWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(MON>15)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 17);
 }
 
-TEST(BDCFactory, AfterWeekday_ExactlyOnAnchor)
+static void grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor()
 {
     // July 17, 2023 is a Monday; anchor = 17 → should return July 17 itself
     const auto bdc = dt::business_day_convention::from_string("(MONDAY>17)");
@@ -271,7 +271,7 @@ TEST(BDCFactory, AfterWeekday_ExactlyOnAnchor)
 
 // ─── (WD<d) → roll_weekday before ───────────────────────────────────────────
 
-TEST(BDCFactory, BeforeWeekday_FridayBefore15)
+static void grouped_case_BDCFactory_BeforeWeekday_FridayBefore15()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRIDAY<15)");
     ASSERT_NE(bdc, nullptr);
@@ -282,14 +282,14 @@ TEST(BDCFactory, BeforeWeekday_FridayBefore15)
     EXPECT_EQ(dt::day_of(result.ymd()), 14);
 }
 
-TEST(BDCFactory, BeforeWeekday_ShortForm)
+static void grouped_case_BDCFactory_BeforeWeekday_ShortForm()
 {
     const auto bdc = dt::business_day_convention::from_string("(FRI<15)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 1)).ymd()), 14);
 }
 
-TEST(BDCFactory, BeforeWeekday_ExactlyOnAnchor)
+static void grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor()
 {
     // July 14, 2023 is a Friday; anchor = 14 → should return July 14 itself
     const auto bdc = dt::business_day_convention::from_string("(FRIDAY<14)");
@@ -301,12 +301,12 @@ TEST(BDCFactory, BeforeWeekday_ExactlyOnAnchor)
 
 // ─── Case insensitivity ─────────────────────────────────────────────────────
 
-TEST(BDCFactory, CaseInsensitive_RollDay)
+static void grouped_case_BDCFactory_CaseInsensitive_RollDay()
 {
     EXPECT_NE(dt::business_day_convention::from_string("(15)"), nullptr);
 }
 
-TEST(BDCFactory, CaseInsensitive_SameWeekday)
+static void grouped_case_BDCFactory_CaseInsensitive_SameWeekday()
 {
     const auto a = dt::business_day_convention::from_string("(FRIDAY)");
     const auto b = dt::business_day_convention::from_string("(friday)");
@@ -316,7 +316,7 @@ TEST(BDCFactory, CaseInsensitive_SameWeekday)
     EXPECT_EQ(a->adjust(wed), c->adjust(wed));
 }
 
-TEST(BDCFactory, CaseInsensitive_LastWeekday)
+static void grouped_case_BDCFactory_CaseInsensitive_LastWeekday()
 {
     const auto     a    = dt::business_day_convention::from_string("(LAST_FRIDAY)");
     const auto     b    = dt::business_day_convention::from_string("(last_friday)");
@@ -324,7 +324,7 @@ TEST(BDCFactory, CaseInsensitive_LastWeekday)
     EXPECT_EQ(a->adjust(base), b->adjust(base));
 }
 
-TEST(BDCFactory, CaseInsensitive_AfterBefore)
+static void grouped_case_BDCFactory_CaseInsensitive_AfterBefore()
 {
     const auto a = dt::business_day_convention::from_string("(MONDAY>15)");
     const auto b = dt::business_day_convention::from_string("(monday>15)");
@@ -334,14 +334,14 @@ TEST(BDCFactory, CaseInsensitive_AfterBefore)
 
 // ─── Whitespace tolerance ───────────────────────────────────────────────────
 
-TEST(BDCFactory, Whitespace_RollDay)
+static void grouped_case_BDCFactory_Whitespace_RollDay()
 {
     const auto bdc = dt::business_day_convention::from_string("  ( 15 )  ");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(dt::day_of(bdc->adjust(make_date(2023, 7, 10)).ymd()), 15);
 }
 
-TEST(BDCFactory, Whitespace_NthWeekday)
+static void grouped_case_BDCFactory_Whitespace_NthWeekday()
 {
     const auto bdc = dt::business_day_convention::from_string("( 3 , FRIDAY )");
     ASSERT_NE(bdc, nullptr);
@@ -350,7 +350,7 @@ TEST(BDCFactory, Whitespace_NthWeekday)
 
 // ─── A & B → sequence ───────────────────────────────────────────────────────
 
-TEST(BDCFactory, Sequence_TwoElements)
+static void grouped_case_BDCFactory_Sequence_TwoElements()
 {
     // (15) → roll to 15th, then (LAST_FRIDAY) → last Friday of that month
     // July 15, 2023 is a Saturday; last Friday of July 2023 = July 28
@@ -361,7 +361,7 @@ TEST(BDCFactory, Sequence_TwoElements)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(BDCFactory, Sequence_ThreeElements)
+static void grouped_case_BDCFactory_Sequence_ThreeElements()
 {
     // (1) → 1st, (3,WEDNESDAY) → 3rd Wed, (LAST_FRIDAY) → last Friday
     const auto bdc =
@@ -371,7 +371,7 @@ TEST(BDCFactory, Sequence_ThreeElements)
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
 }
 
-TEST(BDCFactory, Sequence_AllWeekdayForms)
+static void grouped_case_BDCFactory_Sequence_AllWeekdayForms()
 {
     // (MONDAY>10) then same-week Friday
     const auto bdc = dt::business_day_convention::from_string("(MONDAY>10) & (FRIDAY)");
@@ -382,7 +382,7 @@ TEST(BDCFactory, Sequence_AllWeekdayForms)
 
 // ─── FpML bare names ────────────────────────────────────────────────────────
 
-TEST(BDCFactory, FpML_None)
+static void grouped_case_BDCFactory_FpML_None()
 {
     const auto bdc = dt::business_day_convention::from_string("NONE");
     ASSERT_NE(bdc, nullptr);
@@ -391,7 +391,7 @@ TEST(BDCFactory, FpML_None)
     EXPECT_EQ(bdc->adjust(d), d);
 }
 
-TEST(BDCFactory, FpML_NotApplicable)
+static void grouped_case_BDCFactory_FpML_NotApplicable()
 {
     const auto bdc = dt::business_day_convention::from_string("NOTAPPLICABLE");
     ASSERT_NE(bdc, nullptr);
@@ -399,37 +399,37 @@ TEST(BDCFactory, FpML_NotApplicable)
     EXPECT_EQ(bdc->adjust(d), d);
 }
 
-TEST(BDCFactory, FpML_Following)
+static void grouped_case_BDCFactory_FpML_Following()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("FOLLOWING")), nullptr);
 }
 
-TEST(BDCFactory, FpML_Preceding)
+static void grouped_case_BDCFactory_FpML_Preceding()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("PRECEDING")), nullptr);
 }
 
-TEST(BDCFactory, FpML_ModFollowing)
+static void grouped_case_BDCFactory_FpML_ModFollowing()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODFOLLOWING")), nullptr);
 }
 
-TEST(BDCFactory, FpML_ModPreceding)
+static void grouped_case_BDCFactory_FpML_ModPreceding()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODPRECEDING")), nullptr);
 }
 
-TEST(BDCFactory, FpML_FRN)
+static void grouped_case_BDCFactory_FpML_FRN()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("FRN")), nullptr);
 }
 
-TEST(BDCFactory, FpML_EOM)
+static void grouped_case_BDCFactory_FpML_EOM()
 {
     ASSERT_NE(dt::business_day_convention::from_string("EOM"), nullptr);
 }
 
-TEST(BDCFactory, FpML_CaseInsensitive)
+static void grouped_case_BDCFactory_FpML_CaseInsensitive()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("following")), nullptr);
     ASSERT_NE(dt::business_day_convention::from_string("none"), nullptr);
@@ -438,7 +438,7 @@ TEST(BDCFactory, FpML_CaseInsensitive)
 
 // ─── Internal bare names ────────────────────────────────────────────────────
 
-TEST(BDCFactory, Internal_Unadjusted)
+static void grouped_case_BDCFactory_Internal_Unadjusted()
 {
     const auto bdc = dt::business_day_convention::from_string("UNADJUSTED");
     ASSERT_NE(bdc, nullptr);
@@ -446,27 +446,27 @@ TEST(BDCFactory, Internal_Unadjusted)
     EXPECT_EQ(bdc->adjust(d), d);
 }
 
-TEST(BDCFactory, Internal_ModifiedFollowing)
+static void grouped_case_BDCFactory_Internal_ModifiedFollowing()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_FOLLOWING")), nullptr);
 }
 
-TEST(BDCFactory, Internal_ModifiedPreceding)
+static void grouped_case_BDCFactory_Internal_ModifiedPreceding()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_PRECEDING")), nullptr);
 }
 
-TEST(BDCFactory, Internal_LastDay)
+static void grouped_case_BDCFactory_Internal_LastDay()
 {
     ASSERT_NE(dt::business_day_convention::from_string("LAST_DAY"), nullptr);
 }
 
-TEST(BDCFactory, Internal_NearestFollowing)
+static void grouped_case_BDCFactory_Internal_NearestFollowing()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING")), nullptr);
 }
 
-TEST(BDCFactory, Internal_NearestPreceding)
+static void grouped_case_BDCFactory_Internal_NearestPreceding()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("NEAREST_PRECEDING")), nullptr);
 }
@@ -476,14 +476,14 @@ TEST(BDCFactory, Internal_NearestPreceding)
 // Uses a weekends-only calendar (Sat/Sun are non-business days).
 // Week: Mon 2023-07-10 … Sun 2023-07-16.
 
-TEST(BDCFactory, NearestFollowing_BusinessDay_Unchanged)
+static void grouped_case_BDCFactory_NearestFollowing_BusinessDay_Unchanged()
 {
     // Monday is a business day → returned as-is.
     const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING"));
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 10)), make_date(2023, 7, 10));
 }
 
-TEST(BDCFactory, NearestFollowing_Saturday_PrecedingCloser)
+static void grouped_case_BDCFactory_NearestFollowing_Saturday_PrecedingCloser()
 {
     // Saturday 2023-07-15: Mon 2023-07-17 is 2 days forward, Fri 2023-07-14 is 1 day back.
     // Preceding is strictly closer → preceding (Friday).
@@ -491,7 +491,7 @@ TEST(BDCFactory, NearestFollowing_Saturday_PrecedingCloser)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 15)), make_date(2023, 7, 14));
 }
 
-TEST(BDCFactory, NearestFollowing_Sunday_FollowingCloser)
+static void grouped_case_BDCFactory_NearestFollowing_Sunday_FollowingCloser()
 {
     // Sunday 2023-07-16: Mon 2023-07-17 is 1 day forward, Fri 2023-07-14 is 2 days back.
     // Following is strictly closer → following (Monday).
@@ -499,7 +499,7 @@ TEST(BDCFactory, NearestFollowing_Sunday_FollowingCloser)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 16)), make_date(2023, 7, 17));
 }
 
-TEST(BDCFactory, NearestFollowing_WednesdayHolidayGoesPreceding)
+static void grouped_case_BDCFactory_NearestFollowing_WednesdayHolidayGoesPreceding()
 {
     // Calendar: weekends + Wednesday 2023-07-12 as a holiday.
     // Equidistant: Tue 2023-07-11 (1 day back) and Thu 2023-07-13 (1 day forward).
@@ -512,7 +512,7 @@ TEST(BDCFactory, NearestFollowing_WednesdayHolidayGoesPreceding)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
 
-TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
+static void grouped_case_BDCFactory_NearestPreceding_TieBreakGoesPreceding()
 {
     // Same equidistant scenario as above; NEAREST_PRECEDING → preceding (Tuesday).
     dt::calendar_registry::register_calendar(
@@ -523,7 +523,7 @@ TEST(BDCFactory, NearestPreceding_TieBreakGoesPreceding)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
 
-TEST(BDCFactory, NearestFollowing_MondayUsesFollowingEvenWhenFarther)
+static void grouped_case_BDCFactory_NearestFollowing_MondayUsesFollowingEvenWhenFarther()
 {
     dt::calendar_registry::register_calendar("BDCF_NEAREST_MONDAY",
         dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
@@ -538,7 +538,7 @@ TEST(BDCFactory, NearestFollowing_MondayUsesFollowingEvenWhenFarther)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 10)), make_date(2023, 7, 17));
 }
 
-TEST(BDCFactory, NearestPreceding_Saturday_PrecedingCloser)
+static void grouped_case_BDCFactory_NearestPreceding_Saturday_PrecedingCloser()
 {
     // Saturday 2023-07-15: preceding (Fri) is closer in both variants.
     const auto bdc = dt::business_day_convention::from_string(on_weekends("NEAREST_PRECEDING"));
@@ -550,12 +550,12 @@ TEST(BDCFactory, NearestPreceding_Saturday_PrecedingCloser)
 // Helper: call factory and discard nodiscard result, used in EXPECT_THROW.
 auto make_bdc = [](std::string_view s) { (void)dt::business_day_convention::from_string(s); };
 
-TEST(BDCFactory, Error_UnmatchedParen)
+static void grouped_case_BDCFactory_Error_UnmatchedParen()
 {
     EXPECT_THROW(make_bdc("(FRIDAY"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_AdjustingConventionWithoutCalendar)
+static void grouped_case_BDCFactory_Error_AdjustingConventionWithoutCalendar()
 {
     // Rejected at parse time in every build type, not on the first adjust().
     EXPECT_ANY_THROW(make_bdc("FOLLOWING"));
@@ -578,7 +578,7 @@ void register_test_calendars()
 }
 }  // namespace
 
-TEST(BDCFactory, CalendarName_Single)
+static void grouped_case_BDCFactory_CalendarName_Single()
 {
     register_test_calendars();
     const dt::date sat = make_date(2023, 7, 15);
@@ -590,7 +590,7 @@ TEST(BDCFactory, CalendarName_Single)
         make_date(2023, 7, 14));
 }
 
-TEST(BDCFactory, CalendarName_Combined)
+static void grouped_case_BDCFactory_CalendarName_Combined()
 {
     register_test_calendars();
     const dt::date sat = make_date(2023, 7, 15);
@@ -598,7 +598,7 @@ TEST(BDCFactory, CalendarName_Combined)
         make_date(2023, 7, 19));
 }
 
-TEST(BDCFactory, CalendarName_InSequence)
+static void grouped_case_BDCFactory_CalendarName_InSequence()
 {
     register_test_calendars();
     // Roll to the 15th (a Saturday in July 2023), then FOLLOWING on BDCF_A.
@@ -606,7 +606,7 @@ TEST(BDCFactory, CalendarName_InSequence)
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 3)), make_date(2023, 7, 18));
 }
 
-TEST(BDCFactory, CalendarName_Errors)
+static void grouped_case_BDCFactory_CalendarName_Errors()
 {
     register_test_calendars();
     // Missing, unregistered or empty calendar.
@@ -638,52 +638,52 @@ TEST(BDCFactory, ImmCdsIsSupported)
     EXPECT_EQ(bdc->adjust(dt::date(2024, 12, 25)), dt::date(2025, 3, 20));
 }
 
-TEST(BDCFactory, Error_UnknownBareType)
+static void grouped_case_BDCFactory_Error_UnknownBareType()
 {
     EXPECT_THROW(make_bdc("DEFINITELY_UNKNOWN_XYZ"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_UnknownWeekday)
+static void grouped_case_BDCFactory_Error_UnknownWeekday()
 {
     EXPECT_THROW(make_bdc("(BADDAY)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_SingleLetterWeekdayPrefix)
+static void grouped_case_BDCFactory_Error_SingleLetterWeekdayPrefix()
 {
     EXPECT_THROW(make_bdc("(LFRIDAY)"), std::invalid_argument);
     EXPECT_THROW(make_bdc("(NFRIDAY)"), std::invalid_argument);
     EXPECT_THROW(make_bdc("(PFRIDAY)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_EmptyParens)
+static void grouped_case_BDCFactory_Error_EmptyParens()
 {
     EXPECT_THROW(make_bdc("()"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_TooManyArgs)
+static void grouped_case_BDCFactory_Error_TooManyArgs()
 {
     EXPECT_THROW(make_bdc("(1,FRIDAY,extra)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_NthWeekday_BadWeekday)
+static void grouped_case_BDCFactory_Error_NthWeekday_BadWeekday()
 {
     EXPECT_THROW(make_bdc("(3,BADDAY)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_TwoArg_NonIntFirst)
+static void grouped_case_BDCFactory_Error_TwoArg_NonIntFirst()
 {
     // (FRIDAY,15) — weekday first without > or <
     EXPECT_THROW(make_bdc("(FRIDAY,15)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_SameWeekday_BAPrefix)
+static void grouped_case_BDCFactory_Error_SameWeekday_BAPrefix()
 {
     // B/A no longer a valid prefix — treated as unknown weekday
     EXPECT_THROW(make_bdc("(BMONDAY)"), std::invalid_argument);
     EXPECT_THROW(make_bdc("(AFRIDAY)"), std::invalid_argument);
 }
 
-TEST(BDCFactory, Error_UnknownParameterisedType)
+static void grouped_case_BDCFactory_Error_UnknownParameterisedType()
 {
     EXPECT_THROW(make_bdc("ROLL_DAY(15)"), std::invalid_argument);
     EXPECT_THROW(make_bdc("WEEKDAY(FRIDAY)"), std::invalid_argument);
@@ -691,3 +691,336 @@ TEST(BDCFactory, Error_UnknownParameterisedType)
 
 
 }  // namespace
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(BDCFactory, RollByDay)
+{
+    {
+        SCOPED_TRACE("RollDay_Basic");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_Basic());
+    }
+    {
+        SCOPED_TRACE("RollDay_ClampShortMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_ClampShortMonth());
+    }
+    {
+        SCOPED_TRACE("RollDay_IgnoreLY_True");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_IgnoreLY_True());
+    }
+    {
+        SCOPED_TRACE("RollDay_IgnoreLY_One");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_IgnoreLY_One());
+    }
+    {
+        SCOPED_TRACE("RollDay_IgnoreLY_False");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_IgnoreLY_False());
+    }
+    {
+        SCOPED_TRACE("RollDay_IgnoreLY_Zero");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_RollDay_IgnoreLY_Zero());
+    }
+}
+
+TEST(BDCFactory, NthWeekdayRolls)
+{
+    {
+        SCOPED_TRACE("NthWeekday_ThirdFriday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NthWeekday_ThirdFriday());
+    }
+    {
+        SCOPED_TRACE("NthWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NthWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("NthWeekday_FirstMonday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NthWeekday_FirstMonday());
+    }
+}
+
+TEST(BDCFactory, WeekdayRolls)
+{
+    {
+        SCOPED_TRACE("SameWeekday_Friday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_SameWeekday_Friday());
+    }
+    {
+        SCOPED_TRACE("SameWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_SameWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("SameWeekday_AlreadyOnDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_SameWeekday_AlreadyOnDay());
+    }
+    {
+        SCOPED_TRACE("LastWeekday_LastFriday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_LastWeekday_LastFriday());
+    }
+    {
+        SCOPED_TRACE("LastWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_LastWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("LastWeekday_LastMonday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_LastWeekday_LastMonday());
+    }
+    {
+        SCOPED_TRACE("PreviousWeekday_AlreadyOnDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_PreviousWeekday_AlreadyOnDay());
+    }
+    {
+        SCOPED_TRACE("PreviousWeekday_RollsBack");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_PreviousWeekday_RollsBack());
+    }
+    {
+        SCOPED_TRACE("PreviousWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_PreviousWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("NextWeekday_AlreadyOnDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NextWeekday_AlreadyOnDay());
+    }
+    {
+        SCOPED_TRACE("NextWeekday_RollsForward");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NextWeekday_RollsForward());
+    }
+    {
+        SCOPED_TRACE("NextWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NextWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("AfterWeekday_MondayAfter15");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_AfterWeekday_MondayAfter15());
+    }
+    {
+        SCOPED_TRACE("AfterWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_AfterWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("AfterWeekday_ExactlyOnAnchor");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor());
+    }
+    {
+        SCOPED_TRACE("BeforeWeekday_FridayBefore15");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_BeforeWeekday_FridayBefore15());
+    }
+    {
+        SCOPED_TRACE("BeforeWeekday_ShortForm");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_BeforeWeekday_ShortForm());
+    }
+    {
+        SCOPED_TRACE("BeforeWeekday_ExactlyOnAnchor");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor());
+    }
+}
+
+TEST(BDCFactory, FactoryStringNormalization)
+{
+    {
+        SCOPED_TRACE("CaseInsensitive_RollDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CaseInsensitive_RollDay());
+    }
+    {
+        SCOPED_TRACE("CaseInsensitive_SameWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CaseInsensitive_SameWeekday());
+    }
+    {
+        SCOPED_TRACE("CaseInsensitive_LastWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CaseInsensitive_LastWeekday());
+    }
+    {
+        SCOPED_TRACE("CaseInsensitive_AfterBefore");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CaseInsensitive_AfterBefore());
+    }
+    {
+        SCOPED_TRACE("Whitespace_RollDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Whitespace_RollDay());
+    }
+    {
+        SCOPED_TRACE("Whitespace_NthWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Whitespace_NthWeekday());
+    }
+}
+
+TEST(BDCFactory, ConventionSequences)
+{
+    {
+        SCOPED_TRACE("Sequence_TwoElements");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Sequence_TwoElements());
+    }
+    {
+        SCOPED_TRACE("Sequence_ThreeElements");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Sequence_ThreeElements());
+    }
+    {
+        SCOPED_TRACE("Sequence_AllWeekdayForms");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Sequence_AllWeekdayForms());
+    }
+}
+
+TEST(BDCFactory, NamedConventions)
+{
+    {
+        SCOPED_TRACE("FpML_None");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_None());
+    }
+    {
+        SCOPED_TRACE("FpML_NotApplicable");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_NotApplicable());
+    }
+    {
+        SCOPED_TRACE("FpML_Following");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_Following());
+    }
+    {
+        SCOPED_TRACE("FpML_Preceding");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_Preceding());
+    }
+    {
+        SCOPED_TRACE("FpML_ModFollowing");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_ModFollowing());
+    }
+    {
+        SCOPED_TRACE("FpML_ModPreceding");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_ModPreceding());
+    }
+    {
+        SCOPED_TRACE("FpML_FRN");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_FRN());
+    }
+    {
+        SCOPED_TRACE("FpML_EOM");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_EOM());
+    }
+    {
+        SCOPED_TRACE("FpML_CaseInsensitive");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_FpML_CaseInsensitive());
+    }
+    {
+        SCOPED_TRACE("Internal_Unadjusted");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_Unadjusted());
+    }
+    {
+        SCOPED_TRACE("Internal_ModifiedFollowing");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_ModifiedFollowing());
+    }
+    {
+        SCOPED_TRACE("Internal_ModifiedPreceding");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_ModifiedPreceding());
+    }
+    {
+        SCOPED_TRACE("Internal_LastDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_LastDay());
+    }
+    {
+        SCOPED_TRACE("Internal_NearestFollowing");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_NearestFollowing());
+    }
+    {
+        SCOPED_TRACE("Internal_NearestPreceding");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_NearestPreceding());
+    }
+}
+
+TEST(BDCFactory, NearestBusinessDayRules)
+{
+    {
+        SCOPED_TRACE("NearestFollowing_BusinessDay_Unchanged");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NearestFollowing_BusinessDay_Unchanged());
+    }
+    {
+        SCOPED_TRACE("NearestFollowing_Saturday_PrecedingCloser");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_BDCFactory_NearestFollowing_Saturday_PrecedingCloser());
+    }
+    {
+        SCOPED_TRACE("NearestFollowing_Sunday_FollowingCloser");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NearestFollowing_Sunday_FollowingCloser());
+    }
+    {
+        SCOPED_TRACE("NearestFollowing_WednesdayHolidayGoesPreceding");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_BDCFactory_NearestFollowing_WednesdayHolidayGoesPreceding());
+    }
+    {
+        SCOPED_TRACE("NearestPreceding_TieBreakGoesPreceding");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_NearestPreceding_TieBreakGoesPreceding());
+    }
+    {
+        SCOPED_TRACE("NearestFollowing_MondayUsesFollowingEvenWhenFarther");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_BDCFactory_NearestFollowing_MondayUsesFollowingEvenWhenFarther());
+    }
+    {
+        SCOPED_TRACE("NearestPreceding_Saturday_PrecedingCloser");
+        EXPECT_NO_FATAL_FAILURE(
+            grouped_case_BDCFactory_NearestPreceding_Saturday_PrecedingCloser());
+    }
+}
+
+TEST(BDCFactory, CalendarResolution)
+{
+    {
+        SCOPED_TRACE("CalendarName_Single");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_Single());
+    }
+    {
+        SCOPED_TRACE("CalendarName_Combined");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_Combined());
+    }
+    {
+        SCOPED_TRACE("CalendarName_InSequence");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_InSequence());
+    }
+    {
+        SCOPED_TRACE("CalendarName_Errors");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_Errors());
+    }
+}
+
+TEST(BDCFactory, InvalidFactoryInputs)
+{
+    {
+        SCOPED_TRACE("Error_UnmatchedParen");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnmatchedParen());
+    }
+    {
+        SCOPED_TRACE("Error_AdjustingConventionWithoutCalendar");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_AdjustingConventionWithoutCalendar());
+    }
+    {
+        SCOPED_TRACE("Error_UnknownBareType");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnknownBareType());
+    }
+    {
+        SCOPED_TRACE("Error_UnknownWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnknownWeekday());
+    }
+    {
+        SCOPED_TRACE("Error_SingleLetterWeekdayPrefix");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_SingleLetterWeekdayPrefix());
+    }
+    {
+        SCOPED_TRACE("Error_EmptyParens");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_EmptyParens());
+    }
+    {
+        SCOPED_TRACE("Error_TooManyArgs");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_TooManyArgs());
+    }
+    {
+        SCOPED_TRACE("Error_NthWeekday_BadWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_NthWeekday_BadWeekday());
+    }
+    {
+        SCOPED_TRACE("Error_TwoArg_NonIntFirst");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_TwoArg_NonIntFirst());
+    }
+    {
+        SCOPED_TRACE("Error_SameWeekday_BAPrefix");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_SameWeekday_BAPrefix());
+    }
+    {
+        SCOPED_TRACE("Error_UnknownParameterisedType");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnknownParameterisedType());
+    }
+}

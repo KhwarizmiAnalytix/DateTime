@@ -1,0 +1,68 @@
+# FpML schedule fixtures
+
+These are unmodified FpML 5.8 confirmation examples from OpenGamma Strata
+`v2.12.78`. Their original FpML copyright and public-license notices are retained.
+
+| Fixture | Source | Schedule checks |
+| --- | --- | --- |
+| `ird-ex01-vanilla-swap.xml` | [Pinned vanilla example](https://github.com/OpenGamma/Strata/blob/v2.12.78/modules/loader/src/test/resources/com/opengamma/strata/loader/fpml/ird-ex01-vanilla-swap.xml) | EUR floating semiannual and fixed annual legs; business-center references, rate fixings, ACT/360 and 30E/360 fractions; no principal exchanges |
+| `ird-ex06-xccy-swap.xml` | [Pinned cross-currency example](https://github.com/OpenGamma/Strata/blob/v2.12.78/modules/loader/src/test/resources/com/opengamma/strata/loader/fpml/ird-ex06-xccy-swap.xml) | USD floating and JPY fixed legs; combined calendars and initial/final principal exchanges |
+| `ird-ex25-fxnotional-swap.xml` | [Pinned FX-reset example](https://github.com/OpenGamma/Strata/blob/v2.12.78/modules/loader/src/test/resources/com/opengamma/strata/loader/fpml/ird-ex25-fxnotional-swap.xml) | JPY constant-notional and USD FX-linked legs; cross-leg notional reference, independent rate/FX fixings, interim exchange references and all 40 variable-leg principal events |
+
+`Testing/Cxx/TestFpmlSchedule.cpp` parses the actual XML files at test runtime
+with TinyXML2 11.0.0, resolves IDs/`href` references and business-center lists,
+and maps the parametric terms into `schedule_parameters::builder()`. The adapter
+is local to the tests and supports these examples' date structures. The existing
+public API continues to accept resolved parameters. Embedded cashflow sections
+in the cross-currency example are not the oracle: expected date grids and fixing
+dates are literal test data, independent of DateTime's schedule generator.
+The tests check both legs, every accrual/payment date and rate/FX fixing, first
+period year fractions, and principal event dates, types and notional-period links.
+
+All calendars have Saturday/Sunday weekends and these **synthetic** holidays:
+
+| Business center | Explicit holidays |
+| --- | --- |
+| FRPA | 1995-06-14, 1995-12-14 |
+| GBLO | 1994-12-13 |
+| JPTO | 2006-01-10, 2006-04-11 |
+| USNY | 2006-01-16 |
+
+These lists test calendar selection and reference resolution, without relying on
+historical market-holiday data. In the MTM example the first interest-rate fixing
+is 2006-01-09 and the first FX fixing is 2006-01-06; the Tokyo holiday causes the
+difference. The April calculation/payment date moves from April 11 to April 12.
+The constant leg has just initial/final exchanges even though its FpML interim
+exchange flag is true, because its notional is constant.
+
+Additional tests insert the optional initial FX-linked notional and check that
+only the first FX observation is omitted. Negative cases reject malformed XML,
+unknown namespaces/calendars, and broken or wrong-type references. Parsing checks
+well-formed XML and the mapped terms; the tests do not perform XSD validation,
+currency conversion, notional calculation, cashflow reconciliation or valuation.
+
+The XML parser is linked only to the unit-test executable. CMake uses an exact
+installed TinyXML2 11.0.0 package or fetches that pinned version's single-file
+parser; the fallback adds no third-party install rules. Bazel pins the same
+version and declares the XML files as test runfiles. Ordinary tests run offline
+once build dependencies are present. There is no Java/Maven requirement.
+
+Run from the repository root:
+
+```sh
+python3 Scripts/setup.py --help
+python3 Scripts/setup.py config.build.test --build-dir build-strata-cmake \
+  --cache off --shared OFF --prefix-path /opt/homebrew --parallel 4 \
+  --test-filter FpmlSchedule
+python3 Scripts/setup_bazel.py --help
+python3 Scripts/setup_bazel.py build.test --batch --output-root /tmp/datetime-fx-bazel \
+  --target //Testing/Cxx:DateTimeCxxTests --target //:datetime_consumer_test --jobs 4
+```
+
+Original-file SHA-256 checksums:
+
+```text
+01a30a214e0c99eb155c00fbce6f45f706b21544e19365667b06ff5b54c80183  ird-ex01-vanilla-swap.xml
+e508a9d47091d0fc6e5c6299d08672cb6c1c114d4e49603a5fa1d9616a2c4f0f  ird-ex06-xccy-swap.xml
+b13eda5a9d4aba50fafc734046f7eb26a5813c60255b83be37e303d72531e527  ird-ex25-fxnotional-swap.xml
+```

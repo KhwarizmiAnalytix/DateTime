@@ -23,7 +23,7 @@ namespace dt = ::datetime;
 
 // ─── datetime.h gaps ────────────────────────────────────────────────────────
 
-TEST(CovDatetime, ToSysDaysAndImplicitConversion)
+static void grouped_case_CovDatetime_ToSysDaysAndImplicitConversion()
 {
     dt::date          d(2024, 1, 15);
     auto                  sys      = d.to_sys_days();
@@ -31,7 +31,7 @@ TEST(CovDatetime, ToSysDaysAndImplicitConversion)
     EXPECT_EQ(sys, implicit);
 }
 
-TEST(CovDatetime, PostIncrementDecrement)
+static void grouped_case_CovDatetime_PostIncrementDecrement()
 {
     dt::date d(2014, 12, 27);  // 2014-12-27
     dt::date before_inc = d++;
@@ -43,7 +43,7 @@ TEST(CovDatetime, PostIncrementDecrement)
     EXPECT_EQ(d, dt::date(2014, 12, 27));
 }
 
-TEST(CovDatetime, StreamOutput)
+static void grouped_case_CovDatetime_StreamOutput()
 {
     dt::date       d(2024, 1, 15);
     std::ostringstream oss;
@@ -51,7 +51,7 @@ TEST(CovDatetime, StreamOutput)
     EXPECT_EQ(oss.str(), "2024-01-15");
 }
 
-TEST(CovDatetime, StdHashDatetime)
+static void grouped_case_CovDatetime_StdHashDatetime()
 {
     dt::date d1(2024, 1, 15);
     dt::date d2(2024, 1, 15);
@@ -62,7 +62,7 @@ TEST(CovDatetime, StdHashDatetime)
     EXPECT_NE(h(d1), h(d3));
 }
 
-TEST(CovDatetime, HashCombineAndHashPair)
+static void grouped_case_CovDatetime_HashCombineAndHashPair()
 {
     dt::date d1(2024, 1, 15);
     dt::date d2(2024, 6, 30);
@@ -84,7 +84,7 @@ TEST(CovDatetime, HashCombineAndHashPair)
 
 // ─── datetime_helper.h gaps ─────────────────────────────────────────────────
 
-TEST(CovDatetimeHelper, NextBusinessDaysAllWeekdays)
+static void grouped_case_CovDatetimeHelper_NextBusinessDaysAllWeekdays()
 {
     for (unsigned i = 1; i <= 7; ++i)
     {
@@ -94,7 +94,7 @@ TEST(CovDatetimeHelper, NextBusinessDaysAllWeekdays)
     }
 }
 
-TEST(CovCalendar, IsWeekendNone)
+static void grouped_case_CovCalendar_IsWeekendNone()
 {
     dt::calendar_single cal(dt::weekend_enum::NONE);
     dt::date     monday(2024, 1, 15);
@@ -103,7 +103,7 @@ TEST(CovCalendar, IsWeekendNone)
     EXPECT_FALSE(cal.is_weekend(saturday));
 }
 
-TEST(CovCalendar, IsWeekendThursdayFridaySunday)
+static void grouped_case_CovCalendar_IsWeekendThursdayFridaySunday()
 {
     dt::calendar_single cal(dt::weekend_enum::THURSDAY_FRIDAY_SUNDAY);
     dt::date     thursday(2024, 1, 11);
@@ -117,14 +117,14 @@ TEST(CovCalendar, IsWeekendThursdayFridaySunday)
     EXPECT_FALSE(cal.is_weekend(monday));
 }
 
-TEST(CovCalendar, InvalidWeekendTypeThrowsOnConstruction)
+static void grouped_case_CovCalendar_InvalidWeekendTypeThrowsOnConstruction()
 {
     // calendar::initialize() validates the enum, so an invalid weekend type
     // throws during construction rather than inside is_weekend.
     EXPECT_THROW(dt::calendar_single(static_cast<dt::weekend_enum>(999)), std::exception);
 }
 
-TEST(CovDatetimeHelper, DayOfMonth)
+static void grouped_case_CovDatetimeHelper_DayOfMonth()
 {
     dt::date d(2024, 1, 15);
     EXPECT_EQ(d.day(), 15);
@@ -133,7 +133,7 @@ TEST(CovDatetimeHelper, DayOfMonth)
 
 // ─── tenor.h gaps ────────────────────────────────────────────────────────────
 
-TEST(CovTenor, EqualityOperator)
+static void grouped_case_CovTenor_EqualityOperator()
 {
     dt::tenor t1("3M"), t2("3M"), t3("4M"), t4("3D");
     EXPECT_TRUE(t1 == t2);
@@ -141,7 +141,7 @@ TEST(CovTenor, EqualityOperator)
     EXPECT_FALSE(t1 == t4);
 }
 
-TEST(CovTenor, StdHashTenor)
+static void grouped_case_CovTenor_StdHashTenor()
 {
     dt::tenor            t1("3M"), t2("3M"), t3("6M");
     std::hash<dt::tenor> h;
@@ -149,7 +149,7 @@ TEST(CovTenor, StdHashTenor)
     (void)h(t3);
 }
 
-TEST(CovTenor, StdHashPairDatetimeTenor)
+static void grouped_case_CovTenor_StdHashPairDatetimeTenor()
 {
     dt::date                                  d(2024, 1, 15);
     dt::tenor                                     t("3M");
@@ -161,7 +161,7 @@ TEST(CovTenor, StdHashPairDatetimeTenor)
 
 // ─── business_day_convention gaps ────────────────────────────────────────────
 
-TEST(CovBDC, RollDay_Basic)
+static void grouped_case_CovBDC_RollDay_Basic()
 {
     dt::business_day_convention_roll_day roll15(15, false);
     dt::date                         base_july(2023, 7, 10);
@@ -171,7 +171,7 @@ TEST(CovBDC, RollDay_Basic)
     EXPECT_EQ(dt::year_of(result.ymd()), 2023);
 }
 
-TEST(CovBDC, RollDay_EndOfShortMonth)
+static void grouped_case_CovBDC_RollDay_EndOfShortMonth()
 {
     dt::business_day_convention_roll_day roll31(31, false);
     dt::date                         feb(2023, 2, 10);
@@ -180,7 +180,7 @@ TEST(CovBDC, RollDay_EndOfShortMonth)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(CovBDC, RollDay_IgnoreLeapYear)
+static void grouped_case_CovBDC_RollDay_IgnoreLeapYear()
 {
     dt::business_day_convention_roll_day roll29(29, true);
     dt::date                         feb_leap(2024, 2, 10);
@@ -189,7 +189,7 @@ TEST(CovBDC, RollDay_IgnoreLeapYear)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(CovBDC, RollNthWeekday_ThirdFriday)
+static void grouped_case_CovBDC_RollNthWeekday_ThirdFriday()
 {
     dt::business_day_convention_roll_nth_weekday nth3fri(3, std::chrono::Friday);
     dt::date                                 base(2023, 7, 1);
@@ -200,7 +200,7 @@ TEST(CovBDC, RollNthWeekday_ThirdFriday)
     EXPECT_EQ(dt::day_of(result.ymd()), 21);
 }
 
-TEST(CovBDC, RollNthWeekday_FirstMonday)
+static void grouped_case_CovBDC_RollNthWeekday_FirstMonday()
 {
     dt::business_day_convention_roll_nth_weekday nth1mon(1, std::chrono::Monday);
     dt::date                                 base(2023, 2, 15);
@@ -210,7 +210,7 @@ TEST(CovBDC, RollNthWeekday_FirstMonday)
     EXPECT_EQ(dt::day_of(result.ymd()), 6);
 }
 
-TEST(CovBDC, RollLastWeekday_LastFridayJuly2023)
+static void grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023()
 {
     dt::business_day_convention_roll_weekday last_fri(dt::business_day_convention_roll_weekday::mode::LAST, std::chrono::Friday);
     dt::date                                   base(2023, 7, 10);
@@ -220,7 +220,7 @@ TEST(CovBDC, RollLastWeekday_LastFridayJuly2023)
     EXPECT_EQ(dt::day_of(result.ymd()), 28);
 }
 
-TEST(CovBDC, RollLastWeekday_LastMondayFeb2023)
+static void grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023()
 {
     dt::business_day_convention_roll_weekday last_mon(dt::business_day_convention_roll_weekday::mode::LAST, std::chrono::Monday);
     dt::date                                   base(2023, 2, 10);
@@ -230,7 +230,7 @@ TEST(CovBDC, RollLastWeekday_LastMondayFeb2023)
     EXPECT_EQ(dt::day_of(result.ymd()), 27);
 }
 
-TEST(CovBDC, RollSameWeekday_WednesdayToMonday)
+static void grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday()
 {
     dt::business_day_convention_roll_weekday same_mon(dt::business_day_convention_roll_weekday::mode::SAME, std::chrono::Monday);
     dt::date                                   wed(2023, 7, 19);
@@ -239,7 +239,7 @@ TEST(CovBDC, RollSameWeekday_WednesdayToMonday)
     EXPECT_EQ(dt::day_of(result.ymd()), 17);
 }
 
-TEST(CovBDC, RollSameWeekday_SameDay)
+static void grouped_case_CovBDC_RollSameWeekday_SameDay()
 {
     dt::business_day_convention_roll_weekday same_wed(dt::business_day_convention_roll_weekday::mode::SAME, std::chrono::Wednesday);
     dt::date                                   wed(2023, 7, 19);
@@ -247,7 +247,7 @@ TEST(CovBDC, RollSameWeekday_SameDay)
     EXPECT_EQ(result, wed);
 }
 
-TEST(CovBDC, RollAfterWeekday_MondayOnOrAfter15th)
+static void grouped_case_CovBDC_RollAfterWeekday_MondayOnOrAfter15th()
 {
     dt::business_day_convention_roll_weekday after(dt::business_day_convention_roll_weekday::mode::AFTER, 15, std::chrono::Monday);
     dt::date                                    base(2023, 7, 1);
@@ -257,7 +257,7 @@ TEST(CovBDC, RollAfterWeekday_MondayOnOrAfter15th)
     EXPECT_EQ(dt::month_of(result.ymd()), 7);
 }
 
-TEST(CovBDC, RollBeforeWeekday_FridayOnOrBefore15th)
+static void grouped_case_CovBDC_RollBeforeWeekday_FridayOnOrBefore15th()
 {
     dt::business_day_convention_roll_weekday before(dt::business_day_convention_roll_weekday::mode::BEFORE, 15, std::chrono::Friday);
     dt::date                                     base(2023, 7, 1);
@@ -267,7 +267,7 @@ TEST(CovBDC, RollBeforeWeekday_FridayOnOrBefore15th)
     EXPECT_EQ(dt::month_of(result.ymd()), 7);
 }
 
-TEST(CovBDC, Sequence_RollDayThenNthWeekday)
+static void grouped_case_CovBDC_Sequence_RollDayThenNthWeekday()
 {
     std::vector<dt::ptr_const<dt::business_day_convention>> adjs;
     adjs.push_back(dt::util::make_ptr_const<dt::business_day_convention_roll_day>(1, false));
@@ -280,4 +280,125 @@ TEST(CovBDC, Sequence_RollDayThenNthWeekday)
     EXPECT_EQ(result.weekday(), std::chrono::Wednesday);
     EXPECT_EQ(dt::month_of(result.ymd()), 7);
     EXPECT_EQ(dt::day_of(result.ymd()), 12);
+}
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(Coverage, DateAndHelperOperations)
+{
+    {
+        SCOPED_TRACE("ToSysDaysAndImplicitConversion");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetime_ToSysDaysAndImplicitConversion());
+    }
+    {
+        SCOPED_TRACE("PostIncrementDecrement");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetime_PostIncrementDecrement());
+    }
+    {
+        SCOPED_TRACE("StreamOutput");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetime_StreamOutput());
+    }
+    {
+        SCOPED_TRACE("DayOfMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetimeHelper_DayOfMonth());
+    }
+    {
+        SCOPED_TRACE("NextBusinessDaysAllWeekdays");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetimeHelper_NextBusinessDaysAllWeekdays());
+    }
+}
+
+TEST(Coverage, Hashing)
+{
+    {
+        SCOPED_TRACE("StdHashDatetime");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetime_StdHashDatetime());
+    }
+    {
+        SCOPED_TRACE("HashCombineAndHashPair");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovDatetime_HashCombineAndHashPair());
+    }
+    {
+        SCOPED_TRACE("StdHashTenor");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovTenor_StdHashTenor());
+    }
+    {
+        SCOPED_TRACE("StdHashPairDatetimeTenor");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovTenor_StdHashPairDatetimeTenor());
+    }
+}
+
+TEST(Coverage, CalendarRules)
+{
+    {
+        SCOPED_TRACE("IsWeekendNone");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovCalendar_IsWeekendNone());
+    }
+    {
+        SCOPED_TRACE("IsWeekendThursdayFridaySunday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovCalendar_IsWeekendThursdayFridaySunday());
+    }
+    {
+        SCOPED_TRACE("InvalidWeekendTypeThrowsOnConstruction");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovCalendar_InvalidWeekendTypeThrowsOnConstruction());
+    }
+}
+
+TEST(Coverage, TenorEquality)
+{
+    {
+        SCOPED_TRACE("EqualityOperator");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovTenor_EqualityOperator());
+    }
+}
+
+TEST(Coverage, BusinessDayRolls)
+{
+    {
+        SCOPED_TRACE("RollDay_Basic");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollDay_Basic());
+    }
+    {
+        SCOPED_TRACE("RollDay_EndOfShortMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollDay_EndOfShortMonth());
+    }
+    {
+        SCOPED_TRACE("RollDay_IgnoreLeapYear");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollDay_IgnoreLeapYear());
+    }
+    {
+        SCOPED_TRACE("RollNthWeekday_ThirdFriday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollNthWeekday_ThirdFriday());
+    }
+    {
+        SCOPED_TRACE("RollNthWeekday_FirstMonday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollNthWeekday_FirstMonday());
+    }
+    {
+        SCOPED_TRACE("RollLastWeekday_LastFridayJuly2023");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023());
+    }
+    {
+        SCOPED_TRACE("RollLastWeekday_LastMondayFeb2023");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023());
+    }
+    {
+        SCOPED_TRACE("RollSameWeekday_WednesdayToMonday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday());
+    }
+    {
+        SCOPED_TRACE("RollSameWeekday_SameDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollSameWeekday_SameDay());
+    }
+    {
+        SCOPED_TRACE("RollAfterWeekday_MondayOnOrAfter15th");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollAfterWeekday_MondayOnOrAfter15th());
+    }
+    {
+        SCOPED_TRACE("RollBeforeWeekday_FridayOnOrBefore15th");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_RollBeforeWeekday_FridayOnOrBefore15th());
+    }
+    {
+        SCOPED_TRACE("Sequence_RollDayThenNthWeekday");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_CovBDC_Sequence_RollDayThenNthWeekday());
+    }
 }

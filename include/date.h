@@ -273,8 +273,6 @@ DATETIME_API std::ostream& operator<<(std::ostream& os, const date& dt);
 DATETIME_API std::pair<date, date> date_bracket(
     const date& d, const tenor& frequency, int day_of_month);
 
-#ifndef __DATETIME_WRAP__
-
 DATETIME_API void merge_dates(
     const std::vector<date>& array1,
     const std::vector<date>& array2,
@@ -295,8 +293,6 @@ DATETIME_NODISCARD DATETIME_API std::size_t find_index(
 
 DATETIME_NODISCARD DATETIME_API std::size_t date_offset(
     const date& t, const std::vector<date>& model_dates, bool left = true);
-
-#endif  // __DATETIME_WRAP__
 
 }  // namespace datetime
 

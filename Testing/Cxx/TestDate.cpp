@@ -14,7 +14,7 @@
 namespace dt = ::datetime;
 using namespace std::chrono;
 
-TEST(Date, CalendarArithmetic)
+static void grouped_case_Date_CalendarArithmetic()
 {
     EXPECT_EQ(dt::date(2024, 2, 10).end_of_month(), dt::date(2024, 2, 29));
     EXPECT_EQ(
@@ -26,7 +26,7 @@ TEST(Date, CalendarArithmetic)
     EXPECT_EQ(dt::date::days_in_month(2100, 2), 28);
 }
 
-TEST(Date, CivilFields)
+static void grouped_case_Date_CivilFields()
 {
     const dt::date d(2024, 3, 9);
     EXPECT_EQ(d.year(), 2024);
@@ -35,7 +35,7 @@ TEST(Date, CivilFields)
     EXPECT_EQ(d.weekday(), Saturday);
 }
 
-TEST(Date, MonthQueries)
+static void grouped_case_Date_MonthQueries()
 {
     EXPECT_EQ(dt::date(2024, 2, 1).days_in_month(), 29);
     EXPECT_EQ(dt::date(2024, 2, 1).days_in_month(true), 28);
@@ -55,7 +55,7 @@ TEST(Date, MonthQueries)
     EXPECT_FALSE(dt::date(2024, 5, 31).same_month(dt::date(2024, 6, 1)));
 }
 
-TEST(Date, WithDayClamps)
+static void grouped_case_Date_WithDayClamps()
 {
     EXPECT_EQ(dt::date(2023, 2, 10).with_day(31), dt::date(2023, 2, 28));
     EXPECT_EQ(dt::date(2024, 2, 10).with_day(29, true), dt::date(2024, 2, 28));
@@ -64,7 +64,7 @@ TEST(Date, WithDayClamps)
     EXPECT_EQ(dt::date(2024, 7, 10).start_of_month(), dt::date(2024, 7, 1));
 }
 
-TEST(Date, WeekdaysInMonth)
+static void grouped_case_Date_WeekdaysInMonth()
 {
     const dt::date jul(2023, 7, 15);
     EXPECT_EQ(jul.nth_weekday(1, Monday), dt::date(2023, 7, 3));
@@ -75,7 +75,7 @@ TEST(Date, WeekdaysInMonth)
     EXPECT_EQ(jul.last_weekday(Friday), dt::date(2023, 7, 28));
 }
 
-TEST(Date, AddMonthsAndYears)
+static void grouped_case_Date_AddMonthsAndYears()
 {
     EXPECT_EQ(dt::date(2023, 1, 31).add_months(1), dt::date(2023, 2, 28));
     EXPECT_EQ(dt::date(2023, 3, 31).add_months(-1), dt::date(2023, 2, 28));
@@ -88,7 +88,7 @@ TEST(Date, AddMonthsAndYears)
     EXPECT_EQ(dt::date(2024, 2, 29) + dt::tenor("1y"), dt::date(2024, 2, 29).add_years(1));
 }
 
-TEST(Date, InvalidPropagates)
+static void grouped_case_Date_InvalidPropagates()
 {
     const dt::date bad;
     EXPECT_TRUE(bad.start_of_month().invalid());
@@ -100,7 +100,7 @@ TEST(Date, InvalidPropagates)
     EXPECT_TRUE(bad.add_years(1).invalid());
 }
 
-TEST(Date, LeapDaysBetweenMatchesBruteForce)
+static void grouped_case_Date_LeapDaysBetweenMatchesBruteForce()
 {
     // Reference: the per-year loop the day counts used before.
     auto reference = [](const dt::date& from, const dt::date& to)
@@ -149,7 +149,7 @@ TEST(Date, LeapDaysBetweenMatchesBruteForce)
     }
 }
 
-TEST(Date, ValueTypeAndHash)
+static void grouped_case_Date_ValueTypeAndHash()
 {
     std::unordered_map<std::pair<dt::date, dt::date>, int, dt::pair_hash> m;
     m[{dt::date(2024, 1, 1), dt::date(2024, 2, 1)}] = 1;
@@ -157,7 +157,7 @@ TEST(Date, ValueTypeAndHash)
     EXPECT_EQ(dt::format_date(dt::date(2024, 3, 9), "%d %b %Y"), "09 Mar 2024");
 }
 
-TEST(Date, FromStringRejectsTrailingGarbage)
+static void grouped_case_Date_FromStringRejectsTrailingGarbage()
 {
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21garbage"));
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21 "));
@@ -170,4 +170,69 @@ TEST(Date, FromStringRejectsTrailingGarbage)
     EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15"), dt::date(2026, 11, 21));
     EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15.250Z"), dt::date(2026, 11, 21));
     EXPECT_EQ(dt::date::from_string("2026-11-21 10:30:15+01:00"), dt::date(2026, 11, 21));
+}
+
+// Related cases share scenario-level test results; each helper keeps fatal failures local.
+TEST(Date, CalendarFieldsAndMonthQueries)
+{
+    {
+        SCOPED_TRACE("CivilFields");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_CivilFields());
+    }
+    {
+        SCOPED_TRACE("MonthQueries");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_MonthQueries());
+    }
+    {
+        SCOPED_TRACE("WithDayClamps");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_WithDayClamps());
+    }
+    {
+        SCOPED_TRACE("WeekdaysInMonth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_WeekdaysInMonth());
+    }
+    {
+        SCOPED_TRACE("CalendarArithmetic");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_CalendarArithmetic());
+    }
+}
+
+TEST(Date, MonthAndYearArithmetic)
+{
+    {
+        SCOPED_TRACE("AddMonthsAndYears");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_AddMonthsAndYears());
+    }
+}
+
+TEST(Date, InvalidValuePropagation)
+{
+    {
+        SCOPED_TRACE("InvalidPropagates");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_InvalidPropagates());
+    }
+}
+
+TEST(Date, LeapDayCountReferenceCheck)
+{
+    {
+        SCOPED_TRACE("LeapDaysBetweenMatchesBruteForce");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_LeapDaysBetweenMatchesBruteForce());
+    }
+}
+
+TEST(Date, ValueAndFormatting)
+{
+    {
+        SCOPED_TRACE("ValueTypeAndHash");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_ValueTypeAndHash());
+    }
+}
+
+TEST(Date, StringParsing)
+{
+    {
+        SCOPED_TRACE("FromStringRejectsTrailingGarbage");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_FromStringRejectsTrailingGarbage());
+    }
 }
