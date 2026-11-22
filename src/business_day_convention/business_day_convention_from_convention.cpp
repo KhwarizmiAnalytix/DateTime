@@ -168,51 +168,6 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return holidays_->next_business_day(d.start_of_month());
     }
 
-    case business_day_convention_enum::FX_FORWARD:
-    {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
-            "Calendar required for FX_FORWARD convention but was not provided");
-
-        // FX forward convention: if date is a business day, return it; otherwise move to next business day
-        if (holidays_->is_business_day(d))
-        {
-            return d;
-        }
-        return holidays_->next_business_day(d);
-    }
-
-    case business_day_convention_enum::KOREAN:
-    {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr, "Calendar required for KOREAN convention but was not provided");
-
-        auto adjusted = holidays_->next_business_day(d);
-
-        // Korean convention: if adjustment results in Saturday, move to preceding business day
-        if (adjusted.weekday() == std::chrono::Saturday)
-        {
-            adjusted = holidays_->previous_business_day(adjusted);
-        }
-        return adjusted;
-    }
-
-    case business_day_convention_enum::ISRAELI:
-    {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr, "Calendar required for ISRAELI convention but was not provided");
-
-        // Israeli convention: if date is business day, move to next; otherwise move to previous
-        if (holidays_->is_business_day(d))
-        {
-            return holidays_->next_business_day(d);
-        }
-        else
-        {
-            return holidays_->previous_business_day(d);
-        }
-    }
-
     case business_day_convention_enum::IMM:
         // Third Wednesday of the month.
         return d.nth_weekday(3, std::chrono::Wednesday);
@@ -291,9 +246,6 @@ bool business_day_convention_from_convention::requires_calendar(
     case business_day_convention_enum::NEAREST_PRECEDING:
     case business_day_convention_enum::LAST_BUSINESS_DAY:
     case business_day_convention_enum::FIRST_BUSINESS_DAY:
-    case business_day_convention_enum::FX_FORWARD:
-    case business_day_convention_enum::KOREAN:
-    case business_day_convention_enum::ISRAELI:
         return true;
     default:
         return false;

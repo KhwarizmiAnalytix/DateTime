@@ -49,9 +49,6 @@ The following table gives the behavior of every public
 | `FIRST_DAY` | No | Return the first calendar day of the date's month. |
 | `LAST_BUSINESS_DAY` | Yes | Return the last business day on or before the final calendar day of the date's month. |
 | `FIRST_BUSINESS_DAY` | Yes | Return the first business day on or after the first calendar day of the date's month. |
-| `KOREAN` | Yes | Apply `FOLLOWING`; if the resulting date is Saturday, apply `PRECEDING` to that adjusted date. |
-| `ISRAELI` | Yes | If the original date is a business day, return the next business day strictly after it. Otherwise return the previous business day strictly before it. |
-| `FX_FORWARD` | Yes | Leave an existing business day unchanged; otherwise move to the next business day on or after the date. |
 | `IMM` | No | Return the third Wednesday of the date's month. |
 | `IMMCAD` | Registered calendars | Shift back two London (`GBLO`) business days from the third Wednesday, then return the preceding-or-same date in the Toronto/Montreal combined calendar (`CATO+CAMO`). |
 | `IMM_CDS` | No | Return the 20th of March, June, September or December on or after the date. |
@@ -81,9 +78,6 @@ Names are case-insensitive for bare factory strings.
 | `FIRST_DAY` | `FIRST_DAY` |
 | `LAST_BUSINESS_DAY` | `LAST_BUSINESS_DAY` |
 | `FIRST_BUSINESS_DAY` | `FIRST_BUSINESS_DAY` |
-| `KOREAN` | `KOREAN` |
-| `ISRAELI` | `ISRAELI` |
-| `FX_FORWARD` | `FX_FORWARD` |
 | `IMM`, `IMM_CDS`, `IMMCAD`, `IMMAUD`, `IMMNZD` | Matching IMM enum |
 
 Calendar-adjusting names require a registered calendar:

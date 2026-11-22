@@ -531,8 +531,6 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RequiresCalendarForBusinessD
         ::datetime::business_day_convention_enum::NEAREST_FOLLOWING, nullptr));
     ASSERT_ANY_THROW(business_day_convention_from_convention(
         ::datetime::business_day_convention_enum::NEAREST_PRECEDING, nullptr));
-    ASSERT_ANY_THROW(business_day_convention_from_convention(
-        ::datetime::business_day_convention_enum::FX_FORWARD, nullptr));
 }
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, AllowsNullCalendarForUnadjusted)
@@ -576,47 +574,6 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, FirstBusinessDayAdjustment)
     EXPECT_EQ(adj.adjust(base_date), expected_date);
 }
 
-DATETIMETEST_VOID(DateAdjustmentFromConventionTest, KoreanConventionAdjustment)
-{
-    calendar_single holidays(
-        weekend_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::date>{::datetime::date(2023, 7, 31)});  // Monday holiday
-    business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::KOREAN, std::make_shared<calendar_single>(holidays));
-
-    // Test with a Saturday (should use MODIFIED_PRECEDING for non-business Saturdays)
-    ::datetime::date base_date     = ::datetime::date(2023, 7, 29);  // Saturday
-    ::datetime::date expected_date = ::datetime::date(2023, 8, 1);   // Previous Friday
-    EXPECT_EQ(adj.adjust(base_date), expected_date);
-
-    calendar_single saturday_business(
-        weekend_enum::SUNDAY, std::vector<::datetime::date>{::datetime::date(2023, 7, 14)});
-    business_day_convention_from_convention korean_with_saturday(
-        ::datetime::business_day_convention_enum::KOREAN,
-        std::make_shared<calendar_single>(saturday_business));
-    EXPECT_EQ(
-        korean_with_saturday.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 15));
-}
-
-DATETIMETEST_VOID(DateAdjustmentFromConventionTest, IsraeliConventionAdjustment)
-{
-    calendar_single holidays(
-        weekend_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::date>{::datetime::date(2023, 7, 4)});  // Tuesday holiday
-    business_day_convention_from_convention adj(
-        ::datetime::business_day_convention_enum::ISRAELI, std::make_shared<calendar_single>(holidays));
-
-    // Test with a business day (should add 1 day)
-    ::datetime::date base_date     = ::datetime::date(2023, 7, 5);  // Wednesday (business day)
-    ::datetime::date expected_date = ::datetime::date(2023, 7, 5);  // Next day (Thursday)
-    EXPECT_EQ(adj.adjust(base_date), expected_date);
-
-    // Test with a holiday (should use PRECEDING)
-    ::datetime::date holiday_date       = ::datetime::date(2023, 7, 4);  // Tuesday holiday
-    ::datetime::date expected_preceding = ::datetime::date(2023, 7, 3);  // Previous Monday
-    EXPECT_EQ(adj.adjust(holiday_date), expected_preceding);
-}
-
 // Tests for calendar requirement validation for additional conventions
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RequiresCalendarForBusinessDayConventionsExtended)
 {
@@ -625,10 +582,6 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RequiresCalendarForBusinessD
         ::datetime::business_day_convention_enum::LAST_BUSINESS_DAY, nullptr));
     ASSERT_ANY_THROW(business_day_convention_from_convention(
         ::datetime::business_day_convention_enum::FIRST_BUSINESS_DAY, nullptr));
-    ASSERT_ANY_THROW(business_day_convention_from_convention(
-        ::datetime::business_day_convention_enum::KOREAN, nullptr));
-    ASSERT_ANY_THROW(business_day_convention_from_convention(
-        ::datetime::business_day_convention_enum::ISRAELI, nullptr));
 }
 
 // Tests for conventions that don't require calendars
@@ -664,18 +617,6 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, NearestConventionsUseTheirSp
 
     EXPECT_EQ(nearest_following.adjust(sunday), ::datetime::date(2023, 7, 18));
     EXPECT_EQ(nearest_preceding.adjust(sunday), ::datetime::date(2023, 7, 14));
-}
-
-DATETIMETEST_VOID(
-    DateAdjustmentFromConventionTest, FxForwardKeepsBusinessDaysAndFollowsNonBusinessDays)
-{
-    const auto calendar = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY,
-        std::vector<::datetime::date>{::datetime::date(2023, 7, 17)});
-    business_day_convention_from_convention fx_forward(
-        ::datetime::business_day_convention_enum::FX_FORWARD, calendar);
-
-    EXPECT_EQ(fx_forward.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 14));
-    EXPECT_EQ(fx_forward.adjust(::datetime::date(2023, 7, 15)), ::datetime::date(2023, 7, 18));
 }
 
 DATETIMETEST_VOID(DateAdjustmentFromConventionTest, RejectsInvalidConvention)

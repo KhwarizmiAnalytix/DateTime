@@ -68,7 +68,7 @@ public:
      * @brief True if @p convention adjusts against its own calendar.
      *
      * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING,
-     * LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY, FX_FORWARD, KOREAN and ISRAELI do.
+     * LAST_BUSINESS_DAY and FIRST_BUSINESS_DAY do.
      * UNADJUSTED, LAST_DAY, FIRST_DAY and the IMM rules do not; the IMM rules
      * read the registered business-centre calendars instead.
      */
@@ -90,9 +90,6 @@ public:
      * - FIRST_DAY: Moves to the first day of the month
      * - LAST_BUSINESS_DAY: Moves to the last business day of the month
      * - FIRST_BUSINESS_DAY: Moves to the first business day of the month
-     * - FX_FORWARD: Special convention for FX forward settlements
-     * - KOREAN: Special convention for Korean markets
-     * - ISRAELI: Special convention for Israeli markets
      *
      * IMM roll conventions follow FpML RollConventionEnum and OpenGamma Strata's
      * StandardRollConventions. Each one maps any date to that month's IMM date:

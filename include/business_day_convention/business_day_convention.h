@@ -116,8 +116,7 @@ public:
      * Project-specific extensions (also accepted):
      * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_PRECEDING`,
      * `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`,
-     * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`,
-     * `KOREAN`, `ISRAELI`, `FX_FORWARD`.
+     * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`.
      *
      * **Bare forms** — shape of the argument selects the convention:
      *

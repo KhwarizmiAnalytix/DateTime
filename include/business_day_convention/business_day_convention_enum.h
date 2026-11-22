@@ -70,16 +70,6 @@ enum class business_day_convention_enum : int
     /**< Adjust to the first business day of the month. */
     FIRST_BUSINESS_DAY,
 
-    /**< Adjust using MODIFIED_FOLLOWING convention except for non business Saturdays, use
-       MODIFIED_PRECEDING. */
-    KOREAN,
-
-    /**< Add 1 day if the date is not a holiday, otherwise adjust PRECEDING. */
-    ISRAELI,
-
-    /**< FX forward (still under development). */
-    FX_FORWARD,
-
     /**< FpML IMM: the third Wednesday of the date's month. */
     IMM,
 

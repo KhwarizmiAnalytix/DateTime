@@ -175,7 +175,7 @@ calendar, 2023-12-23 adjusts to 2023-12-21 in both libraries. `NEAREST_PRECEDING
 retains its distance-based behavior and is outside this reference mapping.
 
 The remaining DateTime enums (`NEAREST_PRECEDING`, month-start/end transforms,
-`KOREAN`, `ISRAELI`, `FX_FORWARD`, and IMM roll rules) have no direct counterpart
+and IMM roll rules) have no direct counterpart
 in Strata's `BusinessDayConventions` API and are outside this BDC mapping.
 Strata's `ModifiedFollowingBiMonthly` has no DateTime enum. Roll conventions
 would require a separate mapping to Strata's roll API.

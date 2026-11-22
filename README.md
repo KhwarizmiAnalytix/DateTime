@@ -127,7 +127,7 @@ name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO,USNY"`.
 Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
 `MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
 `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `LAST_DAY`/`EOM`,
-`FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`, and `KOREAN`.
+`FIRST_DAY`, `LAST_BUSINESS_DAY`, and `FIRST_BUSINESS_DAY`.
 Special roll conventions include `(15)` for a fixed day of month,
 `(3,FRIDAY)` for the third Friday, `(LAST_FRIDAY)`, and sequences such as
 `"(15) & (LAST_FRIDAY)"`. FpML IMM rolls include `IMM`, `IMMCAD`,
