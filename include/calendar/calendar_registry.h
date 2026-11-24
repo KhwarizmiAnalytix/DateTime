@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_CALENDAR_CALENDAR_REGISTRY_H
+#define DATETIME_CALENDAR_CALENDAR_REGISTRY_H
 
 #include <string>
 
@@ -64,3 +65,4 @@ public:
 };
 
 }  // namespace datetime
+#endif  // DATETIME_CALENDAR_CALENDAR_REGISTRY_H

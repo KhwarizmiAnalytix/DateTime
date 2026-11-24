@@ -1,4 +1,5 @@
-#pragma once
+#ifndef DATETIME_COMMON_HASH_H
+#define DATETIME_COMMON_HASH_H
 
 #include <cstddef>
 #include <functional>
@@ -29,3 +30,4 @@ struct pair_hash
     }
 };
 }  // namespace datetime
+#endif  // DATETIME_COMMON_HASH_H

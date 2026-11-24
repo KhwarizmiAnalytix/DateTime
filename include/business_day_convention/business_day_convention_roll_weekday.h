@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_WEEKDAY_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_WEEKDAY_H
 
 #include "business_day_convention_weekday.h"
 
@@ -71,9 +72,8 @@ public:
      * @throws std::invalid_argument if m does not accept a month-day,
      *         month_day is out of range, or weekday is invalid.
      */
-    DATETIME_API business_day_convention_roll_weekday(mode               m,
-                                                      int                month_day,
-                                                      std::chrono::weekday weekday);
+    DATETIME_API business_day_convention_roll_weekday(
+        mode m, int month_day, std::chrono::weekday weekday);
 
     DATETIME_API date adjust(const date& base_date) const override;
 
@@ -87,3 +87,4 @@ private:
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_WEEKDAY_H

@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_DAY_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_DAY_H
 
 #include "business_day_convention.h"
 
@@ -116,7 +117,7 @@ private:
      * providing consistent behavior for annual recurring dates.
      */
     bool ignore_leap_years_ = false;
-
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_DAY_H

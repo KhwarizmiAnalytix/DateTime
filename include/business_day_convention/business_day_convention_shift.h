@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SHIFT_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SHIFT_H
 
 #include "business_day_convention/business_day_convention.h"
 
@@ -31,3 +32,4 @@ private:
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SHIFT_H

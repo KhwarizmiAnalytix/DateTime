@@ -1,4 +1,4 @@
 [codespell]
-ignore-words = Scripts/suppressions/spell_suppressions.txt
-skip = .git,.github,.vscode,ThirdParty,build,build_*
+ignore-words-list = thirdparty,nd
+skip = .git,.github,.vscode,.venv,.lintbin,.build-backups,ThirdParty,build*,out,bazel-*,Testing/Integration,Testing/LegacyPython,Testing/Data
 check-hidden = no

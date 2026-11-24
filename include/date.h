@@ -1,4 +1,5 @@
-#pragma once
+#ifndef DATETIME_DATE_H
+#define DATETIME_DATE_H
 
 #include <chrono>
 #include <compare>
@@ -70,7 +71,8 @@ public:
      * A day past the end of the month rolls into the next month (chrono
      * semantics); an invalid year or month yields an invalid date.
      */
-    DATETIME_API date(const std::chrono::year_month_day& ymd) noexcept;  // NOLINT(google-explicit-constructor)
+    DATETIME_API date(
+        const std::chrono::year_month_day& ymd) noexcept;  // NOLINT(google-explicit-constructor)
 
     /**
      * @brief Builds a date from integer components, rolling over out-of-range
@@ -117,7 +119,8 @@ public:
     // ------------------------------------------------------------------------
 
     /// Number of days in this date's month; February has 28 if @p ignore_leap_years.
-    DATETIME_NODISCARD DATETIME_API int days_in_month(bool ignore_leap_years = false) const noexcept;
+    DATETIME_NODISCARD DATETIME_API int days_in_month(
+        bool ignore_leap_years = false) const noexcept;
 
     /// 366 in a leap year, otherwise 365.
     DATETIME_NODISCARD DATETIME_API int days_in_year() const noexcept;
@@ -135,7 +138,8 @@ public:
     DATETIME_NODISCARD DATETIME_API date start_of_month() const noexcept;
 
     /// Last day of the month; February 28 in leap years too if @p ignore_leap_years.
-    DATETIME_NODISCARD DATETIME_API date end_of_month(bool ignore_leap_years = false) const noexcept;
+    DATETIME_NODISCARD DATETIME_API date end_of_month(
+        bool ignore_leap_years = false) const noexcept;
 
     /**
      * @brief Same year and month with the day replaced by @p day, clamped to
@@ -178,13 +182,11 @@ public:
     DATETIME_API date& operator-=(days n) noexcept;
 
     // Templates stay in the header; they forward to the days overloads.
-    template <std::integral T>
-    date& operator+=(T n) noexcept
+    template <std::integral T> date& operator+=(T n) noexcept
     {
         return *this += days{static_cast<int>(n)};
     }
-    template <std::integral T>
-    date& operator-=(T n) noexcept
+    template <std::integral T> date& operator-=(T n) noexcept
     {
         return *this -= days{static_cast<int>(n)};
     }
@@ -194,15 +196,13 @@ public:
     DATETIME_API date  operator++(int) noexcept;
     DATETIME_API date  operator--(int) noexcept;
 
-    DATETIME_NODISCARD DATETIME_API date operator+(days n) const noexcept;
-    DATETIME_NODISCARD DATETIME_API date operator-(days n) const noexcept;
-    template <std::integral T>
-    DATETIME_NODISCARD date operator+(T n) const noexcept
+    DATETIME_NODISCARD DATETIME_API date               operator+(days n) const noexcept;
+    DATETIME_NODISCARD DATETIME_API date               operator-(days n) const noexcept;
+    template <std::integral T> DATETIME_NODISCARD date operator+(T n) const noexcept
     {
         return *this + days{static_cast<int>(n)};
     }
-    template <std::integral T>
-    DATETIME_NODISCARD date operator-(T n) const noexcept
+    template <std::integral T> DATETIME_NODISCARD date operator-(T n) const noexcept
     {
         return *this - days{static_cast<int>(n)};
     }
@@ -257,16 +257,15 @@ DATETIME_API std::ostream& operator<<(std::ostream& os, const date& dt);
 
 namespace std
 {
-template <>
-struct DATETIME_VISIBILITY hash<datetime::date>
+template <> struct DATETIME_VISIBILITY hash<datetime::date>
 {
     DATETIME_API std::size_t operator()(const datetime::date& dt) const noexcept;
 };
 
-template <>
-struct DATETIME_VISIBILITY hash<std::pair<datetime::date, datetime::date>>
+template <> struct DATETIME_VISIBILITY hash<std::pair<datetime::date, datetime::date>>
 {
     DATETIME_API std::size_t operator()(
         const std::pair<datetime::date, datetime::date>& value) const noexcept;
 };
 }  // namespace std
+#endif  // DATETIME_DATE_H

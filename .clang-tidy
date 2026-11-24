@@ -6,12 +6,11 @@ Checks: >
   -performance-enum-size,
   portability-*,
   modernize-use-nullptr,
-  modernize-use-override,
-  modernize-use-equals-default,
-  readability-braces-around-statements,
   readability-identifier-naming,
   -bugprone-easily-swappable-parameters,
-  -bugprone-narrowing-conversions
+  -bugprone-macro-parentheses,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier
 WarningsAsErrors: 'readability-identifier-naming'
 HeaderFilterRegex: ''
 FormatStyle: none

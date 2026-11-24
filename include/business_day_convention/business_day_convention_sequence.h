@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SEQUENCE_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SEQUENCE_H
 
 #include <vector>
 
@@ -27,7 +28,8 @@ namespace datetime
 {
 
 /**
- * @brief A collection of zero or more business_day_conventions that are applied in sequence to the base date.
+ * @brief A collection of zero or more business_day_conventions that are applied in sequence to the
+ * base date.
  *
  * This class allows chaining multiple business day conventions together, applying them
  * sequentially to a base date. Each convention in the sequence receives the output
@@ -103,7 +105,7 @@ private:
      * adjustment as its input.
      */
     std::vector<ptr_const<business_day_convention>> adjustments_;
-
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_SEQUENCE_H

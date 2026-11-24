@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_NTH_WEEKDAY_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_NTH_WEEKDAY_H
 
 #include "business_day_convention_weekday.h"
 
@@ -128,7 +129,7 @@ private:
      * - 5: Fifth occurrence in the month (may not exist in all months)
      */
     int n_ = -1;
-
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ROLL_NTH_WEEKDAY_H

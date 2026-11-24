@@ -1,4 +1,5 @@
-#pragma once
+#ifndef DATETIME_TENOR_H
+#define DATETIME_TENOR_H
 #include <array>
 #include <optional>
 #include <string>
@@ -143,9 +144,11 @@ public:
     /**
      * @brief Converts the tenor to days if possible.
      *
-     * @param strict If true, only day-based tenors are converted; if false, approximate conversions are allowed
+     * @param strict If true, only day-based tenors are converted; if false, approximate conversions
+     * are allowed
      * @return Optional containing the number of days, or nullopt if not convertible
-     * @note Approximate conversions use standard assumptions (7 days/week, 30 days/month, 365 days/year).
+     * @note Approximate conversions use standard assumptions (7 days/week, 30 days/month, 365
+     * days/year).
      */
     DATETIME_API std::optional<int> days(bool strict) const;
 
@@ -227,8 +230,7 @@ private:
 
 namespace std
 {
-template <>
-struct hash<datetime::tenor>
+template <> struct hash<datetime::tenor>
 {
     std::size_t operator()(const datetime::tenor& t) const noexcept
     {
@@ -241,12 +243,12 @@ struct hash<datetime::tenor>
 
 namespace std
 {
-template <>
-struct hash<pair<datetime::date, datetime::tenor>>
+template <> struct hash<pair<datetime::date, datetime::tenor>>
 {
     size_t operator()(const pair<datetime::date, datetime::tenor>& value) const noexcept
     {
         return datetime::hash_pair(value);
     }
 };
-}
+}  // namespace std
+#endif  // DATETIME_TENOR_H

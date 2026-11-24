@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_H
 
 #include "common/datetime_export.h"
 #include "common/datetime_macros.h"
@@ -159,7 +160,8 @@ protected:
     /**
      * @brief Protected constructor for derived classes.
      *
-     * @param holidays Calendar used for business day calculations (can be null for conventions that don't need it)
+     * @param holidays Calendar used for business day calculations (can be null for conventions that
+     * don't need it)
      */
     explicit business_day_convention(ptr_const<calendar> holidays = nullptr)
         : holidays_(std::move(holidays))
@@ -176,3 +178,4 @@ protected:
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_H

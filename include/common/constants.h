@@ -16,7 +16,8 @@
  * Contact: licensing@xsigma.co.uk
  * Website: https://www.xsigma.co.uk
  */
-#pragma once
+#ifndef DATETIME_COMMON_CONSTANTS_H
+#define DATETIME_COMMON_CONSTANTS_H
 
 #include <cmath>
 #include <cstddef>
@@ -35,3 +36,4 @@ inline constexpr int SECONDS_PER_MINUTE = 60;
 inline constexpr int MILLIS_PER_SECOND  = 1000;
 }  // namespace time
 }  // namespace datetime
+#endif  // DATETIME_COMMON_CONSTANTS_H

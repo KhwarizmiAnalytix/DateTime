@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_FROM_CONVENTION_H
+#define DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_FROM_CONVENTION_H
 
 #include "business_day_convention.h"
 #include "business_day_convention/business_day_convention_enum.h"
@@ -154,3 +155,4 @@ private:
 };
 
 }  // namespace datetime
+#endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_FROM_CONVENTION_H
