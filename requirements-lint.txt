@@ -3,5 +3,15 @@ lintrunner==0.12.7
 lint-tool==2026.9.14
 clang-format==19.1.4
 cmakelang==0.6.13
+flake8==7.1.1
+mypy==1.14.1
 ruff==0.13.1
 usort==1.0.8.post1
+isort==6.0.1
+pyrefly==0.36.2
+codespell[toml]==2.4.1
+editorconfig-checker==3.0.3
+shellcheck-py==0.10.0.1
+# Adapter dependencies (lint-tool declares no dependencies).
+packaging==25.0
+ruamel.yaml==0.18.10

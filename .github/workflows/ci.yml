@@ -114,5 +114,5 @@ jobs:
       - name: Run Logging-style lintrunner checks
         run: >-
           python Scripts/lint.py --all-files
-          --take CMAKE,CMAKEFORMAT,RUFF,PYFMT,GHA,BAZEL_LINTER
+          --take CMAKE,CMAKEFORMAT,CMAKE_MINIMUM_REQUIRED,RUFF,PYFMT,IMPORT_LINTER,PYPROJECT,GHA,BAZEL_LINTER,LINTRUNNER_VERSION
       - run: git diff --check

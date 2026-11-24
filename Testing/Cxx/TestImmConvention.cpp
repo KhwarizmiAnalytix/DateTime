@@ -27,8 +27,8 @@
 #include "business_day_convention/business_day_convention_enum.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "calendar/calendar.h"
-#include "calendar/calendar_single.h"
 #include "calendar/calendar_registry.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "datetimeTest.h"
 
@@ -45,7 +45,9 @@ date imm_adjust(bdc convention, const date& d)
 
 void register_business_centre(const char* code, const std::vector<date>& holidays = {})
 {
-    calendar_registry::register_calendar(code, util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY, holidays)));
+    calendar_registry::register_calendar(code,
+        util::make_ptr_const<calendar_single>(
+            calendar_single(weekend_enum::SATURDAY_SUNDAY, holidays)));
 }
 }  // namespace
 
@@ -159,7 +161,8 @@ static void grouped_case_ImmConvention_ImmAudEqualsComposedForm()
 
     // IMMAUD ≡ (2,FRIDAY) & -1D,AUSY: second Friday of the month, then back one Sydney BD.
     const auto composed = business_day_convention::from_string("(2,FRIDAY) & -1D,AUSY");
-    for (const date& d : {date(2021, 3, 1), date(2025, 3, 31), date(2021, 6, 1), date(2026, 12, 31)})
+    for (const date& d :
+        {date(2021, 3, 1), date(2025, 3, 31), date(2021, 6, 1), date(2026, 12, 31)})
     {
         EXPECT_EQ(composed->adjust(d), imm_adjust(bdc::IMMAUD, d));
     }
@@ -202,27 +205,27 @@ static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
 static void grouped_case_ImmConvention_ImmCds_OnImmDate()
 {
     // On the 20th of an IMM month → return unchanged.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 20)),  date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 20)),  date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 20)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 20)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 20)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 20)), date(2024, 9, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 20)), date(2024, 12, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_BeforeImmDayInImmMonth()
 {
     // Before the 20th of an IMM month → same month's 20th.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 1)),  date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 1)), date(2024, 3, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 19)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 1)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 1)), date(2024, 9, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 1)), date(2024, 12, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_AfterImmDayInImmMonth()
 {
     // After the 20th of an IMM month → next IMM quarter's 20th.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 21)),  date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 21)),  date(2024, 9, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 21)),  date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 21)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 21)), date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 21)), date(2024, 12, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 21)), date(2025, 3, 20));
 }
 
@@ -230,10 +233,10 @@ static void grouped_case_ImmConvention_ImmCds_NonImmMonth()
 {
     // Non-IMM months roll to the same quarter's 20th.
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 1, 15)), date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 2, 1)),  date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 4, 1)),  date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 2, 1)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 4, 1)), date(2024, 6, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 5, 31)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 7, 1)),  date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 7, 1)), date(2024, 9, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 10, 1)), date(2024, 12, 20));
     EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 11, 1)), date(2024, 12, 20));
 }
@@ -247,7 +250,7 @@ static void grouped_case_ImmConvention_ImmCds_YearEnd()
 static void grouped_case_ImmConvention_ImmCds_FromString()
 {
     EXPECT_EQ(business_day_convention::from_string("IMM_CDS")->adjust(date(2024, 1, 15)),
-              date(2024, 3, 20));
+        date(2024, 3, 20));
 }
 
 // Related cases share scenario-level test results; each helper keeps fatal failures local.

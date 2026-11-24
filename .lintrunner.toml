@@ -1,8 +1,14 @@
-# DateTime uses the same lintrunner/lint-tool adapters as Logging.
+# DateTime uses Logging's lintrunner/lint-tool adapter stack.
 # Install requirements-lint.txt, then run python3 Scripts/lint.py --init.
+# Keep DateTime's clang-tidy scope and generated/external-test exclusions.
+# ROOT_LOGGING is specific to Logging's logger facade.
+# Logging's COPYRIGHT rule reports existing notices rather than missing ones;
+# PYPIDEP uses --check-deps, which the pinned pip_init adapter does not support.
+# Those three rules are intentionally omitted.
+
+# C++ formatting and analysis
 
 [[linter]]
-
 code = 'CLANGFORMAT'
 include_patterns = [
     'include/**/*.h',
@@ -19,8 +25,32 @@ include_patterns = [
     'src/**/*.cpp',
     'Examples/**/*.cpp',
 ]
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
-init_command = ['python3', 'Scripts/lintrunner_init_clang_format.py', '--dry-run={{DRYRUN}}']
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    'Scripts/lintrunner_init_clang_format.py',
+    '--dry-run={{DRYRUN}}',
+]
 command = [
     'python3',
     '-m',
@@ -32,10 +62,31 @@ command = [
 is_formatter = true
 
 [[linter]]
-
 code = 'CLANGTIDY'
-include_patterns = ['src/**/*.cpp']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    'src/**/*.cpp',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
 command = [
     'python3',
     '-m',
@@ -45,11 +96,44 @@ command = [
     '@{{PATHSFILE}}',
 ]
 
-[[linter]]
+# CMake configuration
 
+[[linter]]
 code = 'CMAKE'
-include_patterns = ['CMakeLists.txt', '**/CMakeLists.txt', '**/*.cmake', '**/*.cmake.in']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    'CMakeLists.txt',
+    '**/CMakeLists.txt',
+    '**/*.cmake',
+    '**/*.cmake.in',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'cmakelang==0.6.13',
+]
 command = [
     'python3',
     '-m',
@@ -60,10 +144,41 @@ command = [
 ]
 
 [[linter]]
-
 code = 'CMAKEFORMAT'
-include_patterns = ['CMakeLists.txt', '**/CMakeLists.txt', '**/*.cmake', '**/*.cmake.in']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    'CMakeLists.txt',
+    '**/CMakeLists.txt',
+    '**/*.cmake',
+    '**/*.cmake.in',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'cmakelang==0.6.13',
+]
 command = [
     'python3',
     '-m',
@@ -75,10 +190,201 @@ command = [
 is_formatter = true
 
 [[linter]]
+code = 'CMAKE_MINIMUM_REQUIRED'
+include_patterns = [
+    'CMakeLists.txt',
+    '**/CMakeLists.txt',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.cmake_minimum_required_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
 
+# Python linting, formatting, types and imports
+
+[[linter]]
+code = 'FLAKE8'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'flake8==7.1.1',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.flake8_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'MYPY'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'mypy==1.14.1',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.mypy_linter',
+    '--config=mypy.ini',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'MYPYSTRICT'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'mypy==1.14.1',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.mypy_linter',
+    '--config=mypy-strict.ini',
+    '--code=MYPYSTRICT',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
 code = 'RUFF'
-include_patterns = ['Scripts/**/*.py', 'Testing/Scripts/**/*.py', 'Testing/CMake/**/*.py']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'ruff==0.13.1',
+]
 command = [
     'python3',
     '-m',
@@ -88,10 +394,40 @@ command = [
 ]
 
 [[linter]]
-
 code = 'PYFMT'
-include_patterns = ['Scripts/**/*.py', 'Testing/Scripts/**/*.py', 'Testing/CMake/**/*.py']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'ruff==0.13.1',
+    'usort==1.0.8.post1',
+    'isort==6.0.1',
+]
 command = [
     'python3',
     '-m',
@@ -102,10 +438,150 @@ command = [
 is_formatter = true
 
 [[linter]]
+code = 'PYREFLY'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'pyrefly==0.36.2',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pyrefly_linter',
+    '--config=pyrefly.toml',
+]
 
+[[linter]]
+code = 'IMPORT_LINTER'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.import_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'DOCSTRING_LINTER'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.docstring_linter',
+    '--lintrunner',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+# Whitespace, spelling and editor configuration
+
+[[linter]]
 code = 'NEWLINE'
-include_patterns = ['**']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+include_patterns = [
+    '**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+]
 command = [
     'python3',
     '-m',
@@ -116,10 +592,39 @@ command = [
 is_formatter = true
 
 [[linter]]
-
 code = 'SPACES'
-include_patterns = ['**']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+include_patterns = [
+    '**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+]
 command = [
     'python3',
     '-m',
@@ -134,10 +639,43 @@ command = [
 ]
 
 [[linter]]
-
 code = 'TABS'
-include_patterns = ['**']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**', '.lintrunner.toml', '**/*.png', '**/*.ico', '**/*.pdf', '**/*.o', '**/*.a', '**/*.dylib', '**/*.so']
+include_patterns = [
+    '**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+    '.gitmodules',
+    'Makefile',
+    '**/Makefile',
+    '**/*.mk',
+]
 command = [
     'python3',
     '-m',
@@ -152,10 +690,210 @@ command = [
 ]
 
 [[linter]]
+code = 'CODESPELL'
+include_patterns = [
+    '**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+    '.codespellrc',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'codespell[toml]==2.4.1',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.codespell_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
 
+[[linter]]
+code = 'EDITORCONFIG'
+include_patterns = [
+    '**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'editorconfig-checker==3.0.3',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.editorconfig_checker_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+# Project metadata and include paths
+
+[[linter]]
+code = 'PYPROJECT'
+include_patterns = [
+    'pyproject.toml',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pyproject_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'TPINCLUDE'
+include_patterns = [
+    'include/**/*.h',
+    'include/**/*.hpp',
+    'include/**/*.hxx',
+    'src/**/*.cpp',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=#include.*ThirdParty',
+    '--linter-name=TPINCLUDE',
+    '--error-name=ThirdParty include path',
+    '--error-description=Use relative includes for ThirdParty; avoid direct paths.',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+# Workflows and scripts
+
+[[linter]]
 code = 'GHA'
-include_patterns = ['.github/workflows/**/*.yml', '.github/workflows/**/*.yaml']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    '.github/workflows/**/*.yml',
+    '.github/workflows/**/*.yaml',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
 command = [
     'python3',
     '-m',
@@ -165,14 +903,328 @@ command = [
 ]
 
 [[linter]]
+code = 'ACTIONLINT'
+include_patterns = [
+    '.github/workflows/**/*.yml',
+    '.github/workflows/**/*.yaml',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.s3_init',
+    '--linter=actionlint',
+    '--dry-run={{DRYRUN}}',
+    '--output-dir=.lintbin',
+    '--output-name=actionlint',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.actionlint_linter',
+    '--binary=.lintbin/actionlint',
+    '--',
+    '@{{PATHSFILE}}',
+]
 
+[[linter]]
+code = 'SHELLCHECK'
+include_patterns = [
+    '**/*.sh',
+    'Scripts/**/*.sh',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+init_command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.pip_init',
+    '--dry-run={{DRYRUN}}',
+    'shellcheck-py==0.10.0.1',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.shellcheck_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'EXEC'
+include_patterns = [
+    'Scripts/**/*.py',
+    'Scripts/**/*.sh',
+    'tools/**',
+    'bin/**',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+    '.lintrunner.toml',
+    '**/*.png',
+    '**/*.ico',
+    '**/*.pdf',
+    '**/*.o',
+    '**/*.a',
+    '**/*.dylib',
+    '**/*.so',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.exec_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+# Versioning and Bazel
+
+[[linter]]
+code = 'LINTRUNNER_VERSION'
+include_patterns = [
+    '.lintrunner.toml',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.lintrunner_version_linter',
+]
+
+[[linter]]
 code = 'BAZEL_LINTER'
-include_patterns = ['BUILD', 'BUILD.bazel', '**/BUILD.bazel', 'MODULE.bazel', '**/*.bzl']
-exclude_patterns = ['ThirdParty/**', '.git/**', 'build/**', 'build_*/**', 'build-*/**', 'build.backup-*/**', '.build-backups/**', 'out/**', 'bazel-*/**', '.venv/**', '.lintbin/**', '**/__pycache__/**', 'Testing/Integration/**', 'Testing/LegacyPython/**', 'Testing/Data/**']
+include_patterns = [
+    'BUILD',
+    'BUILD.bazel',
+    '**/BUILD.bazel',
+    'MODULE.bazel',
+    '**/*.bzl',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
 command = [
     'python3',
     '-m',
     'lint_tool.adapters.bazel_linter',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+# Suppression checks
+
+[[linter]]
+code = 'NOQA'
+include_patterns = [
+    '**/*.py',
+    'include/**/*.h',
+    'include/**/*.hpp',
+    'src/**/*.cpp',
+    'Testing/**/*.h',
+    'Testing/**/*.cpp',
+    'Examples/**/*.cpp',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=noqa|pylint:.*disable',
+    '--linter-name=NOQA',
+    '--error-name=suppression directive found',
+    '--error-description=Code has inline suppressions; review if necessary or remove.',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'TYPEIGNORE'
+include_patterns = [
+    '**/*.py',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=type:.*ignore',
+    '--linter-name=TYPEIGNORE',
+    '--error-name=type ignore directive',
+    '--error-description=Code has type ignore; review necessity.',
+    '--',
+    '@{{PATHSFILE}}',
+]
+
+[[linter]]
+code = 'TYPENOSKIP'
+include_patterns = [
+    'mypy.ini',
+    'mypy-strict.ini',
+]
+exclude_patterns = [
+    'ThirdParty/**',
+    '.git/**',
+    'build/**',
+    'build_*/**',
+    'build-*/**',
+    'build.backup-*/**',
+    '.build-backups/**',
+    'out/**',
+    'bazel-*/**',
+    '.venv/**',
+    '.lintbin/**',
+    '.lintrunner-cache/**',
+    '.mypy_cache/**',
+    '.ruff_cache/**',
+    'cmake-build-*/**',
+    '**/__pycache__/**',
+    'Testing/Integration/**',
+    'Testing/LegacyPython/**',
+    'Testing/Data/**',
+]
+command = [
+    'python3',
+    '-m',
+    'lint_tool.adapters.grep_linter',
+    '--pattern=follow_imports\s*=\s*skip',
+    '--linter-name=TYPENOSKIP',
+    '--error-name=use of follow_imports = skip',
+    '--error-description=follow_imports = skip is forbidden from mypy.ini; it is too easy to accidentally turn off type checking. Use a top level # mypy: ignore-errors or per-site # type: ignore instead.',
     '--',
     '@{{PATHSFILE}}',
 ]

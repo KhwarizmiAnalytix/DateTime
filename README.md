@@ -232,7 +232,9 @@ See the [C++ example, FpML field mapping and supported rules](docs/swap-schedule
 
 ## Linting
 
-DateTime uses Logging's `.lintrunner.toml` and `lint_tool.adapters` approach.
+DateTime uses Logging's `.lintrunner.toml` and `lint_tool.adapters` approach,
+with 29 checks for C++, CMake, Python, Bazel, workflows, shell scripts,
+whitespace, spelling, EditorConfig, and project metadata.
 Install the pinned tooling in a virtual environment:
 
 ```sh
@@ -240,19 +242,32 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements-lint.txt
 python3 Scripts/lint.py --init
-python3 Scripts/lint.py --all-files --take CMAKE,CMAKEFORMAT,RUFF,PYFMT,GHA,BAZEL_LINTER
-python3 Scripts/lint.py --take CLANGFORMAT,CLANGTIDY src/datetime.cpp
+python3 Scripts/lint.py --all-files --take CMAKE,CMAKEFORMAT,CMAKE_MINIMUM_REQUIRED,RUFF,PYFMT,IMPORT_LINTER,PYPROJECT,GHA,BAZEL_LINTER,LINTRUNNER_VERSION
+python3 Scripts/lint.py --all-files --take MYPY
+python3 Scripts/lint.py --all-files --take MYPYSTRICT
+python3 Scripts/lint.py --all-files --take PYREFLY,IMPORT_LINTER
+python3 Scripts/lint.py --take CLANGFORMAT,CLANGTIDY src/date.cpp
 ```
 
 On Windows activate `.venv\Scripts\activate` instead. Lintrunner defaults to
 changed files; `--all-files` checks the complete configured scope.
 `--apply-patches` explicitly applies formatter suggestions. C++ formatting uses
 this repository's `.clang-format`, and clang-tidy uses the compilation database.
-CMake, Python, Bazel, workflows, and whitespace have their own adapters.
+Python typing uses `mypy.ini`, `mypy-strict.ini`, and `pyrefly.toml`;
+Pyrefly checks the configured project scope even when individual paths are given.
+Run `MYPY` and `MYPYSTRICT` separately locally: the pinned adapter shares one
+`dmypy` daemon between configurations, which can race during simultaneous runs.
+`lintrunner init` installs pinned adapter tools and downloads actionlint using
+lint-tool's platform manifest. `clang-tidy` must be installed separately.
+Logging's logger-facade rule is omitted. Its `COPYRIGHT` rule flags existing
+notices, and its `PYPIDEP` command uses an option unsupported by the pinned
+adapter, so neither is enabled here.
 The `lint` and `lint-init` actions are also available from either setup script;
 CMake exposes `datetime_lint`. Generated files, dependencies, and preserved
 external/legacy tests are excluded. CI runs the build-tool and script checks;
-C++ linting can report existing source-style findings.
+C++ linting and the additional Python, spelling, and suppression checks can
+report existing findings. Running `python3 Scripts/lint.py --all-files` enables
+all configured checks and requires a compilation database for clang-tidy.
 
 `Testing/Integration/` and `Testing/LegacyPython/` retain external Market/PDE and
 parent Python-binding tests. They require those dependencies and are separate

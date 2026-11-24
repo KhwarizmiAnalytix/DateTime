@@ -1,0 +1,18 @@
+{
+  "Exclude": [
+    "^ThirdParty/",
+    "^build[^/]*/",
+    "^out/",
+    "^bazel-[^/]*/",
+    "^\\.build-backups/",
+    "^\\.venv/",
+    "^\\.lintbin/",
+    "^\\.git/",
+    "^Testing/(Integration|LegacyPython|Data)/"
+  ],
+  "Disable": {
+    "IndentSize": true,
+    "InsertFinalNewline": true,
+    "TrimTrailingWhitespace": true
+  }
+}

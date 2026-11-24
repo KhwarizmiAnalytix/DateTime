@@ -1,0 +1,15 @@
+# PYREFLY checks the project rather than lintrunner's paths file.
+project-includes = ["Scripts/**/*.py", "Testing/Scripts/**/*.py", "Testing/CMake/**/*.py"]
+project-excludes = [
+    "**/.[!/.]*",
+    "**/__pycache__/**",
+    "ThirdParty/**",
+    "build*/**",
+    "out/**",
+    "bazel-*/**",
+    "Testing/Integration/**",
+    "Testing/LegacyPython/**",
+    "Testing/Data/**",
+]
+search-path = ["Scripts", "."]
+use-ignore-files = true
