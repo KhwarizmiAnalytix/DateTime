@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_CALCULATION_PERIOD_H
+#define DATETIME_SCHEDULE_CALCULATION_PERIOD_H
 
 #include "date.h"
 #include "schedule/reset_period.h"
@@ -31,3 +32,5 @@ struct calculation_period
     bool                      is_stub_ = false;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_CALCULATION_PERIOD_H

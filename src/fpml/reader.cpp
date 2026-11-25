@@ -113,15 +113,15 @@ private:
 
 // FpML RollConventionEnum FRN, TBILL or SFE. FRN and TBILL need their resolved
 // calendar; report a missing one as malformed input, like the other FpML checks.
-ptr_const<business_day_convention> fpml_roll(const std::string& roll, ptr_const<calendar> days)
+ptr_const<business_day_convention> fpml_roll(
+    const std::string& roll, const ptr_const<calendar>& days)
 {
     const auto convention = roll == "FRN"     ? business_day_convention_enum::FRN
                             : roll == "TBILL" ? business_day_convention_enum::TBILL
                                               : business_day_convention_enum::SFE;
     if (business_day_convention_from_convention::requires_calendar(convention) && !days)
         throw std::invalid_argument("FRN and TBILL rolls require their resolved business calendar");
-    return util::make_ptr_const<business_day_convention_from_convention>(
-        convention, std::move(days));
+    return util::make_ptr_const<business_day_convention_from_convention>(convention, days);
 }
 
 class market_roll final : public business_day_convention
@@ -438,7 +438,8 @@ public:
         {
             currency           = value(linked, "varyingNotionalCurrency");
             const auto* fixing = required(linked, "varyingNotionalFixingDates");
-            if (!resets || resolve(state_, required(fixing, "dateRelativeTo")) != resets)
+            if (!resets || !p.resets_ ||
+                resolve(state_, required(fixing, "dateRelativeTo")) != resets)
                 throw std::invalid_argument(
                     "FX fixing dates require their stream's reset reference");
             fx_reset_dates fx;
@@ -510,12 +511,12 @@ std::vector<date> implied_grid(const state& state, const xmlNode* stream)
     p.calculation_period_frequency_ = frequency(frequency_node);
     const auto* effective           = path(dates, "effectiveDate/unadjustedDate");
     const auto* termination         = path(dates, "terminationDate/unadjustedDate");
-    p.effective_date_ = effective ? date_value(effective)
-                                  : parser.resolved_date(required(dates, "relativeEffectiveDate"));
-    p.termination_date_ = termination
-                              ? date_value(termination)
-                              : parser.resolved_date(required(dates, "relativeTerminationDate"));
-    const auto roll     = value(frequency_node, "rollConvention");
+    p.effective_date_               = effective ? date_value(effective)
+                                                : parser.resolved_date(required(dates, "relativeEffectiveDate"));
+    p.termination_date_             = termination
+                                          ? date_value(termination)
+                                          : parser.resolved_date(required(dates, "relativeTerminationDate"));
+    const auto roll                 = value(frequency_node, "rollConvention");
     if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
         p.roll_convention_ = fpml_roll(roll,
             roll == "TBILL" ? parser.center("USNY")

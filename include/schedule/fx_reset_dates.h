@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_FX_RESET_DATES_H
+#define DATETIME_SCHEDULE_FX_RESET_DATES_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "schedule/schedule_enums.h"
@@ -26,3 +27,5 @@ struct fx_reset_dates
     fx_reset_frequency_enum frequency_ = fx_reset_frequency_enum::PAYMENT_PERIOD;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_FX_RESET_DATES_H

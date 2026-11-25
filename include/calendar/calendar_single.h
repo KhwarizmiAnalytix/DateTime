@@ -17,12 +17,13 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_CALENDAR_CALENDAR_SINGLE_H
+#define DATETIME_CALENDAR_CALENDAR_SINGLE_H
 
 #include <array>
 #include <chrono>
-#include <vector>
 #include <string>
+#include <vector>
 
 #include "calendar/calendar.h"
 #include "common/datetime_export.h"
@@ -32,16 +33,16 @@ namespace datetime
 {
 enum class weekend_enum : int
 {
-    NONE                             = 0,
-    SATURDAY                         = 1,
-    SUNDAY                           = 2,
-    SATURDAY_SUNDAY                  = 3,
-    FRIDAY_SATURDAY                  = 4,
-    THURSDAY_FRIDAY                  = 5,
-    FRIDAY_SATURDAY_SUNDAY           = 6,
-    THURSDAY_FRIDAY_SATURDAY         = 7,
-    THURSDAY_FRIDAY_SUNDAY           = 8,
-    THURSDAY_FRIDAY_SATURDAY_SUNDAY  = 9,
+    NONE                            = 0,
+    SATURDAY                        = 1,
+    SUNDAY                          = 2,
+    SATURDAY_SUNDAY                 = 3,
+    FRIDAY_SATURDAY                 = 4,
+    THURSDAY_FRIDAY                 = 5,
+    FRIDAY_SATURDAY_SUNDAY          = 6,
+    THURSDAY_FRIDAY_SATURDAY        = 7,
+    THURSDAY_FRIDAY_SUNDAY          = 8,
+    THURSDAY_FRIDAY_SATURDAY_SUNDAY = 9,
 };
 
 /**
@@ -56,12 +57,12 @@ public:
     /**
      * @brief Constructs a calendar with specified weekend type and holiday dates.
      *
-     * @param weekend_type The type of weekend configuration (NONE, SATURDAY, SUNDAY, or SATURDAY_SUNDAY)
+     * @param weekend_type The type of weekend configuration (NONE, SATURDAY, SUNDAY, or
+     * SATURDAY_SUNDAY)
      * @param dates A vector of date objects representing holidays or non-business days
      */
     DATETIME_API explicit calendar_single(
-        weekend_enum             weekend_type = weekend_enum::NONE,
-        const std::vector<date>& dates        = {});
+        weekend_enum weekend_type = weekend_enum::NONE, const std::vector<date>& dates = {});
 
     DATETIME_API ~calendar_single() override;
 
@@ -87,7 +88,8 @@ public:
      * @param number_of_business_days Number of business days to add (can be negative)
      * @return date The resulting date after adding the specified business days
      */
-    DATETIME_API date add_business_days(const date& from, int number_of_business_days) const override;
+    DATETIME_API date add_business_days(
+        const date& from, int number_of_business_days) const override;
 
     /**
      * @brief Checks if a date is a business day.
@@ -112,7 +114,8 @@ public:
      * @brief Finds the previous business day from a given date.
      *
      * @param date The starting date
-     * @return date The previous business day (could be the same date if it's already a business day)
+     * @return date The previous business day (could be the same date if it's already a business
+     * day)
      */
     DATETIME_API date previous_business_day(const date& date) const override;
 
@@ -131,7 +134,8 @@ public:
      * @param to_date The ending date (excluded)
      * @return int The number of business days in [from_date, to_date)
      */
-    DATETIME_API int number_of_business_days(const date& from_date, const date& to_date) const override;
+    DATETIME_API int number_of_business_days(
+        const date& from_date, const date& to_date) const override;
 
     /**
      * @brief Checks if a date falls on a weekend.
@@ -201,8 +205,8 @@ private:
      */
     DATETIME_API void initialize();
 
-    std::vector<date> dates_{};  ///< List of holiday/non-business dates
-    weekend_enum          weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
+    std::vector<date> dates_{};                           ///< List of holiday/non-business dates
+    weekend_enum      weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
 
     bool use_weekends_{false};  ///< Flag indicating if weekends should be considered
     int  number_of_business_days_per_week_{
@@ -210,3 +214,5 @@ private:
     int number_of_weekend_days_{0};  ///< Number of weekend days per week
 };
 }  // namespace datetime
+
+#endif  // DATETIME_CALENDAR_CALENDAR_SINGLE_H

@@ -59,8 +59,9 @@ mark_as_advanced(
 set(DATETIME_CXX_STANDARD 20 CACHE STRING "C++ standard: 20 or 23")
 set_property(CACHE DATETIME_CXX_STANDARD PROPERTY STRINGS 20 23)
 if(NOT DATETIME_CXX_STANDARD MATCHES "^(20|23)$")
-  message(FATAL_ERROR
-    "DATETIME_CXX_STANDARD must be 20 or 23 (std::chrono calendar types)"
+  message(
+    FATAL_ERROR
+      "DATETIME_CXX_STANDARD must be 20 or 23 (std::chrono calendar types)"
   )
 endif()
 set(DATETIME_SANITIZER_TYPE "address,undefined"
@@ -69,7 +70,8 @@ set(DATETIME_SANITIZER_TYPE "address,undefined"
 include(DateTimeDependencies)
 datetime_setup_dependencies()
 file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
 )
 list(FILTER datetime_sources EXCLUDE REGEX "/src/fpml/")
 file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
@@ -106,20 +108,33 @@ include(DateTimeOptions)
 datetime_apply_options(DateTime)
 if(DATETIME_ENABLE_FPML)
   datetime_setup_fpml_xml()
-  add_library(DateTimeFpml src/fpml/document.cpp src/fpml/reader.cpp src/fpml/rules.cpp)
+  add_library(
+    DateTimeFpml src/fpml/document.cpp src/fpml/reader.cpp src/fpml/rules.cpp
+  )
   add_library(DateTime::Fpml ALIAS DateTimeFpml)
-  set_target_properties(DateTimeFpml PROPERTIES EXPORT_NAME Fpml CXX_EXTENSIONS OFF
-                        POSITION_INDEPENDENT_CODE ON VERSION ${DATETIME_VERSION} SOVERSION 1)
-  target_link_libraries(DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2)
+  set_target_properties(
+    DateTimeFpml
+    PROPERTIES EXPORT_NAME Fpml
+               CXX_EXTENSIONS OFF
+               POSITION_INDEPENDENT_CODE ON
+               VERSION ${DATETIME_VERSION}
+               SOVERSION 1
+  )
+  target_link_libraries(
+    DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2
+  )
   if(BUILD_SHARED_LIBS)
     target_compile_definitions(DateTimeFpml PRIVATE DATETIME_FPML_BUILDING_DLL)
     target_compile_definitions(DateTimeFpml PUBLIC DATETIME_FPML_SHARED)
   endif()
   datetime_apply_options(DateTimeFpml)
-  install(TARGETS DateTimeFpml EXPORT DateTimeTargets
-          RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-          LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-          ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  install(
+    TARGETS DateTimeFpml
+    EXPORT DateTimeTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  )
 endif()
 install(
   TARGETS DateTime
@@ -186,6 +201,4 @@ if(Python3_Interpreter_FOUND)
   )
 endif()
 
-install(FILES LICENSE
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/DateTime"
-)
+install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/DateTime")

@@ -118,16 +118,14 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return d;
 
     case business_day_convention_enum::FOLLOWING:
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for FOLLOWING convention but was not provided");
         return holidays_->next_business_day(d);
 
     case business_day_convention_enum::MODIFIED_FOLLOWING:
     case business_day_convention_enum::FRN:
     {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for MODIFIED_FOLLOWING/FRN convention but was not provided");
 
         auto adjusted = holidays_->next_business_day(d);
@@ -141,15 +139,13 @@ date business_day_convention_from_convention::adjust(const date& d) const
     }
 
     case business_day_convention_enum::PRECEDING:
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for PRECEDING convention but was not provided");
         return holidays_->previous_business_day(d);
 
     case business_day_convention_enum::MODIFIED_PRECEDING:
     {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for MODIFIED_PRECEDING convention but was not provided");
 
         auto adjusted = holidays_->previous_business_day(d);
@@ -177,8 +173,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
     case business_day_convention_enum::NEAREST_PRECEDING:
     {
         DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
-            "Calendar required for NEAREST convention but was not provided");
+            holidays_ != nullptr, "Calendar required for NEAREST convention but was not provided");
 
         if (holidays_->is_business_day(d))
         {
@@ -199,8 +194,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
 
     case business_day_convention_enum::LAST_BUSINESS_DAY:
     {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for LAST_BUSINESS_DAY convention but was not provided");
 
         return holidays_->previous_business_day(d.end_of_month());
@@ -208,8 +202,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
 
     case business_day_convention_enum::FIRST_BUSINESS_DAY:
     {
-        DATETIME_CHECK_DEBUG(
-            holidays_ != nullptr,
+        DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for FIRST_BUSINESS_DAY convention but was not provided");
 
         return holidays_->next_business_day(d.start_of_month());
@@ -250,8 +243,15 @@ date business_day_convention_from_convention::adjust(const date& d) const
         date      candidate(imm_year, imm_month, 20);
         if (candidate < d)
         {
-            if (imm_month == 12) { imm_year += 1; imm_month = 3; }
-            else                 { imm_month += 3; }
+            if (imm_month == 12)
+            {
+                imm_year += 1;
+                imm_month = 3;
+            }
+            else
+            {
+                imm_month += 3;
+            }
             candidate = date(imm_year, imm_month, 20);
         }
         return candidate;
@@ -369,7 +369,6 @@ void business_day_convention_from_convention::validate() const
     DATETIME_CHECK(!requires_calendar(convention_) || holidays_ != nullptr,
         "A calendar is required for business day convention ",
         static_cast<int>(convention_));
-
 }
 
 //-----------------------------------------------------------------------------
@@ -406,10 +405,9 @@ void business_day_convention_from_convention::initialize()
         break;
 
     case business_day_convention_enum::IMMCAD:
-        imm_shift_calendar_ = business_centre("GBLO");
-        imm_adjust_calendar_ =
-            util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{
-                business_centre("CATO"), business_centre("CAMO")});
+        imm_shift_calendar_  = business_centre("GBLO");
+        imm_adjust_calendar_ = util::make_ptr_const<calendar_sequence>(
+            std::vector<ptr_const<calendar>>{business_centre("CATO"), business_centre("CAMO")});
         break;
 
     default:

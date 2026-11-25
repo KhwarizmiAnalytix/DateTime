@@ -23,8 +23,8 @@ bool derived(std::string type, std::string_view base)
     {
         if (type == base)
             return true;
-        const auto found = base_types.find(type);
-        if (found == base_types.end())
+        const auto found = base_types().find(type);
+        if (found == base_types().end())
             break;
         type = found->second;
     }
@@ -39,8 +39,8 @@ std::string inherited(const std::map<std::string, std::string>& mapping,
         const auto found = mapping.find(type + std::string(suffix));
         if (found != mapping.end())
             return found->second;
-        const auto parent = base_types.find(type);
-        if (parent == base_types.end())
+        const auto parent = base_types().find(type);
+        if (parent == base_types().end())
             break;
         type = parent->second;
     }
@@ -55,11 +55,11 @@ std::map<const xmlNode*, std::string> annotate(const state& state)
             confirmation_namespace != reinterpret_cast<const char*>(node->ns->href))
             continue;
         const auto name = std::string(reinterpret_cast<const char*>(node->name));
-        auto       type = inherited(child_types, result[node->parent], "/" + name);
+        auto       type = inherited(child_types(), result[node->parent], "/" + name);
         if (type.empty())
         {
-            const auto found = global_types.find(name);
-            if (found != global_types.end())
+            const auto found = global_types().find(name);
+            if (found != global_types().end())
                 type = found->second;
         }
         auto* explicit_type = xmlGetNsProp(
@@ -241,7 +241,7 @@ void business_rules(const state& state, validation_report& report)
             continue;
         try
         {
-            const auto scheme = inherited(scheme_types, type);
+            const auto scheme = inherited(scheme_types(), type);
             if (!scheme.empty())
             {
                 const auto separator        = scheme.find('|');
@@ -265,9 +265,12 @@ void business_rules(const state& state, validation_report& report)
                     report.diagnostics_.push_back(problem(validation_layer::CODING_SCHEMES,
                         "invalid-code",
                         node,
-                        "Code is not valid in scheme " + uri + ": " + code));
+                        std::string("Code is not valid in scheme ")
+                            .append(uri)
+                            .append(": ")
+                            .append(code)));
             }
-            const auto expected = inherited(reference_types, type);
+            const auto expected = inherited(reference_types(), type);
             const auto href     = attribute(node, "href");
             if (!expected.empty() && !href.empty())
             {

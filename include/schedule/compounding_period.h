@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_COMPOUNDING_PERIOD_H
+#define DATETIME_SCHEDULE_COMPOUNDING_PERIOD_H
 
 #include "date.h"
 
@@ -22,3 +23,5 @@ struct compounding_period
     double      year_fraction_ = 0.0;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_COMPOUNDING_PERIOD_H

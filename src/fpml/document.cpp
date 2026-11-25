@@ -42,8 +42,8 @@ void* embedded_open(const char* url) noexcept
     {
         if (!embedded_match(url))
             return nullptr;
-        const auto found = embedded_schemas.find(std::string(std::string_view(url).substr(11)));
-        if (found == embedded_schemas.end())
+        const auto found = embedded_schemas().find(std::string(std::string_view(url).substr(11)));
+        if (found == embedded_schemas().end())
             return nullptr;
         return new embedded_input{found->second};
     }
@@ -82,23 +82,30 @@ xmlParserErrors schema_resource(
     const std::string_view     input  = url ? url : "";
     if (!input.starts_with(prefix))
         return XML_IO_ENOENT;
-    const auto found = embedded_schemas.find(std::string(input.substr(prefix.size())));
-    if (found == embedded_schemas.end())
+    const auto found = embedded_schemas().find(std::string(input.substr(prefix.size())));
+    if (found == embedded_schemas().end())
         return XML_IO_ENOENT;
     *out = xmlNewInputFromMemory(
         url, found->second.data(), found->second.size(), static_cast<xmlParserInputFlags>(0));
     return *out ? XML_ERR_OK : XML_ERR_NO_MEMORY;
 }
+// libxml2 error callback target. dropped_ records an error that could not be
+// stored, so callers still treat the input as failed.
+struct error_sink
+{
+    std::vector<diagnostic>* errors_;
+    bool                     dropped_ = false;
+};
 void xml_error(void* context, const xmlError* error) noexcept
 {
     if (!error || error->level < XML_ERR_ERROR)
         return;
+    auto& sink = *static_cast<error_sink*>(context);
     // Never let an exception unwind through a C callback.
     try
     {
-        auto& errors = *static_cast<std::vector<diagnostic>*>(context);
-        if (errors.size() < 100)
-            errors.push_back({validation_layer::XML,
+        if (sink.errors_->size() < 100)
+            sink.errors_->push_back({validation_layer::XML,
                 "xml",
                 "",
                 error->message ? error->message : "XML error",
@@ -106,6 +113,7 @@ void xml_error(void* context, const xmlError* error) noexcept
     }
     catch (...)
     {
+        sink.dropped_ = true;
     }
 }
 const schema_type& schema()
@@ -119,7 +127,8 @@ const schema_type& schema()
         if (!context)
             throw std::bad_alloc();
         std::vector<diagnostic> errors;
-        xmlSchemaSetParserStructuredErrors(context.get(), xml_error, &errors);
+        error_sink              sink{&errors};
+        xmlSchemaSetParserStructuredErrors(context.get(), xml_error, &sink);
         xmlSchemaSetResourceLoader(context.get(), schema_resource, nullptr);
         schema_type result(xmlSchemaParse(context.get()));
         if (!result)
@@ -148,7 +157,8 @@ document::document(std::string_view xml, read_options options)
     if (!context)
         throw std::bad_alloc();
     std::vector<diagnostic> errors;
-    xmlCtxtSetErrorHandler(context.get(), xml_error, &errors);
+    error_sink              sink{&errors};
+    xmlCtxtSetErrorHandler(context.get(), xml_error, &sink);
     xmlCtxtSetResourceLoader(context.get(), deny_resource, nullptr);
     data->state_.xml_.reset(xmlCtxtReadMemory(context.get(),
         xml.data(),
@@ -157,7 +167,7 @@ document::document(std::string_view xml, read_options options)
         nullptr,
         XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
     auto* doc = data->state_.xml_.get();
-    if (!doc || !errors.empty())
+    if (!doc || !errors.empty() || sink.dropped_)
         throw std::invalid_argument(
             "Malformed FpML XML: " +
             (errors.empty() ? std::string("parse failed") : errors.front().message_));
@@ -209,9 +219,10 @@ validation_report document::validate() const
     schema_validator context(xmlSchemaNewValidCtxt(schema().get()));
     if (!context)
         throw std::bad_alloc();
-    xmlSchemaSetValidStructuredErrors(context.get(), xml_error, &result.diagnostics_);
+    error_sink sink{&result.diagnostics_};
+    xmlSchemaSetValidStructuredErrors(context.get(), xml_error, &sink);
     const auto status    = xmlSchemaValidateDoc(context.get(), copy.get());
-    result.schema_valid_ = status == 0;
+    result.schema_valid_ = status == 0 && !sink.dropped_;
     for (auto& error : result.diagnostics_)
     {
         error.layer_   = validation_layer::SCHEMA;

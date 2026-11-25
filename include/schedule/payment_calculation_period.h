@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_PAYMENT_CALCULATION_PERIOD_H
+#define DATETIME_SCHEDULE_PAYMENT_CALCULATION_PERIOD_H
 
 #include "date.h"
 
@@ -25,3 +26,5 @@ struct payment_calculation_period
     std::optional<date> fx_fixing_date_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_PAYMENT_CALCULATION_PERIOD_H

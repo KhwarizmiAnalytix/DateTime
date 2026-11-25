@@ -1,4 +1,4 @@
 [codespell]
 ignore-words-list = thirdparty,nd
-skip = .git,.github,.vscode,.venv,.lintbin,.build-backups,ThirdParty,build*,out,bazel-*,Testing/Integration,Testing/LegacyPython,Testing/Data
+skip = .git,.github,.vscode,.venv,.lintbin,.build-backups,ThirdParty,build*,out,bazel-*,Testing/Integration,Testing/LegacyPython,Testing/Data,src/fpml/embedded_schemas.inc,src/fpml/schema_model.inc,Testing/Reference/fpml/validation
 check-hidden = no

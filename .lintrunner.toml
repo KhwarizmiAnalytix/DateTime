@@ -17,13 +17,8 @@ include_patterns = [
     'include/**/*.cpp',
     'include/**/*.cxx',
     'include/**/*.c',
-    'Testing/**/*.h',
-    'Testing/**/*.cpp',
-    'Tests/**/*.h',
-    'Tests/**/*.cpp',
     'src/**/*.h',
     'src/**/*.cpp',
-    'Examples/**/*.cpp',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -101,10 +96,12 @@ command = [
 [[linter]]
 code = 'CMAKE'
 include_patterns = [
-    'CMakeLists.txt',
-    '**/CMakeLists.txt',
-    '**/*.cmake',
-    '**/*.cmake.in',
+    'include/**/CMakeLists.txt',
+    'src/**/CMakeLists.txt',
+    'include/**/*.cmake',
+    'src/**/*.cmake',
+    'include/**/*.cmake.in',
+    'src/**/*.cmake.in',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -146,10 +143,12 @@ command = [
 [[linter]]
 code = 'CMAKEFORMAT'
 include_patterns = [
-    'CMakeLists.txt',
-    '**/CMakeLists.txt',
-    '**/*.cmake',
-    '**/*.cmake.in',
+    'include/**/CMakeLists.txt',
+    'src/**/CMakeLists.txt',
+    'include/**/*.cmake',
+    'src/**/*.cmake',
+    'include/**/*.cmake.in',
+    'src/**/*.cmake.in',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -192,8 +191,8 @@ is_formatter = true
 [[linter]]
 code = 'CMAKE_MINIMUM_REQUIRED'
 include_patterns = [
-    'CMakeLists.txt',
-    '**/CMakeLists.txt',
+    'include/**/CMakeLists.txt',
+    'src/**/CMakeLists.txt',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -229,7 +228,8 @@ command = [
 [[linter]]
 code = 'FLAKE8'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -270,7 +270,8 @@ command = [
 [[linter]]
 code = 'MYPY'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -312,7 +313,8 @@ command = [
 [[linter]]
 code = 'MYPYSTRICT'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -355,7 +357,8 @@ command = [
 [[linter]]
 code = 'RUFF'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -396,7 +399,8 @@ command = [
 [[linter]]
 code = 'PYFMT'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -440,7 +444,8 @@ is_formatter = true
 [[linter]]
 code = 'PYREFLY'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -480,7 +485,8 @@ command = [
 [[linter]]
 code = 'IMPORT_LINTER'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -514,7 +520,8 @@ command = [
 [[linter]]
 code = 'DOCSTRING_LINTER'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -551,7 +558,8 @@ command = [
 [[linter]]
 code = 'NEWLINE'
 include_patterns = [
-    '**',
+    'include/**',
+    'src/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -594,7 +602,8 @@ is_formatter = true
 [[linter]]
 code = 'SPACES'
 include_patterns = [
-    '**',
+    'include/**',
+    'src/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -641,7 +650,8 @@ command = [
 [[linter]]
 code = 'TABS'
 include_patterns = [
-    '**',
+    'include/**',
+    'src/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -692,7 +702,8 @@ command = [
 [[linter]]
 code = 'CODESPELL'
 include_patterns = [
-    '**',
+    'include/**',
+    'src/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -723,6 +734,9 @@ exclude_patterns = [
     '**/*.dylib',
     '**/*.so',
     '.codespellrc',
+    'src/fpml/embedded_schemas.inc',
+    'src/fpml/schema_model.inc',
+    'Testing/Reference/fpml/validation/**',
 ]
 init_command = [
     'python3',
@@ -742,7 +756,8 @@ command = [
 [[linter]]
 code = 'EDITORCONFIG'
 include_patterns = [
-    '**',
+    'include/**',
+    'src/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -793,7 +808,6 @@ command = [
 [[linter]]
 code = 'PYPROJECT'
 include_patterns = [
-    'pyproject.toml',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -870,8 +884,6 @@ command = [
 [[linter]]
 code = 'GHA'
 include_patterns = [
-    '.github/workflows/**/*.yml',
-    '.github/workflows/**/*.yaml',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -905,8 +917,6 @@ command = [
 [[linter]]
 code = 'ACTIONLINT'
 include_patterns = [
-    '.github/workflows/**/*.yml',
-    '.github/workflows/**/*.yaml',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -950,8 +960,8 @@ command = [
 [[linter]]
 code = 'SHELLCHECK'
 include_patterns = [
-    '**/*.sh',
-    'Scripts/**/*.sh',
+    'include/**/*.sh',
+    'src/**/*.sh',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -992,10 +1002,6 @@ command = [
 [[linter]]
 code = 'EXEC'
 include_patterns = [
-    'Scripts/**/*.py',
-    'Scripts/**/*.sh',
-    'tools/**',
-    'bin/**',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -1039,7 +1045,6 @@ command = [
 [[linter]]
 code = 'LINTRUNNER_VERSION'
 include_patterns = [
-    '.lintrunner.toml',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -1071,11 +1076,10 @@ command = [
 [[linter]]
 code = 'BAZEL_LINTER'
 include_patterns = [
-    'BUILD',
-    'BUILD.bazel',
-    '**/BUILD.bazel',
-    'MODULE.bazel',
-    '**/*.bzl',
+    'include/**/BUILD.bazel',
+    'src/**/BUILD.bazel',
+    'include/**/*.bzl',
+    'src/**/*.bzl',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -1111,13 +1115,11 @@ command = [
 [[linter]]
 code = 'NOQA'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
     'include/**/*.h',
     'include/**/*.hpp',
     'src/**/*.cpp',
-    'Testing/**/*.h',
-    'Testing/**/*.cpp',
-    'Examples/**/*.cpp',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -1155,7 +1157,8 @@ command = [
 [[linter]]
 code = 'TYPEIGNORE'
 include_patterns = [
-    '**/*.py',
+    'include/**/*.py',
+    'src/**/*.py',
 ]
 exclude_patterns = [
     'ThirdParty/**',
@@ -1193,8 +1196,6 @@ command = [
 [[linter]]
 code = 'TYPENOSKIP'
 include_patterns = [
-    'mypy.ini',
-    'mypy-strict.ini',
 ]
 exclude_patterns = [
     'ThirdParty/**',

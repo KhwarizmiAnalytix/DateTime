@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_H
+#define DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_H
 
 #include "date.h"
 #include "schedule/schedule_enums.h"
@@ -27,3 +28,5 @@ struct principal_exchange
     std::optional<std::size_t> calculation_period_index_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_H

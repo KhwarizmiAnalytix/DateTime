@@ -8,7 +8,16 @@ endfunction()
 
 function(datetime_setup_fpml_xml)
   if(NOT TARGET LibXml2::LibXml2)
-    find_package(LibXml2 2.15.4 EXACT QUIET CONFIG NAMES LibXml2 libxml2)
+    find_package(
+      LibXml2
+      2.15.4
+      EXACT
+      QUIET
+      CONFIG
+      NAMES
+      LibXml2
+      libxml2
+    )
   endif()
   if(NOT TARGET LibXml2::LibXml2)
     enable_language(C)
@@ -20,7 +29,8 @@ function(datetime_setup_fpml_xml)
     FetchContent_Declare(
       datetime_libxml2
       URL https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz
-      URL_HASH SHA256=98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
+      URL_HASH
+        SHA256=98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
     )
     FetchContent_MakeAvailable(datetime_libxml2)
     set_target_properties(LibXml2 PROPERTIES POSITION_INDEPENDENT_CODE ON)

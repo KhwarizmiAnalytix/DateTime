@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_RESET_DATES_H
+#define DATETIME_SCHEDULE_RESET_DATES_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "calendar/calendar.h"
@@ -43,3 +44,5 @@ struct reset_dates
     bool weekly_tbill_ = false;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_RESET_DATES_H

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_SCHEDULE_ENUMS_H
+#define DATETIME_SCHEDULE_SCHEDULE_ENUMS_H
 
 namespace datetime
 {
@@ -39,3 +40,5 @@ enum class principal_exchange_type_enum : int
     FINAL
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_SCHEDULE_ENUMS_H

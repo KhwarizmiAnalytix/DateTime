@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_SCHEDULE_PARAMETERS_H
+#define DATETIME_SCHEDULE_SCHEDULE_PARAMETERS_H
 
 #include "calendar/calendar.h"
 #include "date.h"
@@ -104,13 +105,13 @@ public:
 
     schedule_parameters_builder& with_anchor_date(std::optional<date> value)
     {
-        parameters_.anchor_date_ = std::move(value);
+        parameters_.anchor_date_ = value;
         return *this;
     }
 
     schedule_parameters_builder& with_calculation_period_frequency(std::optional<tenor> value)
     {
-        parameters_.calculation_period_frequency_ = std::move(value);
+        parameters_.calculation_period_frequency_ = value;
         return *this;
     }
 
@@ -128,19 +129,19 @@ public:
 
     schedule_parameters_builder& with_first_period_start_date(std::optional<date> value)
     {
-        parameters_.first_period_start_date_ = std::move(value);
+        parameters_.first_period_start_date_ = value;
         return *this;
     }
 
     schedule_parameters_builder& with_first_regular_period_start_date(std::optional<date> value)
     {
-        parameters_.first_regular_period_start_date_ = std::move(value);
+        parameters_.first_regular_period_start_date_ = value;
         return *this;
     }
 
     schedule_parameters_builder& with_last_regular_period_end_date(std::optional<date> value)
     {
-        parameters_.last_regular_period_end_date_ = std::move(value);
+        parameters_.last_regular_period_end_date_ = value;
         return *this;
     }
 
@@ -244,13 +245,13 @@ public:
 
     schedule_parameters_builder& with_compounding_frequency(std::optional<tenor> value)
     {
-        parameters_.compounding_frequency_ = std::move(value);
+        parameters_.compounding_frequency_ = value;
         return *this;
     }
 
     schedule_parameters_builder& with_first_compounding_period_end_date(std::optional<date> value)
     {
-        parameters_.first_compounding_period_end_date_ = std::move(value);
+        parameters_.first_compounding_period_end_date_ = value;
         return *this;
     }
 
@@ -264,3 +265,5 @@ private:
     schedule_parameters parameters_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_SCHEDULE_PARAMETERS_H

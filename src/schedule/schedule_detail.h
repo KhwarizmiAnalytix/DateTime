@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SRC_SCHEDULE_SCHEDULE_DETAIL_H
+#define DATETIME_SRC_SCHEDULE_SCHEDULE_DETAIL_H
 
 #include "schedule/schedule.h"
 
@@ -29,3 +30,5 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
     const std::vector<calculation_period>&                                   periods,
     const std::vector<payment_calculation_period>&                           payments);
 }  // namespace datetime::schedule_detail
+
+#endif  // DATETIME_SRC_SCHEDULE_SCHEDULE_DETAIL_H

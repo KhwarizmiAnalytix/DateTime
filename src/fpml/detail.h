@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later OR Commercial */
-#pragma once
+#ifndef DATETIME_SRC_FPML_DETAIL_H
+#define DATETIME_SRC_FPML_DETAIL_H
 #include "fpml/document.h"
 
 #include <libxml/parser.h>
@@ -96,3 +97,5 @@ std::vector<swap_leg> read_legs(const state& state);
 std::vector<date>     implied_grid(const state& state, const xmlNode* stream);
 void                  business_rules(const state& state, validation_report& report);
 }  // namespace datetime::fpml::detail
+
+#endif  // DATETIME_SRC_FPML_DETAIL_H

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_CONTEXT_H
+#define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_CONTEXT_H
 
 #include "date.h"
 
@@ -23,3 +24,5 @@ struct day_count_context
     std::optional<date>                coupon_end_date_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_CONTEXT_H

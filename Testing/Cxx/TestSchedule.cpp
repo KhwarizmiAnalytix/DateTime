@@ -353,8 +353,9 @@ struct reference_period
 
 constexpr reference_period reference_periods[] = {
 #define STRATA_SCHEDULE_INPUT(...)
-#define STRATA_SCHEDULE_PERIOD(name, index, us, ue, as, ae, payment, fixing, fraction)             \
-    {#name, index, us, ue, as, ae, payment, fixing, fraction},
+#define STRATA_SCHEDULE_PERIOD(                                                                    \
+    name, index, unadj_start, unadj_end, adj_start, adj_end, payment, fixing, fraction)            \
+    {#name, index, unadj_start, unadj_end, adj_start, adj_end, payment, fixing, fraction},
 #include "../Reference/strata/fixtures/schedules.inc"
 #undef STRATA_SCHEDULE_PERIOD
 #undef STRATA_SCHEDULE_INPUT

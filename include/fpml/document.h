@@ -2,7 +2,8 @@
  * Datetime: High-Performance Quantitative Library
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
-#pragma once
+#ifndef DATETIME_FPML_DOCUMENT_H
+#define DATETIME_FPML_DOCUMENT_H
 
 #include "schedule/schedule_parameters.h"
 
@@ -65,7 +66,7 @@ struct read_options
 {
     /// Explicit market holiday calendars; unknown centers are rejected.
     std::map<std::string, ptr_const<calendar>> calendars_;
-    std::size_t                                max_xml_bytes_ = 16 * 1024 * 1024;
+    std::size_t                                max_xml_bytes_ = std::size_t{16} * 1024 * 1024;
     std::size_t                                max_nodes_     = 250000;
     std::size_t                                max_periods_   = 100000;
     /// Return true/false for a checked code, nullopt when the scheme is unknown.
@@ -104,3 +105,5 @@ private:
     std::shared_ptr<const impl> impl_;
 };
 }  // namespace datetime::fpml
+
+#endif  // DATETIME_FPML_DOCUMENT_H

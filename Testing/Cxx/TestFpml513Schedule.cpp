@@ -520,8 +520,8 @@ TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
     p.effective_date_               = dt::date(2024, 1, 31);
     p.termination_date_             = dt::date(2024, 4, 30);
     p.calculation_period_frequency_ = dt::tenor("1M");
-    p.roll_convention_ =
-        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(rule::FRN, calendar());
+    p.roll_convention_ = dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+        rule::FRN, calendar());
     EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 31}, {2024, 2, 29}, {2024, 3, 29}, {2024, 4, 30}}));
     p.effective_date_               = dt::date(2024, 1, 8);

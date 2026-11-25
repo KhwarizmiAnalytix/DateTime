@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H
+#define DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H
 
 #include "business_day_convention/business_day_convention.h"
 
@@ -32,3 +33,5 @@ struct principal_exchange_dates
     std::vector<date> notional_change_dates_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H

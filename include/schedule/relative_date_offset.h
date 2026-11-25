@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_RELATIVE_DATE_OFFSET_H
+#define DATETIME_SCHEDULE_RELATIVE_DATE_OFFSET_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "calendar/calendar.h"
@@ -28,3 +29,5 @@ struct relative_date_offset
     std::optional<date> adjusted_date_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_RELATIVE_DATE_OFFSET_H

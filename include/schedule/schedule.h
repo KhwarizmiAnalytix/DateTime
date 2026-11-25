@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_SCHEDULE_H
+#define DATETIME_SCHEDULE_SCHEDULE_H
 
 #include "schedule/calculation_period.h"
 #include "schedule/compounding_period.h"
@@ -47,3 +48,5 @@ private:
     std::vector<compounding_period>         compounding_periods_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_SCHEDULE_H

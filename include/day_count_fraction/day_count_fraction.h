@@ -17,7 +17,8 @@
  * Website: https://www.date.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
+#define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 
 #include "common/datetime_export.h"
 #include "day_count_fraction/day_count_context.h"
@@ -61,3 +62,5 @@ private:
     double denominator_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H

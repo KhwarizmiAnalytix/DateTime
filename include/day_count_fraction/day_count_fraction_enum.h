@@ -17,7 +17,8 @@
  * Website: https://www.datetime.co.uk
  */
 
-#pragma once
+#ifndef DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_ENUM_H
+#define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_ENUM_H
 
 #include "common/datetime_export.h"
 #include "common/datetime_macros.h"
@@ -153,3 +154,5 @@ DATETIME_NODISCARD DATETIME_API day_count_fraction_enum from_string(std::string_
 DATETIME_NODISCARD DATETIME_API std::string_view to_string(day_count_fraction_enum e);
 
 }  // namespace datetime
+
+#endif  // DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_ENUM_H

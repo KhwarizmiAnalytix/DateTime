@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_RESET_PERIOD_H
+#define DATETIME_SCHEDULE_RESET_PERIOD_H
 
 #include "date.h"
 
@@ -19,3 +20,5 @@ struct reset_period
     date fixing_date_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_RESET_PERIOD_H

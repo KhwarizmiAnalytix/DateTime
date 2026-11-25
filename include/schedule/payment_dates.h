@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  */
 
-#pragma once
+#ifndef DATETIME_SCHEDULE_PAYMENT_DATES_H
+#define DATETIME_SCHEDULE_PAYMENT_DATES_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "schedule/schedule_enums.h"
@@ -34,3 +35,5 @@ struct payment_dates
     std::vector<date> reference_dates_;
 };
 }  // namespace datetime
+
+#endif  // DATETIME_SCHEDULE_PAYMENT_DATES_H

@@ -61,7 +61,7 @@ int main()
     relative_date_offset relative_end;
     relative_end.reference_ = "effectiveDate";
     relative_end.offset_    = tenor("3M");
-    const schedule                          icma(schedule_parameters_builder(parameters)
+    const schedule                                icma(schedule_parameters_builder(parameters)
             .with_termination_date(relative_end)
             .with_day_count_fraction(
                 util::make_ptr_const<day_count_fraction>(day_count_fraction_enum::ACT_ACT_ICMA))
