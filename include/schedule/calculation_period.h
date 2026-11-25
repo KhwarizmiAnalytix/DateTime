@@ -6,9 +6,11 @@
 #pragma once
 
 #include "date.h"
+#include "schedule/reset_period.h"
 
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace datetime
 {
@@ -22,5 +24,10 @@ struct calculation_period
     std::optional<std::size_t> payment_index_;
     std::optional<date>        reset_date_;
     std::optional<date>        fixing_date_;
+    /// Complete observation schedule; the singular fields above retain its first observation.
+    std::vector<reset_period> reset_periods_;
+    std::optional<date>       fx_reset_date_;
+    std::optional<date>       fx_fixing_date_;
+    bool                      is_stub_ = false;
 };
 }  // namespace datetime

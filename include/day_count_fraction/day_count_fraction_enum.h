@@ -79,8 +79,8 @@ enum class day_count_fraction_enum : int
     /**< Actual/364 day count fraction. */
     ACT_364 = 13,
 
-    /**< ISMA 30/360: 30E/360 (Eurobond), matching Strata THIRTY_E_360.
-         Legacy ACT/ACT ICMA string aliases do not supply coupon-schedule semantics. */
+    /**< Legacy ISMA 30/360: 30E/360 (Eurobond), matching Strata THIRTY_E_360.
+         Canonical name ISMA30E/360; ACT/ACT.ICMA now selects ACT_ACT_ICMA. */
     ISMA = 14,
 
     /**< 30E+/360: adjust a start day of 31 to 30; roll an end day of 31 to
@@ -126,6 +126,9 @@ enum class day_count_fraction_enum : int
     /**< NL/360: actual days excluding any Feb-29 in (start, end], denominator 360. */
     NL_360 = 25,
 
+    /// Schedule-dependent ICMA actual/actual. Requires nominal coupon periods.
+    ACT_ACT_ICMA = 26,
+
     INVALID = -1
 };
 
@@ -138,8 +141,7 @@ enum class day_count_fraction_enum : int
  * "ACT/365.6", "ACT/1230D").
  * Throws std::invalid_argument for unrecognised strings.
  */
-DATETIME_NODISCARD DATETIME_API day_count_fraction_enum
-from_string(std::string_view str);
+DATETIME_NODISCARD DATETIME_API day_count_fraction_enum from_string(std::string_view str);
 
 /**
  * @brief Returns the canonical string for a day_count_fraction_enum value.
@@ -148,7 +150,6 @@ from_string(std::string_view str);
  * a stable custom name that round-trips through from_string.
  * Throws std::invalid_argument for INVALID.
  */
-DATETIME_NODISCARD DATETIME_API std::string_view
-to_string(day_count_fraction_enum e);
+DATETIME_NODISCARD DATETIME_API std::string_view to_string(day_count_fraction_enum e);
 
 }  // namespace datetime

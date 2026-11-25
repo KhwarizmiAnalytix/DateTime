@@ -17,6 +17,7 @@
 #include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -136,7 +137,7 @@ struct date_offset
     dt::ptr_const<dt::business_day_convention> adjustment_;
 };
 
-// Test-only adapter for these three parametric FpML examples. XML parsing and
+// Test-only adapter for the checked-in parametric FpML examples. XML parsing and
 // reference resolution stay outside the public DateTime schedule API.
 class fpml_fixture
 {
@@ -299,30 +300,87 @@ private:
         return result;
     }
 
+    dt::relative_date_offset relative_input(const element& value) const
+    {
+        dt::relative_date_offset result;
+        result.reference_      = attribute(child(value, "dateRelativeTo"), "href");
+        const auto  unit       = text(child(value, "period"));
+        const auto  multiplier = integer(child(value, "periodMultiplier"));
+        const auto* day_type   = value.FirstChildElement("dayType");
+        if (unit == "D")
+        {
+            const bool business = day_type && text(*day_type) == "Business";
+            if (day_type && !business && text(*day_type) != "Calendar")
+                throw std::invalid_argument("Unsupported relative date day type");
+            result.offset_ = dt::tenor(multiplier,
+                business ? dt::tenor_unit_enum::BUSINESS_DAY : dt::tenor_unit_enum::DAY);
+            if (business)
+                result.calendar_ = calendar(value);
+        }
+        else
+            result.offset_ = frequency(value);
+        result.date_adjustments_ = adjustment(value);
+        if (const auto* extra = value.FirstChildElement("relativeDateAdjustments"))
+            result.relative_date_adjustments_ = adjustment(*extra);
+        if (const auto* cached = value.FirstChildElement("adjustedDate"))
+            result.adjusted_date_ = dt::date::from_string(text(*cached));
+        return result;
+    }
+
+    dt::adjustable_or_relative_date endpoint(
+        const element& dates, const char* absolute, const char* relative) const
+    {
+        if (const auto* value = dates.FirstChildElement(absolute))
+            return dt::date::from_string(text(child(*value, "unadjustedDate")));
+        return relative_input(child(dates, relative));
+    }
+
     loaded_leg build_leg(const element& stream) const
     {
-        const auto& dates       = child(stream, "calculationPeriodDates");
-        const auto& effective   = child(dates, "effectiveDate");
-        const auto& termination = child(dates, "terminationDate");
-        const auto& periods     = child(dates, "calculationPeriodFrequency");
-        auto        roll        = text(child(periods, "rollConvention"));
+        const auto& dates   = child(stream, "calculationPeriodDates");
+        const auto& periods = child(dates, "calculationPeriodFrequency");
+        auto        roll    = text(child(periods, "rollConvention"));
         if (roll.front() >= '0' && roll.front() <= '9')
         {
             roll = "(" + roll + ")";
         }
         const auto& calculation = child(child(stream, "calculationPeriodAmount"), "calculation");
         auto        builder     = dt::schedule_parameters::builder();
-        builder.with_effective_date(dt::date::from_string(text(child(effective, "unadjustedDate"))))
-            .with_termination_date(
-                dt::date::from_string(text(child(termination, "unadjustedDate"))))
-            .with_effective_date_adjustments(adjustment(child(effective, "dateAdjustments")))
-            .with_termination_date_adjustments(adjustment(child(termination, "dateAdjustments")))
+        builder.with_effective_date(endpoint(dates, "effectiveDate", "relativeEffectiveDate"))
+            .with_termination_date(endpoint(dates, "terminationDate", "relativeTerminationDate"))
             .with_calculation_period_dates_adjustments(
                 adjustment(child(dates, "calculationPeriodDatesAdjustments")))
             .with_calculation_period_frequency(frequency(periods))
             .with_roll_convention(dt::business_day_convention::from_string(roll))
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
                 dt::from_string(text(child(calculation, "dayCountFraction")))));
+        if (const auto* effective = dates.FirstChildElement("effectiveDate"))
+            builder.with_effective_date_adjustments(
+                adjustment(child(*effective, "dateAdjustments")));
+        if (const auto* termination = dates.FirstChildElement("terminationDate"))
+            builder.with_termination_date_adjustments(
+                adjustment(child(*termination, "dateAdjustments")));
+        if (dates.FirstChildElement("relativeEffectiveDate") ||
+            dates.FirstChildElement("relativeTerminationDate"))
+        {
+            std::map<std::string, dt::adjustable_or_relative_date> inputs;
+            for (const auto& [id, value] : ids_)
+            {
+                const auto name = std::string_view(value->Name());
+                if (name == "tradeDate")
+                    inputs.emplace(id, dt::date::from_string(text(*value)));
+                else if (name == "relativeEffectiveDate" || name == "relativeTerminationDate")
+                    inputs.emplace(id, relative_input(*value));
+                else if (name == "effectiveDate" || name == "terminationDate")
+                {
+                    auto resolved = dt::date::from_string(text(child(*value, "unadjustedDate")));
+                    if (const auto* rule = value->FirstChildElement("dateAdjustments"))
+                        resolved = adjustment(*rule)->adjust(resolved);
+                    inputs.emplace(id, resolved);
+                }
+            }
+            builder.with_reference_dates(std::move(inputs));
+        }
         const auto& pay = child(stream, "paymentDates");
         if (&reference(child(pay, "calculationPeriodDatesReference"), "calculationPeriodDates") !=
             &dates)
@@ -330,30 +388,24 @@ private:
             throw std::invalid_argument("Payment reference points to another stream");
         }
         dt::payment_dates payments;
-        payments.payment_frequency_         = frequency(child(pay, "paymentFrequency"));
-        payments.pay_relative_to_           = relative_to(child(pay, "payRelativeTo"));
-        payments.payment_dates_adjustments_ = adjustment(child(pay, "paymentDatesAdjustments"));
+        payments.payment_frequency_ = frequency(child(pay, "paymentFrequency"));
+        payments.pay_relative_to_   = relative_to(child(pay, "payRelativeTo"));
+        dt::ptr_const<dt::business_day_convention> payment_lag;
         if (const auto* lag = pay.FirstChildElement("paymentDaysOffset"))
         {
-            const auto                                              parsed = offset(*lag);
-            std::vector<dt::ptr_const<dt::business_day_convention>> steps;
-            if (parsed.shift_)
-            {
-                steps.push_back(parsed.shift_);
-            }
-            steps.push_back(parsed.adjustment_);
-            payments.payment_days_offset_ =
-                dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps));
+            const auto parsed = offset(*lag);
+            payment_lag =
+                dt::business_day_convention_sequence::compose(parsed.shift_, parsed.adjustment_);
         }
+        payments.payment_days_offset_ = dt::business_day_convention_sequence::compose(
+            payment_lag, adjustment(child(pay, "paymentDatesAdjustments")));
         builder.with_payments(payments);
         const auto*                    resets = stream.FirstChildElement("resetDates");
         std::optional<dt::reset_dates> rate_resets;
         if (resets)
         {
             if (&reference(child(*resets, "calculationPeriodDatesReference"),
-                    "calculationPeriodDates") != &dates ||
-                frequency(child(*resets, "resetFrequency")).to_string() !=
-                    frequency(periods).to_string())
+                    "calculationPeriodDates") != &dates)
             {
                 throw std::invalid_argument("Unsupported reset schedule reference/frequency");
             }
@@ -367,8 +419,11 @@ private:
             rate_resets->reset_relative_to_ = relative_to(child(*resets, "resetRelativeTo"));
             rate_resets->reset_dates_adjustments_ =
                 adjustment(child(*resets, "resetDatesAdjustments"));
-            rate_resets->fixing_dates_             = parsed.shift_;
-            rate_resets->fixing_dates_adjustments_ = parsed.adjustment_;
+            rate_resets->fixing_dates_ =
+                dt::business_day_convention_sequence::compose(parsed.shift_, parsed.adjustment_);
+            const auto reset_frequency = frequency(child(*resets, "resetFrequency"));
+            if (reset_frequency != frequency(periods))
+                rate_resets->reset_frequency_ = reset_frequency;
             builder.with_resets(rate_resets);
         }
         dt::principal_exchange_dates exchanges;
@@ -403,25 +458,33 @@ private:
             {
                 steps.push_back(parsed.shift_);
             }
-            fx.fixing_days_offset_ =
-                dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps));
-            fx.fixing_dates_adjustments_ = parsed.adjustment_;
-            fx.initial_notional_known_   = linked->FirstChildElement("initialValue") != nullptr;
+            fx.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
+                dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps)),
+                parsed.adjustment_);
+            fx.initial_notional_known_ = linked->FirstChildElement("initialValue") != nullptr;
             builder.with_fx_resets(fx);
             const auto& interim = child(*linked, "varyingNotionalInterimExchangePaymentDates");
             if (&reference(child(interim, "dateRelativeTo"), "paymentDates") != &pay)
             {
                 throw std::invalid_argument("Interim exchanges reference another payment schedule");
             }
-            const auto interim_offset                          = offset(interim);
-            exchanges.intermediate_exchange_days_offset_       = interim_offset.shift_;
-            exchanges.intermediate_exchange_dates_adjustments_ = interim_offset.adjustment_;
+            const auto interim_offset = offset(interim);
+            exchanges.intermediate_exchange_days_offset_ =
+                dt::business_day_convention_sequence::compose(
+                    interim_offset.shift_, interim_offset.adjustment_);
             builder.with_principal_exchanges(exchanges);
         }
         else
         {
             currency = text(child(
                 child(child(calculation, "notionalSchedule"), "notionalStepSchedule"), "currency"));
+        }
+        if (const auto* method = calculation.FirstChildElement("compoundingMethod");
+            method && text(*method) != "None")
+        {
+            builder.with_compounding(true);
+            if (const auto* first = dates.FirstChildElement("firstCompoundingPeriodEndDate"))
+                builder.with_first_compounding_period_end_date(dt::date::from_string(text(*first)));
         }
         return {
             attribute(dates, "id"), currency, reference_currency, dt::schedule(builder.create())};
@@ -569,6 +632,32 @@ TEST(FpmlSchedule, BuildsVanillaAndCrossCurrencySwapsFromXml)
             check_constant_principal(leg);
         }
     }
+}
+
+TEST(FpmlSchedule, Official513RelativeDateCompoundingExample)
+{
+    const auto legs = fpml_fixture(read_fixture("ird-ex30-fpml-5-13.xml")).build();
+    ASSERT_EQ(legs.size(), 2);
+    const auto& fixed    = legs[0].schedule_;
+    const auto& floating = legs[1].schedule_;
+    EXPECT_EQ(fixed.unadjusted_dates(),
+        (std::vector<dt::date>{
+            {2005, 8, 2}, {2006, 2, 2}, {2006, 8, 2}, {2007, 2, 2}, {2007, 8, 2}}));
+    ASSERT_EQ(floating.periods().size(), 8);
+    ASSERT_EQ(floating.payments().size(), 4);
+    ASSERT_EQ(floating.compounding_periods().size(), 8);
+    std::size_t observations = 0;
+    for (const auto& period : floating.periods())
+    {
+        EXPECT_EQ(period.reset_periods_.size(), 3);
+        observations += period.reset_periods_.size();
+    }
+    EXPECT_EQ(observations, 24);
+    EXPECT_EQ(floating.periods().front().reset_periods_[0].fixing_date_, dt::date(2005, 7, 29));
+    EXPECT_EQ(floating.periods().front().reset_periods_[2].reset_date_, dt::date(2005, 10, 3));
+    EXPECT_EQ(floating.periods().front().reset_periods_[2].fixing_date_, dt::date(2005, 9, 29));
+    EXPECT_EQ(floating.payments().front().payment_date_, dt::date(2006, 2, 2));
+    EXPECT_EQ(floating.payments().back().payment_date_, dt::date(2007, 8, 2));
 }
 
 const std::vector<dt::date> mtm_boundaries{{2006, 1, 11},

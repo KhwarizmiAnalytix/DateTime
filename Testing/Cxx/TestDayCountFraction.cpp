@@ -21,8 +21,8 @@
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
-#include "day_count_fraction.h"
-#include "day_count_fraction_enum.h"
+#include "day_count_fraction/day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction_enum.h"
 #include "tenor.h"
 #include "serialization_round_trip.h"
 #include "datetimeTest.h"
@@ -781,8 +781,8 @@ static void grouped_case_DayCountConventionFromString_FpMLCanonicalNames()
     EXPECT_EQ(from_string("ACT/365.FIXED"),  day_count_fraction_enum::ACT_365);
     EXPECT_EQ(from_string("ACT/ACT.ISDA"),   day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ACT/ACT.AFB"),    day_count_fraction_enum::ACT_ACT_AFB);
-    EXPECT_EQ(from_string("ACT/ACT.ICMA"),   day_count_fraction_enum::ISMA);
-    EXPECT_EQ(from_string("ACT/ACT.ISMA"),   day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("ACT/ACT.ICMA"),   day_count_fraction_enum::ACT_ACT_ICMA);
+    EXPECT_EQ(from_string("ACT/ACT.ISMA"),   day_count_fraction_enum::ACT_ACT_ICMA);
     EXPECT_EQ(from_string("30/360"),         day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("30E/360"),        day_count_fraction_enum::B_30E_360);
     EXPECT_EQ(from_string("30E/360.ISDA"),   day_count_fraction_enum::B_30E_360_ISDA);
@@ -802,8 +802,8 @@ static void grouped_case_DayCountConventionFromString_GsQuantCamelCase()
     EXPECT_EQ(from_string("ActualActualISDA"), day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ActActISDA"),       day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ActualActualAFB"),  day_count_fraction_enum::ACT_ACT_AFB);
-    EXPECT_EQ(from_string("ActualActualICMA"), day_count_fraction_enum::ISMA);
-    EXPECT_EQ(from_string("ActActICMA"),       day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("ActualActualICMA"), day_count_fraction_enum::ACT_ACT_ICMA);
+    EXPECT_EQ(from_string("ActActICMA"),       day_count_fraction_enum::ACT_ACT_ICMA);
     EXPECT_EQ(from_string("Thirty360"),        day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("ThirtyE360"),       day_count_fraction_enum::B_30E_360);
     EXPECT_EQ(from_string("ThirtyE360ISDA"),   day_count_fraction_enum::B_30E_360_ISDA);
@@ -818,7 +818,7 @@ static void grouped_case_DayCountConventionFromString_StrataAndAliases()
     EXPECT_EQ(from_string("ACT/365"),      day_count_fraction_enum::ACT_365);
     EXPECT_EQ(from_string("ACT/ACT ISDA"), day_count_fraction_enum::ACT_ACT);
     EXPECT_EQ(from_string("ACT/ACT"),      day_count_fraction_enum::ACT_ACT);
-    EXPECT_EQ(from_string("ACT/ACT ICMA"), day_count_fraction_enum::ISMA);
+    EXPECT_EQ(from_string("ACT/ACT ICMA"), day_count_fraction_enum::ACT_ACT_ICMA);
     EXPECT_EQ(from_string("30/360 ISDA"),  day_count_fraction_enum::B_30_360);
     EXPECT_EQ(from_string("30/360 US"),    day_count_fraction_enum::B_30_360_1);
     EXPECT_EQ(from_string("30U/360"),      day_count_fraction_enum::B_30U_360_NOEOM);
@@ -862,6 +862,7 @@ static void grouped_case_DayCountConventionToString_RoundTrip()
         day_count_fraction_enum::B_30U_360,
         day_count_fraction_enum::B_30_360_1,
         day_count_fraction_enum::ISMA,
+        day_count_fraction_enum::ACT_ACT_ICMA,
         day_count_fraction_enum::BUS_252,
         day_count_fraction_enum::NL_365,
         day_count_fraction_enum::ACT_365_A,

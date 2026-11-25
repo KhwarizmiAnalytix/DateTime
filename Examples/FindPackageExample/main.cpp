@@ -1,14 +1,24 @@
 #include <iostream>
 
+#include "business_day_convention/business_day_convention_from_convention.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
 #include "schedule/schedule.h"
 #include "schedule/schedule_parameters.h"
 #include "tenor.h"
+#ifdef DATETIME_EXAMPLE_FPML
+#include "fpml/document.h"
+#endif
 
 int main()
 {
+#ifdef DATETIME_EXAMPLE_FPML
+    const datetime::fpml::document xml(
+        R"(<dataDocument xmlns="http://www.fpml.org/FpML-5/confirmation" fpmlVersion="5-13"/>)");
+    if (!xml.validate().schema_valid_)
+        return 1;
+#endif
     using namespace datetime;
     const auto      from = ::datetime::date(2026, 11, 16);
     const auto      to   = from + tenor("3m");
@@ -21,11 +31,11 @@ int main()
     {
         return 1;
     }
-    const auto     parameters = schedule_parameters::builder()
-                                    .with_effective_date(from)
-                                    .with_termination_date(to)
-                                    .with_calculation_period_frequency(tenor("1M"))
-                                    .create();
+    const auto parameters = schedule_parameters::builder()
+                                .with_effective_date(from)
+                                .with_termination_date(to)
+                                .with_calculation_period_frequency(tenor("1M"))
+                                .create();
     const schedule accruals(parameters);
     if (accruals.periods().size() != 3 || accruals.unadjusted_dates().front() != from ||
         accruals.unadjusted_dates().back() != to)
@@ -45,6 +55,20 @@ int main()
         mtm.principal_exchanges().size() != 6 ||
         mtm.principal_exchanges().front().payment_date_ != from ||
         mtm.principal_exchanges().back().payment_date_ != to)
+    {
+        return 1;
+    }
+    relative_date_offset relative_end;
+    relative_end.reference_ = "effectiveDate";
+    relative_end.offset_    = tenor("3M");
+    const schedule                          icma(schedule_parameters_builder(parameters)
+            .with_termination_date(relative_end)
+            .with_day_count_fraction(
+                util::make_ptr_const<day_count_fraction>(day_count_fraction_enum::ACT_ACT_ICMA))
+            .create());
+    const business_day_convention_from_convention sfe(business_day_convention_enum::SFE);
+    if (icma.periods().size() != 3 || icma.periods()[0].year_fraction_ != 1.0 / 12.0 ||
+        sfe.adjust(::datetime::date(2024, 3, 1)) != ::datetime::date(2024, 3, 8))
     {
         return 1;
     }

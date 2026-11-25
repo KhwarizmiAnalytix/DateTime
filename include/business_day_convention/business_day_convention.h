@@ -59,15 +59,22 @@ public:
     /**
      * @brief Advances a date by a given tenor, applying the business day convention.
      *
-     * This method combines date arithmetic with business day adjustment. It first
-     * adds the tenor to the base date, then applies the business day convention
-     * to ensure the result follows business day rules.
+     * The default implementation:
+     * - zero tenor: adjust(d);
+     * - calendar-day tenor (D): d + t, with no adjustment;
+     * - business-day tenor (BD): t business days on the convention's calendar;
+     * - W, M, Y: adjust(d + t).
+     *
+     * It is virtual because some conventions depend on the starting date, not
+     * only on the target. business_day_convention_from_convention overrides it
+     * for FRN, so that a month or year tenor keeps a last-business-day start
+     * on the last business day of the target month (ISDA 2000 §4.11).
      *
      * @param d The starting date
      * @param t The tenor to add (e.g., "1M" for one month, "3D" for three days)
      * @return The advanced and adjusted date
      */
-    DATETIME_API date roll(const date& d, const tenor& t) const;
+    DATETIME_API virtual date roll(const date& d, const tenor& t) const;
 
     /**
      * @brief Parses a string description into a business_day_convention.

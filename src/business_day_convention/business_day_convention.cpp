@@ -470,6 +470,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"NOTAPPLICABLE", business_day_convention_enum::UNADJUSTED},
         {"MODFOLLOWING", business_day_convention_enum::MODIFIED_FOLLOWING},
         {"MODPRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
+        {"NEAREST", business_day_convention_enum::NEAREST_FOLLOWING},
         {"FRN", business_day_convention_enum::MODIFIED_FOLLOWING},
         {"EOM", business_day_convention_enum::LAST_DAY},
     };

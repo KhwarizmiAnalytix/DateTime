@@ -1,6 +1,30 @@
 include(FetchContent)
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
 function(datetime_setup_dependencies)
 
+endfunction()
+
+function(datetime_setup_fpml_xml)
+  if(NOT TARGET LibXml2::LibXml2)
+    find_package(LibXml2 2.15.4 EXACT QUIET CONFIG NAMES LibXml2 libxml2)
+  endif()
+  if(NOT TARGET LibXml2::LibXml2)
+    enable_language(C)
+    set(LIBXML2_WITH_PROGRAMS OFF CACHE BOOL "" FORCE)
+    set(LIBXML2_WITH_TESTS OFF CACHE BOOL "" FORCE)
+    set(LIBXML2_WITH_PYTHON OFF CACHE BOOL "" FORCE)
+    set(LIBXML2_WITH_ICONV OFF CACHE BOOL "" FORCE)
+    set(LIBXML2_WITH_MODULES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+      datetime_libxml2
+      URL https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz
+      URL_HASH SHA256=98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
+    )
+    FetchContent_MakeAvailable(datetime_libxml2)
+    set_target_properties(LibXml2 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  endif()
 endfunction()
 
 # Only the FpML tests use XML; DateTime's public target has no XML dependency.

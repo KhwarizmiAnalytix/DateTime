@@ -7,8 +7,8 @@
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
-#include "day_count_fraction.h"
-#include "day_count_fraction_enum.h"
+#include "day_count_fraction/day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction_enum.h"
 
 #include <gtest/gtest.h>
 

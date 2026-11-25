@@ -23,7 +23,7 @@
 #include "calendar/calendar_single.h"
 #include "date.h"
 #include "datetimeTest.h"
-#include "day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction.h"
 #include "ir/common/future_convention.h"
 #include "ir/common/swap_convention.h"
 #include "schedule/schedule.h"

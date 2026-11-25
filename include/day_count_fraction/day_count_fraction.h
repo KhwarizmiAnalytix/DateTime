@@ -20,7 +20,8 @@
 #pragma once
 
 #include "common/datetime_export.h"
-#include "day_count_fraction_enum.h"
+#include "day_count_fraction/day_count_context.h"
+#include "day_count_fraction/day_count_fraction_enum.h"
 
 namespace datetime
 {
@@ -34,13 +35,16 @@ namespace datetime
 class day_count_fraction final
 {
 public:
-    DATETIME_API day_count_fraction(
-        day_count_fraction_enum type         = day_count_fraction_enum::ACT_365,
-        ptr_const<calendar>     holiday_list = nullptr);
+    DATETIME_API day_count_fraction(day_count_fraction_enum type = day_count_fraction_enum::ACT_365,
+        ptr_const<calendar>                                 holiday_list = nullptr);
 
     ~day_count_fraction() = default;
 
     DATETIME_API double fraction(const date& start, const date& end) const;
+    DATETIME_API double fraction(
+        const date& start, const date& end, const day_count_context& context) const;
+
+    day_count_fraction_enum type() const noexcept { return type_; }
 
     const ptr_const<calendar>& holiday_list() const { return calendar_; };
 
@@ -50,7 +54,6 @@ private:
     DATETIME_API void initialize();
 
     double days_between_dates(const date& start_date, const date& end_date) const;
-
 
     day_count_fraction_enum type_;
     ptr_const<calendar>     calendar_ = nullptr;

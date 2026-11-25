@@ -7,15 +7,18 @@
 
 #include "calendar/calendar.h"
 #include "date.h"
-#include "day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction.h"
 #include "schedule/fx_reset_dates.h"
 #include "schedule/payment_dates.h"
 #include "schedule/principal_exchange_dates.h"
+#include "schedule/relative_date_offset.h"
 #include "schedule/reset_dates.h"
 #include "tenor.h"
 
 #include <cstddef>
+#include <map>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -23,9 +26,8 @@ namespace datetime
 {
 class schedule_parameters_builder;
 
-/// FpML AdjustableOrRelativeDate: an absolute date or a tenor relative to
-/// schedule_parameters::anchor_date_.
-using adjustable_or_relative_date = std::variant<date, tenor>;
+/// An absolute date, a convenience relative tenor, or an FpML reference/offset.
+using adjustable_or_relative_date = std::variant<date, tenor, relative_date_offset>;
 
 /// Resolved FpML swap-leg terms. XML parsing and href resolution belong to the
 /// caller. Construct one schedule per fixed or floating leg.
@@ -35,7 +37,8 @@ struct schedule_parameters
 
     adjustable_or_relative_date effective_date_;
     adjustable_or_relative_date termination_date_;
-    /// Required when either date is a tenor; the tenor is added to this anchor.
+    /// Anchor for a tenor effective date or an external tenor reference.
+    /// A tenor termination date is relative to the resolved effective date.
     std::optional<date> anchor_date_;
     /// Unspecified means FpML frequency T (one calculation period).
     std::optional<tenor> calculation_period_frequency_;
@@ -47,7 +50,7 @@ struct schedule_parameters
     std::optional<date>                last_regular_period_end_date_;
     /// Null means UNADJUSTED.
     ptr_const<business_day_convention> calculation_period_dates_adjustments_;
-    /// Null means not set (falls back to effective_date_adjustments_).
+    /// Null means not set (falls back to calculation_period_dates_adjustments_).
     ptr_const<business_day_convention> effective_date_adjustments_;
     /// Null means not set.
     ptr_const<business_day_convention> termination_date_adjustments_;
@@ -62,6 +65,18 @@ struct schedule_parameters
     /// Both optional extensions require payments_. Existing schedules are unchanged.
     std::optional<fx_reset_dates>           fx_resets_;
     std::optional<principal_exchange_dates> principal_exchanges_;
+    /// External FpML IDs. Values may reference other IDs. effectiveDate and
+    /// terminationDate are reserved references to this leg's input dates.
+    std::map<std::string, adjustable_or_relative_date> reference_dates_;
+    /// Explicit cashflow boundaries for schedules not defined parametrically.
+    std::vector<date> explicit_unadjusted_dates_;
+    std::vector<date> explicit_adjusted_dates_;
+    /// Date-only compounding schedule; requires payments_ and a frequency.
+    bool                 compounding_ = false;
+    std::optional<tenor> compounding_frequency_;
+    std::optional<date>  first_compounding_period_end_date_;
+    /// Optional caller-supplied nominal coupon grid; otherwise derived from the leg.
+    std::optional<day_count_context> day_count_context_;
 };
 
 /// Fluent parameter assembly. Each setter replaces one field. create() returns
@@ -201,6 +216,49 @@ public:
     }
 
     DATETIME_NODISCARD DATETIME_API schedule_parameters create() const;
+
+    schedule_parameters_builder& with_reference_dates(
+        std::map<std::string, adjustable_or_relative_date> value)
+    {
+        parameters_.reference_dates_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_explicit_unadjusted_dates(std::vector<date> value)
+    {
+        parameters_.explicit_unadjusted_dates_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_explicit_adjusted_dates(std::vector<date> value)
+    {
+        parameters_.explicit_adjusted_dates_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_compounding(bool value)
+    {
+        parameters_.compounding_ = value;
+        return *this;
+    }
+
+    schedule_parameters_builder& with_compounding_frequency(std::optional<tenor> value)
+    {
+        parameters_.compounding_frequency_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_first_compounding_period_end_date(std::optional<date> value)
+    {
+        parameters_.first_compounding_period_end_date_ = std::move(value);
+        return *this;
+    }
+
+    schedule_parameters_builder& with_day_count_context(std::optional<day_count_context> value)
+    {
+        parameters_.day_count_context_ = std::move(value);
+        return *this;
+    }
 
 private:
     schedule_parameters parameters_;

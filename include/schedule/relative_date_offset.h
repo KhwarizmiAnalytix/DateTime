@@ -1,0 +1,30 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+#pragma once
+
+#include "business_day_convention/business_day_convention.h"
+#include "calendar/calendar.h"
+#include "tenor.h"
+
+#include <optional>
+#include <string>
+
+namespace datetime
+{
+/// FpML dateRelativeTo identifier plus offset and adjustment rules. BUSINESS_DAY
+/// requires calendar_. The second adjustment models AdjustedRelativeDateOffset.
+struct relative_date_offset
+{
+    std::string                        reference_;
+    tenor                              offset_{0, tenor_unit_enum::DAY};
+    ptr_const<calendar>                calendar_;
+    ptr_const<business_day_convention> date_adjustments_;
+    ptr_const<business_day_convention> relative_date_adjustments_;
+    /// Optional FpML cached result, checked against the derived date before
+    /// relativeDateAdjustments; contradictory cached dates are rejected.
+    std::optional<date> adjusted_date_;
+};
+}  // namespace datetime

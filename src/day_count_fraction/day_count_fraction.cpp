@@ -18,13 +18,15 @@
  * Website: https://www.date.co.uk
  */
 
-#include "day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction.h"
 
 #include <algorithm>
+#include <cmath>
+#include <stdexcept>
 
 // for DATETIME_SERIAL...
-#include "calendar/calendar.h"                // for calendar
-#include "date.h"                // for date
+#include "calendar/calendar.h"  // for calendar
+#include "date.h"               // for date
 
 namespace datetime
 {
@@ -124,7 +126,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     auto nDays = (double)(y2 - y1) * 360.0 + (double)(m2 - m1) * 30.0 + (double)d2 - (double)d1;
 
     // Add day fractions
-    //nDays += end_date.day_fraction() - start_date.day_fraction();
+    // nDays += end_date.day_fraction() - start_date.day_fraction();
 
     return nDays;
 }
@@ -154,9 +156,9 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
     // [start, stub_end) without stepping outside the date's supported range.
     const bool start_is_leap_day = start.month() == 2 && start.day() == 29;
     const bool end_is_leap_day   = stub_end.month() == 2 && stub_end.day() == 29;
-    const int  leap_days = date::leap_days_between(start, stub_end) +
-                           static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
-    const double actual  = static_cast<double>((stub_end - start).count());
+    const int  leap_days         = date::leap_days_between(start, stub_end) +
+                          static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
+    const double actual = static_cast<double>((stub_end - start).count());
     return static_cast<double>(years) + actual / (leap_days > 0 ? 366.0 : 365.0);
 }
 
@@ -176,8 +178,7 @@ void day_count_fraction::validate() const
     if (type_ == day_count_fraction_enum::BUS_252)
     {
         DATETIME_CHECK(
-            calendar_ != nullptr,
-            "A calendar must be provided for the BUS/252 day count fraction");
+            calendar_ != nullptr, "A calendar must be provided for the BUS/252 day count fraction");
     }
 }
 
@@ -204,6 +205,7 @@ void day_count_fraction::initialize()
         break;
     case day_count_fraction_enum::ACT_ACT:
     case day_count_fraction_enum::ACT_ACT_AFB:
+    case day_count_fraction_enum::ACT_ACT_ICMA:
     case day_count_fraction_enum::ACT_29:
         denominator_ = 1.;
         break;
@@ -248,8 +250,7 @@ inline double days_between(const date& from, const date& to)
     return static_cast<double>((to - from).count());
 }
 
-double day_count_fraction::days_between_dates(
-    const date& start_date, const date& end_date) const
+double day_count_fraction::days_between_dates(const date& start_date, const date& end_date) const
 {
     switch (type_)
     {
@@ -391,15 +392,88 @@ double day_count_fraction::days_between_dates(
 
 double day_count_fraction::fraction(const date& start_date, const date& end_date) const
 {
+    if (type_ == day_count_fraction_enum::ACT_ACT_ICMA)
+    {
+        throw std::invalid_argument("ACT/ACT ICMA requires coupon schedule context");
+    }
     const auto days = days_between_dates(start_date, end_date);
 
-    if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT
-        || type_ == day_count_fraction_enum::ACT_ACT_AFB)
+    if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT ||
+        type_ == day_count_fraction_enum::ACT_ACT_AFB)
     {
         return days;
     }
 
     return days / denominator_;
+}
+
+double day_count_fraction::fraction(
+    const date& start, const date& end, const day_count_context& context) const
+{
+    if (start > end)
+        return -fraction(end, start, context);
+    if (!start.ymd().ok() || !end.ymd().ok())
+        throw std::invalid_argument("Day-count context requires valid accrual dates");
+    if (!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
+        (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
+        (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok()))
+        throw std::invalid_argument("Day-count context contains invalid coupon terms");
+    if (start == end)
+        return type_ == day_count_fraction_enum::B_1_1 ? 1.0 : 0.0;
+    if (type_ == day_count_fraction_enum::ACT_ACT_ICMA)
+    {
+        if (!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ <= 0.0 ||
+            context.reference_periods_.empty())
+            throw std::invalid_argument(
+                "ICMA requires a positive coupon frequency and nominal periods");
+        double              result  = 0.0;
+        auto                covered = start;
+        std::optional<date> previous_end;
+        for (const auto& [reference_start, reference_end] : context.reference_periods_)
+        {
+            if (!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
+                reference_start >= reference_end ||
+                (previous_end && reference_start != *previous_end))
+                throw std::invalid_argument("ICMA nominal periods must be ordered and contiguous");
+            previous_end     = reference_end;
+            const auto left  = std::max(start, reference_start);
+            const auto right = std::min(end, reference_end);
+            if (left < right)
+            {
+                if (left != covered)
+                    throw std::invalid_argument("ICMA nominal periods do not cover the accrual");
+                result += static_cast<double>((right - left).count()) /
+                          (static_cast<double>((reference_end - reference_start).count()) *
+                              context.coupons_per_year_);
+                covered = right;
+            }
+        }
+        if (covered != end)
+            throw std::invalid_argument("ICMA nominal periods do not cover the accrual");
+        return result;
+    }
+    if (type_ == day_count_fraction_enum::ACT_365L && context.coupons_per_year_ > 0.0)
+    {
+        const auto coupon_end = context.coupon_end_date_.value_or(end);
+        bool       leap       = date::is_leap_year(coupon_end.year());
+        if (context.coupons_per_year_ == 1.0)
+        {
+            leap = date::leap_days_between(start, coupon_end) > 0;
+        }
+        return static_cast<double>((end - start).count()) / (leap ? 366.0 : 365.0);
+    }
+    if (type_ == day_count_fraction_enum::B_30E_360_ISDA && context.maturity_date_)
+    {
+        const auto first = start.is_end_of_month() ? 30 : start.day();
+        const auto last =
+            end.is_end_of_month() && !(end.month() == 2 && end == *context.maturity_date_)
+                ? 30
+                : end.day();
+        return (360.0 * (end.year() - start.year()) + 30.0 * (end.month() - start.month()) + last -
+                   first) /
+               360.0;
+    }
+    return fraction(start, end);
 }
 
 //-----------------------------------------------------------------------------

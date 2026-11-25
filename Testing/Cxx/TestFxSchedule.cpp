@@ -6,6 +6,7 @@
 #include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_single.h"
 
@@ -85,11 +86,10 @@ TEST(Schedule, InterimPrincipalDatesHaveIndependentOffsetsAndCalendars)
     const auto all_days   = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE);
     const auto settlement = dt::util::make_ptr_const<dt::calendar_single>(
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 5, 1}});
-    exchanges.intermediate_exchange_days_offset_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(1, all_days);
-    exchanges.intermediate_exchange_dates_adjustments_ =
+    exchanges.intermediate_exchange_days_offset_ = dt::business_day_convention_sequence::compose(
+        dt::util::make_ptr_const<dt::business_day_convention_shift>(1, all_days),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-            dt::business_day_convention_enum::FOLLOWING, settlement);
+            dt::business_day_convention_enum::FOLLOWING, settlement));
     const dt::schedule value(p);
     ASSERT_EQ(value.principal_exchanges().size(), 8);
     EXPECT_EQ(value.principal_exchanges()[0].payment_date_, dt::date(2024, 1, 31));
@@ -206,12 +206,11 @@ TEST(StrataReference, FxResetSchedules)
             p.fx_resets_->fixing_relative_to_ =
                 end_fixing ? dt::pay_relative_to_enum::CALCULATION_PERIOD_END_DATE
                            : dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-            p.fx_resets_->fixing_days_offset_ =
+            p.fx_resets_->fixing_days_offset_ = dt::business_day_convention_sequence::compose(
                 dt::util::make_ptr_const<dt::business_day_convention_shift>(
-                    lag, business_days ? fx_cal : all_days);
-            p.fx_resets_->fixing_dates_adjustments_ =
+                    lag, business_days ? fx_cal : all_days),
                 dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-                    dt::business_day_convention_enum::FOLLOWING, fx_cal);
+                    dt::business_day_convention_enum::FOLLOWING, fx_cal));
             p.fx_resets_->initial_notional_known_ = known;
         }
         p.principal_exchanges_.emplace();

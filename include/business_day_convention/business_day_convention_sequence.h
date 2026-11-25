@@ -82,6 +82,18 @@ public:
      */
     DATETIME_API date adjust(const date& base_date) const override;
 
+    /**
+     * @brief Composes two optional conventions: @p first, then @p second.
+     *
+     * Null operands are identity and are skipped, so the result is null when both
+     * are null, the non-null operand when only one is set, and a two-step
+     * sequence otherwise. Models an FpML offset followed by its date adjustment
+     * (cf. Strata DaysAdjustment, whose trailing BusinessDayAdjustment is part of
+     * the same object).
+     */
+    DATETIME_NODISCARD DATETIME_API static ptr_const<business_day_convention> compose(
+        ptr_const<business_day_convention> first, ptr_const<business_day_convention> second);
+
 private:
     business_day_convention_sequence() = default;
     /**

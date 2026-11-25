@@ -26,6 +26,9 @@
 #include "date.h"
 
 #include <chrono>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace datetime
@@ -48,6 +51,49 @@ ptr_const<calendar> business_centre(const std::string& code)
 date previous_strict(const calendar& cal, const date& d)
 {
     return cal.previous_business_day(d - 1);
+}
+
+// from + step for a roll frequency (D, W, M or Y), range-checked before the
+// arithmetic so that neither the month index nor the day count can overflow.
+date shift_by(const date& from, const tenor& step)
+{
+    const auto count = static_cast<std::int64_t>(step.n());
+    date       target;
+    if (step.is_month_based_interval())
+    {
+        const auto months = count * (step.unit() == tenor_unit_enum::YEAR ? 12 : 1);
+        const auto month_index =
+            static_cast<std::int64_t>(from.year()) * 12 + from.month() - 1 + months;
+        if (month_index < -32767LL * 12 || month_index > 32767LL * 12 + 11)
+        {
+            throw std::invalid_argument("Roll advance exceeds the supported year range");
+        }
+        target = from.add_months(static_cast<int>(months));
+    }
+    else
+    {
+        if (step.unit() != tenor_unit_enum::DAY && step.unit() != tenor_unit_enum::WEEK)
+        {
+            throw std::invalid_argument("Roll advance step must use D, W, M or Y");
+        }
+        const auto days = count * (step.unit() == tenor_unit_enum::WEEK ? 7 : 1);
+        if (days < (date(-32767, 1, 1) - from).count() ||
+            days > (date(32767, 12, 31) - from).count())
+        {
+            throw std::invalid_argument("Roll advance exceeds the supported date range");
+        }
+        target = from + date::days{days};
+    }
+    if (!target.ymd().ok())
+    {
+        throw std::invalid_argument("Roll advance exceeds the supported date range");
+    }
+    return target;
+}
+
+bool moves(const date& from, const date& to, bool forward)
+{
+    return forward ? to > from : to < from;
 }
 }  // namespace
 
@@ -78,10 +124,11 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return holidays_->next_business_day(d);
 
     case business_day_convention_enum::MODIFIED_FOLLOWING:
+    case business_day_convention_enum::FRN:
     {
         DATETIME_CHECK_DEBUG(
             holidays_ != nullptr,
-            "Calendar required for MODIFIED_FOLLOWING convention but was not provided");
+            "Calendar required for MODIFIED_FOLLOWING/FRN convention but was not provided");
 
         auto adjusted = holidays_->next_business_day(d);
 
@@ -191,7 +238,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
 
     case business_day_convention_enum::IMMNZD:
         // First Wednesday on or after the 9th (inclusive, as in Strata).
-        return d.with_day(9).next_or_same(std::chrono::Wednesday);
+        return d.with_day(10).next_or_same(std::chrono::Wednesday);
 
     case business_day_convention_enum::IMM_CDS:
     {
@@ -210,9 +257,102 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return candidate;
     }
 
-    default:
-        DATETIME_CHECK(false, "Unsupported business day convention: ", static_cast<int>(convention_));
+    case business_day_convention_enum::SFE:
+        // Second Friday of the month, as Strata StandardRollConventions.SFE.
+        return d.nth_weekday(2, std::chrono::Friday);
+
+    case business_day_convention_enum::TBILL:
+    {
+        DATETIME_CHECK_DEBUG(
+            holidays_ != nullptr, "Calendar required for TBILL convention but was not provided");
+        // Monday of the ISO week; Tuesday when that Monday is a USNY holiday.
+        const date monday = d - date::days{d.weekday().iso_encoding() - 1};
+        return holidays_->is_business_day(monday) ? monday : monday + 1;
     }
+
+    default:
+        DATETIME_CHECK(
+            false, "Unsupported business day convention: ", static_cast<int>(convention_));
+    }
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::roll(const date& d, const tenor& t) const
+{
+    // adjust() alone cannot express FRN: the month-end rule depends on whether
+    // the start, not the target, is the last business day of its month.
+    if (convention_ == business_day_convention_enum::FRN && t.n() != 0 &&
+        t.is_month_based_interval())
+    {
+        return advance(d, t);
+    }
+    return business_day_convention::roll(d, t);
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::next(const date& d, const tenor& frequency) const
+{
+    if (frequency.n() <= 0)
+    {
+        throw std::invalid_argument("Roll next requires a positive frequency");
+    }
+    return roll_sequence(d, frequency);
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::previous(const date& d, const tenor& frequency) const
+{
+    if (frequency.n() <= 0)
+    {
+        throw std::invalid_argument("Roll previous requires a positive frequency");
+    }
+    return roll_sequence(d, tenor(-frequency.n(), frequency.unit()));
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::advance(const date& d, const tenor& step) const
+{
+    if (step.n() == 0 || step.n() == std::numeric_limits<int>::min())
+    {
+        throw std::invalid_argument("Roll advance requires a nonzero, negatable step");
+    }
+    return step.n() > 0 ? next(d, step) : previous(d, tenor(-step.n(), step.unit()));
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::roll_sequence(
+    const date& d, const tenor& signed_step) const
+{
+    if (!d.ymd().ok())
+    {
+        throw std::invalid_argument("Roll sequence requires a valid date");
+    }
+    const bool forward = signed_step.n() > 0;
+    const date target  = shift_by(d, signed_step);
+
+    // ISDA 2000 §4.11(iii): once a period date is the last business day of its
+    // month, every later one is the last business day of its month. Only month
+    // and year steps change month deterministically, so only they apply it.
+    if (convention_ == business_day_convention_enum::FRN && signed_step.is_month_based_interval() &&
+        d == holidays_->previous_business_day(d.end_of_month()))
+    {
+        // target is in another month (|step| >= 1M), so this always moves.
+        return holidays_->previous_business_day(target.end_of_month());
+    }
+
+    date result = adjust(target);
+    if (!moves(d, result, forward))
+    {
+        // Strata RollConvention::next/previous fallback for month-pinned rules.
+        result = adjust(shift_by(d, tenor(forward ? 1 : -1, tenor_unit_enum::MONTH)));
+        if (!moves(d, result, forward))
+        {
+            throw std::invalid_argument(std::string("Roll ") + (forward ? "next" : "previous") +
+                                        " cannot move for business day convention " +
+                                        std::to_string(static_cast<int>(convention_)));
+        }
+    }
+    return result;
 }
 
 //-----------------------------------------------------------------------------
@@ -246,6 +386,8 @@ bool business_day_convention_from_convention::requires_calendar(
     case business_day_convention_enum::NEAREST_PRECEDING:
     case business_day_convention_enum::LAST_BUSINESS_DAY:
     case business_day_convention_enum::FIRST_BUSINESS_DAY:
+    case business_day_convention_enum::FRN:
+    case business_day_convention_enum::TBILL:
         return true;
     default:
         return false;

@@ -5,6 +5,9 @@ file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp"
 )
 list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestStandalone.cpp")
+if(NOT DATETIME_ENABLE_FPML)
+  list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlDocument.cpp")
+endif()
 add_executable(DateTimeCxxTests ${test_sources} ../serialization_round_trip.cpp)
 target_include_directories(
   DateTimeCxxTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.."
@@ -13,6 +16,9 @@ target_link_libraries(
   DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main
                            tinyxml2::tinyxml2
 )
+if(DATETIME_ENABLE_FPML)
+  target_link_libraries(DateTimeCxxTests PRIVATE DateTime::Fpml)
+endif()
 target_compile_definitions(
   DateTimeCxxTests
   PRIVATE

@@ -17,7 +17,7 @@
  * Website: https://www.datetime.co.uk
  */
 
-#include "day_count_fraction_enum.h"
+#include "day_count_fraction/day_count_fraction_enum.h"
 
 #include <algorithm>
 #include <iterator>
@@ -42,8 +42,8 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ACT/365.FIXED",      day_count_fraction_enum::ACT_365    },
         { "ACT/ACT.ISDA",       day_count_fraction_enum::ACT_ACT    },
         { "ACT/ACT.AFB",        day_count_fraction_enum::ACT_ACT_AFB },
-        { "ACT/ACT.ICMA",       day_count_fraction_enum::ISMA       },
-        { "ACT/ACT.ISMA",       day_count_fraction_enum::ISMA       },
+        { "ACT/ACT.ICMA",       day_count_fraction_enum::ACT_ACT_ICMA       },
+        { "ACT/ACT.ISMA",       day_count_fraction_enum::ACT_ACT_ICMA       },
         { "30/360",             day_count_fraction_enum::B_30_360   },
         { "30E/360",            day_count_fraction_enum::B_30E_360      },
         { "30E/360.ISDA",       day_count_fraction_enum::B_30E_360_ISDA },
@@ -63,8 +63,8 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ActualActualISDA",   day_count_fraction_enum::ACT_ACT    },
         { "ActActISDA",         day_count_fraction_enum::ACT_ACT    },
         { "ActualActualAFB",    day_count_fraction_enum::ACT_ACT_AFB },
-        { "ActualActualICMA",   day_count_fraction_enum::ISMA       },
-        { "ActActICMA",         day_count_fraction_enum::ISMA       },
+        { "ActualActualICMA",   day_count_fraction_enum::ACT_ACT_ICMA       },
+        { "ActActICMA",         day_count_fraction_enum::ACT_ACT_ICMA       },
         { "Thirty360",          day_count_fraction_enum::B_30_360   },
         { "ThirtyE360",         day_count_fraction_enum::B_30E_360  },
         { "ThirtyE360ISDA",     day_count_fraction_enum::B_30E_360_ISDA },
@@ -77,7 +77,7 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ACT/365",            day_count_fraction_enum::ACT_365    },
         { "ACT/ACT ISDA",       day_count_fraction_enum::ACT_ACT    },
         { "ACT/ACT",            day_count_fraction_enum::ACT_ACT    },
-        { "ACT/ACT ICMA",       day_count_fraction_enum::ISMA       },
+        { "ACT/ACT ICMA",       day_count_fraction_enum::ACT_ACT_ICMA       },
         { "ACT/ACT AFB",        day_count_fraction_enum::ACT_ACT_AFB },
         { "30/360 ISDA",        day_count_fraction_enum::B_30_360       },
         { "30E/360 ISDA",       day_count_fraction_enum::B_30E_360_ISDA },
@@ -99,6 +99,8 @@ day_count_fraction_enum from_string(std::string_view str)
         { "Act/Act ISDA",       day_count_fraction_enum::ACT_ACT    },
         { "Act/Act",            day_count_fraction_enum::ACT_ACT    },
 
+        { "ISMA30E/360",         day_count_fraction_enum::ISMA       },
+
         // ── Non-FpML fractions — stable custom names ─────────────────────────
         { "Fixed360",           day_count_fraction_enum::FIXED_360  },
         { "Actual29",           day_count_fraction_enum::ACT_29     },
@@ -116,8 +118,8 @@ day_count_fraction_enum from_string(std::string_view str)
     }
 
     throw std::invalid_argument(
-        "day_count_fraction_enum::from_string: unknown day count fraction '" +
-        std::string(str) + "'");
+        "day_count_fraction_enum::from_string: unknown day count fraction '" + std::string(str) +
+        "'");
 }
 
 std::string_view to_string(day_count_fraction_enum e)
@@ -130,7 +132,8 @@ std::string_view to_string(day_count_fraction_enum e)
     case day_count_fraction_enum::ACT_365:    return "ACT/365.FIXED";
     case day_count_fraction_enum::ACT_ACT:    return "ACT/ACT.ISDA";
     case day_count_fraction_enum::ACT_ACT_AFB: return "ACT/ACT.AFB";
-    case day_count_fraction_enum::ISMA:       return "ACT/ACT.ICMA";
+    case day_count_fraction_enum::ISMA:       return "ISMA30E/360";
+    case day_count_fraction_enum::ACT_ACT_ICMA: return "ACT/ACT.ICMA";
     case day_count_fraction_enum::B_30_360:   return "30/360";
     case day_count_fraction_enum::B_30E_360:      return "30E/360";
     case day_count_fraction_enum::B_30E_360_ISDA: return "30E/360.ISDA";
@@ -158,9 +161,8 @@ std::string_view to_string(day_count_fraction_enum e)
         throw std::invalid_argument("day_count_fraction_enum::to_string: INVALID");
     }
     // clang-format on
-    throw std::invalid_argument(
-        "day_count_fraction_enum::to_string: unrecognised value " +
-        std::to_string(static_cast<int>(e)));
+    throw std::invalid_argument("day_count_fraction_enum::to_string: unrecognised value " +
+                                std::to_string(static_cast<int>(e)));
 }
 
 }  // namespace datetime

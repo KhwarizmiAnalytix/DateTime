@@ -76,7 +76,7 @@ DateTime separates calendar and date-adjustment rules:
 #include "business_day_convention/business_day_convention.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_single.h"
-#include "day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction.h"
 
 namespace dt = datetime;
 
@@ -164,7 +164,9 @@ Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
 `"30E/360"`, and `"BUS/252"`; `to_string` returns the canonical name.
 When a fraction is calendar-based, pass the relevant calendar to the
 constructor. ACT/ACT ICMA aliases are recognized, but they do not supply
-coupon-schedule semantics in the standalone API.
+coupon-schedule semantics in the two-date API. ACT/ACT.ICMA now has a distinct
+ACT_ACT_ICMA basis requiring coupon context; the schedule supplies this context.
+The legacy ISMA basis remains 30E/360 under the name ISMA30E/360.
 
 For the complete rule definitions and accepted string forms, see:
 
@@ -228,6 +230,14 @@ available.
 Optional FX resets add independent fixing dates per payment period and principal
 exchange events for MTM cross-currency schedules. Amounts and valuation belong
 to the caller.
+The resolved schedule API additionally supports payment stubs and all FpML payment
+anchor types, relative-date chains, daily/weekly reset observations and cut-offs,
+calculation-period FX resets, independent principal settlement dates, compounding
+subperiods and schedule-dependent day counts. These controls target FpML 5.13
+Confirmation date terms. The optional `DateTime::Fpml` component adds a production
+XML reader, the official 5.13 Recommendation 2 Confirmation schemas, typed-reference
+checks and implemented business rules. Complete business-rule coverage remains
+unfinished; `validation_report::fully_valid()` does not certify partial coverage.
 See the [C++ example, FpML field mapping and supported rules](docs/swap-schedules.md).
 
 ## Linting

@@ -7,6 +7,7 @@
 #include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
 
 #include <charconv>
@@ -22,10 +23,12 @@ namespace dt = datetime;
 
 dt::ptr_const<dt::business_day_convention> roll_bdc(std::string_view name)
 {
-    if (name == "NONE") return nullptr;
+    if (name == "NONE")
+        return nullptr;
     for (const auto* wd : {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"})
-        if (name == wd) return dt::business_day_convention::from_string("(" + std::string(name) + ")");
-    int day = 0;
+        if (name == wd)
+            return dt::business_day_convention::from_string("(" + std::string(name) + ")");
+    int day              = 0;
     const auto [ptr, ec] = std::from_chars(name.data(), name.data() + name.size(), day);
     if (ec == std::errc{} && ptr == name.data() + name.size())
         return dt::business_day_convention::from_string("(" + std::string(name) + ")");
@@ -60,7 +63,7 @@ TEST(Schedule, EndOfMonthAndDayRollDoNotDrift)
 
 TEST(Schedule, ShortAndLongInitialStubs)
 {
-    auto p       = parameters({2024, 1, 10}, {2024, 12, 31});
+    auto p              = parameters({2024, 1, 10}, {2024, 12, 31});
     p.stub_period_type_ = dt::stub_period_type_enum::SHORT_INITIAL;
     EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{
@@ -72,7 +75,7 @@ TEST(Schedule, ShortAndLongInitialStubs)
 
 TEST(Schedule, ShortAndLongFinalStubs)
 {
-    auto p       = parameters({2024, 1, 31}, {2024, 12, 10});
+    auto p              = parameters({2024, 1, 31}, {2024, 12, 10});
     p.stub_period_type_ = dt::stub_period_type_enum::SHORT_FINAL;
     EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{
@@ -100,7 +103,7 @@ TEST(Schedule, NoImplicitStubsAndRegularAnchorMustMatchRoll)
         (void)dt::schedule(parameters({2024, 1, 31}, {2024, 12, 10})), std::invalid_argument);
     EXPECT_THROW(
         (void)dt::schedule(parameters({2024, 1, 10}, {2024, 12, 31})), std::invalid_argument);
-    auto p          = parameters({2024, 1, 31}, {2025, 1, 31});
+    auto p              = parameters({2024, 1, 31}, {2025, 1, 31});
     p.stub_period_type_ = dt::stub_period_type_enum::LONG_FINAL;
     EXPECT_EQ(dt::schedule(p).periods().size(), 4);  // No stub to merge on a regular schedule.
 }
@@ -113,16 +116,15 @@ TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal);
-    p.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
     p.payments_.emplace();
-    p.payments_->payment_days_offset_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal);
-    p.payments_->payment_dates_adjustments_ =
+    p.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(
+        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-            dt::business_day_convention_enum::FOLLOWING, cal);
+            dt::business_day_convention_enum::FOLLOWING, cal));
     p.resets_.emplace();
-    p.resets_->fixing_dates_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
+    p.resets_->fixing_dates_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
     const dt::schedule value(p);
     EXPECT_EQ(value.adjusted_dates(),
         (std::vector<dt::date>{
@@ -141,8 +143,9 @@ TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
 
 TEST(Schedule, EndpointAdjustmentsAndFirstPeriodStart)
 {
-    auto       p   = parameters({2024, 6, 30}, {2024, 8, 31}, "1M");
-    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
+    auto       p = parameters({2024, 6, 30}, {2024, 8, 31}, "1M");
+    const auto cal =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal);
@@ -216,14 +219,13 @@ TEST(Schedule, WeeklyDailyAndImmRolls)
 
 TEST(Schedule, NullOffsetLeavesBaseDateUnchangedBeforeAdjustment)
 {
-    // null payment_days_offset_ passes the base date directly to the BDC
+    // compose() with a null offset reduces to the adjustment alone
     auto p = parameters({2024, 1, 31}, {2024, 5, 31}, "1M");
     p.payments_.emplace();
-    p.payments_->payment_days_offset_       = nullptr;
-    p.payments_->payment_dates_adjustments_ =
+    p.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(nullptr,
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING,
-            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY)));
     // Last payment base = 2024-05-31 (Friday) → no offset → FOLLOWING → 2024-05-31
     EXPECT_EQ(dt::schedule(p).payments().back().payment_date_, dt::date(2024, 5, 31));
 }
@@ -235,15 +237,14 @@ TEST(Schedule, RejectsMissingCalendarsAndCollapsedAccruals)
     // throws at construction, which is still the expected failure mode.
     EXPECT_ANY_THROW(dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING));
-    p                                       = parameters({2024, 1, 5}, {2024, 1, 9}, "1D", "NONE");
+    p = parameters({2024, 1, 5}, {2024, 1, 9}, "1D", "NONE");
     p.calculation_period_dates_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING,
             dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // business_day_convention_shift requires a non-null calendar at construction
-    EXPECT_THROW(
-        (void)dt::business_day_convention_shift(1, nullptr), std::invalid_argument);
+    EXPECT_THROW((void)dt::business_day_convention_shift(1, nullptr), std::invalid_argument);
 }
 
 TEST(Schedule, RejectsInvalidRangesFrequenciesAndRolls)
@@ -301,7 +302,9 @@ TEST(Schedule, RejectsUnsupportedPaymentAndResetConfigurations)
     p.payments_->payment_frequency_ = dt::tenor("6M");
     p.stub_period_type_             = dt::stub_period_type_enum::SHORT_FINAL;
     p.termination_date_             = dt::date(2024, 12, 10);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    const dt::schedule stubbed(p);
+    ASSERT_EQ(stubbed.payments().size(), 2);
+    EXPECT_EQ(stubbed.payments().back().payment_date_, dt::date(2024, 12, 10));
     p.payments_.reset();
     p.resets_.emplace();
 }
@@ -364,7 +367,8 @@ dt::date unpack(int value)
 
 TEST(StrataReference, SwapSchedules)
 {
-    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const auto cal =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
     for (const auto& input : reference_inputs)
     {
         SCOPED_TRACE(input.name_);
@@ -375,7 +379,7 @@ TEST(StrataReference, SwapSchedules)
         {
             p.calculation_period_frequency_ = dt::tenor(input.frequency_);
         }
-        p.roll_convention_ = roll_bdc(input.roll_);
+        p.roll_convention_  = roll_bdc(input.roll_);
         p.stub_period_type_ = input.stub_;
         if (input.first_regular_ != 0)
         {
@@ -388,7 +392,8 @@ TEST(StrataReference, SwapSchedules)
         p.calculation_period_dates_adjustments_ =
             dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
                 input.adjustment_, cal);
-        p.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
+        p.day_count_fraction_ =
+            dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
         p.payments_.emplace();
         p.payments_->payment_days_offset_ =
             dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal);

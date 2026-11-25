@@ -49,18 +49,28 @@ date business_day_convention_sequence::adjust(const date& base_date) const
 }
 
 //-----------------------------------------------------------------------------
+ptr_const<business_day_convention> business_day_convention_sequence::compose(
+    ptr_const<business_day_convention> first, ptr_const<business_day_convention> second)
+{
+    if (!first)
+        return second;
+    if (!second)
+        return first;
+    return util::make_ptr_const<business_day_convention_sequence>(
+        std::vector<ptr_const<business_day_convention>>{std::move(first), std::move(second)});
+}
+
+//-----------------------------------------------------------------------------
 void business_day_convention_sequence::validate() const
 {
-    DATETIME_CHECK(
-        !adjustments_.empty(),
+    DATETIME_CHECK(!adjustments_.empty(),
         "Business day convention sequence cannot be empty - at least one adjustment is required");
 
     // Validate that all adjustments in the sequence are valid (non-null)
     for (const auto& adjustment : adjustments_)
     {
         DATETIME_CHECK(
-            adjustment != nullptr,
-            "Adjustment is null - all adjustments must be valid pointers");
+            adjustment != nullptr, "Adjustment is null - all adjustments must be valid pointers");
     }
 }
 

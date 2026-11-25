@@ -6,6 +6,7 @@
 #pragma once
 
 #include "schedule/calculation_period.h"
+#include "schedule/compounding_period.h"
 #include "schedule/payment_calculation_period.h"
 #include "schedule/principal_exchange.h"
 #include "schedule/schedule_parameters.h"
@@ -32,6 +33,10 @@ public:
     {
         return principal_exchanges_;
     }
+    const std::vector<compounding_period>& compounding_periods() const noexcept
+    {
+        return compounding_periods_;
+    }
 
 private:
     std::vector<date>                       unadjusted_dates_;
@@ -39,5 +44,6 @@ private:
     std::vector<calculation_period>         periods_;
     std::vector<payment_calculation_period> payments_;
     std::vector<principal_exchange>         principal_exchanges_;
+    std::vector<compounding_period>         compounding_periods_;
 };
 }  // namespace datetime

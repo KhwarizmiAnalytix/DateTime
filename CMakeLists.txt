@@ -26,6 +26,7 @@ option(DATETIME_ENABLE_TESTING "Build DateTime tests"
        ${datetime_testing_default}
 )
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
+option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
 option(DATETIME_ENABLE_COVERAGE "Enable coverage instrumentation" OFF)
 option(DATETIME_ENABLE_CLANGTIDY "Enable clang-tidy" OFF)
@@ -68,8 +69,9 @@ set(DATETIME_SANITIZER_TYPE "address,undefined"
 include(DateTimeDependencies)
 datetime_setup_dependencies()
 file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
 )
+list(FILTER datetime_sources EXCLUDE REGEX "/src/fpml/")
 file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
 )
@@ -102,6 +104,23 @@ set_target_properties(
 )
 include(DateTimeOptions)
 datetime_apply_options(DateTime)
+if(DATETIME_ENABLE_FPML)
+  datetime_setup_fpml_xml()
+  add_library(DateTimeFpml src/fpml/document.cpp src/fpml/reader.cpp src/fpml/rules.cpp)
+  add_library(DateTime::Fpml ALIAS DateTimeFpml)
+  set_target_properties(DateTimeFpml PROPERTIES EXPORT_NAME Fpml CXX_EXTENSIONS OFF
+                        POSITION_INDEPENDENT_CODE ON VERSION ${DATETIME_VERSION} SOVERSION 1)
+  target_link_libraries(DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2)
+  if(BUILD_SHARED_LIBS)
+    target_compile_definitions(DateTimeFpml PRIVATE DATETIME_FPML_BUILDING_DLL)
+    target_compile_definitions(DateTimeFpml PUBLIC DATETIME_FPML_SHARED)
+  endif()
+  datetime_apply_options(DateTimeFpml)
+  install(TARGETS DateTimeFpml EXPORT DateTimeTargets
+          RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+          LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+          ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
 install(
   TARGETS DateTime
   EXPORT DateTimeTargets

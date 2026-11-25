@@ -216,7 +216,7 @@ python3 Scripts/setup_bazel.py build.test --batch \
 python3 -m ruff check Scripts/strata_reference.py
 python3 -m ruff format --check Scripts/strata_reference.py
 clang-format --dry-run --Werror Testing/Cxx/TestStrataReference.cpp
-clang-tidy src/day_count_fraction.cpp \
+clang-tidy src/day_count_fraction/day_count_fraction.cpp \
   src/business_day_convention/business_day_convention_from_convention.cpp \
   --quiet -- -std=c++20 -Iinclude -DDATETIME_STATIC_DEFINE
 git diff --check

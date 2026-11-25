@@ -7,7 +7,7 @@ listed below.
 ## Construction
 
 ```cpp
-#include "day_count_fraction.h"
+#include "day_count_fraction/day_count_fraction.h"
 
 namespace dt = datetime;
 

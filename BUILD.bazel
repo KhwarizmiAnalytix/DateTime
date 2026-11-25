@@ -8,13 +8,21 @@ package(default_visibility = ["//visibility:public"])
 filegroup(name = "datetime_hdrs", srcs = glob(["include/**/*.h"]))
 cc_library(
     name = "datetime_lib",
-    srcs = glob(["src/**/*.cpp"]),
+    srcs = glob(["src/**/*.cpp", "src/**/*.h"], exclude = ["src/fpml/**"]),
     hdrs = [":datetime_hdrs"],
     includes = ["include"],
     copts = datetime_copts(),
     defines = select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
     linkstatic = True,
+)
+cc_library(
+    name = "Fpml",
+    srcs = glob(["src/fpml/*.cpp", "src/fpml/*.h", "src/fpml/*.inc"]),
+    hdrs = ["include/fpml/document.h"],
+    copts = datetime_copts(),
+    includes = ["include"],
+    deps = [":DateTime", "@libxml2//:xml2"],
 )
 cc_shared_library(
     name = "datetime_shared",

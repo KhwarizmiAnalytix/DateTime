@@ -78,15 +78,15 @@ static void grouped_case_ImmConvention_ImmIsThirdWednesday()
     EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 9, 20)), date(2021, 9, 15));
 }
 
-static void grouped_case_ImmConvention_ImmNzdIsWednesdayOnOrAfterNinth()
+static void grouped_case_ImmConvention_ImmNzdIsWednesdayAfterNinth()
 {
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 3, 1)), date(2021, 3, 10));   // 9th is Tue
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 9, 30)), date(2021, 9, 15));  // 9th is Thu
 
-    // Boundary: the 9th is itself a Wednesday. Strata treats it as inclusive;
+    // Boundary: the 9th is itself a Wednesday. FpML uses strictly after;
     // a literal reading of FpML's "after the ninth" would give the 16th.
-    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 6, 1)), date(2021, 6, 9));
-    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2026, 12, 31)), date(2026, 12, 9));
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 6, 1)), date(2021, 6, 16));
+    EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2026, 12, 31)), date(2026, 12, 16));
 }
 
 static void grouped_case_ImmConvention_ImmAudIsSydneyDayBeforeSecondFriday()
@@ -179,12 +179,12 @@ static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
     EXPECT_EQ(business_day_convention::from_string("IMM")->adjust(d), date(2021, 6, 16));
     EXPECT_EQ(business_day_convention::from_string("IMMAUD")->adjust(d), date(2021, 6, 10));
     EXPECT_EQ(business_day_convention::from_string("IMMCAD")->adjust(d), date(2021, 6, 14));
-    EXPECT_EQ(business_day_convention::from_string("IMMNZD")->adjust(d), date(2021, 6, 9));
+    EXPECT_EQ(business_day_convention::from_string("IMMNZD")->adjust(d), date(2021, 6, 16));
 
     // Case-insensitive.
     EXPECT_EQ(business_day_convention::from_string("immaud")->adjust(d), date(2021, 6, 10));
     EXPECT_EQ(business_day_convention::from_string("ImmCad")->adjust(d), date(2021, 6, 14));
-    EXPECT_EQ(business_day_convention::from_string("immnzd")->adjust(d), date(2021, 6, 9));
+    EXPECT_EQ(business_day_convention::from_string("immnzd")->adjust(d), date(2021, 6, 16));
 
     // Only the FpML spellings are accepted; the legacy underscore names are rejected.
     EXPECT_THROW((void)business_day_convention::from_string("IMM_AUD"), std::invalid_argument);
@@ -261,8 +261,8 @@ TEST(ImmConvention, StandardRollDates)
         EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmIsThirdWednesday());
     }
     {
-        SCOPED_TRACE("ImmNzdIsWednesdayOnOrAfterNinth");
-        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmNzdIsWednesdayOnOrAfterNinth());
+        SCOPED_TRACE("ImmNzdIsWednesdayAfterNinth");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmNzdIsWednesdayAfterNinth());
     }
 }
 

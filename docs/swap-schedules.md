@@ -6,8 +6,9 @@ payment/reset configuration, period records and enums each have their own header
 under `schedule/`. The implementation lives in `src/schedule/`.
 The original `schedule.h` remains a forwarding header for existing callers.
 The generator accepts resolved dates, frequencies, conventions and calendars;
-XML parsing, business-centre lookup and FpML `href` resolution are the caller's
-responsibility. Fixed and IBOR legs share the accrual/payment generator; a
+callers can supply parameters directly or use the optional `DateTime::Fpml`
+XML component described below. Holiday calendars remain caller-supplied.
+Fixed and IBOR legs share the accrual/payment generator; a
 floating leg additionally supplies reset/fixing rules.
 Optional FX reset and principal exchange schedules support MTM cross-currency
 legs while preserving separate interest-rate fixing rules.
@@ -63,6 +64,7 @@ actual financial business-centre holiday lists for a real trade.
 ```cpp
 #include "schedule/schedule.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_single.h"
 
@@ -103,11 +105,11 @@ int main()
     floating.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(
         dt::day_count_fraction_enum::ACT_360);
     floating.payments_.emplace();
-    floating.payments_->payment_days_offset_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal);
-    floating.payments_->payment_dates_adjustments_ =
+    // Offset then adjustment, as one convention.
+    floating.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(
+        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-            dt::business_day_convention_enum::FOLLOWING, cal);
+            dt::business_day_convention_enum::FOLLOWING, cal));
     floating.resets_.emplace();
     floating.resets_->fixing_dates_ =
         dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
@@ -137,11 +139,10 @@ the FX fixing and interim settlement calendars can each be different.
 
 ```cpp
 floating.fx_resets_.emplace();
-floating.fx_resets_->fixing_days_offset_ =
-    dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
-floating.fx_resets_->fixing_dates_adjustments_ =
+floating.fx_resets_->fixing_days_offset_ = dt::business_day_convention_sequence::compose(
+    dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal),
     dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-        dt::business_day_convention_enum::FOLLOWING, cal);
+        dt::business_day_convention_enum::FOLLOWING, cal));
 // Set true only when the caller supplies the first payment period's notional.
 floating.fx_resets_->initial_notional_known_ = false;
 floating.principal_exchanges_.emplace();
@@ -190,9 +191,9 @@ and are not sorted or netted. The caller converts notionals before netting.
 If there are no FX observations, the notional is treated as constant and
 intermediate exchanges are omitted. Initial/final exchanges remain available.
 
-`intermediate_exchange_days_offset_` and
-`intermediate_exchange_dates_adjustments_` independently shift/adjust the interim
-date from the preceding coupon payment date. Resolve FpML `href` references into
+`intermediate_exchange_days_offset_` shifts and then adjusts the interim date
+from the preceding coupon payment date (compose the offset and its adjustment
+with `business_day_convention_sequence::compose`). Resolve FpML `href` references into
 that supported anchor before supplying the offset; arbitrary reference graphs
 are not interpreted. These overrides leave coupon and initial/final exchange
 dates unchanged.
@@ -221,14 +222,13 @@ Class and struct data members, including public configuration fields, end in
 | `paymentDates` | Optional `payments_` configuration |
 | `paymentFrequency` | `payments_->payment_frequency_`; omitted = accrual frequency; `term_ = true` means `T` |
 | `payRelativeTo` | `payments_->pay_relative_to_`, calculation period start or end |
-| `paymentDaysOffset` | `payments_->payment_days_offset_` |
-| `paymentDatesAdjustments` | `payments_->payment_dates_adjustments_` |
+| `paymentDaysOffset` + `paymentDatesAdjustments` | `payments_->payment_days_offset_`, composed in that order |
 | `resetRelativeTo` | `resets_->reset_relative_to_`, calculation period start or end |
 | `resetDatesAdjustments` | `resets_->reset_dates_adjustments_` |
-| `fixingDates` | `resets_->fixing_dates_` plus `fixing_dates_adjustments_` |
-| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_`, `fixing_days_offset_`, `fixing_dates_adjustments_`, after reference resolution |
+| `fixingDates` | `resets_->fixing_dates_` (offset then its adjustment) |
+| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_` and `fixing_days_offset_` (offset then its adjustment), after reference resolution |
 | `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; set `fx_resets_->initial_notional_known_ = true` |
-| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_days_offset_` and `intermediate_exchange_dates_adjustments_`, relative to preceding coupon payment |
+| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_days_offset_` (offset then its adjustment), relative to preceding coupon payment |
 | `principalExchanges` | `principal_exchanges_->initial_exchange_`, `intermediate_exchange_`, `final_exchange_` |
 | `constantNotionalScheduleReference`, `varyingNotionalCurrency`, `fxSpotRateSource` | Caller-owned amounts, currency linkage and FX source; no date-generation input |
 
@@ -273,33 +273,203 @@ accrual boundaries by default; set `use_adjusted_dates_for_day_count_ = false`
 to use the unadjusted boundaries.
 
 Payments use an adjusted calculation-period start/end anchor, apply a signed
-calendar/business-day offset, then apply the payment adjustment. Regular
-calculation periods may be grouped into coarser payments when the payment
-frequency is an integral multiple and every group is complete. Payment objects
+calendar/business-day offset, then apply the payment adjustment. Calculation periods may be grouped into coarser payments when the payment
+frequency is an integral multiple. Initial/final payment stubs are supported;
+each payment boundary must coincide with an unadjusted calculation boundary. Payment objects
 expose `first_period_` and `period_count_`; accrual periods expose `payment_index_`.
 Term payments can cover an entire leg, including accrual stubs.
 
 Resets use an adjusted accrual start/end, apply reset adjustments, then the
-business-day fixing offset and fixing adjustment. Fixed legs can omit resets
+business-day fixing offset and fixing adjustment. A separate reset frequency
+can produce several observation intervals within one accrual. Fixed legs can omit resets
 entirely; legs without payment configuration generate accruals only.
 
-## Coverage limits
+## FpML 5.13 Confirmation date controls
 
-This is a resolved swap-leg schedule API, not a complete FpML trade reader.
-Relative effective dates use `anchor_date_`; relative termination dates use the
-resolved effective date. Other FpML references must be resolved by the caller.
-Payment schedules with their own explicit first/last regular payment dates,
-coarser periodic payments over accrual stubs, incomplete payment groups, daily
-averaging, reset subperiods, rate cut-offs, compounding, and bespoke initial
-fixings are not represented by this API. Incompatible configurations that the
-API can express are rejected rather than approximated. Schedule output does not
-include floating rates, notional amounts, coupon amounts or principal amounts.
-FX scheduling does not add currency/index validation, spot/forward FX data,
-notional conversion, amortization schedules, netting or valuation.
+The target is the resolved swap-leg date components of FpML 5.13 Confirmation.
+The core library generates dates and weights. `DateTime::Fpml` additionally reads
+5.13 Confirmation XML and validates it against the official Recommendation 2
+schemas and implemented semantic checks. Complete business-rule coverage is still
+unfinished. Passing the unit suite is not a claim of 100% FpML conformance.
+The older TinyXML2 adapter remains local to the tests for the three 5.8 fixtures
+and the official 5.13 relative-date example.
 
-ACT/ACT ICMA and schedule-dependent annual ACT/365L or maturity-specific
-30E/360 ISDA semantics remain outside the two-date day-count API's supported
-subset; see the [Strata reference mappings](../Testing/Reference/strata/README.md).
+| FpML term | Public date control |
+| --- | --- |
+| `relativeEffectiveDate`, `relativeTerminationDate`, `dateRelativeTo` | `relative_date_offset` in the effective/termination variant; `reference_dates_` supplies named dates or reference chains |
+| `AdjustedRelativeDateOffset` | Offset, `date_adjustments_`, then `relative_date_adjustments_`, in that order |
+| Explicit cashflow calculation dates | `explicit_unadjusted_dates_` and optional `explicit_adjusted_dates_` |
+| `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `payment_dates`; dates identify payment anchors before lag/adjustment |
+| `payRelativeTo` | All five values: calculation start/end, reset, valuation and last pricing |
+| `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `payment_dates::reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
+| `resetFrequency` | `reset_frequency_`; omitted retains one reset per accrual, `term_` shares one observation across the leg |
+| `weeklyRollConvention` | `weekly_roll_day_` (ISO 1..7), `weekly_tbill_` with the New York `reset_calendar_`, or externally resolved `explicit_reset_dates_` |
+| `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_dates_` rule (offset then its adjustment) |
+| `rateCutOffDaysOffset` | Negative `rate_cut_off_days_offset_`, using `reset_calendar_`; only the final calculation period contributing to each payment is affected |
+| Calculation-period FX notionals | `fx_reset_dates::frequency_ = CALCULATION_PERIOD`, independent of payment grouping |
+| `firstCompoundingPeriodEndDate` | `first_compounding_period_end_date_` with `compounding_ = true`; `compounding_frequency_` defaults to calculation frequency |
+| Principal settlement references | Resolved initial/final exchange dates, independent endpoint offsets/adjustments, and existing interim offset/adjustment |
+| Non-FX notional steps | `notional_change_dates_` identifies internal adjusted accrual boundaries for paired principal movements |
+| Schedule-dependent day counts | `day_count_context`, inferred from the leg or supplied explicitly with `with_day_count_context` |
+
+Named date references are resolved without recursive calls. Missing IDs, cycles,
+invalid dates and overflowing offsets throw. `effectiveDate` and `terminationDate`
+are reserved IDs for this leg's inputs and cannot be redefined. Relative offsets
+reference their adjusted endpoint anchors. A relative endpoint is not subsequently
+readjusted using the calculation calendar unless an explicit endpoint override is
+supplied. Optional cached `adjusted_date_` values must agree with the derived date
+before `relative_date_adjustments_`. Convenience tenor
+inputs retain their old semantics: effective tenor relative to `anchor_date_`,
+termination tenor relative to the resolved effective date. XML IDs referring to
+other legs or non-date objects must be resolved/typed by the caller before they
+are supplied here. The reference map is not an XML reference validator.
+
+Explicit unadjusted accruals must be strictly increasing and match the resolved
+accrual endpoints. Explicit adjusted boundaries must have the same count and
+remain strictly increasing. These inputs preserve supplied cashflow dates;
+they do not reconcile an entire FpML `cashflows` document against its parameters.
+`calculation_period::is_stub_` records irregular or explicitly designated stubs.
+
+A coarser periodic payment frequency must be an integral multiple of calculation
+frequency, as required by FpML. An arbitrary non-divisible legacy payment grid is
+not accepted. In arrears, the first-payment anchor closes the initial payment
+group and the last-regular anchor closes the regular grid. In advance, the first
+payment references the first calculation start and the last regular payment
+references the start of its regular group. Offsets/adjustments are applied after
+group construction. Resolved valuation/pricing references are mandatory for those
+payment bases; they are never guessed from accrual dates.
+
+`calculation_period::reset_periods_` contains every observation and its applicable
+`[start_date_, end_date_)` interval, retaining weekend weights. The original
+`reset_date_` and `fixing_date_` members expose the first observation. Daily resets
+require an explicit business calendar and use start-relative observations.
+Daily, weekly and monthly reset grids keep one phase across calculation-period
+boundaries; coarser observations are shared rather than restarted at each accrual.
+Weekly resets require a weekday, TBILL, or explicit observation dates. TBILL uses
+Monday, or Tuesday when that Monday is a New York holiday. Explicit dates can
+represent externally determined auction dates. Initial fixing rules apply once
+per leg. Rate cut-offs retain reset dates and weights, repeating the observation
+in effect at the cut-off. Observation counts across the leg are bounded by
+`max_periods_`. Rate averaging, observation-shift methodologies and rate formulas
+remain the caller's responsibility.
+
+The original FX default remains one observation per payment period. In
+`CALCULATION_PERIOD` mode, observations are stored on calculation periods and a
+known initial notional skips only the first calculation period. A grouped payment
+has no single FX observation; its payment-level FX fields remain empty.
+Principal movements carry `calculation_period_index_` when they refer to these
+notionals or explicit amortization changes. Calculation-period interim movements
+use the adjusted accrual boundary before interim offset/adjustment; the original
+payment-period mode retains the previous coupon payment anchor. Initial/final
+exchange dates and their calendars can now be configured independently.
+
+`compounding_periods()` provides unadjusted/adjusted subperiod boundaries,
+year fractions and payment indices. The first compounding end must lie in the
+first payment period. Compounding terms require `compounding_` to be enabled;
+they do not implement the monetary effects of `compoundingMethod`.
+
+For the FpML rolls that differ from existing aliases, use
+`business_day_convention_from_convention` with `business_day_convention_enum::FRN`,
+`SFE` or `TBILL`. FRN adjusts like MODIFIED_FOLLOWING, but the schedule chains
+its dates through `next()` (or `previous()` for a backward schedule). These
+keep a last-business-day date on the last business day of each later or earlier
+month (ISDA 2000 §4.11). Like Strata's `RollConvention.next/previous`, both take
+a positive frequency. When a step does not move a month-pinned rule, they retry
+with one month. If the result still does not move, they throw rather than
+return a date out of order. `advance()` is the signed form: a positive step
+calls `next()`, a negative one `previous()`. FRN and TBILL require explicit calendars. The FpML IMMNZD rule
+uses Wednesday strictly after the ninth through the bare `IMMNZD` alias. The legacy bare `FRN` string alias
+still maps to `MODIFIED_FOLLOWING`; construct `business_day_convention_enum::FRN`
+explicitly for a schedule. `NEAREST` is accepted as the
+FpML business-day convention name. Other existing numeric/EOM/IMM/weekday rolls
+remain available.
+
+ACT/ACT ICMA now uses nominal coupon context, including long/short stubs.
+ACT/365L uses the coupon frequency and includes leap days in `(start, couponEnd]`
+for annual coupons. 30E/360 ISDA retains the February maturity exception.
+The standalone two-date APIs retain their existing ACT/365L and 30E/360 ISDA
+subsets. ICMA throws without schedule context. **Compatibility correction:**
+`ACT/ACT.ICMA` and its aliases now select `ACT_ACT_ICMA`, rather than the old
+30E/360 calculation. The legacy `ISMA` enum retains its numeric value and 30E/360
+behavior, with the unambiguous canonical name `ISMA30E/360`.
+
+Historical business-centre holiday data and monetary rate/notional calculation
+remain external to the date API. Complete FpML business-rule conformance requires
+additional rule implementations and validation beyond the checks below.
+
+## Production FpML XML component
+
+Include `fpml/document.h` and link `DateTime::Fpml` with CMake or `//:Fpml` with
+Bazel. `DATETIME_ENABLE_FPML=OFF` builds the CMake core without an XML dependency.
+The CMake component is enabled by default and exports its own target; libxml2
+2.15.4 is pinned in both build systems. An exact installed package is used when
+available; otherwise CMake fetches the hash-pinned upstream archive. Installed
+static consumers also receive the libxml2 dependency through the package config.
+The Bazel archive/install distribution currently packages the core library;
+use the Bazel `//:Fpml` target directly for XML support.
+
+```cpp
+#include "fpml/document.h"
+#include "schedule/schedule.h"
+
+datetime::fpml::read_options options;
+options.calendars_["GBLO"] = london_calendar;
+options.calendars_["USNY"] = new_york_calendar;
+datetime::fpml::document input(xml_text, options);
+const auto report = input.validate();
+// schema_valid_ is only the XSD result. Inspect diagnostics_, incomplete_checks_
+// and fully_valid() separately before treating the document as fully validated.
+const auto legs = input.read_swap_legs();
+datetime::schedule dates(legs.front().parameters_);
+```
+
+The reader accepts namespace prefixes, resolves same-document references and
+requires the Confirmation namespace and `fpmlVersion="5-13"`. All 36 XSD files
+from the official release are embedded, retaining their license notices. Input
+schema locations are ignored. XML DTDs and external resources are rejected;
+byte/node/work limits constrain parsing and date generation. Validation copies
+the input tree before XSD processing, so repeated and concurrent validation do
+not modify the indexed document. A private `fpml513:///` libxml2 input scheme
+serves only immutable embedded schemas; caller XML uses a deny-all resource loader.
+
+`read_swap_legs()` returns parameters for supported parametric swap streams after
+XSD and implemented-rule checks. It maps relative endpoints, endpoint adjustments,
+stubs, payment anchors/lags, reset frequencies/weekly rolls/cutoffs/initial fixings,
+FX fixing/interim settlement rules, notional step dates and compounding dates.
+It rejects missing holiday calendars, unsupported civil-date representations,
+unresolved valuation/pricing schedules, unsupported FX payment-reference
+combinations and cashflows marked `cashflowsMatchParameters=false`. Explicit
+cashflows must not be silently replaced with regenerated dates.
+
+Semantic checks use schema-derived types, including inheritance and `xsi:type`,
+and report FpML rule IDs. Implemented checks cover reference target types,
+shared offset/convention consistency, party/account/reference-bank uniqueness,
+date/time ordering, calculation/payment/reset frequency relationships, payment
+and step-date alignment, stub requirements, early termination and roll restrictions.
+The official 5.13 example is XSD-valid but violates `ird-57` because it uses
+monthly frequency with `NONE` roll. The production test checks that failure and
+uses an explicitly modified parameter-only version for schedule generation.
+
+**Full validation remains unfinished.** `business_rules_complete_` remains false:
+the business-process, messaging and other product rule sets are not implemented
+in full, and the date/grid checks do not cover every representation or context.
+`incomplete_checks_` records this coverage gap. Coding schemes are checked through
+the caller's `coding_scheme_validator_(uri, code)`, which returns `true`/`false`
+for checked values and `nullopt` for unavailable schemes. Scheme defaults come
+from the pinned XSD metadata. The caller must supply authoritative, versioned
+code data; unknown schemes keep `coding_schemes_complete_` false. A document with
+no detected errors is not automatically fully valid.
+
+Regenerate schema/type data and official negative fixtures from the pinned archive:
+
+```sh
+python3 Scripts/embed_fpml_schemas.py confirmation-5-13_xml.zip --negative-tests
+```
+
+The generator verifies the release archive SHA-256 and normalizes whitespace.
+`Testing/Reference/fpml/validation/manifest.tsv` records original and normalized
+checksums. The regression corpus contains 144 active reference/shared/IRD cases;
+its exclusions and source provenance are documented in the fixture README.
 
 ## Verification
 
@@ -309,6 +479,9 @@ grouping, term dates, invalid inputs, and collapsed periods. Its Strata comparis
 uses 13 scenarios and 43 period rows generated by the real pinned Strata
 `PeriodicSchedule`, `DaysAdjustment`, and `DayCounts` APIs. The existing
 reference generator regenerates `schedules.inc` along with BDC/DCF fixtures.
+`Testing/Cxx/TestFpml513Schedule.cpp` covers the added relative references,
+payment stubs/bases, reset intervals/cut-offs, FX frequency, principal settlement,
+compounding dates, ICMA/365L/maturity day counts and FpML-specific rolls.
 `Testing/Cxx/TestFxSchedule.cpp` additionally compares 43 MTM/constant-notional
 scenarios against resolved Strata 2.12.78 product objects in `fx_schedules.inc`.
 It checks all accrual/rate-fixing rows, payment groups, FX anchors/fixings and
@@ -318,8 +491,9 @@ See the [reference coverage](../Testing/Reference/strata/README.md) for details.
 `Testing/Cxx/TestFpmlSchedule.cpp` also builds both legs directly from the actual
 FpML vanilla, cross-currency and FX-reset swap XML examples at test runtime.
 Its test-only TinyXML2 adapter resolves the supported references and maps terms
-into the public builder. Three scenario tests check dates, day counts and
-principal events, known initial notionals, and invalid XML/references. See the
+into the public builder. Four scenario tests check dates, day counts and
+principal events, known initial notionals, relative references, compounding
+intervals and invalid XML/references. See the
 [FpML fixture sources, calendars and commands](../Testing/Reference/fpml/README.md).
 
 Commands used in this checkout:

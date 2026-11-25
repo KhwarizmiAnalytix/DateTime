@@ -86,8 +86,20 @@ enum class business_day_convention_enum : int
      */
     IMMAUD,
 
-    /**< FpML IMMNZD: the first Wednesday on or after the 9th of the date's month. */
+    /**< FpML IMMNZD: the first Wednesday strictly after the 9th of the date's month. */
     IMMNZD,
+
+    /**< FpML FRN (ISDA 2000 §4.11, Eurodollar convention): adjusts as MODIFIED_FOLLOWING, but
+         business_day_convention_from_convention::advance keeps a last-business-day-of-month date
+         on the last business day of every later month. Requires a calendar. */
+    FRN,
+
+    /**< FpML SFE: the second Friday of the date's month (Sydney Futures Exchange). */
+    SFE,
+
+    /**< FpML TBILL: the Monday of the date's ISO week, or the Tuesday when that Monday is a
+         holiday. Requires the USNY calendar. */
+    TBILL,
 
     INVALID = -1,
 

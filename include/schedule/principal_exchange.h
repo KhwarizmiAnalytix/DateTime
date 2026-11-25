@@ -23,5 +23,7 @@ struct principal_exchange
     std::size_t                  payment_index_ = 0;
     date                         payment_date_;
     std::optional<date>          fx_fixing_date_;
+    /// Calculation-period notional, when FX resets or amortization occur between payments.
+    std::optional<std::size_t> calculation_period_index_;
 };
 }  // namespace datetime

@@ -1,3 +1,7 @@
 @PACKAGE_INIT@
+if(@DATETIME_ENABLE_FPML@ AND NOT @BUILD_SHARED_LIBS@)
+  include(CMakeFindDependencyMacro)
+  find_dependency(LibXml2 2.15.4 EXACT CONFIG NAMES LibXml2 libxml2)
+endif()
 include("${CMAKE_CURRENT_LIST_DIR}/DateTimeTargets.cmake")
 check_required_components(DateTime)

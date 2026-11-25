@@ -10,20 +10,27 @@
 #include "tenor.h"
 
 #include <optional>
+#include <vector>
 
 namespace datetime
 {
 struct payment_dates
 {
     /// Unspecified means the calculation frequency. A coarser frequency must be
-    /// an integral multiple, with no accrual stubs or incomplete payment groups.
+    /// an integral multiple. Payment stubs must identify calculation boundaries.
     std::optional<tenor> payment_frequency_;
     /// FpML paymentFrequency T: one payment covering the entire leg.
     bool                 term_            = false;
     pay_relative_to_enum pay_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
-    /// Null means no offset. Use business_day_convention_shift for a business-day shift.
+    /// paymentDaysOffset followed by paymentDatesAdjustments, as one convention.
+    /// Build it with business_day_convention_sequence::compose(offset, adjustment).
+    /// Null means no offset and UNADJUSTED.
     ptr_const<business_day_convention> payment_days_offset_;
-    /// Null means UNADJUSTED.
-    ptr_const<business_day_convention> payment_dates_adjustments_;
+    /// Unadjusted payment anchors identifying initial/final payment stubs.
+    std::optional<date> first_payment_date_;
+    std::optional<date> last_regular_payment_date_;
+    /// Resolved valuation/pricing reference, one anchor per payment group.
+    /// RESET_DATE can use these too; otherwise it uses the last reset in the group.
+    std::vector<date> reference_dates_;
 };
 }  // namespace datetime

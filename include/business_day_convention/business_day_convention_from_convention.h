@@ -68,10 +68,11 @@ public:
     /**
      * @brief True if @p convention adjusts against its own calendar.
      *
-     * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING,
-     * LAST_BUSINESS_DAY and FIRST_BUSINESS_DAY do.
-     * UNADJUSTED, LAST_DAY, FIRST_DAY and the IMM rules do not; the IMM rules
-     * read the registered business-centre calendars instead.
+     * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING, the NEAREST
+     * rules, LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY, FRN and TBILL do.
+     * UNADJUSTED, LAST_DAY, FIRST_DAY, SFE and the IMM rules do not; IMMAUD and
+     * IMMCAD read the registered business-centre calendars instead. TBILL
+     * expects the resolved USNY calendar.
      */
     DATETIME_NODISCARD DATETIME_API static bool requires_calendar(
         business_day_convention_enum convention) noexcept;
@@ -101,7 +102,7 @@ public:
      * | `IMMAUD`      | Sydney business day strictly before the second Friday       |
      * | `IMMCAD`      | Two London business days before the third Wednesday, then   |
      * |               | preceding-or-same on Toronto + Montreal                     |
-     * | `IMMNZD`      | First Wednesday on or after the 9th                         |
+     * | `IMMNZD`      | First Wednesday strictly after the 9th                         |
      *
      * IMM rules do not use the convention's own calendar. IMMAUD and IMMCAD
      * read the calendars registered (calendar_registry::register_calendar) under the
@@ -109,11 +110,23 @@ public:
      * resolved once, when the convention is constructed. If a code is not
      * registered, a Saturday/Sunday weekend calendar is used instead, as in Strata.
      *
-     * IMMNZD treats the 9th as inclusive, as Strata does. FpML's text says
-     * "first Wednesday after the ninth", so a month whose 9th is a Wednesday
-     * rolls to the 9th here, not the 16th.
+     * IMMNZD follows FpML: when the ninth is Wednesday, it rolls to the 16th.
      *
-     * IMM_CDS is not supported yet.
+     * IMM_CDS returns the first 20 March/June/September/December on or after
+     * the date.
+     *
+     * FpML rolls that are not IMM dates:
+     *
+     * | Enum    | Rule                                                              |
+     * |---------|-------------------------------------------------------------------|
+     * | `FRN`   | MODIFIED_FOLLOWING (month-end rule lives in next()/previous())   |
+     * | `SFE`   | Second Friday                                                     |
+     * | `TBILL` | Monday of the ISO week, or Tuesday if that Monday is a holiday     |
+     *
+     * TBILL deliberately differs from Strata's StandardRollConventions.TBILL,
+     * which takes the next-or-same Monday and then next-or-same USNY business
+     * day. Here the week is kept (a Wednesday maps back to its Monday), so the
+     * weekly schedule anchor is the auction date of its own week.
      *
      * @param d The date to adjust
      * @return The adjusted date according to the convention
@@ -122,6 +135,85 @@ public:
      * @throws std::runtime_error if the calendar operations fail
      */
     DATETIME_API date adjust(const date& d) const override;
+
+    /**
+     * @brief Advances @p d by @p t and adjusts the result.
+     *
+     * For FRN with a nonzero month or year tenor, this is advance(@p d, @p t).
+     * A last-business-day start therefore lands on the last business day of
+     * the target month, and a negative tenor walks backwards through
+     * previous(). Every other case, including FRN with a D, BD or W tenor,
+     * uses business_day_convention::roll unchanged. In particular, roll() does
+     * not apply next()'s one-month fallback to other conventions.
+     *
+     * @throws std::invalid_argument for FRN when advance() rejects the input.
+     */
+    DATETIME_API date roll(const date& d, const tenor& t) const override;
+
+    /**
+     * @brief Next date of a chained roll sequence, strictly after @p d.
+     *
+     * Mirrors Strata RollConvention::next. Unlike the anchor-based schedule
+     * grid, each date is derived from the one before it. ISDA 2000 §4.11
+     * requires this for FRN, and the schedule uses next()/previous() for FRN only.
+     *
+     * Rules, in order:
+     * 1. @p frequency must be positive and use D, W, M or Y. Business-day steps
+     *    are rejected because they are an offset, not a roll frequency.
+     * 2. target = @p d + @p frequency, clamped to the month end for M/Y.
+     * 3. FRN with an M/Y frequency: if @p d is the last business day of its
+     *    month, the result is the last business day of target's month.
+     *    Otherwise the result is adjust(target).
+     * 4. If the result is not strictly after @p d, retry with
+     *    adjust(@p d + 1 month), as Strata does. This covers month-pinned rules
+     *    (IMM, SFE, LAST_DAY, ...) used with a sub-monthly frequency.
+     * 5. If that still is not after @p d, throw.
+     *
+     * @param d         The current date of the sequence. Must be valid.
+     * @param frequency The roll frequency. Must be positive.
+     * @return The adjusted date strictly after @p d.
+     *
+     * @throws std::invalid_argument for an invalid date, a zero, negative or
+     *         business-day frequency, a result outside the supported date
+     *         range, or a convention that cannot move forward.
+     */
+    DATETIME_NODISCARD DATETIME_API date next(const date& d, const tenor& frequency) const;
+
+    /**
+     * @brief Previous date of a chained roll sequence, strictly before @p d.
+     *
+     * Mirrors Strata RollConvention::previous. Applies the same rules as
+     * next(), subtracting @p frequency instead. The fallback is
+     * adjust(@p d - 1 month), and the result must be strictly before @p d.
+     * IMM_CDS, which only rolls forward, therefore throws for a sub-quarterly
+     * frequency.
+     *
+     * @param d         The current date of the sequence. Must be valid.
+     * @param frequency The roll frequency. Must be positive; it is subtracted.
+     * @return The adjusted date strictly before @p d.
+     *
+     * @throws std::invalid_argument under the same conditions as next(), or
+     *         if the convention cannot move backwards.
+     */
+    DATETIME_NODISCARD DATETIME_API date previous(const date& d, const tenor& frequency) const;
+
+    /**
+     * @brief Signed form of next() and previous().
+     *
+     * A positive @p step calls next(@p d, @p step). A negative one calls
+     * previous(@p d, -@p step).
+     *
+     * @throws std::invalid_argument for a zero step, or as next()/previous().
+     */
+    DATETIME_NODISCARD DATETIME_API date advance(const date& d, const tenor& step) const;
+
+    /**
+     * @brief The convention this object applies.
+     */
+    DATETIME_NODISCARD business_day_convention_enum convention() const noexcept
+    {
+        return convention_;
+    }
 
 private:
     /**
@@ -133,6 +225,12 @@ private:
      * - The calendar pointer is valid when provided
      */
     void validate() const;
+
+    /**
+     * @brief Shared body of next() and previous(): @p signed_step already
+     * carries the direction; the result must move strictly in that direction.
+     */
+    date roll_sequence(const date& d, const tenor& signed_step) const;
 
     /**
      * @brief Initialization method called during construction.
