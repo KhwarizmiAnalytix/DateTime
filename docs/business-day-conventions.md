@@ -118,8 +118,10 @@ Weekday names accept full names or three-letter abbreviations, for example
 | `(PREVIOUS_WD)` | Previous | Return the target weekday on or before the base date. |
 | `(NEXT_WD)` | Next | Return the target weekday on or after the base date. |
 | `(LAST_WD)` | Last in month | Return the last target weekday in the base date's month. |
-| `(WD>d)` | On or after anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the first target weekday on or after it. |
-| `(WD<d)` | On or before anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the last target weekday on or before it. |
+| `(WD>=d)` | On or after anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the first target weekday on or after it. |
+| `(WD>d)` | Strictly after anchor | As `(WD>=d)`, but the weekday must fall strictly after day `d`. |
+| `(WD<=d)` | On or before anchor | Starting at day `d` of the base date's month, clamp `d` to the month length, then return the last target weekday on or before it. |
+| `(WD<d)` | Strictly before anchor | As `(WD<=d)`, but the weekday must fall strictly before day `d`. |
 
 Examples:
 
@@ -129,7 +131,9 @@ dt::business_day_convention::from_string("(29,true)");
 dt::business_day_convention::from_string("(3,FRIDAY)");
 dt::business_day_convention::from_string("(LAST_FRIDAY)");
 dt::business_day_convention::from_string("(NEXT_FRIDAY)");
+dt::business_day_convention::from_string("(MONDAY>=15)");
 dt::business_day_convention::from_string("(MONDAY>15)");
+dt::business_day_convention::from_string("(FRIDAY<=15)");
 dt::business_day_convention::from_string("(FRIDAY<15)");
 ```
 

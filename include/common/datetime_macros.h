@@ -31,7 +31,7 @@
 #error DATETIME requires MSVC++ 15.0 (Visual Studio 2017) or newer for C++17 support
 #endif
 
-#if !defined(__clang__) && defined(__GNUC__) && \
+#if !defined(__clang__) && defined(__GNUC__) &&                                                    \
     (__GNUC__ < 7 || (__GNUC__ == 7 && __GNUC_MINOR__ < 1))
 #error DATETIME requires GCC 7.1 or newer for C++17 support
 #endif
@@ -146,7 +146,7 @@ inline constexpr int DATETIME_COMPILE_TIME_MAX_GPUS = 16;
 #endif
 
 //----------------------------------------------------------------------------
-#if defined(__GNUC__) && \
+#if defined(__GNUC__) &&                                                                           \
     (defined(__i386__) || defined(__x86_64__) || defined(__arm__) || defined(__aarch64__))
 #define DATETIME_ASM_COMMENT(X) __asm__("#" X)
 #else
@@ -168,7 +168,7 @@ inline constexpr int DATETIME_COMPILE_TIME_MAX_GPUS = 16;
 
 //----------------------------------------------------------------------------
 #ifndef DATETIME_HAS_THREE_WAY_COMPARISON
-#if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L && \
+#if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L &&      \
     defined(__cpp_lib_three_way_comparison) && __cpp_lib_three_way_comparison >= 201907L
 #define DATETIME_HAS_THREE_WAY_COMPARISON 1
 #else
@@ -179,25 +179,25 @@ inline constexpr int DATETIME_COMPILE_TIME_MAX_GPUS = 16;
 //----------------------------------------------------------------------------
 #define MACRO_CORE_TYPE_ID_NAME(x) typeid(x).name()
 
-#define DATETIME_DELETE_CLASS(type)            \
-    type()                         = delete; \
-    type(const type&)              = delete; \
-    type& operator=(const type& a) = delete; \
-    type(type&&)                   = delete; \
-    type& operator=(type&&)        = delete; \
+#define DATETIME_DELETE_CLASS(type)                                                                \
+    type()                         = delete;                                                       \
+    type(const type&)              = delete;                                                       \
+    type& operator=(const type& a) = delete;                                                       \
+    type(type&&)                   = delete;                                                       \
+    type& operator=(type&&)        = delete;                                                       \
     ~type()                        = delete;
 
-#define DATETIME_DELETE_COPY_AND_MOVE(type)    \
-private:                                     \
-    type(const type&)              = delete; \
-    type& operator=(const type& a) = delete; \
-    type(type&&)                   = delete; \
-    type& operator=(type&&)        = delete; \
-                                             \
+#define DATETIME_DELETE_COPY_AND_MOVE(type)                                                        \
+private:                                                                                           \
+    type(const type&)              = delete;                                                       \
+    type& operator=(const type& a) = delete;                                                       \
+    type(type&&)                   = delete;                                                       \
+    type& operator=(type&&)        = delete;                                                       \
+                                                                                                   \
 public:
 
-#define DATETIME_DELETE_COPY(type)             \
-    type(const type&)              = delete; \
+#define DATETIME_DELETE_COPY(type)                                                                 \
+    type(const type&)              = delete;                                                       \
     type& operator=(const type& a) = delete;
 
 //----------------------------------------------------------------------------
@@ -213,34 +213,27 @@ public:
 //----------------------------------------------------------------------------
 namespace datetime
 {
-template <typename...>
-using void_t = std::void_t<>;
+template <typename...> using void_t = std::void_t<>;
 
-template <typename T>
-using ptr_const = std::shared_ptr<const T>;
+template <typename T> using ptr_const = std::shared_ptr<const T>;
 
-template <typename T>
-using ptr_mutable = std::shared_ptr<T>;
+template <typename T> using ptr_mutable = std::shared_ptr<T>;
 
-template <typename T>
-using ptr_unique_const = std::unique_ptr<const T>;
+template <typename T> using ptr_unique_const = std::unique_ptr<const T>;
 
 namespace util
 {
-template <typename T, typename... Args>
-ptr_const<T> make_ptr_const(Args&&... args)
+template <typename T, typename... Args> ptr_const<T> make_ptr_const(Args&&... args)
 {
     return std::make_shared<T>(std::forward<Args>(args)...);
 }
 
-template <typename T, typename... Args>
-ptr_unique_const<T> make_ptr_unique_const(Args&&... args)
+template <typename T, typename... Args> ptr_unique_const<T> make_ptr_unique_const(Args&&... args)
 {
     return std::make_unique<T>(std::forward<Args>(args)...);
 }
 
-template <typename T, typename... Args>
-ptr_mutable<T> make_ptr_mutable(Args&&... args)
+template <typename T, typename... Args> ptr_mutable<T> make_ptr_mutable(Args&&... args)
 {
     return std::make_shared<T>(std::forward<Args>(args)...);
 }
@@ -320,7 +313,7 @@ ptr_mutable<T> make_ptr_mutable(Args&&... args)
 //----------------------------------------------------------------------------
 // Printf-style format checking
 #if DATETIME_HAVE_ATTRIBUTE(format)
-#define DATETIME_PRINTF_ATTRIBUTE(format_index, first_to_check) \
+#define DATETIME_PRINTF_ATTRIBUTE(format_index, first_to_check)                                    \
     __attribute__((format(printf, format_index, first_to_check)))
 #else
 #define DATETIME_PRINTF_ATTRIBUTE(format_index, first_to_check)
@@ -345,7 +338,8 @@ ptr_mutable<T> make_ptr_mutable(Args&&... args)
 //----------------------------------------------------------------------------
 // Thread safety - exclusive locks required
 #if DATETIME_HAVE_ATTRIBUTE(exclusive_locks_required)
-#define DATETIME_EXCLUSIVE_LOCKS_REQUIRED(...) __attribute__((exclusive_locks_required(__VA_ARGS__)))
+#define DATETIME_EXCLUSIVE_LOCKS_REQUIRED(...)                                                     \
+    __attribute__((exclusive_locks_required(__VA_ARGS__)))
 #else
 #define DATETIME_EXCLUSIVE_LOCKS_REQUIRED(...)
 #endif
@@ -405,8 +399,7 @@ inline void concat_to(std::ostringstream& oss, const T& first, const Rest&... re
     concat_to(oss, rest...);
 }
 
-template <typename... Args>
-inline std::string make_msg(const Args&... args)
+template <typename... Args> inline std::string make_msg(const Args&... args)
 {
     std::ostringstream oss;
     concat_to(oss, args...);
@@ -421,8 +414,7 @@ inline std::string make_msg(const Args&... args)
 // Names are fully qualified (::datetime::detail) so the macros also expand
 // correctly inside members of class datetime::date, where an unqualified
 // "datetime" names the class rather than the namespace.
-#define DATETIME_THROW(...)                                                                        \
-    throw std::runtime_error(::datetime::detail::make_msg(__VA_ARGS__))
+#define DATETIME_THROW(...) throw std::runtime_error(::datetime::detail::make_msg(__VA_ARGS__))
 
 // ============================================================================
 // DATETIME_LOG_{INFO,WARNING,ERROR} — write to stderr (mirror LOGGING_LOG_*)
@@ -447,7 +439,7 @@ inline std::string make_msg(const Args&... args)
     {                                                                                              \
         if (DATETIME_UNLIKELY(!(cond)))                                                            \
         {                                                                                          \
-            DATETIME_THROW("Check failed: " #cond __VA_OPT__(, " — ", __VA_ARGS__));              \
+            DATETIME_THROW("Check failed: " #cond __VA_OPT__(, " — ", __VA_ARGS__));               \
         }                                                                                          \
     } while (0)
 

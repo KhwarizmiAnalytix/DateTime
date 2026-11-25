@@ -309,7 +309,8 @@ PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
     return {mode::SAME, parse_weekday(up)};
 }
 
-// Parses "MONDAY>15" (on/after) or "FRIDAY<15" (on/before).
+// Parses "MONDAY>=15" (on/after), "MONDAY>15" (strictly after),
+// "FRIDAY<=15" (on/before) or "FRIDAY<15" (strictly before).
 struct RelationalWeekday
 {
     mode                 m_;
@@ -319,23 +320,30 @@ struct RelationalWeekday
 
 std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view sv)
 {
-    const auto gt = sv.find('>');
-    const auto lt = sv.find('<');
-    if (gt == std::string_view::npos && lt == std::string_view::npos)
+    const auto pos = sv.find_first_of("<>");
+    if (pos == std::string_view::npos)
     {
         return std::nullopt;
     }
 
-    const bool        is_after = (gt != std::string_view::npos);
-    const std::size_t pos      = is_after ? gt : lt;
-    const auto        anchor   = try_parse_int(sv.substr(pos + 1));
+    const bool is_after  = (sv[pos] == '>');
+    const bool inclusive = (pos + 1 < sv.size() && sv[pos + 1] == '=');
+    const auto anchor    = try_parse_int(sv.substr(pos + (inclusive ? 2 : 1)));
     if (!anchor)
     {
         return std::nullopt;
     }
 
-    return RelationalWeekday{
-        is_after ? mode::AFTER : mode::BEFORE, parse_weekday(sv.substr(0, pos)), *anchor};
+    mode m;
+    if (is_after)
+    {
+        m = inclusive ? mode::AFTER : mode::STRICTLY_AFTER;
+    }
+    else
+    {
+        m = inclusive ? mode::BEFORE : mode::STRICTLY_BEFORE;
+    }
+    return RelationalWeekday{m, parse_weekday(sv.substr(0, pos)), *anchor};
 }
 
 }  // namespace
@@ -410,8 +418,8 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     // --- Bare (...) forms ------------------------------------------------------
     // Shape determines the convention:
     //   1 arg, integer    → roll_day(d)             e.g. (15)
-    //   1 arg, WD>d       → roll_weekday on/after   e.g. (MONDAY>15)
-    //   1 arg, WD<d       → roll_weekday on/before  e.g. (FRIDAY<15)
+    //   1 arg, WD>=d / WD>d → roll_weekday on-or-after / strictly after  e.g. (MONDAY>=15)
+    //   1 arg, WD<=d / WD<d → roll_weekday on-or-before / strictly before e.g. (FRIDAY<=15)
     //   1 arg, WD         → roll_weekday same        e.g. (FRIDAY)
     //   1 arg, LAST_WD    → roll_weekday last        e.g. (LAST_FRIDAY)
     //   1 arg, NEXT_WD    → roll_weekday next        e.g. (NEXT_FRIDAY)

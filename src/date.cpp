@@ -96,9 +96,8 @@ std::chrono::sys_days from_civil(int y, int m, int d) noexcept
     const int  months_from_jan = m - 1;
     const int  year_shift      = floor_div(months_from_jan, 12);
     const auto month_index     = static_cast<unsigned>(months_from_jan - 12 * year_shift + 1);
-    return std::chrono::sys_days{
-               std::chrono::year{y + year_shift} / std::chrono::month{month_index} /
-               std::chrono::day{1}} +
+    return std::chrono::sys_days{std::chrono::year{y + year_shift} /
+                                 std::chrono::month{month_index} / std::chrono::day{1}} +
            std::chrono::days{d - 1};
 }
 }  // namespace
@@ -408,7 +407,7 @@ date date::operator+(const tenor& t) const
     DATETIME_CHECK_DEBUG(!invalid(), "Base date is invalid");
     DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
 
-    const int n = t.n();
+    const int                 n = t.n();
     DATETIME_UNUSED const int y = invalid() ? 0 : year();
 
     switch (t.unit())
@@ -542,20 +541,22 @@ bool date::is_date(const std::string& str)
                 &second,
                 &millis) >= 3)
         {
-            if (month < 1 || month > time::MONTHS_PER_YEAR) {
+            if (month < 1 || month > time::MONTHS_PER_YEAR)
+            {
                 return false;
-}
+            }
 
-if (day < 1 || day > date::days_in_month(year, month))
-{
-    return false;
-}
+            if (day < 1 || day > date::days_in_month(year, month))
+            {
+                return false;
+            }
 
             if ((str.find('T') != std::string::npos) &&
                 ((hour < 0 || hour > 23) || (minute < 0 || minute > 59) ||
-                 (second < 0 || second > 59) || (millis < 0 || millis > 999))) {
+                    (second < 0 || second > 59) || (millis < 0 || millis > 999)))
+            {
                 return false;
-}
+            }
 
             return true;
         }

@@ -1,5 +1,5 @@
-#include "common/datetime_macros.h"
 #include "tenor.h"
+#include "common/datetime_macros.h"
 
 #include <algorithm>  // For std::transform
 #include <array>
@@ -17,8 +17,7 @@ using namespace datetime::time;
 
 namespace std
 {
-template <>
-struct hash<std::pair<int, datetime::tenor_unit_enum>>
+template <> struct hash<std::pair<int, datetime::tenor_unit_enum>>
 {
     std::size_t operator()(const std::pair<int, datetime::tenor_unit_enum>& p) const
     {
@@ -33,7 +32,8 @@ namespace datetime
 {
 static constexpr std::array<char, 5> UNIT_CHARS = {'d', 'b', 'w', 'm', 'y'};
 
-using frequency_to_tenor_map_t = std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>;
+using frequency_to_tenor_map_t =
+    std::unordered_map<frequency_enum, std::pair<tenor_unit_enum, int>>;
 static const frequency_to_tenor_map_t& FREQUENCY_TO_TENOR()
 {
     static const frequency_to_tenor_map_t map = {
@@ -241,7 +241,8 @@ tenor tenor::from_string(std::string_view t)
             digits.remove_prefix(1);
         }
         const char* const last = digits.data() + digits.size();
-        const auto [ptr, ec]   = std::from_chars(digits.data(), last, out.n_);  // NOLINT(bugprone-suspicious-stringview-data-usage)
+        const auto [ptr, ec]   = std::from_chars(
+            digits.data(), last, out.n_);  // NOLINT(bugprone-suspicious-stringview-data-usage)
         DATETIME_CHECK(
             ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '", t, "'");
     }

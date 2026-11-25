@@ -118,7 +118,8 @@ bool calendar_single::is_business_day(const date& date) const
 
 //-----------------------------------------------------------------------------
 /** Checks if a date is a weekend according to the calendar's weekend_type configuration.
-    This function properly handles all weekend types: NONE, SATURDAY, SUNDAY, and SATURDAY_SUNDAY. */
+    This function properly handles all weekend types: NONE, SATURDAY, SUNDAY, and SATURDAY_SUNDAY.
+ */
 bool calendar_single::is_weekend(const date& date) const
 {
     std::chrono::weekday day = date.weekday();

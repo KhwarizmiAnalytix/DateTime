@@ -210,7 +210,7 @@ private:
 
     bool use_weekends_{false};  ///< Flag indicating if weekends should be considered
     int  number_of_business_days_per_week_{
-        7};                         ///< Number of business days per week (depends on weekend_type)
+        7};                          ///< Number of business days per week (depends on weekend_type)
     int number_of_weekend_days_{0};  ///< Number of weekend days per week
 };
 }  // namespace datetime

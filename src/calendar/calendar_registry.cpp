@@ -47,7 +47,7 @@ ptr_const<calendar> find_registered(const std::string& name)
 {
     DATETIME_CHECK(!name.empty(), "Calendar name is empty");
     std::lock_guard<std::mutex> lock(calendar_mutex());
-    auto found = named_calendars().find(name);
+    auto                        found = named_calendars().find(name);
     DATETIME_CHECK(found != named_calendars().end(), "Unregistered calendar: ", name);
     return found->second;
 }
@@ -86,10 +86,8 @@ ptr_const<calendar> calendar_registry::from_string(const std::string& registered
         calendars.push_back(find_registered(name));
     }
     // getline drops a trailing empty field ("GBLO,").
-    DATETIME_CHECK(registered_names.back() != ',',
-        "Invalid calendar list '",
-        registered_names,
-        "'");
+    DATETIME_CHECK(
+        registered_names.back() != ',', "Invalid calendar list '", registered_names, "'");
     return util::make_ptr_const<calendar_sequence>(std::move(calendars));
 }
 

@@ -137,12 +137,15 @@ public:
      * | `(LAST_WD)`    | roll_weekday last in month              | `(LAST_FRIDAY)`    |
      * | `(NEXT_WD)`    | roll_weekday on/after base date         | `(NEXT_FRIDAY)`    |
      * | `(PREVIOUS_WD)`| roll_weekday on/before base date        | `(PREVIOUS_FRIDAY)`|
-     * | `(WD>d)`       | roll_weekday on/after  anchor d         | `(MONDAY>15)`      |
-     * | `(WD<d)`       | roll_weekday on/before anchor d         | `(FRIDAY<15)`      |
+     * | `(WD>=d)`      | roll_weekday on/after  anchor d         | `(MONDAY>=15)`     |
+     * | `(WD>d)`       | roll_weekday strictly after anchor d    | `(MONDAY>15)`      |
+     * | `(WD<=d)`      | roll_weekday on/before anchor d         | `(FRIDAY<=15)`     |
+     * | `(WD<d)`       | roll_weekday strictly before anchor d   | `(FRIDAY<15)`      |
      *
      * `WD` is any of `SUNDAY`–`SATURDAY` (case-insensitive; `SUN`–`SAT` also work).
      * `LAST_` = last in month; `NEXT_` / `PREVIOUS_` = nearest on/after or on/before
-     * the base date; `>` = on or after anchor; `<` = on or before anchor.
+     * the base date; `>=` = on or after anchor; `>` = strictly after anchor;
+     * `<=` = on or before anchor; `<` = strictly before anchor.
      *
      * **Union / sequence** — `A & B & …` applies each convention in order:
      * | String                    | Type                               |

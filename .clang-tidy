@@ -7,6 +7,7 @@ Checks: >
   portability-*,
   modernize-use-nullptr,
   readability-identifier-naming,
+  readability-braces-around-statements,
   -bugprone-easily-swappable-parameters,
   -bugprone-macro-parentheses,
   -bugprone-narrowing-conversions,

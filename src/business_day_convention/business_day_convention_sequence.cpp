@@ -53,9 +53,13 @@ ptr_const<business_day_convention> business_day_convention_sequence::compose(
     ptr_const<business_day_convention> first, ptr_const<business_day_convention> second)
 {
     if (!first)
+    {
         return second;
+    }
     if (!second)
+    {
         return first;
+    }
     return util::make_ptr_const<business_day_convention_sequence>(
         std::vector<ptr_const<business_day_convention>>{std::move(first), std::move(second)});
 }

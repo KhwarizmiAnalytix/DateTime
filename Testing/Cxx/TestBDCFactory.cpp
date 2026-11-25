@@ -265,7 +265,7 @@ static void grouped_case_BDCFactory_NextWeekday_ShortForm()
 
 static void grouped_case_BDCFactory_AfterWeekday_MondayAfter15()
 {
-    const auto bdc = dt::business_day_convention::from_string("(MONDAY>15)");
+    const auto bdc = dt::business_day_convention::from_string("(MONDAY>=15)");
     ASSERT_NE(bdc, nullptr);
     // July 15, 2023 is Saturday → first Monday on/after = July 17
     const auto result = bdc->adjust(make_date(2023, 7, 1));
@@ -276,7 +276,7 @@ static void grouped_case_BDCFactory_AfterWeekday_MondayAfter15()
 
 static void grouped_case_BDCFactory_AfterWeekday_ShortForm()
 {
-    const auto bdc = dt::business_day_convention::from_string("(MON>15)");
+    const auto bdc = dt::business_day_convention::from_string("(MON>=15)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(
         static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
@@ -286,7 +286,7 @@ static void grouped_case_BDCFactory_AfterWeekday_ShortForm()
 static void grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor()
 {
     // July 17, 2023 is a Monday; anchor = 17 → should return July 17 itself
-    const auto bdc = dt::business_day_convention::from_string("(MONDAY>17)");
+    const auto bdc = dt::business_day_convention::from_string("(MONDAY>=17)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -297,7 +297,7 @@ static void grouped_case_BDCFactory_AfterWeekday_ExactlyOnAnchor()
 
 static void grouped_case_BDCFactory_BeforeWeekday_FridayBefore15()
 {
-    const auto bdc = dt::business_day_convention::from_string("(FRIDAY<15)");
+    const auto bdc = dt::business_day_convention::from_string("(FRIDAY<=15)");
     ASSERT_NE(bdc, nullptr);
     // July 15, 2023 is Saturday → last Friday on/before = July 14
     const auto result = bdc->adjust(make_date(2023, 7, 1));
@@ -308,7 +308,7 @@ static void grouped_case_BDCFactory_BeforeWeekday_FridayBefore15()
 
 static void grouped_case_BDCFactory_BeforeWeekday_ShortForm()
 {
-    const auto bdc = dt::business_day_convention::from_string("(FRI<15)");
+    const auto bdc = dt::business_day_convention::from_string("(FRI<=15)");
     ASSERT_NE(bdc, nullptr);
     EXPECT_EQ(
         static_cast<int>(static_cast<unsigned>((bdc->adjust(make_date(2023, 7, 1)).ymd()).day())),
@@ -318,11 +318,24 @@ static void grouped_case_BDCFactory_BeforeWeekday_ShortForm()
 static void grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor()
 {
     // July 14, 2023 is a Friday; anchor = 14 → should return July 14 itself
-    const auto bdc = dt::business_day_convention::from_string("(FRIDAY<14)");
+    const auto bdc = dt::business_day_convention::from_string("(FRIDAY<=14)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result.ymd()).day())), 14);
+}
+
+// ─── Strict (WD>d) / (WD<d) ─────────────────────────────────────────────────
+
+static void grouped_case_BDCFactory_StrictWeekday_AfterAndBefore()
+{
+    // July 17, 2023 is a Monday; July 14 is a Friday.
+    const auto after_on = dt::business_day_convention::from_string("(MONDAY>17)");
+    ASSERT_NE(after_on, nullptr);
+    EXPECT_EQ(after_on->adjust(make_date(2023, 7, 1)), make_date(2023, 7, 24));
+    const auto before_on = dt::business_day_convention::from_string("(FRIDAY<14)");
+    ASSERT_NE(before_on, nullptr);
+    EXPECT_EQ(before_on->adjust(make_date(2023, 7, 1)), make_date(2023, 7, 7));
 }
 
 // ─── Case insensitivity ─────────────────────────────────────────────────────
@@ -352,7 +365,7 @@ static void grouped_case_BDCFactory_CaseInsensitive_LastWeekday()
 
 static void grouped_case_BDCFactory_CaseInsensitive_AfterBefore()
 {
-    const auto a = dt::business_day_convention::from_string("(MONDAY>15)");
+    const auto a = dt::business_day_convention::from_string("(MONDAY>=15)");
     const auto b = dt::business_day_convention::from_string("(monday>15)");
     const dt::date base = make_date(2023, 7, 1);
     EXPECT_EQ(a->adjust(base), b->adjust(base));
@@ -403,8 +416,8 @@ static void grouped_case_BDCFactory_Sequence_ThreeElements()
 
 static void grouped_case_BDCFactory_Sequence_AllWeekdayForms()
 {
-    // (MONDAY>10) then same-week Friday
-    const auto bdc = dt::business_day_convention::from_string("(MONDAY>10) & (FRIDAY)");
+    // (MONDAY>=10) then same-week Friday
+    const auto bdc = dt::business_day_convention::from_string("(MONDAY>=10) & (FRIDAY)");
     ASSERT_NE(bdc, nullptr);
     const auto result = bdc->adjust(make_date(2023, 7, 1));
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -840,6 +853,7 @@ TEST(BDCFactory, WeekdayRolls)
     {
         SCOPED_TRACE("BeforeWeekday_ExactlyOnAnchor");
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_BeforeWeekday_ExactlyOnAnchor());
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_StrictWeekday_AfterAndBefore());
     }
 }
 

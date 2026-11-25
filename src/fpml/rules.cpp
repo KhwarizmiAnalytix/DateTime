@@ -22,10 +22,14 @@ bool derived(std::string type, std::string_view base)
     for (std::size_t i = 0; i < 256 && !type.empty(); ++i)
     {
         if (type == base)
+        {
             return true;
+        }
         const auto found = base_types().find(type);
         if (found == base_types().end())
+        {
             break;
+        }
         type = found->second;
     }
     return false;
@@ -38,10 +42,14 @@ std::string inherited(const std::map<std::string, std::string>& mapping,
     {
         const auto found = mapping.find(type + std::string(suffix));
         if (found != mapping.end())
+        {
             return found->second;
+        }
         const auto parent = base_types().find(type);
         if (parent == base_types().end())
+        {
             break;
+        }
         type = parent->second;
     }
     return {};
@@ -53,14 +61,18 @@ std::map<const xmlNode*, std::string> annotate(const state& state)
     {
         if (!node->ns || !node->ns->href ||
             confirmation_namespace != reinterpret_cast<const char*>(node->ns->href))
+        {
             continue;
+        }
         const auto name = std::string(reinterpret_cast<const char*>(node->name));
         auto       type = inherited(child_types(), result[node->parent], "/" + name);
         if (type.empty())
         {
             const auto found = global_types().find(name);
             if (found != global_types().end())
+            {
                 type = found->second;
+            }
         }
         auto* explicit_type = xmlGetNsProp(
             node, BAD_CAST "type", BAD_CAST "http://www.w3.org/2001/XMLSchema-instance");
@@ -75,7 +87,9 @@ std::map<const xmlNode*, std::string> annotate(const state& state)
                 const_cast<xmlNode*>(node),
                 prefix.empty() ? nullptr : BAD_CAST prefix.c_str());
             if (ns && ns->href && confirmation_namespace == reinterpret_cast<const char*>(ns->href))
+            {
                 type = supplied.substr(colon == std::string::npos ? 0 : colon + 1);
+            }
         }
         result[node] = std::move(type);
     }
@@ -85,7 +99,9 @@ std::map<const xmlNode*, std::string> annotate(const state& state)
 bool xsd_less(const xmlNode* a, const xmlNode* b, bool equal = false, const char* kind = "date")
 {
     if (!a || !b)
+    {
         return true;  // Optional comparisons apply when both operands exist.
+    }
     const auto left = content(a), right = content(b);
     auto*      type =
         xmlSchemaGetPredefinedType(BAD_CAST kind, BAD_CAST "http://www.w3.org/2001/XMLSchema");
@@ -101,11 +117,15 @@ std::int64_t number(const xmlNode* node)
 {
     auto text = content(node);
     if (!text.empty() && text.front() == '+')
+    {
         text.erase(0, 1);
+    }
     std::int64_t result     = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), result);
     if (error != std::errc{} || end != text.data() + text.size())
+    {
         throw std::invalid_argument("Business-rule integer exceeds supported range");
+    }
     return result;
 }
 bool zero(const xmlNode* node)
@@ -121,13 +141,17 @@ struct interval
 interval frequency(const xmlNode* node)
 {
     if (!node)
+    {
         return {};
+    }
     interval result{number(path(node, "periodMultiplier")), value(node, "period")};
     if (result.unit_ == "Y" || result.unit_ == "W")
     {
         const auto factor = result.unit_ == "Y" ? 12 : 7;
         if (result.count_ > INT64_MAX / factor || result.count_ < INT64_MIN / factor)
+        {
             throw std::invalid_argument("Business-rule frequency exceeds supported range");
+        }
         result.count_ *= factor;
         result.unit_ = result.unit_ == "Y" ? "M" : "D";
     }
@@ -141,16 +165,24 @@ bool same_frequency(const xmlNode* a, const xmlNode* b)
 bool exact_multiple(const xmlNode* start, const xmlNode* end, const xmlNode* freq)
 {
     if (!start || !end)
+    {
         return true;
+    }
     const auto a = content(start), b = content(end);
     if (a.size() != 10 || b.size() != 10)
+    {
         throw std::invalid_argument("Frequency alignment requires civil dates without timezones");
+    }
     const auto first = date::from_string(a), last = date::from_string(b);
     const auto f = frequency(freq);
     if (f.unit_ == "T")
+    {
         return true;
+    }
     if (f.count_ <= 0 || !(first < last))
+    {
         return false;
+    }
     if (f.unit_ == "M")
     {
         const auto months =
@@ -171,7 +203,9 @@ bool different_parties(const xmlNode* node, bool buyer)
     const auto* left  = child(node, buyer ? "buyerPartyReference" : "payerPartyReference");
     const auto* right = child(node, buyer ? "sellerPartyReference" : "receiverPartyReference");
     if (!left || !right || attribute(left, "href") != attribute(right, "href"))
+    {
         return true;
+    }
     const auto* a = child(node, buyer ? "buyerAccountReference" : "payerAccountReference");
     const auto* b = child(node, buyer ? "sellerAccountReference" : "receiverAccountReference");
     return a && b && attribute(a, "href") != attribute(b, "href");
@@ -185,20 +219,30 @@ bool unique_children(const xmlNode* parent,
     for (const auto* node = parent->children; node; node = node->next)
     {
         if (!named(node, name))
+        {
             continue;
+        }
         const auto* item = nested.empty() ? node : path(node, nested);
         if (!item)
+        {
             continue;
+        }
         if (!seen.emplace(content(item), scheme ? attribute(item, scheme) : "").second)
+        {
             return false;
+        }
     }
     return true;
 }
 bool inside(const xmlNode* parent, const xmlNode* node)
 {
     for (auto* p = node; p; p = p->parent)
+    {
         if (p == parent)
+        {
             return true;
+        }
+    }
     return false;
 }
 }  // namespace
@@ -212,8 +256,10 @@ void business_rules(const state& state, validation_report& report)
     {
         evaluated.insert(id);
         if (!condition)
+        {
             report.diagnostics_.push_back(
                 problem(validation_layer::BUSINESS_RULES, id, node, message));
+        }
     };
     const std::map<std::string, std::string> reference_ids = {{"AssetReference", "ref-1"},
         {"FixedRateReference", "ref-2"},
@@ -238,7 +284,9 @@ void business_rules(const state& state, validation_report& report)
     for (const auto& [node, type] : types)
     {
         if (type.empty())
+        {
             continue;
+        }
         try
         {
             const auto scheme = inherited(scheme_types(), type);
@@ -248,11 +296,15 @@ void business_rules(const state& state, validation_report& report)
                 const auto scheme_attribute = scheme.substr(0, separator);
                 auto       uri              = attribute(node, scheme_attribute.c_str());
                 if (uri.empty())
+                {
                     uri = scheme.substr(separator + 1);
+                }
                 const auto          code = content(node);
                 std::optional<bool> accepted;
                 if (state.options_.coding_scheme_validator_)
+                {
                     accepted = state.options_.coding_scheme_validator_(uri, code);
+                }
                 if (!accepted)
                 {
                     report.coding_schemes_complete_ = false;
@@ -262,6 +314,7 @@ void business_rules(const state& state, validation_report& report)
                         "No authoritative code validation for " + uri));
                 }
                 else if (!*accepted)
+                {
                     report.diagnostics_.push_back(problem(validation_layer::CODING_SCHEMES,
                         "invalid-code",
                         node,
@@ -269,6 +322,7 @@ void business_rules(const state& state, validation_report& report)
                             .append(uri)
                             .append(": ")
                             .append(code)));
+                }
             }
             const auto expected = inherited(reference_types(), type);
             const auto href     = attribute(node, "href");
@@ -281,10 +335,12 @@ void business_rules(const state& state, validation_report& report)
                     target == state.ids_.end() ? types.end() : types.find(target->second);
                 evaluated.insert(id);
                 if (target_type == types.end() || !derived(target_type->second, expected))
+                {
                     report.diagnostics_.push_back(problem(validation_layer::REFERENCES,
                         id,
                         node,
                         "Reference target must have type " + expected));
+                }
             }
             if (derived(type, "BusinessDayAdjustments") || derived(type, "BusinessDateRange"))
             {
@@ -297,29 +353,38 @@ void business_rules(const state& state, validation_report& report)
                     "Business centers must exist exactly when a business-day convention applies");
             }
             if (derived(type, "RelativeDateOffset"))
+            {
                 check("shared-4",
                     node,
                     value(node, "dayType") != "Business" ||
                         value(node, "businessDayConvention") == "NONE",
                     "Business-day relative offsets require businessDayConvention NONE");
+            }
             if (derived(type, "Offset"))
+            {
                 check("shared-15",
                     node,
                     bool(child(node, "dayType")) ==
                         (value(node, "period") == "D" &&
                             number(path(node, "periodMultiplier")) != 0),
                     "dayType must exist exactly for a nonzero D offset");
+            }
             if (child(node, "payerPartyReference") && child(node, "receiverPartyReference"))
+            {
                 check("shared-5",
                     node,
                     different_parties(node, false),
                     "Payer and receiver must identify different parties or accounts");
+            }
             if (child(node, "buyerPartyReference") && child(node, "sellerPartyReference"))
+            {
                 check("shared-29",
                     node,
                     different_parties(node, true),
                     "Buyer and seller must identify different parties or accounts");
+            }
             if (derived(type, "AmericanExercise") || derived(type, "BermudaExercise"))
+            {
                 check(derived(type, "AmericanExercise") ? "shared-6" : "shared-7",
                     node,
                     xsd_less(path(node, "earliestExerciseTime/hourMinuteTime"),
@@ -327,18 +392,25 @@ void business_rules(const state& state, validation_report& report)
                         false,
                         "time"),
                     "Earliest exercise time must precede latest exercise time");
+            }
             if (derived(type, "DateRange"))
+            {
                 check("shared-8",
                     node,
                     xsd_less(child(node, "unadjustedFirstDate"), child(node, "unadjustedLastDate")),
                     "First date must precede last date");
+            }
             if (derived(type, "CalculationAgent"))
             {
                 std::set<std::string> parties;
                 bool                  unique = true;
                 for (const auto* c = node->children; c; c = c->next)
+                {
                     if (named(c, "calculationAgentPartyReference"))
+                    {
                         unique &= parties.insert(attribute(c, "href")).second;
+                    }
+                }
                 check("shared-10", node, unique, "Calculation agents must be unique");
             }
             if (named(node, "calculationAgentPartyReference"))
@@ -353,11 +425,14 @@ void business_rules(const state& state, validation_report& report)
             {
                 bool has_range = false;
                 for (const auto* descendant : state.nodes_)
+                {
                     has_range |= named(descendant, "businessDateRange") && inside(node, descendant);
+                }
                 if (has_range)
                 {
                     bool references_inside = true;
                     for (const auto* descendant : state.nodes_)
+                    {
                         if (named(descendant, "businessCentersReference") &&
                             inside(node, descendant))
                         {
@@ -366,6 +441,7 @@ void business_rules(const state& state, validation_report& report)
                                                  named(target->second, "businessCenters") &&
                                                  inside(node, target->second);
                         }
+                    }
                     check("shared-11",
                         node,
                         references_inside,
@@ -381,19 +457,27 @@ void business_rules(const state& state, validation_report& report)
                 for (auto* owner = node->children; owner; owner = owner->next)
                 {
                     if (!named(owner, "party") && !named(owner, "account"))
+                    {
                         continue;
+                    }
                     for (auto* item = owner->children; item; item = item->next)
                     {
                         if (named(item, "partyName"))
+                        {
                             unique_names &= names.insert(content(item)).second;
+                        }
                         if (named(item, "partyId"))
+                        {
                             unique_parties &=
                                 parties.emplace(content(item), attribute(item, "partyIdScheme"))
                                     .second;
+                        }
                         if (named(item, "accountId"))
+                        {
                             unique_accounts &=
                                 accounts.emplace(content(item), attribute(item, "accountIdScheme"))
                                     .second;
+                        }
                     }
                 }
                 check("shared-18",
@@ -415,20 +499,26 @@ void business_rules(const state& state, validation_report& report)
                     "Reference-bank identifiers and names must be unique");
             }
             if (derived(type, "AdjustableDates"))
+            {
                 check("shared-20",
                     node,
                     unique_children(node, "unadjustedDate"),
                     "Unadjusted dates must be unique");
+            }
             if (derived(type, "BusinessCenters"))
+            {
                 check("shared-21",
                     node,
                     unique_children(node, "businessCenter", "businessCenterScheme"),
                     "Business centers must be unique");
+            }
             if (derived(type, "RoutingIds"))
+            {
                 check("shared-24",
                     node,
                     unique_children(node, "routingId", "routingIdCodeScheme"),
                     "Routing IDs must be unique");
+            }
             if (derived(type, "Schedule") || derived(type, "NonNegativeSchedule"))
             {
                 check("shared-25",
@@ -441,10 +531,12 @@ void business_rules(const state& state, validation_report& report)
                     "A schedule without steps cannot have zero initial value");
             }
             if (derived(type, "Bond"))
+            {
                 check("shared-26",
                     node,
                     !child(node, "parValue") || child(node, "currency"),
                     "Bond parValue requires currency");
+            }
             if (derived(type, "InterestRateStream"))
             {
                 const auto* calc     = path(node, "calculationPeriodAmount/calculation");
@@ -462,12 +554,14 @@ void business_rules(const state& state, validation_report& report)
                     "Payment frequency must be an integral multiple of calculation frequency");
                 const auto matches = value(node, "cashflows/cashflowsMatchParameters");
                 if (resets && (matches.empty() || matches == "true" || matches == "1"))
+                {
                     check("ird-5",
                         node,
                         month_multiple(
                             path(node, "calculationPeriodDates/calculationPeriodFrequency"),
                             child(resets, "resetFrequency")),
                         "Calculation frequency must be an integral multiple of reset frequency");
+                }
                 check("ird-6",
                     node,
                     xsd_less(path(node, "calculationPeriodDates/effectiveDate/unadjustedDate"),
@@ -489,11 +583,13 @@ void business_rules(const state& state, validation_report& report)
                     !child(calc, "compoundingMethod") || resets,
                     "Compounding requires reset dates");
                 if (resets)
+                {
                     check("ird-59",
                         node,
                         attribute(path(resets, "calculationPeriodDatesReference"), "href") ==
                             attribute(child(node, "calculationPeriodDates"), "id"),
                         "Reset dates must reference calculation dates in the same stream");
+                }
                 if (matches.empty() || matches == "true" || matches == "1")
                 {
                     std::vector<std::pair<const char*, const xmlNode*>> anchors = {
@@ -515,10 +611,16 @@ void business_rules(const state& state, validation_report& report)
                     {
                         const auto* terms = path(node, expression);
                         if (!terms)
+                        {
                             continue;
+                        }
                         for (const auto* step = terms->children; step; step = step->next)
+                        {
                             if (named(step, "step"))
+                            {
                                 anchors.emplace_back(id, child(step, "stepDate"));
+                            }
+                        }
                     }
                     std::erase_if(anchors, [](const auto& a) { return a.second == nullptr; });
                     if (!anchors.empty())
@@ -528,8 +630,10 @@ void business_rules(const state& state, validation_report& report)
                         {
                             const auto text = content(anchor);
                             if (text.size() != 10)
+                            {
                                 throw std::invalid_argument(
                                     "Grid validation requires civil dates without timezones");
+                            }
                             check(id,
                                 anchor,
                                 std::binary_search(
@@ -582,10 +686,14 @@ void business_rules(const state& state, validation_report& report)
                     auto aligned = [&](const xmlNode* item)
                     {
                         if (!item)
+                        {
                             return true;
+                        }
                         const auto text = content(item);
                         if (text.size() != 10)
+                        {
                             throw std::invalid_argument("Roll validation requires civil date");
+                        }
                         const auto d = date::from_string(text);
                         const auto expected =
                             roll == "EOM"
@@ -619,10 +727,12 @@ void business_rules(const state& state, validation_report& report)
                     "Final stub and last regular end must occur together");
             }
             if (derived(type, "Calculation"))
+            {
                 check("ird-29",
                     node,
                     !child(node, "compoundingMethod") || !child(node, "fixedRateSchedule"),
                     "Fixed rate calculation cannot have compoundingMethod");
+            }
             if (derived(type, "CalculationPeriod"))
             {
                 check("ird-30",
@@ -635,16 +745,20 @@ void business_rules(const state& state, validation_report& report)
                     "Calculation end date is required");
             }
             if (derived(type, "Fra"))
+            {
                 check("ird-33",
                     node,
                     xsd_less(child(node, "adjustedEffectiveDate"),
                         child(node, "adjustedTerminationDate")),
                     "FRA termination must follow effective date");
+            }
             if (derived(type, "PaymentCalculationPeriod"))
+            {
                 check("ird-34",
                     node,
                     child(node, "unadjustedPaymentDate") || child(node, "adjustedPaymentDate"),
                     "Payment date is required");
+            }
             if (derived(type, "PaymentDates"))
             {
                 check("ird-35",
@@ -653,6 +767,7 @@ void business_rules(const state& state, validation_report& report)
                         child(node, "firstPaymentDate"), child(node, "lastRegularPaymentDate")),
                     "First payment must precede last regular payment");
                 if (child(node, "firstPaymentDate") && child(node, "lastRegularPaymentDate"))
+                {
                     check("ird-36",
                         node,
                         exact_multiple(child(node, "firstPaymentDate"),
@@ -660,29 +775,38 @@ void business_rules(const state& state, validation_report& report)
                             child(node, "paymentFrequency")),
                         "Payment stub anchors must be separated by an integral number of payment "
                         "periods");
+                }
             }
             if (derived(type, "ResetFrequency"))
+            {
                 check("ird-49",
                     node,
                     bool(child(node, "weeklyRollConvention")) == (value(node, "period") == "W"),
                     "Weekly reset roll must exist exactly for W frequency");
+            }
             if (derived(type, "CalculationPeriodFrequency"))
             {
                 const auto period = value(node, "period"), roll = value(node, "rollConvention");
                 const std::set<std::string> weekly = {
                     "NONE", "SFE", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
                 if (period == "M" || period == "Y")
+                {
                     check("ird-57",
                         node,
                         !weekly.contains(roll),
                         "Monthly/yearly frequencies cannot use NONE, SFE or weekday rolls");
+                }
                 if (period == "W")
+                {
                     check("ird-58",
                         node,
                         weekly.contains(roll),
                         "Weekly frequency requires NONE, SFE or a weekday roll");
+                }
                 if (period == "T")
+                {
                     check("ird-60", node, roll == "NONE", "Term frequency requires NONE roll");
+                }
             }
             if (derived(type, "MandatoryEarlyTermination"))
             {
@@ -693,6 +817,7 @@ void business_rules(const state& state, validation_report& report)
                 const auto* ref =
                     path(node, "cashSettlement/cashSettlementValuationDate/dateRelativeTo");
                 if (ref)
+                {
                     check("ref-38",
                         node,
                         attribute(ref, "href") ==
@@ -703,6 +828,7 @@ void business_rules(const state& state, validation_report& report)
                                 attribute(
                                     path(node, "mandatoryEarlyTerminationDate/adjustedDate"), "id"),
                         "Valuation date must reference the termination date");
+                }
             }
             if (derived(type, "EarlyTerminationEvent"))
             {
@@ -726,19 +852,24 @@ void business_rules(const state& state, validation_report& report)
                     "Valuation must not follow payment");
             }
             if (derived(type, "ExtensionEvent"))
+            {
                 check("ird-42",
                     node,
                     xsd_less(child(node, "adjustedExerciseDate"),
                         child(node, "adjustedExtendedTerminationDate")),
                     "Exercise must precede extended termination");
+            }
             if (derived(type, "FxLinkedNotionalAmount"))
             {
                 bool present = false;
                 for (auto* c = node->children; c; c = c->next)
+                {
                     present |= c->type == XML_ELEMENT_NODE;
+                }
                 check("ird-43", node, present, "FX-linked notional must contain an element");
             }
             if (derived(type, "MandatoryEarlyTerminationAdjustedDates"))
+            {
                 check("ird-44",
                     node,
                     xsd_less(child(node, "adjustedEarlyTerminationDate"),
@@ -748,16 +879,19 @@ void business_rules(const state& state, validation_report& report)
                             child(node, "adjustedCashSettlementPaymentDate"),
                             true),
                     "Termination, valuation and payment must be ordered");
+            }
             if (derived(type, "OptionalEarlyTermination"))
             {
                 const auto* ref =
                     path(node, "cashSettlement/cashSettlementValuationDate/dateRelativeTo");
                 if (ref)
+                {
                     check("ird-46",
                         node,
                         attribute(ref, "href") ==
                             attribute(path(node, "cashSettlement/cashSettlementPaymentDate"), "id"),
                         "Valuation must reference payment date");
+                }
             }
             if (derived(type, "OptionalEarlyTermination") || derived(type, "Swaption"))
             {

@@ -156,9 +156,9 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
     // [start, stub_end) without stepping outside the date's supported range.
     const bool start_is_leap_day = start.month() == 2 && start.day() == 29;
     const bool end_is_leap_day   = stub_end.month() == 2 && stub_end.day() == 29;
-    const int  leap_days         = date::leap_days_between(start, stub_end) +
-                          static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
-    const double actual = static_cast<double>((stub_end - start).count());
+    const int  leap_days = date::leap_days_between(start, stub_end) +
+                           static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
+    const double actual  = static_cast<double>((stub_end - start).count());
     return static_cast<double>(years) + actual / (leap_days > 0 ? 366.0 : 365.0);
 }
 
@@ -411,21 +411,31 @@ double day_count_fraction::fraction(
     const date& start, const date& end, const day_count_context& context) const
 {
     if (start > end)
+    {
         return -fraction(end, start, context);
+    }
     if (!start.ymd().ok() || !end.ymd().ok())
+    {
         throw std::invalid_argument("Day-count context requires valid accrual dates");
+    }
     if (!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
         (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
         (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok()))
+    {
         throw std::invalid_argument("Day-count context contains invalid coupon terms");
+    }
     if (start == end)
+    {
         return type_ == day_count_fraction_enum::B_1_1 ? 1.0 : 0.0;
+    }
     if (type_ == day_count_fraction_enum::ACT_ACT_ICMA)
     {
         if (!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ <= 0.0 ||
             context.reference_periods_.empty())
+        {
             throw std::invalid_argument(
                 "ICMA requires a positive coupon frequency and nominal periods");
+        }
         double              result  = 0.0;
         auto                covered = start;
         std::optional<date> previous_end;
@@ -434,14 +444,18 @@ double day_count_fraction::fraction(
             if (!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
                 reference_start >= reference_end ||
                 (previous_end && reference_start != *previous_end))
+            {
                 throw std::invalid_argument("ICMA nominal periods must be ordered and contiguous");
+            }
             previous_end     = reference_end;
             const auto left  = std::max(start, reference_start);
             const auto right = std::min(end, reference_end);
             if (left < right)
             {
                 if (left != covered)
+                {
                     throw std::invalid_argument("ICMA nominal periods do not cover the accrual");
+                }
                 result += static_cast<double>((right - left).count()) /
                           (static_cast<double>((reference_end - reference_start).count()) *
                               context.coupons_per_year_);
@@ -449,7 +463,9 @@ double day_count_fraction::fraction(
             }
         }
         if (covered != end)
+        {
             throw std::invalid_argument("ICMA nominal periods do not cover the accrual");
+        }
         return result;
     }
     if (type_ == day_count_fraction_enum::ACT_365L && context.coupons_per_year_ > 0.0)

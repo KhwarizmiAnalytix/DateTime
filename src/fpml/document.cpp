@@ -41,10 +41,14 @@ void* embedded_open(const char* url) noexcept
     try
     {
         if (!embedded_match(url))
+        {
             return nullptr;
+        }
         const auto found = embedded_schemas().find(std::string(std::string_view(url).substr(11)));
         if (found == embedded_schemas().end())
+        {
             return nullptr;
+        }
         return new embedded_input{found->second};
     }
     catch (...)
@@ -56,7 +60,9 @@ int embedded_read(void* context, char* buffer, int length)
 {
     auto& input = *static_cast<embedded_input*>(context);
     if (length <= 0)
+    {
         return 0;
+    }
     const auto count = std::min(input.remaining_.size(), static_cast<std::size_t>(length));
     std::memcpy(buffer, input.remaining_.data(), count);
     input.remaining_.remove_prefix(count);
@@ -81,10 +87,14 @@ xmlParserErrors schema_resource(
     constexpr std::string_view prefix = "fpml513:///";
     const std::string_view     input  = url ? url : "";
     if (!input.starts_with(prefix))
+    {
         return XML_IO_ENOENT;
+    }
     const auto found = embedded_schemas().find(std::string(input.substr(prefix.size())));
     if (found == embedded_schemas().end())
+    {
         return XML_IO_ENOENT;
+    }
     *out = xmlNewInputFromMemory(
         url, found->second.data(), found->second.size(), static_cast<xmlParserInputFlags>(0));
     return *out ? XML_ERR_OK : XML_ERR_NO_MEMORY;
@@ -99,17 +109,21 @@ struct error_sink
 void xml_error(void* context, const xmlError* error) noexcept
 {
     if (!error || error->level < XML_ERR_ERROR)
+    {
         return;
+    }
     auto& sink = *static_cast<error_sink*>(context);
     // Never let an exception unwind through a C callback.
     try
     {
         if (sink.errors_->size() < 100)
+        {
             sink.errors_->push_back({validation_layer::XML,
                 "xml",
                 "",
                 error->message ? error->message : "XML error",
                 error->line});
+        }
     }
     catch (...)
     {
@@ -122,19 +136,25 @@ const schema_type& schema()
     {
         if (xmlRegisterInputCallbacks(
                 embedded_match, embedded_open, embedded_read, embedded_close) < 0)
+        {
             throw std::runtime_error("Cannot register embedded FpML schema resources");
+        }
         schema_parser context(xmlSchemaNewParserCtxt("fpml513:///fpml-main-5-13.xsd"));
         if (!context)
+        {
             throw std::bad_alloc();
+        }
         std::vector<diagnostic> errors;
         error_sink              sink{&errors};
         xmlSchemaSetParserStructuredErrors(context.get(), xml_error, &sink);
         xmlSchemaSetResourceLoader(context.get(), schema_resource, nullptr);
         schema_type result(xmlSchemaParse(context.get()));
         if (!result)
+        {
             throw std::runtime_error(
                 "Cannot compile embedded FpML 5.13 schemas: " +
                 (errors.empty() ? std::string("unknown error") : errors.front().message_));
+        }
         return result;
     }();
     return compiled;
@@ -150,12 +170,16 @@ document::document(std::string_view xml, read_options options)
 {
     if (xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
         options.max_nodes_ == 0 || options.max_periods_ == 0)
+    {
         throw std::invalid_argument("FpML XML exceeds configured resource limits");
+    }
     auto data             = std::make_shared<impl>();
     data->state_.options_ = std::move(options);
     parser context(xmlNewParserCtxt());
     if (!context)
+    {
         throw std::bad_alloc();
+    }
     std::vector<diagnostic> errors;
     error_sink              sink{&errors};
     xmlCtxtSetErrorHandler(context.get(), xml_error, &sink);
@@ -168,16 +192,22 @@ document::document(std::string_view xml, read_options options)
         XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
     auto* doc = data->state_.xml_.get();
     if (!doc || !errors.empty() || sink.dropped_)
+    {
         throw std::invalid_argument(
             "Malformed FpML XML: " +
             (errors.empty() ? std::string("parse failed") : errors.front().message_));
+    }
     if (doc->intSubset || doc->extSubset)
+    {
         throw std::invalid_argument("FpML XML must not contain a DTD");
+    }
     const auto* root = xmlDocGetRootElement(doc);
     if (!root || !root->ns || !root->ns->href ||
         detail::confirmation_namespace != reinterpret_cast<const char*>(root->ns->href) ||
         detail::attribute(root, "fpmlVersion") != "5-13")
+    {
         throw std::invalid_argument("Expected FpML 5.13 Confirmation namespace and fpmlVersion");
+    }
     std::vector<const xmlNode*> pending{root};
     while (!pending.empty())
     {
@@ -185,23 +215,33 @@ document::document(std::string_view xml, read_options options)
         pending.pop_back();
         data->state_.nodes_.push_back(node);
         if (data->state_.nodes_.size() > data->state_.options_.max_nodes_)
+        {
             throw std::invalid_argument("FpML XML exceeds node limit");
+        }
         const auto id = detail::attribute(node, "id");
         if (!id.empty() && !data->state_.ids_.emplace(id, node).second)
+        {
             data->state_.reference_errors_.push_back(detail::problem(
                 validation_layer::REFERENCES, "duplicate-id", node, "Duplicate XML ID: " + id));
+        }
         for (const auto* nested = node->children; nested; nested = nested->next)
+        {
             if (nested->type == XML_ELEMENT_NODE)
+            {
                 pending.push_back(nested);
+            }
+        }
     }
     for (const auto* node : data->state_.nodes_)
     {
         const auto href = detail::attribute(node, "href");
         if (!href.empty() && !data->state_.ids_.contains(href))
+        {
             data->state_.reference_errors_.push_back(detail::problem(validation_layer::REFERENCES,
                 "unresolved-reference",
                 node,
                 "Unresolved same-document reference: " + href));
+        }
     }
     impl_ = std::move(data);
 }
@@ -210,15 +250,21 @@ document::~document() = default;
 validation_report document::validate() const
 {
     if (!impl_)
+    {
         throw std::logic_error("Moved-from FpML document");
+    }
     validation_report result;
     // Validation can populate ID tables; keep the indexed input immutable.
     std::unique_ptr<xmlDoc, detail::doc_deleter> copy(xmlCopyDoc(impl_->state_.xml_.get(), 1));
     if (!copy)
+    {
         throw std::bad_alloc();
+    }
     schema_validator context(xmlSchemaNewValidCtxt(schema().get()));
     if (!context)
+    {
         throw std::bad_alloc();
+    }
     error_sink sink{&result.diagnostics_};
     xmlSchemaSetValidStructuredErrors(context.get(), xml_error, &sink);
     const auto status    = xmlSchemaValidateDoc(context.get(), copy.get());
@@ -229,13 +275,17 @@ validation_report document::validate() const
         error.rule_id_ = "xsd";
     }
     if (status < 0 && result.diagnostics_.empty())
+    {
         result.diagnostics_.push_back(
             {validation_layer::SCHEMA, "xsd-engine", "", "Internal schema validation failure", 0});
+    }
     result.diagnostics_.insert(result.diagnostics_.end(),
         impl_->state_.reference_errors_.begin(),
         impl_->state_.reference_errors_.end());
     if (result.schema_valid_)
+    {
         detail::business_rules(impl_->state_, result);
+    }
     return result;
 }
 
@@ -243,11 +293,13 @@ std::vector<swap_leg> document::read_swap_legs() const
 {
     const auto report = validate();
     if (!report.schema_valid_ || !report.diagnostics_.empty())
+    {
         throw std::invalid_argument(
             "FpML validation failed: " + (report.diagnostics_.empty()
                                                  ? std::string("XSD invalid")
                                                  : report.diagnostics_.front().rule_id_ + ": " +
                                                        report.diagnostics_.front().message_));
+    }
     return detail::read_legs(impl_->state_);
 }
 }  // namespace datetime::fpml
@@ -257,10 +309,14 @@ namespace datetime::fpml::detail
 const xmlNode* resolve(const state& state, const xmlNode* reference, std::string_view expected)
 {
     if (!reference)
+    {
         throw std::invalid_argument("Missing FpML reference");
+    }
     const auto found = state.ids_.find(attribute(reference, "href"));
     if (found == state.ids_.end() || (!expected.empty() && !named(found->second, expected)))
+    {
         throw std::invalid_argument("Unresolved or wrong-type FpML reference");
+    }
     return found->second;
 }
 }  // namespace datetime::fpml::detail

@@ -23,9 +23,15 @@ inline bool named(const xmlNode* node, std::string_view name)
 inline const xmlNode* child(const xmlNode* node, std::string_view name)
 {
     if (node)
+    {
         for (auto* p = node->children; p; p = p->next)
+        {
             if (named(p, name))
+            {
                 return p;
+            }
+        }
+    }
     return nullptr;
 }
 inline const xmlNode* path(const xmlNode* node, std::string_view expression)
@@ -38,16 +44,22 @@ inline const xmlNode* required(const xmlNode* node, std::string_view expression)
 {
     const auto* result = path(node, expression);
     if (!result)
+    {
         throw std::invalid_argument("Missing FpML field: " + std::string(expression));
+    }
     return result;
 }
 inline std::string content(const xmlNode* node)
 {
     if (!node)
+    {
         return {};
+    }
     auto* raw = xmlNodeGetContent(node);
     if (!raw)
+    {
         return {};
+    }
     std::string result(reinterpret_cast<const char*>(raw));
     xmlFree(raw);
     const auto first = result.find_first_not_of(" \r\n\t");
@@ -62,7 +74,9 @@ inline std::string attribute(const xmlNode* node, const char* name)
 {
     auto* raw = node ? xmlGetNoNsProp(node, reinterpret_cast<const xmlChar*>(name)) : nullptr;
     if (!raw)
+    {
         return {};
+    }
     std::string result(reinterpret_cast<const char*>(raw));
     xmlFree(raw);
     return result;

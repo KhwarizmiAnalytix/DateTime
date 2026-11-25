@@ -138,7 +138,9 @@ std::optional<date> next_date(const date&     anchor,
         if (treasury)
         {
             if ((direction > 0 && result > limit) || (direction < 0 && result < limit - 1))
+            {
                 return std::nullopt;
+            }
             result = special->adjust(result);
         }
     }
@@ -182,14 +184,16 @@ std::vector<date> grid(const date&            start,
             require(step.months_, "FRN requires a month-based frequency");
             const auto target = std::int64_t(result.back().year()) * 12 + result.back().month() -
                                 1 + (backwards ? -std::int64_t(step.count_) : step.count_);
-            const auto bound = std::int64_t(limit.year()) * 12 + limit.month() - 1;
+            const auto bound  = std::int64_t(limit.year()) * 12 + limit.month() - 1;
             if (backwards ? target < bound : target > bound)
+            {
                 candidate.reset();
+            }
             else
             {
-                const tenor frequency(step.count_, tenor_unit_enum::MONTH);
-                const auto  next = backwards ? special->previous(result.back(), frequency)
-                                             : special->next(result.back(), frequency);
+                const tenor month_step(step.count_, tenor_unit_enum::MONTH);
+                const auto  next = backwards ? special->previous(result.back(), month_step)
+                                             : special->next(result.back(), month_step);
                 require(valid_date(next), "FRN roll is out of range");
                 candidate = (backwards ? next < limit : next > limit) ? std::nullopt
                                                                       : std::optional<date>(next);
@@ -331,10 +335,14 @@ schedule::schedule(const schedule_parameters& parameters)
         const business_day_convention* bdc = calculation_bdc;
         if (i == 0 && !p.first_period_start_date_ && !first_bdc &&
             std::holds_alternative<relative_date_offset>(p.effective_date_))
+        {
             bdc = nullptr;
+        }
         if (i + 1 == unadjusted_dates_.size() && !termination_bdc &&
             std::holds_alternative<relative_date_offset>(p.termination_date_))
+        {
             bdc = nullptr;
+        }
         if (i == 0 && first_bdc)
         {
             bdc = first_bdc;

@@ -13,8 +13,7 @@ namespace datetime
 {
 
 business_day_convention_shift::business_day_convention_shift(int days, ptr_const<calendar> holidays)
-    : business_day_convention(std::move(holidays))
-    , days_(days)
+    : business_day_convention(std::move(holidays)), days_(days)
 {
     initialize();
 }

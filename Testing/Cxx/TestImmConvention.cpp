@@ -322,3 +322,77 @@ TEST(ImmConvention, CdsImmDateRules)
         EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmCds_FromString());
     }
 }
+
+// The IMM conventions that need no calendar are expressible as weekday-roll
+// strings; check the two implementations agree for every month in a long range.
+TEST(ImmConvention, ImmNzdMatchesWeekdayRollStrings)
+{
+    const auto strict    = business_day_convention::from_string("(WEDNESDAY>9)");
+    const auto inclusive = business_day_convention::from_string("(WEDNESDAY>=10)");
+    const auto on_ninth  = business_day_convention::from_string("(WEDNESDAY>=9)");
+    ASSERT_NE(strict, nullptr);
+    ASSERT_NE(inclusive, nullptr);
+    ASSERT_NE(on_ninth, nullptr);
+
+    int ninth_is_wednesday = 0;
+    for (int year = 2000; year <= 2040; ++year)
+    {
+        for (int month = 1; month <= 12; ++month)
+        {
+            SCOPED_TRACE(testing::Message() << year << "-" << month);
+            const date base(year, month, 1);
+            const date expected = imm_adjust(bdc::IMMNZD, base);
+
+            EXPECT_EQ(strict->adjust(base), expected);
+            EXPECT_EQ(inclusive->adjust(base), expected);
+            EXPECT_EQ(expected.weekday(), std::chrono::Wednesday);
+
+            // Result is independent of which day of the month is adjusted.
+            EXPECT_EQ(strict->adjust(date(year, month, 28)), expected);
+
+            if (date(year, month, 9).weekday() == std::chrono::Wednesday)
+            {
+                // Strictly-after skips the 9th; on-or-after (>=9) keeps it.
+                ++ninth_is_wednesday;
+                EXPECT_EQ(on_ninth->adjust(base), date(year, month, 9));
+                EXPECT_EQ(expected, date(year, month, 16));
+            }
+            else
+            {
+                EXPECT_EQ(on_ninth->adjust(base), expected);
+            }
+        }
+    }
+    EXPECT_GT(ninth_is_wednesday, 0);
+}
+
+TEST(ImmConvention, ImmMatchesNthWeekdayString)
+{
+    const auto third_wednesday = business_day_convention::from_string("(3,WEDNESDAY)");
+    ASSERT_NE(third_wednesday, nullptr);
+    for (int year = 2000; year <= 2040; ++year)
+    {
+        for (int month = 1; month <= 12; ++month)
+        {
+            SCOPED_TRACE(testing::Message() << year << "-" << month);
+            const date base(year, month, 1);
+            EXPECT_EQ(third_wednesday->adjust(base), imm_adjust(bdc::IMM, base));
+        }
+    }
+}
+
+TEST(ImmConvention, StrictAndInclusiveWeekdayRollsDifferOnlyOnAnchor)
+{
+    // Anchor on a matching weekday: strict skips it, inclusive keeps it.
+    // 2021-06-09 is a Wednesday.
+    const date base(2021, 6, 1);
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>=9)")->adjust(base), date(2021, 6, 9));
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>9)")->adjust(base), date(2021, 6, 16));
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<=9)")->adjust(base), date(2021, 6, 9));
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<9)")->adjust(base), date(2021, 6, 2));
+    // Anchor on a non-matching weekday (8th is Tuesday): both forms agree.
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>8)")->adjust(base),
+        business_day_convention::from_string("(WEDNESDAY>=8)")->adjust(base));
+    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<8)")->adjust(base),
+        business_day_convention::from_string("(WEDNESDAY<=8)")->adjust(base));
+}
