@@ -5,6 +5,7 @@
 #ifndef DATETIME_FPML_DOCUMENT_H
 #define DATETIME_FPML_DOCUMENT_H
 
+#include "common/datetime_export.h"
 #include "schedule/schedule_parameters.h"
 
 #include <functional>
@@ -12,16 +13,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#if defined(_WIN32) && defined(DATETIME_FPML_SHARED)
-#if defined(DATETIME_FPML_BUILDING_DLL)
-#define DATETIME_FPML_API __declspec(dllexport)
-#else
-#define DATETIME_FPML_API __declspec(dllimport)
-#endif
-#else
-#define DATETIME_FPML_API
-#endif
 
 namespace datetime::fpml
 {
@@ -87,18 +78,18 @@ struct swap_leg
 class document
 {
 public:
-    DATETIME_FPML_API explicit document(std::string_view xml, read_options options = {});
-    DATETIME_FPML_API ~document();
+    DATETIME_API explicit document(std::string_view xml, read_options options = {});
+    DATETIME_API ~document();
     document(const document&)                = default;
     document(document&&) noexcept            = default;
     document& operator=(const document&)     = default;
     document& operator=(document&&) noexcept = default;
 
-    DATETIME_FPML_API validation_report validate() const;
+    DATETIME_API validation_report validate() const;
     /// Requires valid XSD and implemented business rules. Unsupported date terms
     /// throw instead of silently dropping them. Inspect validate().fully_valid()
     /// separately when complete FpML certification is required.
-    DATETIME_FPML_API std::vector<swap_leg> read_swap_legs() const;
+    DATETIME_API std::vector<swap_leg> read_swap_legs() const;
 
 private:
     struct impl;

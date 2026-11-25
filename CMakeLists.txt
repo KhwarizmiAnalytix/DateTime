@@ -124,8 +124,7 @@ if(DATETIME_ENABLE_FPML)
     DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2
   )
   if(BUILD_SHARED_LIBS)
-    target_compile_definitions(DateTimeFpml PRIVATE DATETIME_FPML_BUILDING_DLL)
-    target_compile_definitions(DateTimeFpml PUBLIC DATETIME_FPML_SHARED)
+    target_compile_definitions(DateTimeFpml PRIVATE DATETIME_BUILDING_DLL)
   endif()
   datetime_apply_options(DateTimeFpml)
   install(

@@ -22,6 +22,7 @@ cc_library(
     hdrs = ["include/fpml/document.h"],
     copts = datetime_copts(),
     includes = ["include"],
+    local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
     deps = [":DateTime", "@libxml2//:xml2"],
 )
 cc_shared_library(
