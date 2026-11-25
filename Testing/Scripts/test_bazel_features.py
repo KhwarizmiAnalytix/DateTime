@@ -2,7 +2,9 @@
 
 import contextlib
 import io
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,6 +89,50 @@ class BazelFeatureTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "system include paths"):
             bazel_features.system_include_arguments("compiler failed")
+
+    def test_iwyu_dependency_headers_take_precedence_over_sdk_headers(self):
+        compiler = shutil.which("clang++") or shutil.which("g++")
+        if not compiler:
+            self.skipTest("A C++ compiler is required to verify header search order")
+        with tempfile.TemporaryDirectory(prefix="bazel includes ") as directory:
+            root = Path(directory)
+            sdk = root / "SDK With Spaces"
+            dependency = root / "pinned dependency"
+            for include, version in ((sdk, 1), (dependency, 2)):
+                header = include / "libxml" / "parser.h"
+                header.parent.mkdir(parents=True)
+                header.write_text(f"#define XML_PARSER_VERSION {version}\n")
+            (root / "src").mkdir()
+            (root / "src" / "base.cpp").write_text("static_assert(true);\n")
+            (root / "src" / "document.cpp").write_text(
+                "#include <libxml/parser.h>\nstatic_assert(XML_PARSER_VERSION == 2);\n"
+            )
+            actions = []
+            for source, includes in (
+                ("src/base.cpp", [sdk]),
+                ("src/document.cpp", [dependency, sdk]),
+            ):
+                arguments = [compiler, "-std=c++20", "-fsyntax-only", "-c", source]
+                for include in includes:
+                    arguments += ["-isystem", str(include)]
+                actions.append({"mnemonic": "CppCompile", "arguments": arguments})
+            build = SimpleNamespace(
+                root=root,
+                settings={"features": {"iwyu"}},
+                targets=["//..."],
+                options=SimpleNamespace(analysis_dir=root / "analysis", jobs=1),
+                info=mock.Mock(return_value=str(root)),
+                run=mock.Mock(
+                    return_value=SimpleNamespace(stdout=json.dumps({"actions": actions}))
+                ),
+            )
+            features = bazel_features.BazelFeatures(build)
+            features.directory.mkdir()
+            features.compiler = compiler
+            # Use the compiler's real header lookup to exercise the IWYU command.
+            features.tools = {"iwyu": compiler}
+            with contextlib.redirect_stdout(io.StringIO()):
+                features.analyze()
 
     @unittest.skipIf(os.name == "nt", "POSIX compiler launcher")
     def test_launcher_preserves_arguments_and_bypasses_dependencies_and_linking(self):

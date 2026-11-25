@@ -5,8 +5,3 @@ out/
 .venv/
 
 .build-backups/
-
-# Default build directory used by the copied Logging setup helper
-build_ninja
-
-build_ninja_clangtidy_iwyu_cppcheck_coverage_icecc_sccache_lto_auto_lto_debug

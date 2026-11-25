@@ -199,7 +199,8 @@ class BazelFeatures:
                     command.append("--config-file=" + str(config))
                 command += ["--", *arguments]
             else:
-                command = [self.tools[feature], *iwyu_includes, *arguments]
+                # Bazel's dependency headers take precedence over SDK fallbacks.
+                command = [self.tools[feature], *arguments, *iwyu_includes]
             result = subprocess.run(command, cwd=execution_root, text=True, capture_output=True)
             log = self.directory / (Path(entry["file"]).name + "." + feature + ".log")
             log.write_text(result.stdout + result.stderr)

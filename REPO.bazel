@@ -1,0 +1,6 @@
+# Keep generated build trees out of recursive target/package discovery.
+ignore_directories([
+    "build-*",
+    "build_*",
+    "cmake-build-*",
+])

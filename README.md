@@ -193,10 +193,10 @@ ICECC=disable python3 Scripts/setup_bazel.py \
 
 Clang-tidy, IWYU and cppcheck run over first-party library compilation commands
 extracted from Bazel's action graph. Reports and `compile_commands.json` are
-written to `build-bazel-analysis/` (override with `--analysis-dir`). IWYU uses
-the selected compiler's system-header search paths. Compiler/parser errors and
-the repository's clang-tidy errors fail the command; nonfatal tool suggestions
-remain in the reports. A missing requested tool is an error.
+written to `build-bazel-analysis/` (override with `--analysis-dir`). IWYU searches
+Bazel's dependency include paths before the selected compiler's system headers.
+Compiler/parser errors and the repository's clang-tidy errors fail the command;
+nonfatal tool suggestions remain in the reports. A missing requested tool is an error.
 
 As in CMake, coverage/sanitizers disable LTO and ICECC takes precedence over
 SCCACHE; use a separate run without ICECC to exercise SCCACHE. Launcher wrappers
@@ -208,6 +208,10 @@ When coverage is requested it performs the instrumented build and test run;
 the helper then writes LCOV and optional HTML reports. LLVM macro coverage may
 refer to an EOF+1 boundary in generated fixture includes; HTML generation
 tolerates that range diagnostic while retaining the LCOV report.
+
+`REPO.bazel` excludes `build-*`, `build_*`, and `cmake-build-*` directories from
+recursive target discovery, so generated build trees and in-repository Bazel
+caches do not become packages under `//...`.
 
 `--target` may be repeated. Compiler selection uses Bazel repository environment
 flags so its C++ toolchain follows the requested compiler. Lockfiles default to
