@@ -59,9 +59,13 @@ The following table gives the behavior of every public
 | `TBILL` | Yes (USNY) | Return the Monday of the date's ISO week, or the Tuesday when that Monday is a holiday. |
 | `INVALID` | No | Invalid sentinel value; it cannot be constructed or adjusted. |
 
-For `IMMAUD` and `IMMCAD`, registered calendars are resolved by their
-business-centre codes. If `AUSY`, `GBLO`, `CATO`, or `CAMO` is not registered,
-the corresponding convention uses a Saturday/Sunday weekend calendar.
+For `IMMAUD` and `IMMCAD`, `holidays_` holds the currency calendar supplied to
+the constructor. When omitted, it defaults to registered `AUSY` for `IMMAUD`
+or combined `CATO` and `CAMO` for `IMMCAD`. Only `IMMCAD` needs the additional
+`imm_shift_calendar_`, resolved from `GBLO` for its two-business-day shift.
+Registered calendars are captured at construction. Unregistered business
+centres fall back to a Saturday/Sunday weekend calendar. Bare factory strings
+continue using these defaults.
 
 ## FpML and project string names
 

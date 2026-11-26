@@ -366,6 +366,44 @@ TEST(ImmConvention, ImmNzdMatchesWeekdayRollStrings)
     EXPECT_GT(ninth_is_wednesday, 0);
 }
 
+TEST(ImmConvention, ImmAudUsesSuppliedCurrencyCalendar)
+{
+    register_business_centre("AUSY", {date(2021, 3, 10)});
+    const auto currency_calendar = util::make_ptr_const<calendar_single>(
+        calendar_single(weekend_enum::SATURDAY_SUNDAY, {date(2021, 3, 11)}));
+    const business_day_convention_from_convention aud(bdc::IMMAUD, currency_calendar);
+
+    EXPECT_EQ(aud.adjust(date(2021, 3, 1)), date(2021, 3, 10));
+    EXPECT_EQ(
+        aud.roll(date(2021, 3, 9), tenor(1, tenor_unit_enum::BUSINESS_DAY)), date(2021, 3, 10));
+    register_business_centre("AUSY");
+}
+
+TEST(ImmConvention, ImmCadUsesCurrencyCalendarAndCapturesLondonShiftCalendar)
+{
+    register_business_centre("GBLO");
+    register_business_centre("CATO", {date(2021, 3, 15)});
+    register_business_centre("CAMO", {date(2021, 3, 15)});
+    const auto currency_calendar = util::make_ptr_const<calendar_single>(
+        calendar_single(weekend_enum::SATURDAY_SUNDAY, {date(2021, 3, 12)}));
+    const business_day_convention_from_convention cad(bdc::IMMCAD, currency_calendar);
+
+    // Explicit currency holidays take precedence over registered Canadian centres.
+    EXPECT_EQ(cad.adjust(date(2021, 3, 1)), date(2021, 3, 15));
+    EXPECT_EQ(
+        cad.roll(date(2021, 3, 11), tenor(1, tenor_unit_enum::BUSINESS_DAY)), date(2021, 3, 15));
+
+    register_business_centre("GBLO", {date(2021, 3, 16)});
+    const business_day_convention_from_convention shifted(bdc::IMMCAD, currency_calendar);
+    // London shifts to the 12th; the currency holiday then moves it to the 11th.
+    EXPECT_EQ(shifted.adjust(date(2021, 3, 1)), date(2021, 3, 11));
+    EXPECT_EQ(cad.adjust(date(2021, 3, 1)), date(2021, 3, 15));
+
+    register_business_centre("GBLO");
+    register_business_centre("CATO");
+    register_business_centre("CAMO");
+}
+
 TEST(ImmConvention, ImmMatchesNthWeekdayString)
 {
     const auto third_wednesday = business_day_convention::from_string("(3,WEDNESDAY)");

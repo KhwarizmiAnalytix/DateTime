@@ -58,6 +58,8 @@ public:
      *
      * @param convention The business day convention enum specifying the adjustment rule
      * @param holidays Calendar defining business days and holidays (required for most conventions)
+     * For IMMAUD/IMMCAD this is the currency calendar; when omitted it is resolved
+     * from AUSY or CATO + CAMO, respectively.
      *
      * @throws std::runtime_error if requires_calendar(convention) and @p holidays is null.
      */
@@ -66,13 +68,13 @@ public:
         const ptr_const<calendar>&   holidays   = nullptr);
 
     /**
-     * @brief True if @p convention adjusts against its own calendar.
+     * @brief True if @p convention requires an explicit calendar.
      *
      * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING, the NEAREST
      * rules, LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY, FRN and TBILL do.
-     * UNADJUSTED, LAST_DAY, FIRST_DAY, SFE and the IMM rules do not; IMMAUD and
-     * IMMCAD read the registered business-centre calendars instead. TBILL
-     * expects the resolved USNY calendar.
+     * UNADJUSTED, LAST_DAY, FIRST_DAY, SFE and the IMM rules do not. IMMAUD and
+     * IMMCAD accept an explicit currency calendar or resolve their defaults from
+     * the registered business centres. TBILL expects the resolved USNY calendar.
      */
     DATETIME_NODISCARD DATETIME_API static bool requires_calendar(
         business_day_convention_enum convention) noexcept;
@@ -104,11 +106,11 @@ public:
      * |               | preceding-or-same on Toronto + Montreal                     |
      * | `IMMNZD`      | First Wednesday strictly after the 9th                         |
      *
-     * IMM rules do not use the convention's own calendar. IMMAUD and IMMCAD
-     * read the calendars registered (calendar_registry::register_calendar) under the
-     * FpML business-centre codes `AUSY`, `GBLO`, `CATO` and `CAMO`. They are
-     * resolved once, when the convention is constructed. If a code is not
-     * registered, a Saturday/Sunday weekend calendar is used instead, as in Strata.
+     * IMMAUD uses the currency calendar in holidays_; IMMCAD shifts on GBLO
+     * and then adjusts on holidays_. If no currency calendar is supplied,
+     * IMMAUD resolves AUSY and IMMCAD resolves CATO + CAMO. Registered calendars
+     * are captured at construction. Unregistered business centres fall back to
+     * Saturday/Sunday weekends, as in Strata. Other IMM rules need no calendar.
      *
      * IMMNZD follows FpML: when the ninth is Wednesday, it rolls to the 16th.
      *
@@ -243,13 +245,13 @@ private:
     business_day_convention_enum convention_ = business_day_convention_enum::UNADJUSTED;
 
     /**
-     * @brief Market calendars for IMMAUD and IMMCAD, resolved at construction.
+     * @brief London shift calendar for IMMCAD, resolved at construction.
      *
-     * IMMAUD: shift = AUSY. IMMCAD: shift = GBLO, adjust = CATO + CAMO.
+     * The currency calendar is always stored in holidays_. IMMCAD shifts on
+     * GBLO before adjusting on that currency calendar.
      * Null for every other convention.
      */
     ptr_const<calendar> imm_shift_calendar_;
-    ptr_const<calendar> imm_adjust_calendar_;
 };
 
 }  // namespace datetime

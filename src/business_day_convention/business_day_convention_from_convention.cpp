@@ -47,12 +47,6 @@ ptr_const<calendar> business_centre(const std::string& code)
     return util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
 }
 
-// Strata HolidayCalendar::previous: the last business day strictly before d.
-date previous_strict(const calendar& cal, const date& d)
-{
-    return cal.previous_business_day(d - 1);
-}
-
 // from + step for a roll frequency (D, W, M or Y), range-checked before the
 // arithmetic so that neither the month index nor the day count can overflow.
 date shift_by(const date& from, const tenor& step)
@@ -215,18 +209,16 @@ date business_day_convention_from_convention::adjust(const date& d) const
     case business_day_convention_enum::IMMAUD:
         // One Sydney business day before the second Friday. A Sydney holiday on
         // the Thursday moves it earlier.
-        return previous_strict(*imm_shift_calendar_, d.nth_weekday(2, std::chrono::Friday));
+        return holidays_->add_business_days(d.nth_weekday(2, std::chrono::Friday), -1);
 
     case business_day_convention_enum::IMMCAD:
     {
         // Shift back two London business days from the third Wednesday, then
-        // take preceding-or-same on Toronto + Montreal. Repeated strict
-        // "previous" matches Strata's HolidayCalendar::shift(date, -2) even when
-        // the Wednesday is itself a London holiday.
-        const date wed3 = d.nth_weekday(3, std::chrono::Wednesday);
-        const date shifted =
-            previous_strict(*imm_shift_calendar_, previous_strict(*imm_shift_calendar_, wed3));
-        return imm_adjust_calendar_->previous_business_day(shifted);
+        // take preceding-or-same on the currency calendar. The shift excludes
+        // the Wednesday itself even when it is a London holiday.
+        const date wed3    = d.nth_weekday(3, std::chrono::Wednesday);
+        const date shifted = imm_shift_calendar_->add_business_days(wed3, -2);
+        return holidays_->previous_business_day(shifted);
     }
 
     case business_day_convention_enum::IMMNZD:
@@ -401,13 +393,19 @@ void business_day_convention_from_convention::initialize()
     switch (convention_)
     {
     case business_day_convention_enum::IMMAUD:
-        imm_shift_calendar_ = business_centre("AUSY");
+        if (!holidays_)
+        {
+            holidays_ = business_centre("AUSY");
+        }
         break;
 
     case business_day_convention_enum::IMMCAD:
-        imm_shift_calendar_  = business_centre("GBLO");
-        imm_adjust_calendar_ = util::make_ptr_const<calendar_sequence>(
-            std::vector<ptr_const<calendar>>{business_centre("CATO"), business_centre("CAMO")});
+        imm_shift_calendar_ = business_centre("GBLO");
+        if (!holidays_)
+        {
+            holidays_ = util::make_ptr_const<calendar_sequence>(
+                std::vector<ptr_const<calendar>>{business_centre("CATO"), business_centre("CAMO")});
+        }
         break;
 
     default:
