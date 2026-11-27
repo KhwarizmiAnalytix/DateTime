@@ -310,28 +310,34 @@ private:
         if (unit == "D")
         {
             const bool business = day_type && text(*day_type) == "Business";
-            if (day_type && !business && text(*day_type) != "Calendar")
+            if (day_type && !business && text(*day_type) != "Calendar") {
                 throw std::invalid_argument("Unsupported relative date day type");
+}
             result.offset_ = dt::tenor(multiplier,
                 business ? dt::tenor_unit_enum::BUSINESS_DAY : dt::tenor_unit_enum::DAY);
-            if (business)
+            if (business) {
                 result.calendar_ = calendar(value);
+}
         }
-        else
+        else {
             result.offset_ = frequency(value);
+}
         result.date_adjustments_ = adjustment(value);
-        if (const auto* extra = value.FirstChildElement("relativeDateAdjustments"))
+        if (const auto* extra = value.FirstChildElement("relativeDateAdjustments")) {
             result.relative_date_adjustments_ = adjustment(*extra);
-        if (const auto* cached = value.FirstChildElement("adjustedDate"))
+}
+        if (const auto* cached = value.FirstChildElement("adjustedDate")) {
             result.adjusted_date_ = dt::date::from_string(text(*cached));
+}
         return result;
     }
 
     dt::adjustable_or_relative_date endpoint(
         const element& dates, const char* absolute, const char* relative) const
     {
-        if (const auto* value = dates.FirstChildElement(absolute))
+        if (const auto* value = dates.FirstChildElement(absolute)) {
             return dt::date::from_string(text(child(*value, "unadjustedDate")));
+}
         return relative_input(child(dates, relative));
     }
 
@@ -354,12 +360,14 @@ private:
             .with_roll_convention(dt::business_day_convention::from_string(roll))
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
                 dt::from_string(text(child(calculation, "dayCountFraction")))));
-        if (const auto* effective = dates.FirstChildElement("effectiveDate"))
+        if (const auto* effective = dates.FirstChildElement("effectiveDate")) {
             builder.with_effective_date_adjustments(
                 adjustment(child(*effective, "dateAdjustments")));
-        if (const auto* termination = dates.FirstChildElement("terminationDate"))
+}
+        if (const auto* termination = dates.FirstChildElement("terminationDate")) {
             builder.with_termination_date_adjustments(
                 adjustment(child(*termination, "dateAdjustments")));
+}
         if (dates.FirstChildElement("relativeEffectiveDate") ||
             dates.FirstChildElement("relativeTerminationDate"))
         {
@@ -367,15 +375,16 @@ private:
             for (const auto& [id, value] : ids_)
             {
                 const auto name = std::string_view(value->Name());
-                if (name == "tradeDate")
+                if (name == "tradeDate") {
                     inputs.emplace(id, dt::date::from_string(text(*value)));
-                else if (name == "relativeEffectiveDate" || name == "relativeTerminationDate")
+                } else if (name == "relativeEffectiveDate" || name == "relativeTerminationDate") {
                     inputs.emplace(id, relative_input(*value));
-                else if (name == "effectiveDate" || name == "terminationDate")
+                } else if (name == "effectiveDate" || name == "terminationDate")
                 {
                     auto resolved = dt::date::from_string(text(child(*value, "unadjustedDate")));
-                    if (const auto* rule = value->FirstChildElement("dateAdjustments"))
+                    if (const auto* rule = value->FirstChildElement("dateAdjustments")) {
                         resolved = adjustment(*rule)->adjust(resolved);
+}
                     inputs.emplace(id, resolved);
                 }
             }
@@ -422,8 +431,9 @@ private:
             rate_resets->fixing_dates_ =
                 dt::business_day_convention_sequence::compose(parsed.shift_, parsed.adjustment_);
             const auto reset_frequency = frequency(child(*resets, "resetFrequency"));
-            if (reset_frequency != frequency(periods))
+            if (reset_frequency != frequency(periods)) {
                 rate_resets->reset_frequency_ = reset_frequency;
+}
             builder.with_resets(rate_resets);
         }
         dt::principal_exchange_dates exchanges;
@@ -483,8 +493,9 @@ private:
             method && text(*method) != "None")
         {
             builder.with_compounding(true);
-            if (const auto* first = dates.FirstChildElement("firstCompoundingPeriodEndDate"))
+            if (const auto* first = dates.FirstChildElement("firstCompoundingPeriodEndDate")) {
                 builder.with_first_compounding_period_end_date(dt::date::from_string(text(*first)));
+}
         }
         return {
             attribute(dates, "id"), currency, reference_currency, dt::schedule(builder.create())};
@@ -660,7 +671,9 @@ TEST(FpmlSchedule, Official513RelativeDateCompoundingExample)
     EXPECT_EQ(floating.payments().back().payment_date_, dt::date(2007, 8, 2));
 }
 
-const std::vector<dt::date> mtm_boundaries{{2006, 1, 11},
+const std::vector<dt::date>& mtm_boundaries()
+{
+    static const std::vector<dt::date> dates{{2006, 1, 11},
     {2006, 4, 12},
     {2006, 7, 11},
     {2006, 10, 11},
@@ -681,7 +694,11 @@ const std::vector<dt::date> mtm_boundaries{{2006, 1, 11},
     {2010, 7, 12},
     {2010, 10, 11},
     {2011, 1, 11}};
-const std::vector<dt::date> mtm_rate_fixings{{2006, 1, 9},
+    return dates;
+}
+const std::vector<dt::date>& mtm_rate_fixings()
+{
+    static const std::vector<dt::date> dates{{2006, 1, 9},
     {2006, 4, 10},
     {2006, 7, 7},
     {2006, 10, 9},
@@ -701,7 +718,11 @@ const std::vector<dt::date> mtm_rate_fixings{{2006, 1, 9},
     {2010, 4, 8},
     {2010, 7, 8},
     {2010, 10, 7}};
-const std::vector<dt::date> mtm_fx_fixings{{2006, 1, 6},
+    return dates;
+}
+const std::vector<dt::date>& mtm_fx_fixings()
+{
+    static const std::vector<dt::date> dates{{2006, 1, 6},
     {2006, 4, 7},
     {2006, 7, 7},
     {2006, 10, 9},
@@ -721,6 +742,8 @@ const std::vector<dt::date> mtm_fx_fixings{{2006, 1, 6},
     {2010, 4, 8},
     {2010, 7, 8},
     {2010, 10, 7}};
+    return dates;
+}
 
 TEST(FpmlSchedule, BuildsFxResetSchedulesWithAndWithoutKnownInitialNotional)
 {
@@ -744,7 +767,7 @@ TEST(FpmlSchedule, BuildsFxResetSchedulesWithAndWithoutKnownInitialNotional)
                 {2010, 7, 12},
                 {2011, 1, 11}});
         check_constant_principal(legs[0]);
-        check_dates(legs[1], mtm_boundaries, mtm_rate_fixings, mtm_fx_fixings);
+        check_dates(legs[1], mtm_boundaries(), mtm_rate_fixings(), mtm_fx_fixings());
         EXPECT_DOUBLE_EQ(legs[0].schedule_.periods().front().year_fraction_, 181.0 / 365.0);
         EXPECT_DOUBLE_EQ(legs[1].schedule_.periods().front().year_fraction_, 91.0 / 360.0);
         const auto& events = legs[1].schedule_.principal_exchanges();
@@ -762,10 +785,10 @@ TEST(FpmlSchedule, BuildsFxResetSchedulesWithAndWithoutKnownInitialNotional)
                         : dt::principal_exchange_type_enum::INTERMEDIATE_RETURN);
             EXPECT_EQ(start.payment_index_, i);
             EXPECT_EQ(end.payment_index_, i);
-            EXPECT_EQ(start.payment_date_, mtm_boundaries[i]);
-            EXPECT_EQ(end.payment_date_, mtm_boundaries[i + 1]);
-            EXPECT_EQ(start.fx_fixing_date_, mtm_fx_fixings[i]);
-            EXPECT_EQ(end.fx_fixing_date_, mtm_fx_fixings[i]);
+            EXPECT_EQ(start.payment_date_, mtm_boundaries()[i]);
+            EXPECT_EQ(end.payment_date_, mtm_boundaries()[i + 1]);
+            EXPECT_EQ(start.fx_fixing_date_, mtm_fx_fixings()[i]);
+            EXPECT_EQ(end.fx_fixing_date_, mtm_fx_fixings()[i]);
         }
     }
 

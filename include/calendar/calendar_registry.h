@@ -36,7 +36,7 @@ namespace datetime
  * and returned as shared pointers, so a registered calendar_sequence stays a
  * sequence.
  */
-class DATETIME_VISIBILITY calendar_registry
+class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_registry
 {
 public:
     calendar_registry() = delete;

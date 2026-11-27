@@ -179,6 +179,7 @@ inline constexpr int DATETIME_COMPILE_TIME_MAX_GPUS = 16;
 //----------------------------------------------------------------------------
 #define MACRO_CORE_TYPE_ID_NAME(x) typeid(x).name()
 
+// NOLINTBEGIN(bugprone-macro-parentheses): macro arguments here are class type names.
 #define DATETIME_DELETE_CLASS(type)                                                                \
     type()                         = delete;                                                       \
     type(const type&)              = delete;                                                       \
@@ -199,6 +200,8 @@ public:
 #define DATETIME_DELETE_COPY(type)                                                                 \
     type(const type&)              = delete;                                                       \
     type& operator=(const type& a) = delete;
+
+// NOLINTEND(bugprone-macro-parentheses)
 
 //----------------------------------------------------------------------------
 // format string checking.
@@ -371,8 +374,8 @@ template <typename T, typename... Args> ptr_mutable<T> make_ptr_mutable(Args&&..
 
 //----------------------------------------------------------------------------
 // Define missing Darwin types for Homebrew Clang (simplified for C++17)
-#if defined(__APPLE__) && !defined(__DEFINED_DARWIN_TYPES)
-#define __DEFINED_DARWIN_TYPES
+#if defined(__APPLE__) && !defined(DATETIME_DEFINED_DARWIN_TYPES)
+#define DATETIME_DEFINED_DARWIN_TYPES
 using __uint32_t = std::uint32_t;
 using __uint64_t = std::uint64_t;
 using __int32_t  = std::int32_t;

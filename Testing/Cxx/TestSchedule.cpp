@@ -23,15 +23,19 @@ namespace dt = datetime;
 
 dt::ptr_const<dt::business_day_convention> roll_bdc(std::string_view name)
 {
-    if (name == "NONE")
+    if (name == "NONE") {
         return nullptr;
-    for (const auto* wd : {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"})
-        if (name == wd)
+}
+    for (const auto* wd : {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"}) {
+        if (name == wd) {
             return dt::business_day_convention::from_string("(" + std::string(name) + ")");
+}
+}
     int day              = 0;
     const auto [ptr, ec] = std::from_chars(name.data(), name.data() + name.size(), day);
-    if (ec == std::errc{} && ptr == name.data() + name.size())
+    if (ec == std::errc{} && ptr == name.data() + name.size()) {
         return dt::business_day_convention::from_string("(" + std::string(name) + ")");
+}
     return dt::business_day_convention::from_string(name);
 }
 

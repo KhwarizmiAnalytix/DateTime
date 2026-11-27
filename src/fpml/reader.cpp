@@ -655,12 +655,12 @@ std::vector<date> implied_grid(const state& state, const xmlNode* stream)
     p.calculation_period_frequency_ = frequency(frequency_node);
     const auto* effective           = path(dates, "effectiveDate/unadjustedDate");
     const auto* termination         = path(dates, "terminationDate/unadjustedDate");
-    p.effective_date_ = effective ? date_value(effective)
-                                  : parser.resolved_date(required(dates, "relativeEffectiveDate"));
-    p.termination_date_ = termination
-                              ? date_value(termination)
-                              : parser.resolved_date(required(dates, "relativeTerminationDate"));
-    const auto roll     = value(frequency_node, "rollConvention");
+    p.effective_date_               = effective ? date_value(effective)
+                                                : parser.resolved_date(required(dates, "relativeEffectiveDate"));
+    p.termination_date_             = termination
+                                          ? date_value(termination)
+                                          : parser.resolved_date(required(dates, "relativeTerminationDate"));
+    const auto roll                 = value(frequency_node, "rollConvention");
     if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
     {
         p.roll_convention_ = fpml_roll(roll,

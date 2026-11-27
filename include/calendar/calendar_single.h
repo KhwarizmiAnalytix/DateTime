@@ -31,7 +31,7 @@
 
 namespace datetime
 {
-enum class weekend_enum : int
+enum class DATETIME_EXPOSE weekend_enum : int
 {
     NONE                            = 0,
     SATURDAY                        = 1,
@@ -51,7 +51,7 @@ enum class weekend_enum : int
  * Strata's ImmutableHolidayCalendar. Business-day counts and shifts jump whole
  * weeks and binary-search the sorted holidays.
  */
-class DATETIME_VISIBILITY calendar_single : public calendar
+class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_single : public calendar
 {
 public:
     /**
@@ -162,14 +162,14 @@ public:
     /// True if the calendar has at least one holiday.
     DATETIME_API bool has_holidays() const noexcept override;
 
-    DATETIME_NODISCARD static inline constexpr int next_weekend_days(
+    DATETIME_NODISCARD DATETIME_HIDE static inline constexpr int next_weekend_days(
         std::chrono::weekday day, bool forward_search) noexcept
     {
         const auto index = day.iso_encoding() - 1;
         return forward_search ? forward_weekend_days_[index] : backward_weekend_days_[index];
     }
 
-    DATETIME_NODISCARD static constexpr std::array<int, 5> next_business_days(
+    DATETIME_NODISCARD DATETIME_HIDE static constexpr std::array<int, 5> next_business_days(
         std::chrono::weekday day) noexcept
     {
         constexpr std::array<std::array<int, 5>, 7> by_weekday = {monday_days_,
@@ -210,7 +210,7 @@ private:
 
     bool use_weekends_{false};  ///< Flag indicating if weekends should be considered
     int  number_of_business_days_per_week_{
-        7};                          ///< Number of business days per week (depends on weekend_type)
+        7};                         ///< Number of business days per week (depends on weekend_type)
     int number_of_weekend_days_{0};  ///< Number of weekend days per week
 };
 }  // namespace datetime

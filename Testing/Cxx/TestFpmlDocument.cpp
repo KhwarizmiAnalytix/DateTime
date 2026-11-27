@@ -22,8 +22,9 @@ std::string fixture()
     const auto path = std::filesystem::path("Testing/Reference/fpml");
 #endif
     std::ifstream input(path / "ird-ex30-fpml-5-13.xml");
-    if (!input)
+    if (!input) {
         throw std::runtime_error("Cannot read official 5.13 fixture");
+}
     std::ostringstream output;
     output << input.rdbuf();
     return output.str();
@@ -49,8 +50,9 @@ std::string corrected_fixture()
     while ((first = xml.find("<cashflows>")) != std::string::npos)
     {
         const auto last = xml.find("</cashflows>", first);
-        if (last == std::string::npos)
+        if (last == std::string::npos) {
             throw std::runtime_error("Malformed fixture cashflows");
+}
         xml.erase(first, last + std::string_view("</cashflows>").size() - first);
     }
     return xml;
@@ -83,8 +85,9 @@ TEST(FpmlDocument, ReadsResolvedRelativeDateSchedulesWithExplicitCalendars)
 {
     const dt::fpml::document input(corrected_fixture(), options());
     const auto               report = input.validate();
-    for (const auto& d : report.diagnostics_)
+    for (const auto& d : report.diagnostics_) {
         ADD_FAILURE() << d.rule_id_ << ": " << d.message_;
+}
     ASSERT_TRUE(report.schema_valid_);
     ASSERT_TRUE(report.diagnostics_.empty());
     EXPECT_FALSE(report.fully_valid());
@@ -99,8 +102,9 @@ TEST(FpmlDocument, ReadsResolvedRelativeDateSchedulesWithExplicitCalendars)
     EXPECT_EQ(fixed.unadjusted_dates().front(), dt::date(2005, 8, 2));
     EXPECT_EQ(floating.unadjusted_dates().back(), dt::date(2007, 8, 2));
     std::size_t reset_count = 0;
-    for (const auto& p : floating.periods())
+    for (const auto& p : floating.periods()) {
         reset_count += p.reset_periods_.size();
+}
     EXPECT_EQ(reset_count, 24);
 }
 
@@ -119,8 +123,9 @@ TEST(FpmlDocument, AcceptsPrefixedNamespacesAndRejectsWrongViewOrVersion)
                 prefixed += '/';
                 ++i;
             }
-            if (i + 1 < xml.size() && std::isalpha(static_cast<unsigned char>(xml[i + 1])))
+            if (i + 1 < xml.size() && std::isalpha(static_cast<unsigned char>(xml[i + 1]))) {
                 prefixed += "f:";
+}
         }
     }
     prefixed = replace_all(prefixed, "xmlns=", "xmlns:f=");
@@ -188,7 +193,8 @@ TEST(FpmlDocument, ConcurrentValidationUsesIndependentContexts)
 {
     const dt::fpml::document       input(corrected_fixture(), options());
     std::vector<std::future<bool>> tasks;
-    for (int i = 0; i < 6; ++i)
+    tasks.reserve(6);
+    for (int i = 0; i < 6; ++i) {
         tasks.push_back(std::async(std::launch::async,
             [&]
             {
@@ -196,8 +202,10 @@ TEST(FpmlDocument, ConcurrentValidationUsesIndependentContexts)
                 return report.schema_valid_ && report.diagnostics_.empty() &&
                        input.read_swap_legs().size() == 2;
             }));
-    for (auto& task : tasks)
+}
+    for (auto& task : tasks) {
         EXPECT_TRUE(task.get());
+}
 }
 
 TEST(FpmlDocument, OfficialNegativeCorpusReportsTheNamedActiveRule)
@@ -210,13 +218,15 @@ TEST(FpmlDocument, OfficialNegativeCorpusReportsTheNamedActiveRule)
     auto       config = options();
     const auto days   = config.calendars_.at("GBLO");
     for (const auto* code :
-        {"FRPA", "JPTO", "AUSY", "CATO", "CAMO", "EUTA", "DEFR", "CHZU", "DKCO", "HKHK"})
+        {"FRPA", "JPTO", "AUSY", "CATO", "CAMO", "EUTA", "DEFR", "CHZU", "DKCO", "HKHK"}) {
         config.calendars_[code] = days;
+}
     std::size_t count = 0;
     for (const auto& entry : std::filesystem::directory_iterator(directory))
     {
-        if (entry.path().extension() != ".xml")
+        if (entry.path().extension() != ".xml") {
             continue;
+}
         const auto filename = entry.path().filename().string();
         SCOPED_TRACE(filename);
         const auto    first    = filename.find('-') + 1;

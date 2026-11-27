@@ -48,12 +48,12 @@ class DATETIME_VISIBILITY business_day_convention_roll_weekday
 public:
     enum class mode : int
     {
-        SAME,      ///< Same ISO week
-        PREVIOUS,  ///< Nearest WD on or before base date
-        NEXT,      ///< Nearest WD on or after base date
-        BEFORE,    ///< On or before anchor day of month
-        AFTER,     ///< On or after anchor day of month
-        LAST,      ///< Last in month
+        SAME,             ///< Same ISO week
+        PREVIOUS,         ///< Nearest WD on or before base date
+        NEXT,             ///< Nearest WD on or after base date
+        BEFORE,           ///< On or before anchor day of month
+        AFTER,            ///< On or after anchor day of month
+        LAST,             ///< Last in month
         STRICTLY_BEFORE,  ///< Strictly before anchor day of month
         STRICTLY_AFTER    ///< Strictly after anchor day of month
     };

@@ -256,10 +256,10 @@ double year_fraction(const schedule_parameters& parameters,
         return 0.0;
     }
     const auto& counter = *parameters.day_count_fraction_;
-    const auto start = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
-                                                                    : period.unadjusted_start_date_;
-    const auto end   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
-                                                                    : period.unadjusted_end_date_;
+    const auto  start   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
+                                                                       : period.unadjusted_start_date_;
+    const auto  end     = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
+                                                                       : period.unadjusted_end_date_;
     day_count_context context = parameters.day_count_context_.value_or(day_count_context{});
     context.maturity_date_    = context.maturity_date_.value_or(maturity);
     context.coupon_end_date_  = context.coupon_end_date_.value_or(end);
@@ -767,9 +767,9 @@ std::vector<principal_exchange> build_principal(const schedule_parameters& param
         periods.end(),
         [](const auto& period) { return period.fx_fixing_date_.has_value(); });
     auto       add    = [&](principal_exchange_type_enum type,
-                            std::size_t                  index,
-                            date                         when,
-                            std::optional<std::size_t>   calculation_index)
+                   std::size_t                  index,
+                   date                         when,
+                   std::optional<std::size_t>   calculation_index)
     {
         if (type == principal_exchange_type_enum::INITIAL)
         {

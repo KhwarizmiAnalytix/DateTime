@@ -33,7 +33,7 @@ class date;
 namespace datetime
 {
 
-class day_count_fraction final
+class DATETIME_EXPOSE day_count_fraction final
 {
 public:
     DATETIME_API day_count_fraction(day_count_fraction_enum type = day_count_fraction_enum::ACT_365,
@@ -41,13 +41,14 @@ public:
 
     ~day_count_fraction() = default;
 
+    DATETIME_EXCEL("DT.YEARFRAC")
     DATETIME_API double fraction(const date& start, const date& end) const;
     DATETIME_API double fraction(
         const date& start, const date& end, const day_count_context& context) const;
 
-    day_count_fraction_enum type() const noexcept { return type_; }
+    DATETIME_PROPERTY day_count_fraction_enum type() const noexcept { return type_; }
 
-    const ptr_const<calendar>& holiday_list() const { return calendar_; };
+    DATETIME_HIDE const ptr_const<calendar>& holiday_list() const { return calendar_; };
 
 private:
     DATETIME_API void validate() const;

@@ -184,7 +184,7 @@ std::vector<date> grid(const date&            start,
             require(step.months_, "FRN requires a month-based frequency");
             const auto target = std::int64_t(result.back().year()) * 12 + result.back().month() -
                                 1 + (backwards ? -std::int64_t(step.count_) : step.count_);
-            const auto bound  = std::int64_t(limit.year()) * 12 + limit.month() - 1;
+            const auto bound = std::int64_t(limit.year()) * 12 + limit.month() - 1;
             if (backwards ? target < bound : target > bound)
             {
                 candidate.reset();

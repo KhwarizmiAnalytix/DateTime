@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "calendar/calendar.h"
+#include "common/datetime_export.h"
 
 namespace datetime
 {
@@ -40,7 +41,7 @@ namespace datetime
  * returned by calendars(). A sequence may contain other sequences.
  * calendar_registry::from_string("GBLO,USNY") builds one from registered names.
  */
-class DATETIME_VISIBILITY calendar_sequence : public calendar
+class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_sequence : public calendar
 {
 public:
     DATETIME_API ~calendar_sequence() override;

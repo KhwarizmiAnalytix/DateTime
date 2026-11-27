@@ -38,7 +38,7 @@ namespace datetime
  * Calendars are passed as ptr_const<calendar>. Named calendars live in
  * calendar_registry (calendar/calendar_registry.h), not in this class.
  */
-class DATETIME_VISIBILITY calendar
+class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_EXTENSIBLE calendar
 {
 public:
     DATETIME_API virtual ~calendar();

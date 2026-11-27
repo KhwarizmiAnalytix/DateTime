@@ -22,6 +22,7 @@ DATETIMETEST(Util, DatetimeHelper)
     EXPECT_EQ(day, 8);
 
     std::string str = format_date(d, "%Y-%m-%d");
+    EXPECT_EQ(str, "2021-12-08");
     DATETIME_LOGF(INFO, "date (ISO8601_DATE) %s", str.c_str());
 
     ::datetime::date date{d};

@@ -14,9 +14,9 @@ namespace datetime::schedule_detail
 {
 std::pair<date, date> resolve_endpoints(const schedule_parameters& parameters);
 double                year_fraction(const schedule_parameters& parameters,
-    const calculation_period&                   period,
-    bool                                        initial,
-    const date&                                 maturity);
+                   const calculation_period&                   period,
+                   bool                                        initial,
+                   const date&                                 maturity);
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const schedule_parameters& parameters, const std::vector<date>& dates);
 void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods);

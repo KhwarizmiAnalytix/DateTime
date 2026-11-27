@@ -1,23 +1,27 @@
 ---
+# Preserve established parameter ordering and deliberate numeric conversions.
+# Headers intentionally use #pragma once rather than include guards.
+# Project enums explicitly use int; shrinking their underlying type is forbidden.
 Checks: >
   -*,
   bugprone-*,
   performance-*,
-  -performance-enum-size,
   portability-*,
   modernize-use-nullptr,
-  readability-identifier-naming,
+  modernize-use-override,
+  modernize-use-equals-default,
   readability-braces-around-statements,
+  readability-identifier-naming,
   -bugprone-easily-swappable-parameters,
-  -bugprone-macro-parentheses,
   -bugprone-narrowing-conversions,
-  -bugprone-reserved-identifier
-WarningsAsErrors: 'readability-identifier-naming'
-HeaderFilterRegex: ''
-FormatStyle: none
+  -portability-avoid-pragma-once,
+  -performance-enum-size
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|.*/)(include|src|Testing|Tests|examples|Examples)/'
+FormatStyle: file
 CheckOptions:
-  readability-identifier-naming.EnumConstantCase: UPPER_CASE
-  readability-identifier-naming.ScopedEnumConstantCase: UPPER_CASE
+  readability-identifier-naming.EnumConstantCase: 'UPPER_CASE'
+  readability-identifier-naming.ScopedEnumConstantCase: 'UPPER_CASE'
   readability-identifier-naming.MemberSuffix: '_'
   readability-identifier-naming.ConstantMemberSuffix: '_'
   readability-identifier-naming.ClassMemberSuffix: '_'

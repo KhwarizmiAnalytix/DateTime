@@ -11,7 +11,7 @@
 
 namespace datetime
 {
-enum class frequency_enum : int
+enum class DATETIME_EXPOSE frequency_enum : int
 {
     INVALID     = -1,
     ANNUAL      = 1,
@@ -26,7 +26,7 @@ enum class frequency_enum : int
     DAILY       = 16
 };
 
-enum class tenor_unit_enum : int
+enum class DATETIME_EXPOSE tenor_unit_enum : int
 {
     INVALID      = -1,
     DAY          = 0,
@@ -50,7 +50,7 @@ enum class tenor_unit_enum : int
  * @note Supported units include days (D), weeks (W), months (M), and years (Y).
  *       The class handles both absolute tenors and frequency-based tenors.
  */
-class DATETIME_VISIBILITY tenor
+class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(string) tenor
 {
 public:
     /**

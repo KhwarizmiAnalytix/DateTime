@@ -141,7 +141,7 @@ DATETIMETEST(Date, Tenor)
         }
         catch (...)
         {
-            // Expected in debug builds
+            SUCCEED() << "Invalid tenor rejected";
         }
 
         // Test invalid unit
@@ -152,7 +152,7 @@ DATETIMETEST(Date, Tenor)
         }
         catch (...)
         {
-            // Expected in debug builds
+            SUCCEED() << "Invalid tenor rejected";
         }
 
         // Test invalid number
@@ -163,7 +163,7 @@ DATETIMETEST(Date, Tenor)
         }
         catch (...)
         {
-            // Expected in debug builds
+            SUCCEED() << "Invalid tenor rejected";
         }
     }
 
@@ -229,22 +229,50 @@ DATETIMETEST(Date, Tenor)
         auto t_month    = ::datetime::tenor("6M");
         auto months_opt = t_month.months();
         EXPECT_TRUE(months_opt.has_value());
-        EXPECT_EQ(*months_opt, 6);
+        if (months_opt.has_value())
+        {
+            EXPECT_EQ(*months_opt, 6);
+        }
+        else
+        {
+            ADD_FAILURE() << "Expected an optional result value";
+        }
 
         auto t_year          = ::datetime::tenor("2Y");
         auto months_opt_year = t_year.months();
         EXPECT_TRUE(months_opt_year.has_value());
-        EXPECT_EQ(*months_opt_year, 24);
+        if (months_opt.has_value() && months_opt_year.has_value())
+        {
+            EXPECT_EQ(*months_opt_year, 24);
+        }
+        else
+        {
+            ADD_FAILURE() << "Expected an optional result value";
+        }
 
         auto t_day    = ::datetime::tenor("30D");
         auto days_opt = t_day.days(true);  // strict mode
         EXPECT_TRUE(days_opt.has_value());
-        EXPECT_EQ(*days_opt, 30);
+        if (days_opt.has_value())
+        {
+            EXPECT_EQ(*days_opt, 30);
+        }
+        else
+        {
+            ADD_FAILURE() << "Expected an optional result value";
+        }
 
         auto t_week        = ::datetime::tenor("2W");
         auto days_opt_week = t_week.days(false);  // non-strict mode
         EXPECT_TRUE(days_opt_week.has_value());
-        EXPECT_EQ(*days_opt_week, 14);
+        if (days_opt.has_value() && days_opt_week.has_value())
+        {
+            EXPECT_EQ(*days_opt_week, 14);
+        }
+        else
+        {
+            ADD_FAILURE() << "Expected an optional result value";
+        }
     }
 
     END_LOG_TO_FILE_NAME(Tenor);

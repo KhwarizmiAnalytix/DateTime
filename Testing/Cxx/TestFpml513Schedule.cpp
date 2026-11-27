@@ -37,8 +37,9 @@ dt::schedule_parameters parameters()
 
 dt::payment_dates& payment_terms(dt::schedule_parameters& parameters)
 {
-    if (!parameters.payments_)
+    if (!parameters.payments_) {
         throw std::logic_error("Test fixture requires payment terms");
+}
     return *parameters.payments_;
 }
 
@@ -308,8 +309,9 @@ TEST(Fpml513Schedule, MonthlyResetGridPreservesMonthEndsAcrossAccrualsAndSharesC
     p.resets_.emplace();
     p.resets_->reset_frequency_ = dt::tenor("1M");
     const dt::schedule monthly(p);
-    for (const auto& period : monthly.periods())
+    for (const auto& period : monthly.periods()) {
         EXPECT_EQ(period.reset_periods_.size(), 3);
+}
     EXPECT_EQ(monthly.periods()[1].reset_periods_[1].reset_date_, dt::date(2024, 5, 31));
     p.resets_->reset_frequency_     = dt::tenor("6M");
     p.resets_->initial_fixing_date_ = dt::date(2024, 1, 20);

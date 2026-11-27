@@ -45,4 +45,34 @@
 #define DATETIME_EXPORT DATETIME_VISIBILITY
 #endif
 
+/*
+ * Language-binding annotations, read by XsigmaBind (see XsigmaBind/docs/annotations.md).
+ *
+ * __XSIGMA_WRAP__ is defined only while XsigmaBind parses the headers with libclang;
+ * the macros then attach "xsigma:" annotate attributes to declarations. In every other
+ * build they expand to nothing, so they cost nothing on MSVC, GCC or Clang. The
+ * __clang__ check keeps the attributes away from compilers without `annotate`.
+ */
+#if defined(__XSIGMA_WRAP__) && defined(__clang__)
+#define DATETIME_EXPOSE __attribute__((annotate("xsigma:expose")))
+#define DATETIME_HIDE __attribute__((annotate("xsigma:hide")))
+#define DATETIME_NAME(n) __attribute__((annotate("xsigma:name=" n)))
+#define DATETIME_EXCEL(n) __attribute__((annotate("xsigma:excel=" n)))
+#define DATETIME_ONLY(langs) __attribute__((annotate("xsigma:only=" langs)))
+#define DATETIME_PROPERTY __attribute__((annotate("xsigma:property")))
+#define DATETIME_THREADSAFE __attribute__((annotate("xsigma:threadsafe")))
+#define DATETIME_VALUE(kind) __attribute__((annotate("xsigma:value=" #kind)))
+#define DATETIME_EXTENSIBLE __attribute__((annotate("xsigma:extensible")))
+#else
+#define DATETIME_EXPOSE
+#define DATETIME_HIDE
+#define DATETIME_NAME(n)
+#define DATETIME_EXCEL(n)
+#define DATETIME_ONLY(langs)
+#define DATETIME_PROPERTY
+#define DATETIME_THREADSAFE
+#define DATETIME_VALUE(kind)
+#define DATETIME_EXTENSIBLE
+#endif
+
 #endif  // DATETIME_COMMON_DATETIME_EXPORT_H

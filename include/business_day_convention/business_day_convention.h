@@ -42,7 +42,7 @@ class calendar;
  * specific business rules, such as moving to the next business day, rolling to
  * a specific day of the month, or adjusting based on holiday calendars.
  */
-class DATETIME_VISIBILITY business_day_convention
+class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_EXTENSIBLE business_day_convention
 {
 public:
     /**
