@@ -42,6 +42,7 @@ namespace datetime
  * - FOLLOWING: Move to next business day
  * - PRECEDING: Move to previous business day
  * - MODIFIED_FOLLOWING: Following, but stay in same month if possible
+ * - MODIFIED_FOLLOWING_BI_MONTHLY: Following, with month-end and mid-month fallback
  * - MODIFIED_PRECEDING: Preceding, but stay in same month if possible
  * - And many others for specific market practices
  */
@@ -71,7 +72,8 @@ public:
      * @brief True if @p convention requires an explicit calendar.
      *
      * FOLLOWING, MODIFIED_FOLLOWING, PRECEDING, MODIFIED_PRECEDING, the NEAREST
-     * rules, LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY, FRN and TBILL do.
+     * rules, MODIFIED_FOLLOWING_BI_MONTHLY, LAST_BUSINESS_DAY, FIRST_BUSINESS_DAY,
+     * FRN and TBILL do.
      * UNADJUSTED, LAST_DAY, FIRST_DAY, SFE and the IMM rules do not. IMMAUD and
      * IMMCAD accept an explicit currency calendar or resolve their defaults from
      * the registered business centres. TBILL expects the resolved USNY calendar.
@@ -88,6 +90,8 @@ public:
      * - FOLLOWING: Moves to the next business day if the date is a holiday/weekend
      * - PRECEDING: Moves to the previous business day if the date is a holiday/weekend
      * - MODIFIED_FOLLOWING: Like FOLLOWING, but if that moves to next month, use PRECEDING instead
+     * - MODIFIED_FOLLOWING_BI_MONTHLY: Also use PRECEDING when days 1-15 would move past day 15;
+     *   the PRECEDING fallback is not constrained to the same half-month
      * - MODIFIED_PRECEDING: Like PRECEDING, but if that moves to previous month, use FOLLOWING
      * instead
      * - LAST_DAY: Moves to the last day of the month

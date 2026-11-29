@@ -162,6 +162,32 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
     return static_cast<double>(years) + actual / (leap_days > 0 ? 366.0 : 365.0);
 }
 
+// Act/Act Year (Strata ACT_ACT_YEAR, used by NOK-NOWA). Every anniversary is
+// derived from the original start, restoring February 29 in leap target years.
+DATETIME_NODISCARD double year_fraction_act_act_year(const date& start, const date& end)
+{
+    if (start == end)
+    {
+        return 0.0;
+    }
+    if (start > end)
+    {
+        return -year_fraction_act_act_year(end, start);
+    }
+
+    // Strata starts at zero. Earlier steps have their next anniversary in a
+    // year before end's, so skip them (leaving at most two loop iterations).
+    int  years       = std::max(0, end.year() - start.year() - 1);
+    date anniversary = start.add_years(years);
+    while (end > anniversary.add_years(1))
+    {
+        anniversary = start.add_years(++years);
+    }
+    const double actual  = static_cast<double>((end - anniversary).count());
+    const double in_year = static_cast<double>((anniversary.add_years(1) - anniversary).count());
+    return static_cast<double>(years) + actual / in_year;
+}
+
 }  // namespace
 
 //-----------------------------------------------------------------------------
@@ -205,6 +231,7 @@ void day_count_fraction::initialize()
         break;
     case day_count_fraction_enum::ACT_ACT:
     case day_count_fraction_enum::ACT_ACT_AFB:
+    case day_count_fraction_enum::ACT_ACT_YEAR:
     case day_count_fraction_enum::ACT_ACT_ICMA:
     case day_count_fraction_enum::ACT_29:
         denominator_ = 1.;
@@ -279,6 +306,9 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
 
     case day_count_fraction_enum::ACT_ACT_AFB:
         return year_fraction_afb(start_date, end_date);
+
+    case day_count_fraction_enum::ACT_ACT_YEAR:
+        return year_fraction_act_act_year(start_date, end_date);
 
     case day_count_fraction_enum::ACT_ACT:
     {
@@ -399,7 +429,8 @@ double day_count_fraction::fraction(const date& start_date, const date& end_date
     const auto days = days_between_dates(start_date, end_date);
 
     if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT ||
-        type_ == day_count_fraction_enum::ACT_ACT_AFB)
+        type_ == day_count_fraction_enum::ACT_ACT_AFB ||
+        type_ == day_count_fraction_enum::ACT_ACT_YEAR)
     {
         return days;
     }

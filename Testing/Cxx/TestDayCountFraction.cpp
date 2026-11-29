@@ -769,6 +769,40 @@ static void grouped_case_DayCountConvention_ActActAfbExactValues()
     EXPECT_DOUBLE_EQ(afb.fraction(D(2004, 2, 29), D(2005, 2, 28)), 365.0 / 366.0);
 }
 
+static void grouped_case_DayCountConvention_ActActYearExactValues()
+{
+    const day_count_fraction act_year(day_count_fraction_enum::ACT_ACT_YEAR);
+    const day_count_fraction afb(day_count_fraction_enum::ACT_ACT_AFB);
+    struct test_case
+    {
+        date   start_;
+        date   end_;
+        double expected_;
+    };
+    const test_case cases[] = {
+        {date(2016, 1, 10), date(2016, 1, 20), 10.0 / 366.0},
+        {date(2003, 2, 28), date(2004, 2, 29), 1.0 + 1.0 / 366.0},
+        {date(2004, 2, 29), date(2005, 2, 28), 1.0},
+        {date(2004, 2, 29), date(2008, 2, 28), 4.0},
+        {date(2004, 2, 29), date(2008, 2, 29), 4.0},
+        // After the leap anniversary, the denominator starts on February 29.
+        {date(2004, 2, 29), date(2008, 3, 1), 4.0 + 1.0 / 365.0},
+        {date(2004, 2, 29), date(2004, 2, 29), 0.0},
+        {date(2023, 6, 15), date(2023, 6, 15), 0.0},
+    };
+    for (const auto& row : cases)
+    {
+        SCOPED_TRACE(row.start_.to_string() + " / " + row.end_.to_string());
+        EXPECT_DOUBLE_EQ(act_year.fraction(row.start_, row.end_), row.expected_);
+        EXPECT_DOUBLE_EQ(act_year.fraction(row.end_, row.start_), -row.expected_);
+        EXPECT_DOUBLE_EQ(
+            act_year.fraction(row.start_, row.end_, day_count_context{}), row.expected_);
+    }
+    EXPECT_DOUBLE_EQ(afb.fraction(date(2003, 2, 28), date(2004, 2, 29)), 1.0);
+    EXPECT_EQ(from_string("Act/Act Year"), day_count_fraction_enum::ACT_ACT_YEAR);
+    EXPECT_EQ(to_string(day_count_fraction_enum::ACT_ACT_YEAR), "Act/Act Year");
+}
+
 // ============================================================================
 // from_string tests (FpML strings → day_count_fraction_enum)
 //
@@ -876,6 +910,7 @@ static void grouped_case_DayCountConventionToString_RoundTrip()
         day_count_fraction_enum::ACT_3656,
         day_count_fraction_enum::ACT_1230D,
         day_count_fraction_enum::ACT_ACT_AFB,
+        day_count_fraction_enum::ACT_ACT_YEAR,
         day_count_fraction_enum::B_30E_360_ISDA,
         day_count_fraction_enum::ACT_365L,
         day_count_fraction_enum::B_30U_360_NOEOM,
@@ -1097,6 +1132,10 @@ TEST(DayCountConvention, ActualAndBusinessDayRules)
     {
         SCOPED_TRACE("ActActAfbExactValues");
         EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ActActAfbExactValues());
+    }
+    {
+        SCOPED_TRACE("ActActYearExactValues");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ActActYearExactValues());
     }
     {
         SCOPED_TRACE("Act365LEndYearLeapRule");

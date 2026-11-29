@@ -36,6 +36,7 @@ or forward dates.
 | `ACT_365` | `ACT/365.FIXED` | Actual signed calendar days divided by 365. Leap-day periods can produce a value greater than 1. |
 | `ACT_ACT` | `ACT/ACT.ISDA` | Split the period at 1 January. Divide each stub or whole year by the actual length of that year, 365 or 366. Reversed periods negate the forward result. |
 | `ACT_ACT_AFB` | `ACT/ACT.AFB` | Count whole years backwards from the original end date, preserving February 29 through intervening non-leap target years. The remaining stub is [start, end) and is divided by 366 when February 29 occurs in that stub, otherwise 365. Reversed periods negate the forward result. |
+| `ACT_ACT_YEAR` | `Act/Act Year` | Strata Act/Act Year: count whole years forward while end is strictly after one year from the current anniversary. Each anniversary is calculated from the original start, clamping February 29 to February 28 in non-leap years. Divide remaining actual days by the days from that anniversary to one year later. Reversed periods negate the forward result; equal dates return zero. No FpML or GS Quant code is assigned. |
 | `ACT_29` | `Actual29` | Actual signed days divided by 365, or by 366 if February 29 lies in `[start, end]` for the selected leap year (the start year when leap, otherwise the end year). |
 | `ACT_365_A` | `ACT/365A` | Actual signed days adjusted by 365/denominator. The denominator is 366 if a February 29 falls in `(start, end]`; otherwise 365. |
 | `ACT_365L` | `ACT/365L` | Actual signed days adjusted by 365/denominator. The denominator is 366 if the end date's year is leap, otherwise 365. For reversed periods, the later date of the pair is used as the end-year date. |
@@ -189,6 +190,7 @@ aliases in the table below.
 | `ACT/ACT ISDA`, `ACT/ACT`, `Act/Act ISDA`, `Act/Act` | `ACT_ACT` |
 | `ACT/ACT ICMA` | `ISMA` |
 | `ACT/ACT AFB` | `ACT_ACT_AFB` |
+| `Act/Act Year` | `ACT_ACT_YEAR` |
 | `30/360 ISDA`, `30/360` | `B_30_360` |
 | `30E/360 ISDA` | `B_30E_360_ISDA` |
 | `30/360 US` | `B_30_360_1` |

@@ -19,19 +19,21 @@
 
 #include "business_day_convention/business_day_convention.h"
 #include "business_day_convention/business_day_convention_enum.h"
+#include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "calendar/calendar.h"
-#include "calendar/calendar_single.h"
 #include "calendar/calendar_registry.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
 #include "datetimeTest.h"
 
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dt = ::datetime;
 
@@ -492,6 +494,53 @@ static void grouped_case_BDCFactory_Internal_Unadjusted()
 static void grouped_case_BDCFactory_Internal_ModifiedFollowing()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_FOLLOWING")), nullptr);
+}
+
+TEST(BDCFactory, ModifiedFollowingBiMonthly)
+{
+    using rule = dt::business_day_convention_enum;
+    using bdc  = dt::business_day_convention_from_convention;
+    const auto weekends =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const bdc half_month(rule::MODIFIED_FOLLOWING_BI_MONTHLY, weekends);
+    const bdc modified(rule::MODIFIED_FOLLOWING, weekends);
+
+    EXPECT_EQ(half_month.adjust(make_date(2026, 11, 14)), make_date(2026, 11, 13));
+    EXPECT_EQ(half_month.adjust(make_date(2026, 11, 15)), make_date(2026, 11, 13));
+    EXPECT_EQ(modified.adjust(make_date(2026, 11, 14)), make_date(2026, 11, 16));
+    // Month/year ends still use the ordinary ModifiedFollowing fallback.
+    EXPECT_EQ(half_month.adjust(make_date(2026, 10, 31)), make_date(2026, 10, 30));
+    EXPECT_EQ(half_month.adjust(make_date(2022, 12, 31)), make_date(2022, 12, 30));
+    // Following may land on the 15th or stay in the second half of the month.
+    EXPECT_EQ(half_month.adjust(make_date(2026, 6, 13)), make_date(2026, 6, 15));
+    EXPECT_EQ(half_month.adjust(make_date(2026, 11, 21)), make_date(2026, 11, 23));
+    // Business days on either side of the boundary stay unchanged.
+    EXPECT_EQ(half_month.adjust(make_date(2026, 9, 15)), make_date(2026, 9, 15));
+    EXPECT_EQ(half_month.adjust(make_date(2026, 11, 16)), make_date(2026, 11, 16));
+
+    std::vector<dt::date> holidays;
+    for (int day = 1; day <= 15; ++day)
+    {
+        holidays.emplace_back(2026, 11, day);
+    }
+    const auto closed_first_half =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY, holidays);
+    const bdc holiday_rule(rule::MODIFIED_FOLLOWING_BI_MONTHLY, closed_first_half);
+    // Preceding is applied once to the original date, even across month end.
+    EXPECT_EQ(holiday_rule.adjust(make_date(2026, 11, 14)), make_date(2026, 10, 30));
+    // A weekday holiday crossing the 15th also falls back.
+    EXPECT_EQ(holiday_rule.adjust(make_date(2026, 11, 13)), make_date(2026, 10, 30));
+
+    for (const auto* name : {"MODIFIED_FOLLOWING_BI_MONTHLY",
+             "ModifiedFollowingBiMonthly",
+             "modifiedfollowingbimonthly"})
+    {
+        const auto parsed = dt::business_day_convention::from_string(on_weekends(name));
+        EXPECT_EQ(parsed->adjust(make_date(2026, 11, 14)), make_date(2026, 11, 13));
+        EXPECT_THROW((void)dt::business_day_convention::from_string(name), std::invalid_argument);
+    }
+    EXPECT_TRUE(bdc::requires_calendar(rule::MODIFIED_FOLLOWING_BI_MONTHLY));
+    EXPECT_THROW(bdc(rule::MODIFIED_FOLLOWING_BI_MONTHLY, nullptr), std::runtime_error);
 }
 
 static void grouped_case_BDCFactory_Internal_ModifiedPreceding()

@@ -58,8 +58,8 @@ Date comparisons are exact. DCF comparisons allow
 `32 * double_epsilon * max(1, abs(expected))`, accommodating rounding in a few
 arithmetic operations while remaining far below a one-day convention error.
 
-The BDC/DCF fixtures contain 12,744 rows: 3,552 DCF and 9,192 BDC. Their suite has
-28 enabled tests checking every row. There are no disabled reference tests or
+The BDC/DCF fixtures contain 14,680 rows: 3,900 DCF and 10,780 BDC. Their suite has
+30 enabled tests checking every row. There are no disabled reference tests or
 excluded compatibility categories.
 
 The schedule extension adds 13 scenarios with 43 generated period rows in
@@ -123,11 +123,12 @@ it does not cover Strata features that DateTime cannot express.
 | `B_30U_360_NOEOM` | `30U/360` | Explicit `ScheduleInfo.isEndOfMonthConvention() = false` |
 | `B_1_1` | `1/1` | +1 for forward/equal dates, -1 for reverse |
 | `ACT_ACT_AFB` | `Act/Act AFB` | Original-end year rollback; stub uses `[start, end)` |
+| `ACT_ACT_YEAR` | `Act/Act Year` | Original-start anniversaries forward; stub divided by the following anniversary year length |
 | `B_30E_360_ISDA` | `30E/360 ISDA` | Explicit schedule maturity after the period end |
 | `ACT_365L` | `Act/365L` | Explicit non-annual frequency, next coupon date = later endpoint |
 | `BUS_252` | `DayCount.ofBus252(calendarId)` | NoHolidays, Sat/Sun, and Fri/Sat calendars |
 
-There are 148 periods per mapping, covering forward/reverse/equal dates,
+There are 156 periods per mapping, covering forward/reverse/equal dates,
 February 28/29, month ends, multi-year periods, and the 1900/2000/2100 leap-year
 rules. DCF calendar indices are 0 = `NO_HOLIDAYS`, 1 = `SAT_SUN`, 2 = `FRI_SAT`,
 3 = `SYNTHETIC` (the last is only used for BDC). These C++ enum identifiers follow
@@ -158,10 +159,12 @@ ACT/ACT ICMA still resolve to `ISMA` for API compatibility; they calculate
 | `FOLLOWING` | `Following` |
 | `PRECEDING` | `Preceding` |
 | `MODIFIED_FOLLOWING` | `ModifiedFollowing` |
+| `MODIFIED_FOLLOWING_BI_MONTHLY` | `ModifiedFollowingBiMonthly` |
 | `MODIFIED_PRECEDING` | `ModifiedPreceding` |
 | `NEAREST_FOLLOWING` | `Nearest` |
 
-Every date from 2023-12-20 through 2025-01-05 is checked on four calendars:
+Every date from 2023-12-20 through 2025-01-05, plus 2026-11-14 and 2026-10-31,
+is checked on four calendars:
 no weekends/holidays, Sat/Sun, Fri/Sat, and Sat/Sun plus a synthetic explicit
 holiday list. The same inputs construct both libraries' calendars. The
 synthetic list includes consecutive holidays, month/year boundaries and an
@@ -177,8 +180,13 @@ retains its distance-based behavior and is outside this reference mapping.
 The remaining DateTime enums (`NEAREST_PRECEDING`, month-start/end transforms,
 and IMM roll rules) have no direct counterpart
 in Strata's `BusinessDayConventions` API and are outside this BDC mapping.
-Strata's `ModifiedFollowingBiMonthly` has no DateTime enum. Roll conventions
-would require a separate mapping to Strata's roll API.
+Roll conventions would require a separate mapping to Strata's roll API.
+
+`MODIFIED_FOLLOWING_BI_MONTHLY` matches Strata's `ModifiedFollowingBiMonthly`:
+Following falls back to Preceding from the original date if it crosses month
+end or moves an original day 1-15 past day 15. The fallback has no additional
+boundary restriction. The internal enum name and Strata name are accepted by
+the factory with an explicit calendar; this convention has no FpML code.
 
 ## Corrected behavior
 
@@ -191,7 +199,10 @@ are preserved.
 
 All 12,696 original input/result rows were retained with their expected values
 unchanged. One additional forward/reverse AFB boundary was added across all DCF
-mappings, giving 12,744 total rows. The executable Strata 2.12.78 oracle returns
+mappings, giving 12,744 total rows before the Act/Act Year extension. That
+extension adds the mapping and four forward/reverse boundaries, including the
+Javadoc example and February 29 anniversaries, giving 13,092 total rows.
+The executable Strata 2.12.78 oracle returns
 `4 + 1/365` for AFB from 2004-02-28 to 2008-02-29: after four whole years, the
 one-day stub ends at February 29, which is excluded. An extra hand-written test
 initially expected `4 + 1/366`; that expectation was corrected against the JVM
@@ -238,3 +249,64 @@ the new schedule implementation passed clang-tidy without diagnostics.
 
 No install/export changes were made. External Market/PDE and legacy Python
 integration tests were not run.
+
+### Act/Act Year extension
+
+The real Strata 2.12.78 JVM confirmed all five supplied examples and the
+2004-02-29 to 2008-03-01 result of `4 + 1/365`. All 156 `ACT_ACT_YEAR` fixture
+rows passed in both CMake and Bazel; each complete C++ suite passed 147 tests.
+The generated fixtures passed the offline reproducibility check. Commands used:
+
+```sh
+python3 Scripts/strata_reference.py --maven /tmp/apache-maven-3.9.11/bin/mvn \
+  --java-home /opt/homebrew/opt/openjdk@21
+python3 Scripts/strata_reference.py --check --offline \
+  --maven /tmp/apache-maven-3.9.11/bin/mvn --java-home /opt/homebrew/opt/openjdk@21
+python3 Scripts/setup.py config.build.test --build-dir build-act-act-year \
+  --cache off --shared OFF --prefix-path /opt/homebrew --parallel 4
+python3 Scripts/setup_bazel.py build.test --batch \
+  --output-root /tmp/datetime-act-act-year-bazel \
+  --target //Testing/Cxx:DateTimeCxxTests --jobs 4
+clang-tidy src/day_count_fraction/day_count_fraction.cpp \
+  src/day_count_fraction/day_count_fraction_from_string.cpp \
+  --quiet -- -std=c++20 -Iinclude -DDATETIME_STATIC_DEFINE
+git diff --check
+```
+
+Clang-tidy reported no diagnostics, and `clang-format --dry-run --Werror` passed
+for all changed C++ ranges. Maven was absent from PATH and downloaded to `/tmp`;
+the initial offline Maven attempt lacked the exec plugin. Restricted-network
+dependency fetches required network-enabled retries for Maven, CMake and Bazel.
+No toolchain blockers remain. External integration suites were not run.
+
+### ModifiedFollowingBiMonthly extension
+
+Both complete C++ suites passed 149 tests, including 1,540 reference rows for
+the new convention. The Sat/Sun fixtures confirm 2026-11-14 becomes 2026-11-13
+and 2026-10-31 becomes 2026-10-30. Separate C++ cases check the 15th/16th
+boundary, holidays, unchanged business days, calendar requirements, factory
+names and a Preceding fallback crossing month end. These are explicit test
+calendars, not a validation of AUSY market-holiday data.
+
+Commands executed (reusing the preceding build/cache directories):
+
+```sh
+python3 Scripts/strata_reference.py --offline \
+  --maven /tmp/apache-maven-3.9.11/bin/mvn --java-home /opt/homebrew/opt/openjdk@21
+python3 Scripts/strata_reference.py --check --offline \
+  --maven /tmp/apache-maven-3.9.11/bin/mvn --java-home /opt/homebrew/opt/openjdk@21
+python3 Scripts/setup.py config.build.test --build-dir build-act-act-year \
+  --cache off --shared OFF --prefix-path /opt/homebrew --parallel 4
+python3 Scripts/setup_bazel.py build.test --batch \
+  --output-root /tmp/datetime-act-act-year-bazel \
+  --target //Testing/Cxx:DateTimeCxxTests --jobs 4
+clang-tidy src/business_day_convention/business_day_convention_from_convention.cpp \
+  src/business_day_convention/business_day_convention.cpp \
+  --quiet -- -std=c++20 -Iinclude -DDATETIME_STATIC_DEFINE
+git diff --check
+```
+
+All commands passed; clang-tidy reported no diagnostics. Changed C++ ranges
+passed `clang-format --dry-run --Werror`. No toolchains were missing, and no
+network retry was needed for this extension. External integration suites were
+not run.

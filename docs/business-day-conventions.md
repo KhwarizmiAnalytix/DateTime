@@ -42,6 +42,7 @@ The following table gives the behavior of every public
 | `FOLLOWING` | Yes | Move to the next business day on or after the date. A date that is already a business day is unchanged. |
 | `PRECEDING` | Yes | Move to the previous business day on or before the date. A date that is already a business day is unchanged. |
 | `MODIFIED_FOLLOWING` | Yes | Apply `FOLLOWING`; if the result is in a different month, apply `PRECEDING` to the original date instead. |
+| `MODIFIED_FOLLOWING_BI_MONTHLY` | Yes | Apply `FOLLOWING`; if the result crosses month end or moves an original day 1-15 past day 15, apply `PRECEDING` once to the original date. The fallback may cross a boundary. Business days stay unchanged. Strata `ModifiedFollowingBiMonthly`; no FpML equivalent. |
 | `MODIFIED_PRECEDING` | Yes | Apply `PRECEDING`; if the result is in a different month, apply `FOLLOWING` to the original date instead. |
 | `NEAREST_FOLLOWING` | Yes | Strata-style nearest rule: business days are unchanged; Sunday or Monday moves following, and other weekdays move preceding. The selected business day is not necessarily the geometrically nearest date. |
 | `NEAREST_PRECEDING` | Yes | Leave an existing business day unchanged. Otherwise calculate both adjacent business days and choose the preceding date if the two distances are equal or the preceding date is closer; otherwise choose the following date. |
@@ -78,6 +79,7 @@ Names are case-insensitive for bare factory strings.
 | `FOLLOWING` | `FOLLOWING` |
 | `PRECEDING` | `PRECEDING` |
 | `MODFOLLOWING`, `MODIFIED_FOLLOWING`, `FRN` | `MODIFIED_FOLLOWING` |
+| `MODIFIED_FOLLOWING_BI_MONTHLY`, `ModifiedFollowingBiMonthly` | `MODIFIED_FOLLOWING_BI_MONTHLY` (internal/Strata name, no FpML code) |
 | `MODPRECEDING`, `MODIFIED_PRECEDING` | `MODIFIED_PRECEDING` |
 | `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |
 | `NEAREST_PRECEDING` | `NEAREST_PRECEDING` |
@@ -98,6 +100,11 @@ auto modified  = dt::business_day_convention::from_string(
 Calendar names are case-sensitive. The convention names before the first comma
 are case-insensitive. A calendar is not accepted by `NONE`, `EOM`, day-only
 rules, or IMM rules.
+
+With a Saturday/Sunday calendar, `MODIFIED_FOLLOWING_BI_MONTHLY` adjusts
+2026-11-14 to 2026-11-13, because Following would cross the 15th. Ordinary
+`MODIFIED_FOLLOWING` returns 2026-11-16. Both conventions adjust 2026-10-31 to
+2026-10-30. FpML `MODFOLLOWING` continues to select ordinary ModifiedFollowing.
 
 ## Roll-by-month-day rules
 

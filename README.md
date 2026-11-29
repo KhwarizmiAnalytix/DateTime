@@ -126,6 +126,7 @@ name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO,USNY"`.
 
 Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
 `MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
+`MODIFIED_FOLLOWING_BI_MONTHLY` (Strata `ModifiedFollowingBiMonthly`, no FpML code),
 `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `LAST_DAY`/`EOM`,
 `FIRST_DAY`, `LAST_BUSINESS_DAY`, and `FIRST_BUSINESS_DAY`.
 Special roll conventions include `(15)` for a fixed day of month,
@@ -151,7 +152,7 @@ double value = act365.fraction(start, end);
 ```
 
 Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
-`ACT_ACT`, `ACT_ACT_AFB`, `ACT_365_A`, `ACT_365L`, `ACT_364`, `ACT_29`,
+`ACT_ACT`, `ACT_ACT_AFB`, `ACT_ACT_YEAR`, `ACT_365_A`, `ACT_365L`, `ACT_364`, `ACT_29`,
 `ACT_365_25`, `ACT_1230D`), fixed 30/360 rules (`B_30_360`,
 `B_30E_360`, `B_30E_360_ISDA`, `B_30G_360`, `B_30U_360`,
 `B_30U_360_NOEOM`, `B_30_360_1`), business-day and no-leap rules

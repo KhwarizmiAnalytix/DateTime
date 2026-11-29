@@ -132,6 +132,17 @@ date business_day_convention_from_convention::adjust(const date& d) const
         return adjusted;
     }
 
+    case business_day_convention_enum::MODIFIED_FOLLOWING_BI_MONTHLY:
+    {
+        auto       adjusted          = holidays_->next_business_day(d);
+        const bool crosses_mid_month = d.day() <= 15 && adjusted.day() > 15;
+        if (!adjusted.same_month(d) || crosses_mid_month)
+        {
+            adjusted = holidays_->previous_business_day(d);
+        }
+        return adjusted;
+    }
+
     case business_day_convention_enum::PRECEDING:
         DATETIME_CHECK_DEBUG(holidays_ != nullptr,
             "Calendar required for PRECEDING convention but was not provided");
@@ -371,6 +382,7 @@ bool business_day_convention_from_convention::requires_calendar(
     {
     case business_day_convention_enum::FOLLOWING:
     case business_day_convention_enum::MODIFIED_FOLLOWING:
+    case business_day_convention_enum::MODIFIED_FOLLOWING_BI_MONTHLY:
     case business_day_convention_enum::PRECEDING:
     case business_day_convention_enum::MODIFIED_PRECEDING:
     case business_day_convention_enum::NEAREST_FOLLOWING:

@@ -101,6 +101,11 @@ enum class business_day_convention_enum : int
          holiday. Requires the USNY calendar. */
     TBILL,
 
+    /**< Following unless it crosses month end or moves a date from days 1-15
+         to day 16 or later; then use Preceding from the original date.
+         Strata ModifiedFollowingBiMonthly; no FpML equivalent. */
+    MODIFIED_FOLLOWING_BI_MONTHLY = 19,
+
     INVALID = -1,
 
 };

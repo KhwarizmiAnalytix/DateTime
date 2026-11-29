@@ -98,6 +98,7 @@ day_count_fraction_enum from_string(std::string_view str)
         { "ACT/365 (Fixed)",    day_count_fraction_enum::ACT_365    },
         { "Act/Act ISDA",       day_count_fraction_enum::ACT_ACT    },
         { "Act/Act",            day_count_fraction_enum::ACT_ACT    },
+        { "Act/Act Year",       day_count_fraction_enum::ACT_ACT_YEAR },
 
         { "ISMA30E/360",         day_count_fraction_enum::ISMA       },
 
@@ -142,6 +143,7 @@ std::string_view to_string(day_count_fraction_enum e)
     case day_count_fraction_enum::ACT_365_A:  return "ACT/365A";
     case day_count_fraction_enum::B_1_1:      return "1/1";
     // Strata-sourced (no FpML equivalent)
+    case day_count_fraction_enum::ACT_ACT_YEAR:   return "Act/Act Year";
     case day_count_fraction_enum::ACT_365L:        return "ACT/365L";
     case day_count_fraction_enum::B_30U_360:       return "30U/360 EOM";
     case day_count_fraction_enum::B_30U_360_NOEOM: return "30U/360";

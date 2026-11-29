@@ -117,6 +117,7 @@ public final class StrataReference {
       new Mapping("B_30U_360", "30U/360 EOM"),
       new Mapping("B_1_1", "1/1"),
       new Mapping("ACT_ACT_AFB", "Act/Act AFB"),
+      new Mapping("ACT_ACT_YEAR", "Act/Act Year"),
       new Mapping("B_30E_360_ISDA", "30E/360 ISDA"),
       new Mapping("ACT_365L", "Act/365L"),
       new Mapping("B_30U_360_NOEOM", "30U/360"),
@@ -127,6 +128,7 @@ public final class StrataReference {
       new Mapping("FOLLOWING", "Following"),
       new Mapping("PRECEDING", "Preceding"),
       new Mapping("MODIFIED_FOLLOWING", "ModifiedFollowing"),
+      new Mapping("MODIFIED_FOLLOWING_BI_MONTHLY", "ModifiedFollowingBiMonthly"),
       new Mapping("MODIFIED_PRECEDING", "ModifiedPreceding"),
       new Mapping("NEAREST_FOLLOWING", "Nearest"));
 
@@ -148,6 +150,10 @@ public final class StrataReference {
       pairs.add(new Pair(LocalDate.of(year, 12, 31), LocalDate.of(year + 1, 1, 1)));
     }
     pairs.add(new Pair(LocalDate.of(2003, 2, 28), LocalDate.of(2004, 2, 29)));
+    pairs.add(new Pair(LocalDate.of(2016, 1, 10), LocalDate.of(2016, 1, 20)));
+    pairs.add(new Pair(LocalDate.of(2004, 2, 29), LocalDate.of(2005, 2, 28)));
+    pairs.add(new Pair(LocalDate.of(2004, 2, 29), LocalDate.of(2008, 2, 28)));
+    pairs.add(new Pair(LocalDate.of(2004, 2, 29), LocalDate.of(2008, 3, 1)));
     pairs.add(new Pair(LocalDate.of(2004, 2, 29), LocalDate.of(2008, 2, 29)));
     pairs.add(new Pair(LocalDate.of(2004, 2, 28), LocalDate.of(2008, 2, 29)));
     pairs.add(new Pair(LocalDate.of(2024, 1, 31), LocalDate.of(2024, 3, 31)));
@@ -251,12 +257,18 @@ public final class StrataReference {
     write(output, "day_counts.inc", dcf);
 
     StringBuilder bdc = new StringBuilder(header(version));
+    List<LocalDate> businessDates = new ArrayList<>();
+    for (LocalDate input = LocalDate.of(2023, 12, 20);
+         input.isBefore(LocalDate.of(2025, 1, 6)); input = input.plusDays(1)) {
+      businessDates.add(input);
+    }
+    businessDates.add(LocalDate.of(2026, 11, 14));
+    businessDates.add(LocalDate.of(2026, 10, 31));
     for (Mapping mapping : BUSINESS_DAYS) {
       BusinessDayConvention oracle = BusinessDayConvention.of(mapping.strata);
       bdc.append("// ").append(mapping.cpp).append(" -> ").append(mapping.strata).append('\n');
       for (CalendarCase calendar : calendars) {
-        for (LocalDate input = LocalDate.of(2023, 12, 20);
-             input.isBefore(LocalDate.of(2025, 1, 6)); input = input.plusDays(1)) {
+        for (LocalDate input : businessDates) {
           LocalDate expected = oracle.adjust(input, calendar.calendar);
           bdc.append("STRATA_BDC(").append(mapping.cpp).append(", ").append(calendar.name)
               .append(", ").append(packed(input)).append(", ").append(packed(expected))
@@ -268,7 +280,8 @@ public final class StrataReference {
     writeSchedules(output, version);
     FxScheduleReference.write(output, version);
     System.out.println("Generated Strata " + version + " reference fixtures (" + periods().size()
-        + " periods, 22 DCF mappings, 6 BDC mappings, 4 explicit calendars, "
+        + " periods, " + DAY_COUNTS.size() + " DCF mappings, " + BUSINESS_DAYS.size()
+        + " BDC mappings, 4 explicit calendars, "
         + SCHEDULES.size() + " schedule scenarios)");
   }
 }

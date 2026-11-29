@@ -122,7 +122,8 @@ public:
      * | `IMMNZD`         | IMMNZD                  |
      *
      * Project-specific extensions (also accepted):
-     * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_PRECEDING`,
+     * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_FOLLOWING_BI_MONTHLY`,
+     * `ModifiedFollowingBiMonthly` (Strata alias; no FpML equivalent), `MODIFIED_PRECEDING`,
      * `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`,
      * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`.
      *

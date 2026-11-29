@@ -130,6 +130,11 @@ enum class DATETIME_EXPOSE day_count_fraction_enum : int
     /// Schedule-dependent ICMA actual/actual. Requires nominal coupon periods.
     ACT_ACT_ICMA = 26,
 
+    /**< Actual/Actual Year (Strata): whole years forward from the original start,
+         then actual remaining days divided by the year length from that anniversary.
+         February 29 anniversaries clamp to February 28 in non-leap years. */
+    ACT_ACT_YEAR = 27,
+
     INVALID = -1
 };
 
