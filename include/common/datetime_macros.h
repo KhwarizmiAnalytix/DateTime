@@ -14,11 +14,13 @@
 #define DATETIME_PORTABLE_MACROS_INCLUDED_
 
 #include <cstring>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <typeinfo>
 
@@ -408,6 +410,19 @@ template <typename... Args> inline std::string make_msg(const Args&... args)
     concat_to(oss, args...);
     return oss.str();
 }
+
+inline std::string make_check_msg(std::string_view condition)
+{
+    return std::format("Check failed: {}", condition);
+}
+
+template <typename... Args>
+inline std::string make_check_msg(
+    std::string_view condition, std::format_string<Args...> format, Args&&... args)
+{
+    return std::format(
+        "Check failed: {} — {}", condition, std::format(format, std::forward<Args>(args)...));
+}
 }  // namespace detail
 }  // namespace datetime
 
@@ -442,7 +457,7 @@ template <typename... Args> inline std::string make_msg(const Args&... args)
     {                                                                                              \
         if (DATETIME_UNLIKELY(!(cond)))                                                            \
         {                                                                                          \
-            DATETIME_THROW("Check failed: " #cond __VA_OPT__(, " — ", __VA_ARGS__));               \
+            DATETIME_THROW(::datetime::detail::make_check_msg(#cond __VA_OPT__(, __VA_ARGS__)));   \
         }                                                                                          \
     } while (0)
 

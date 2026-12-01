@@ -39,7 +39,7 @@ business_day_convention_roll_day::business_day_convention_roll_day(
 date business_day_convention_roll_day::adjust(const date& base_date) const
 {
     DATETIME_CHECK_DEBUG(
-        roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: ", roll_day_);
+        roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: {}", roll_day_);
 
     // Clamped to the month length (February has 28 days if ignore_leap_years_).
     return base_date.with_day(roll_day_, ignore_leap_years_);
@@ -49,7 +49,7 @@ date business_day_convention_roll_day::adjust(const date& base_date) const
 void business_day_convention_roll_day::validate() const
 {
     DATETIME_CHECK(roll_day_ >= 1 && roll_day_ <= 31,
-        "Roll day must be between 1 and 31 (inclusive), got: ",
+        "Roll day must be between 1 and 31 (inclusive), got: {}",
         roll_day_);
 }
 

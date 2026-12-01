@@ -244,7 +244,7 @@ tenor tenor::from_string(std::string_view t)
         const auto [ptr, ec]   = std::from_chars(
             digits.data(), last, out.n_);  // NOLINT(bugprone-suspicious-stringview-data-usage)
         DATETIME_CHECK(
-            ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '", t, "'");
+            ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '{}'", t);
     }
     DATETIME_CHECK_DEBUG(out.n_ != 0, "Tenor numeric value cannot be zero");
     DATETIME_CHECK_DEBUG(
@@ -284,7 +284,7 @@ tenor tenor::from_string(std::string_view t)
         break;
     default:
         DATETIME_CHECK_DEBUG(
-            false, "Invalid tenor unit '", unit, "'. Valid units are: D, W, M, Y, B");
+            false, "Invalid tenor unit '{}'. Valid units are: D, W, M, Y, B", unit);
         out.unit_ = tenor_unit_enum::INVALID;
         out.n_    = 0;
     }

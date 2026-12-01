@@ -459,7 +459,7 @@ date date::from_string(std::string_view str, const date& ref_date)
             static const std::regex time_suffix(
                 R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)");
             const std::string suffix(str.substr(10));
-            DATETIME_CHECK(std::regex_match(suffix, time_suffix), "Invalid ISO date-time: ", str);
+            DATETIME_CHECK(std::regex_match(suffix, time_suffix), "Invalid ISO date-time: {}", str);
         }
         if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
         {
@@ -493,7 +493,7 @@ date date::from_string(std::string_view str, const date& ref_date)
     {
         DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
         const int two_digit = two_digit_int(str, 3);
-        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: ", str);
+        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: {}", str);
         const int         year = 100 * (ref_date.year() / 100) + two_digit;
         const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
         if (auto ymd = try_chrono_parse(full, "%d%b%Y"))

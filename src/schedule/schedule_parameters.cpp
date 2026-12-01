@@ -19,7 +19,7 @@ schedule_parameters_builder::schedule_parameters_builder(schedule_parameters par
 {
 }
 
-schedule_parameters schedule_parameters_builder::create() const
+const schedule_parameters& schedule_parameters_builder::create() const
 {
     return parameters_;
 }

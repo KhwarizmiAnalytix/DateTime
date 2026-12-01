@@ -216,7 +216,7 @@ public:
         return *this;
     }
 
-    DATETIME_NODISCARD DATETIME_API schedule_parameters create() const;
+    DATETIME_NODISCARD DATETIME_API const schedule_parameters& create() const;
 
     schedule_parameters_builder& with_reference_dates(
         std::map<std::string, adjustable_or_relative_date> value)

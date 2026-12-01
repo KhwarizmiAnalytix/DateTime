@@ -1,4 +1,6 @@
+#include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "common/datetime_macros.h"
 #include "date.h"
@@ -37,6 +39,18 @@ DATETIMETEST(Util, Datetime)
     EXPECT_TRUE(lhs > rhs);
     EXPECT_TRUE(lhs >= rhs);
     EXPECT_TRUE(lhs != rhs);
+
+    bool check_failed = false;
+    try
+    {
+        DATETIME_CHECK(false, "Formatted value {}", 42);
+    }
+    catch (const std::runtime_error& error)
+    {
+        check_failed = true;
+        EXPECT_TRUE(std::string_view(error.what()).ends_with("Formatted value 42"));
+    }
+    EXPECT_TRUE(check_failed);
 
     END_LOG_TO_FILE(Datetime);
     END_TEST();

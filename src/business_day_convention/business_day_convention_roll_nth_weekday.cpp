@@ -38,19 +38,16 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
 //-----------------------------------------------------------------------------
 date business_day_convention_roll_nth_weekday::adjust(const date& base_date) const
 {
-    DATETIME_CHECK_DEBUG(n_ >= 1 && n_ <= 5, "n must be between 1 and 5 (inclusive), got: ", n_);
+    DATETIME_CHECK_DEBUG(n_ >= 1 && n_ <= 5, "n must be between 1 and 5 (inclusive), got: {}", n_);
     DATETIME_CHECK_DEBUG(weekday_.ok(), "Weekday must be valid for nth weekday adjustment");
 
     const date nth = base_date.nth_weekday(n_, weekday_);
 
     DATETIME_CHECK(!nth.invalid(),
-        "The ",
+        "The {}th {} does not exist in month {} of year {}",
         n_,
-        "th ",
         static_cast<int>(weekday_.iso_encoding()),
-        " does not exist in month ",
         base_date.month(),
-        " of year ",
         base_date.year());
 
     return nth;
@@ -62,7 +59,7 @@ void business_day_convention_roll_nth_weekday::validate() const
     // Call parent validation for weekday
     business_day_convention_weekday::validate();
 
-    DATETIME_CHECK(n_ >= 1 && n_ <= 7, "n must be between 1 and 7 (inclusive) - got: ", n_);
+    DATETIME_CHECK(n_ >= 1 && n_ <= 7, "n must be between 1 and 7 (inclusive) - got: {}", n_);
 }
 
 //-----------------------------------------------------------------------------

@@ -4,6 +4,7 @@
  */
 
 #include "business_day_convention/business_day_convention_shift.h"
+#include "common/datetime_macros.h"
 
 #include "calendar/calendar.h"
 
@@ -20,10 +21,7 @@ business_day_convention_shift::business_day_convention_shift(int days, ptr_const
 
 void business_day_convention_shift::validate() const
 {
-    if (holidays_ == nullptr)
-    {
-        throw std::invalid_argument("business_day_convention_shift requires a calendar");
-    }
+    DATETIME_CHECK(!(holidays_ == nullptr), "business_day_convention_shift requires a calendar");
 }
 
 business_day_convention_shift::~business_day_convention_shift() = default;

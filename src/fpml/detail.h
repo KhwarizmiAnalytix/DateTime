@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later OR Commercial */
 #ifndef DATETIME_SRC_FPML_DETAIL_H
 #define DATETIME_SRC_FPML_DETAIL_H
+#include "common/datetime_macros.h"
 #include "fpml/document.h"
 
 #include <libxml/parser.h>
@@ -43,10 +44,7 @@ inline const xmlNode* path(const xmlNode* node, std::string_view expression)
 inline const xmlNode* required(const xmlNode* node, std::string_view expression)
 {
     const auto* result = path(node, expression);
-    if (!result)
-    {
-        throw std::invalid_argument("Missing FpML field: " + std::string(expression));
-    }
+    DATETIME_CHECK(!(!result), "Missing FpML field: {}", expression);
     return result;
 }
 inline std::string content(const xmlNode* node)

@@ -18,6 +18,7 @@
  */
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "common/datetime_macros.h"
 
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
@@ -58,30 +59,22 @@ date shift_by(const date& from, const tenor& step)
         const auto months = count * (step.unit() == tenor_unit_enum::YEAR ? 12 : 1);
         const auto month_index =
             static_cast<std::int64_t>(from.year()) * 12 + from.month() - 1 + months;
-        if (month_index < -32767LL * 12 || month_index > 32767LL * 12 + 11)
-        {
-            throw std::invalid_argument("Roll advance exceeds the supported year range");
-        }
+        DATETIME_CHECK(!(month_index < -32767LL * 12 || month_index > 32767LL * 12 + 11),
+            "Roll advance exceeds the supported year range");
         target = from.add_months(static_cast<int>(months));
     }
     else
     {
-        if (step.unit() != tenor_unit_enum::DAY && step.unit() != tenor_unit_enum::WEEK)
-        {
-            throw std::invalid_argument("Roll advance step must use D, W, M or Y");
-        }
+        DATETIME_CHECK(
+            !(step.unit() != tenor_unit_enum::DAY && step.unit() != tenor_unit_enum::WEEK),
+            "Roll advance step must use D, W, M or Y");
         const auto days = count * (step.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        if (days < (date(-32767, 1, 1) - from).count() ||
-            days > (date(32767, 12, 31) - from).count())
-        {
-            throw std::invalid_argument("Roll advance exceeds the supported date range");
-        }
+        DATETIME_CHECK(!(days < (date(-32767, 1, 1) - from).count() ||
+                           days > (date(32767, 12, 31) - from).count()),
+            "Roll advance exceeds the supported date range");
         target = from + date::days{days};
     }
-    if (!target.ymd().ok())
-    {
-        throw std::invalid_argument("Roll advance exceeds the supported date range");
-    }
+    DATETIME_CHECK(!(!target.ymd().ok()), "Roll advance exceeds the supported date range");
     return target;
 }
 
@@ -275,7 +268,7 @@ date business_day_convention_from_convention::adjust(const date& d) const
 
     default:
         DATETIME_CHECK(
-            false, "Unsupported business day convention: ", static_cast<int>(convention_));
+            false, "Unsupported business day convention: {}", static_cast<int>(convention_));
     }
 }
 
@@ -295,30 +288,22 @@ date business_day_convention_from_convention::roll(const date& d, const tenor& t
 //-----------------------------------------------------------------------------
 date business_day_convention_from_convention::next(const date& d, const tenor& frequency) const
 {
-    if (frequency.n() <= 0)
-    {
-        throw std::invalid_argument("Roll next requires a positive frequency");
-    }
+    DATETIME_CHECK(!(frequency.n() <= 0), "Roll next requires a positive frequency");
     return roll_sequence(d, frequency);
 }
 
 //-----------------------------------------------------------------------------
 date business_day_convention_from_convention::previous(const date& d, const tenor& frequency) const
 {
-    if (frequency.n() <= 0)
-    {
-        throw std::invalid_argument("Roll previous requires a positive frequency");
-    }
+    DATETIME_CHECK(!(frequency.n() <= 0), "Roll previous requires a positive frequency");
     return roll_sequence(d, tenor(-frequency.n(), frequency.unit()));
 }
 
 //-----------------------------------------------------------------------------
 date business_day_convention_from_convention::advance(const date& d, const tenor& step) const
 {
-    if (step.n() == 0 || step.n() == std::numeric_limits<int>::min())
-    {
-        throw std::invalid_argument("Roll advance requires a nonzero, negatable step");
-    }
+    DATETIME_CHECK(!(step.n() == 0 || step.n() == std::numeric_limits<int>::min()),
+        "Roll advance requires a nonzero, negatable step");
     return step.n() > 0 ? next(d, step) : previous(d, tenor(-step.n(), step.unit()));
 }
 
@@ -326,10 +311,7 @@ date business_day_convention_from_convention::advance(const date& d, const tenor
 date business_day_convention_from_convention::roll_sequence(
     const date& d, const tenor& signed_step) const
 {
-    if (!d.ymd().ok())
-    {
-        throw std::invalid_argument("Roll sequence requires a valid date");
-    }
+    DATETIME_CHECK(!(!d.ymd().ok()), "Roll sequence requires a valid date");
     const bool forward = signed_step.n() > 0;
     const date target  = shift_by(d, signed_step);
 
@@ -348,12 +330,10 @@ date business_day_convention_from_convention::roll_sequence(
     {
         // Strata RollConvention::next/previous fallback for month-pinned rules.
         result = adjust(shift_by(d, tenor(forward ? 1 : -1, tenor_unit_enum::MONTH)));
-        if (!moves(d, result, forward))
-        {
-            throw std::invalid_argument(std::string("Roll ") + (forward ? "next" : "previous") +
-                                        " cannot move for business day convention " +
-                                        std::to_string(static_cast<int>(convention_)));
-        }
+        DATETIME_CHECK(!(!moves(d, result, forward)),
+            "Roll {} cannot move for business day convention {}",
+            forward ? "next" : "previous",
+            static_cast<int>(convention_));
     }
     return result;
 }
@@ -362,7 +342,7 @@ date business_day_convention_from_convention::roll_sequence(
 void business_day_convention_from_convention::validate() const
 {
     DATETIME_CHECK(static_cast<int>(convention_) >= 0,
-        "Invalid business day convention enum value: ",
+        "Invalid business day convention enum value: {}",
         static_cast<int>(convention_));
 
     // Reject at construction, in every build type, rather than failing (or, in
@@ -370,7 +350,7 @@ void business_day_convention_from_convention::validate() const
     // requires a calendar for every adjusting convention; "no holidays" must be
     // passed explicitly as a calendar.
     DATETIME_CHECK(!requires_calendar(convention_) || holidays_ != nullptr,
-        "A calendar is required for business day convention ",
+        "A calendar is required for business day convention {}",
         static_cast<int>(convention_));
 }
 

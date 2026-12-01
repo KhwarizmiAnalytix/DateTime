@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later OR Commercial */
+#include "common/datetime_macros.h"
 #include "detail.h"
 
 #include <libxml/xmlIO.h>
@@ -134,11 +135,9 @@ const schema_type& schema()
 {
     static const schema_type compiled = []
     {
-        if (xmlRegisterInputCallbacks(
-                embedded_match, embedded_open, embedded_read, embedded_close) < 0)
-        {
-            throw std::runtime_error("Cannot register embedded FpML schema resources");
-        }
+        DATETIME_CHECK(!(xmlRegisterInputCallbacks(
+                             embedded_match, embedded_open, embedded_read, embedded_close) < 0),
+            "Cannot register embedded FpML schema resources");
         schema_parser context(xmlSchemaNewParserCtxt("fpml513:///fpml-main-5-13.xsd"));
         if (!context)
         {
@@ -149,12 +148,9 @@ const schema_type& schema()
         xmlSchemaSetParserStructuredErrors(context.get(), xml_error, &sink);
         xmlSchemaSetResourceLoader(context.get(), schema_resource, nullptr);
         schema_type result(xmlSchemaParse(context.get()));
-        if (!result)
-        {
-            throw std::runtime_error(
-                "Cannot compile embedded FpML 5.13 schemas: " +
-                (errors.empty() ? std::string("unknown error") : errors.front().message_));
-        }
+        DATETIME_CHECK(!(!result),
+            "Cannot compile embedded FpML 5.13 schemas: {}",
+            errors.empty() ? "unknown error" : errors.front().message_);
         return result;
     }();
     return compiled;
@@ -168,11 +164,9 @@ struct document::impl
 
 document::document(std::string_view xml, read_options options)
 {
-    if (xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
-        options.max_nodes_ == 0 || options.max_periods_ == 0)
-    {
-        throw std::invalid_argument("FpML XML exceeds configured resource limits");
-    }
+    DATETIME_CHECK(!(xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
+                       options.max_nodes_ == 0 || options.max_periods_ == 0),
+        "FpML XML exceeds configured resource limits");
     auto data             = std::make_shared<impl>();
     data->state_.options_ = std::move(options);
     parser context(xmlNewParserCtxt());
@@ -191,33 +185,24 @@ document::document(std::string_view xml, read_options options)
         nullptr,
         XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
     auto* doc = data->state_.xml_.get();
-    if (!doc || !errors.empty() || sink.dropped_)
-    {
-        throw std::invalid_argument(
-            "Malformed FpML XML: " +
-            (errors.empty() ? std::string("parse failed") : errors.front().message_));
-    }
-    if (doc->intSubset || doc->extSubset)
-    {
-        throw std::invalid_argument("FpML XML must not contain a DTD");
-    }
+    DATETIME_CHECK(!(!doc || !errors.empty() || sink.dropped_),
+        "Malformed FpML XML: {}",
+        errors.empty() ? "parse failed" : errors.front().message_);
+    DATETIME_CHECK(!(doc->intSubset || doc->extSubset), "FpML XML must not contain a DTD");
     const auto* root = xmlDocGetRootElement(doc);
-    if (!root || !root->ns || !root->ns->href ||
-        detail::confirmation_namespace != reinterpret_cast<const char*>(root->ns->href) ||
-        detail::attribute(root, "fpmlVersion") != "5-13")
-    {
-        throw std::invalid_argument("Expected FpML 5.13 Confirmation namespace and fpmlVersion");
-    }
+    DATETIME_CHECK(
+        !(!root || !root->ns || !root->ns->href ||
+            detail::confirmation_namespace != reinterpret_cast<const char*>(root->ns->href) ||
+            detail::attribute(root, "fpmlVersion") != "5-13"),
+        "Expected FpML 5.13 Confirmation namespace and fpmlVersion");
     std::vector<const xmlNode*> pending{root};
     while (!pending.empty())
     {
         const auto* node = pending.back();
         pending.pop_back();
         data->state_.nodes_.push_back(node);
-        if (data->state_.nodes_.size() > data->state_.options_.max_nodes_)
-        {
-            throw std::invalid_argument("FpML XML exceeds node limit");
-        }
+        DATETIME_CHECK(!(data->state_.nodes_.size() > data->state_.options_.max_nodes_),
+            "FpML XML exceeds node limit");
         const auto id = detail::attribute(node, "id");
         if (!id.empty() && !data->state_.ids_.emplace(id, node).second)
         {
@@ -249,10 +234,7 @@ document::~document() = default;
 
 validation_report document::validate() const
 {
-    if (!impl_)
-    {
-        throw std::logic_error("Moved-from FpML document");
-    }
+    DATETIME_CHECK(!(!impl_), "Moved-from FpML document");
     validation_report result;
     // Validation can populate ID tables; keep the indexed input immutable.
     std::unique_ptr<xmlDoc, detail::doc_deleter> copy(xmlCopyDoc(impl_->state_.xml_.get(), 1));
@@ -292,14 +274,11 @@ validation_report document::validate() const
 std::vector<swap_leg> document::read_swap_legs() const
 {
     const auto report = validate();
-    if (!report.schema_valid_ || !report.diagnostics_.empty())
-    {
-        throw std::invalid_argument(
-            "FpML validation failed: " + (report.diagnostics_.empty()
-                                                 ? std::string("XSD invalid")
-                                                 : report.diagnostics_.front().rule_id_ + ": " +
-                                                       report.diagnostics_.front().message_));
-    }
+    DATETIME_CHECK(!(!report.schema_valid_ || !report.diagnostics_.empty()),
+        "FpML validation failed: {}",
+        report.diagnostics_.empty()
+            ? std::string("XSD invalid")
+            : report.diagnostics_.front().rule_id_ + ": " + report.diagnostics_.front().message_);
     return detail::read_legs(impl_->state_);
 }
 }  // namespace datetime::fpml
@@ -308,15 +287,11 @@ namespace datetime::fpml::detail
 {
 const xmlNode* resolve(const state& state, const xmlNode* reference, std::string_view expected)
 {
-    if (!reference)
-    {
-        throw std::invalid_argument("Missing FpML reference");
-    }
+    DATETIME_CHECK(!(!reference), "Missing FpML reference");
     const auto found = state.ids_.find(attribute(reference, "href"));
-    if (found == state.ids_.end() || (!expected.empty() && !named(found->second, expected)))
-    {
-        throw std::invalid_argument("Unresolved or wrong-type FpML reference");
-    }
+    DATETIME_CHECK(
+        !(found == state.ids_.end() || (!expected.empty() && !named(found->second, expected))),
+        "Unresolved or wrong-type FpML reference");
     return found->second;
 }
 }  // namespace datetime::fpml::detail

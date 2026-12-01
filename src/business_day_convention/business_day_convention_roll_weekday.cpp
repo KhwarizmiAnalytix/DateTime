@@ -73,7 +73,7 @@ void business_day_convention_roll_weekday::validate() const
     {
         DATETIME_CHECK(month_day_ >= 1 && month_day_ <= 31,
             "business_day_convention_roll_weekday: "
-            "month_day must be in [1, 31], got: ",
+            "month_day must be in [1, 31], got: {}",
             month_day_);
     }
 }
