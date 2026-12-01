@@ -19,8 +19,13 @@ schedule_parameters_builder::schedule_parameters_builder(schedule_parameters par
 {
 }
 
-const schedule_parameters& schedule_parameters_builder::create() const
+schedule_parameters schedule_parameters_builder::create() const&
 {
     return parameters_;
+}
+
+schedule_parameters schedule_parameters_builder::create() &&
+{
+    return std::move(parameters_);
 }
 }  // namespace datetime

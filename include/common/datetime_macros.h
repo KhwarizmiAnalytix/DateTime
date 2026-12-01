@@ -16,6 +16,7 @@
 #include <cstring>
 #include <format>
 #include <iostream>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -407,6 +408,7 @@ inline void concat_to(std::ostringstream& oss, const T& first, const Rest&... re
 template <typename... Args> inline std::string make_msg(const Args&... args)
 {
     std::ostringstream oss;
+    oss.imbue(std::locale::classic());
     concat_to(oss, args...);
     return oss.str();
 }
@@ -422,6 +424,12 @@ inline std::string make_check_msg(
 {
     return std::format(
         "Check failed: {} — {}", condition, std::format(format, std::forward<Args>(args)...));
+}
+
+template <typename... Args>
+[[noreturn]] inline void throw_value_error(std::format_string<Args...> format, Args&&... args)
+{
+    throw std::invalid_argument(std::format(format, std::forward<Args>(args)...));
 }
 }  // namespace detail
 }  // namespace datetime
@@ -475,7 +483,19 @@ inline std::string make_check_msg(
     } while (0)
 #endif
 
-#define DATETIME_CHECK_VALUE(cond, ...) DATETIME_CHECK(cond, __VA_ARGS__)
+// ============================================================================
+// DATETIME_CHECK_VALUE — throw std::invalid_argument if a caller-supplied value
+//                        is rejected (as TORCH_CHECK_VALUE). The message is a
+//                        std::format string and is not prefixed by the condition.
+// ============================================================================
+#define DATETIME_CHECK_VALUE(cond, ...)                                                            \
+    do                                                                                             \
+    {                                                                                              \
+        if (DATETIME_UNLIKELY(!(cond)))                                                            \
+        {                                                                                          \
+            ::datetime::detail::throw_value_error(__VA_ARGS__);                                    \
+        }                                                                                          \
+    } while (0)
 
 // No-op stubs for optional serialization support
 #ifndef DATETIME_SERIALIZATION_METHODES

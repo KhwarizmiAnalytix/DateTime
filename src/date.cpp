@@ -4,7 +4,10 @@
 #include "common/hash.h"
 #include "tenor.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <iomanip>
+#include <locale>
 #include <optional>
 #include <regex>
 #include <sstream>
@@ -33,7 +36,8 @@ const char* full_months[] = {"January",
 std::optional<std::chrono::year_month_day> try_chrono_parse(std::string_view str, const char* fmt)
 {
     std::istringstream ss{std::string(str)};
-    std::tm            tm{};
+    ss.imbue(std::locale::classic());  // English month names under any global locale
+    std::tm tm{};
     ss >> std::get_time(&tm, fmt);
     if (ss.fail())
     {
@@ -353,6 +357,7 @@ std::ostream& operator<<(std::ostream& os, const date& dt)
 std::string format_date(const date& d, std::string_view format)
 {
     std::ostringstream oss;
+    oss.imbue(std::locale::classic());  // no digit grouping under any global locale
     oss << std::setfill('0');
 
     std::string adjusted_format(format.data(), format.size());
@@ -404,33 +409,37 @@ std::string format_date(const date& d, std::string_view format)
 //-----------------------------------------------------------------------------
 date date::operator+(const tenor& t) const
 {
-    DATETIME_CHECK_DEBUG(!invalid(), "Base date is invalid");
-    DATETIME_CHECK_DEBUG(!t.empty(), "Tenor is empty or invalid");
-
-    const int                 n = t.n();
-    DATETIME_UNUSED const int y = invalid() ? 0 : year();
-
-    switch (t.unit())
+    DATETIME_CHECK(!t.empty(), "Tenor is empty or invalid");
+    if (invalid())
     {
-    case tenor_unit_enum::MONTH:
-        DATETIME_CHECK_DEBUG(y + n / 12 >= 1900 && y + n / 12 <= 3000,
-            "Resulting year would be outside valid range [1900, 3000]");
-        return add_months(n);
-    case tenor_unit_enum::DAY:
-        DATETIME_CHECK_DEBUG(y + n / 366 >= 1899 && y + n / 366 <= 3000,
-            "Resulting date would be outside valid range");
-        return *this + n;
-    case tenor_unit_enum::WEEK:
-        DATETIME_CHECK_DEBUG(y + 7 * n / 366 >= 1899 && y + 7 * n / 366 <= 3000,
-            "Resulting date would be outside valid range");
-        return *this + std::chrono::weeks{n};
-    case tenor_unit_enum::YEAR:
-        DATETIME_CHECK_DEBUG(y + n >= 1900 && y + n <= 3000,
-            "Resulting year would be outside valid range [1900, 3000]");
-        return add_years(n);
-    default:
-        DATETIME_THROW("date + tenor: unsupported tenor unit ", static_cast<int>(t.unit()));
+        return *this;
     }
+
+    // 64-bit range checks, so that neither the month index nor the day count
+    // can leave std::chrono's year range or overflow.
+    const auto n = static_cast<std::int64_t>(t.n());
+    if (t.is_month_based_interval())
+    {
+        const auto months = n * (t.unit() == tenor_unit_enum::YEAR ? time::MONTHS_PER_YEAR : 1);
+        // Decode once for both the check and the result (add_months would decode again).
+        const auto from   = ymd();
+        const auto target = std::int64_t{12} * static_cast<int>(from.year()) +
+                            static_cast<unsigned>(from.month()) - 1 + months;
+        DATETIME_CHECK(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
+            "date + tenor: result is outside the supported year range");
+        const auto to = from.year() / from.month() + std::chrono::months{static_cast<int>(months)};
+        return date{to / std::min(from.day(), (to / std::chrono::last).day())};
+    }
+
+    DATETIME_CHECK(t.unit() == tenor_unit_enum::DAY || t.unit() == tenor_unit_enum::WEEK,
+        "date + tenor: unsupported tenor unit {}",
+        static_cast<int>(t.unit()));
+    const auto count  = n * (t.unit() == tenor_unit_enum::WEEK ? time::DAYS_PER_WEEK : 1);
+    const auto target = days_.time_since_epoch().count() + count;
+    DATETIME_CHECK(target >= date(-32767, 1, 1).days_.time_since_epoch().count() &&
+                       target <= date(32767, 12, 31).days_.time_since_epoch().count(),
+        "date + tenor: result is outside the supported year range");
+    return *this + days{static_cast<int>(count)};
 }
 
 date date::operator-(const tenor& t) const

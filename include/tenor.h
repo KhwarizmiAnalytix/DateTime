@@ -76,7 +76,7 @@ public:
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
      * @return The parsed tenor; empty for "" or "INVALID".
-     * @throws datetime::exception if the string format is invalid
+     * @throws std::runtime_error if the number or unit is invalid
      *
      * @note Supports various formats including "1d", "2w", "3m", "1y"
      *       (case insensitive). Numbers can be multi-digit.
@@ -87,7 +87,7 @@ public:
      * @brief Constructs a tenor from a string representation; same as from_string().
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
-     * @throws datetime::exception if the string format is invalid
+     * @throws std::runtime_error if the number or unit is invalid
      */
     DATETIME_API tenor(std::string_view t);
 

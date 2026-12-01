@@ -34,7 +34,6 @@
 #include "tenor.h"
 
 #include <algorithm>
-#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <iterator>
@@ -92,7 +91,8 @@ std::string to_upper(std::string_view sv)
     std::transform(s.begin(),
         s.end(),
         s.begin(),
-        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        // ASCII only: std::toupper depends on the process locale.
+        [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
     return s;
 }
 
@@ -157,7 +157,7 @@ Parsed parse_call(std::string_view sv)
     }
 
     const auto rparen = sv.rfind(')');
-    DATETIME_CHECK(!(rparen == std::string_view::npos || rparen < lparen),
+    DATETIME_CHECK_VALUE(!(rparen == std::string_view::npos || rparen < lparen),
         "business_day_convention::from_string: unmatched '(' in '{}'",
         sv);
 
@@ -251,10 +251,10 @@ ConventionAndCalendars split_calendars(std::string_view sv)
             {
                 const auto comma = rest.find(',');
                 const auto name  = trim(rest.substr(0, comma));
-                DATETIME_CHECK(!(name.empty()),
+                DATETIME_CHECK_VALUE(!(name.empty()),
                     "business_day_convention::from_string: empty calendar name in '{}'",
                     sv);
-                DATETIME_CHECK(!(!calendar_registry::is_registered(std::string(name))),
+                DATETIME_CHECK_VALUE(!(!calendar_registry::is_registered(std::string(name))),
                     "business_day_convention::from_string: unregistered calendar '{}'",
                     name);
                 result.calendars_.emplace_back(name);
@@ -283,7 +283,8 @@ struct PrefixedWeekday
 PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
 {
     const std::string up = to_upper(trim(sv));
-    DATETIME_CHECK(!(up.empty()), "business_day_convention::from_string: empty weekday string");
+    DATETIME_CHECK_VALUE(
+        !(up.empty()), "business_day_convention::from_string: empty weekday string");
 
     static constexpr std::pair<std::string_view, mode> prefixes[] = {
         {"LAST_", mode::LAST}, {"NEXT_", mode::NEXT}, {"PREVIOUS_", mode::PREVIOUS}};
@@ -384,7 +385,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
                 std::from_chars(digits.data(), digits.data() + digits.size(), days);
             if (ec == std::errc{} && ptr == digits.data() + digits.size())
             {
-                DATETIME_CHECK(!calendar_names.empty(),
+                DATETIME_CHECK_VALUE(!calendar_names.empty(),
                     "business_day_convention::from_string: '{}' (shift) requires a calendar; "
                     "write '{}',<CALENDAR>",
                     upper,
@@ -396,7 +397,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     }
 
     const Parsed p = parse_call(convention_str);
-    DATETIME_CHECK(!(!calendar_names.empty() && (p.type_.empty() || !p.args_.empty())),
+    DATETIME_CHECK_VALUE(!(!calendar_names.empty() && (p.type_.empty() || !p.args_.empty())),
         "business_day_convention::from_string: a calendar name only applies to a bare "
         "convention name, not '{}'",
         convention_str);
@@ -451,7 +452,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
 
     // --- Bare names (FpML or internal) → from_convention --------------------
 
-    DATETIME_CHECK(!(!p.args_.empty()),
+    DATETIME_CHECK_VALUE(!(!p.args_.empty()),
         "business_day_convention::from_string: unknown parameterized type '{}'",
         p.type_);
 
@@ -505,15 +506,15 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
             convention = value;
         }
     }
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(!convention), "business_day_convention::from_string: unknown convention '{}'", p.type_);
 
     const bool needs_calendar =
         business_day_convention_from_convention::requires_calendar(*convention);
-    DATETIME_CHECK(!(!needs_calendar && !calendar_names.empty()),
+    DATETIME_CHECK_VALUE(!(!needs_calendar && !calendar_names.empty()),
         "business_day_convention::from_string: '{}' does not take a calendar",
         p.type_);
-    DATETIME_CHECK(!needs_calendar || !calendar_names.empty(),
+    DATETIME_CHECK_VALUE(!needs_calendar || !calendar_names.empty(),
         "business_day_convention::from_string: '{}' requires a calendar; write '{}',<CALENDAR>",
         p.type_,
         p.type_);

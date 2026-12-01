@@ -187,9 +187,9 @@ static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
     EXPECT_EQ(business_day_convention::from_string("immnzd")->adjust(d), date(2021, 6, 16));
 
     // Only the FpML spellings are accepted; the legacy underscore names are rejected.
-    EXPECT_THROW((void)business_day_convention::from_string("IMM_AUD"), std::exception);
-    EXPECT_THROW((void)business_day_convention::from_string("IMM_CAD"), std::exception);
-    EXPECT_THROW((void)business_day_convention::from_string("IMM_NZD"), std::exception);
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_AUD"), std::invalid_argument);
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_CAD"), std::invalid_argument);
+    EXPECT_THROW((void)business_day_convention::from_string("IMM_NZD"), std::invalid_argument);
 
     // Composes in a sequence: roll to the 1st, then to that month's IMM date.
     const auto seq = business_day_convention::from_string("(1) & IMM");

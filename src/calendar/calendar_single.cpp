@@ -53,8 +53,9 @@ date calendar_single::add_business_days(const date& from, int n) const
 {
     // Strata HolidayCalendar::shift: each step moves to the next (n > 0) or
     // previous (n < 0) business day strictly beyond the current date; `from`
-    // itself is never counted and need not be a business day.
-    if (n == 0)
+    // itself is never counted and need not be a business day. An invalid date
+    // absorbs arithmetic, so stepping from one would never end: propagate it.
+    if (n == 0 || from.invalid())
     {
         return from;
     }
@@ -101,7 +102,7 @@ bool calendar_single::is_business_day(const date& date) const
     // First check if date is in the holiday dates list
     if (!dates_.empty() && date <= dates_.back() && date >= dates_.front())
     {
-        if (std::find(dates_.begin(), dates_.end(), date) != dates_.end())
+        if (std::binary_search(dates_.begin(), dates_.end(), date))
         {
             return false;
         }
@@ -158,6 +159,10 @@ bool calendar_single::is_weekend(const date& date) const
 //-----------------------------------------------------------------------------
 date calendar_single::next_business_day(const date& date) const
 {
+    if (date.invalid())
+    {
+        return date;
+    }
     auto d = date;
     while (!calendar_single::is_business_day(d))
     {
@@ -169,6 +174,10 @@ date calendar_single::next_business_day(const date& date) const
 //-----------------------------------------------------------------------------
 date calendar_single::previous_business_day(const date& date) const
 {
+    if (date.invalid())
+    {
+        return date;
+    }
     auto d = date;
     while (!calendar_single::is_business_day(d))
     {
@@ -183,6 +192,8 @@ int calendar_single::number_of_business_days(const date& from_date, const date& 
     // Convention: half-open interval [from_date, to_date) — from_date included,
     // to_date excluded, as Strata HolidayCalendar::daysBetween and QuantLib
     // businessDaysBetween (includeFirst = true, includeLast = false).
+    DATETIME_CHECK_VALUE(
+        !from_date.invalid() && !to_date.invalid(), "Business-day counts require valid dates");
     if (from_date == to_date)
     {
         return 0;

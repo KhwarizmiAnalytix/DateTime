@@ -123,7 +123,7 @@ std::int64_t number(const xmlNode* node)
     }
     std::int64_t result     = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), result);
-    DATETIME_CHECK(!(error != std::errc{} || end != text.data() + text.size()),
+    DATETIME_CHECK_VALUE(!(error != std::errc{} || end != text.data() + text.size()),
         "Business-rule integer exceeds supported range");
     return result;
 }
@@ -147,7 +147,8 @@ interval frequency(const xmlNode* node)
     if (result.unit_ == "Y" || result.unit_ == "W")
     {
         const auto factor = result.unit_ == "Y" ? 12 : 7;
-        DATETIME_CHECK(!(result.count_ > INT64_MAX / factor || result.count_ < INT64_MIN / factor),
+        DATETIME_CHECK_VALUE(
+            !(result.count_ > INT64_MAX / factor || result.count_ < INT64_MIN / factor),
             "Business-rule frequency exceeds supported range");
         result.count_ *= factor;
         result.unit_ = result.unit_ == "Y" ? "M" : "D";
@@ -166,7 +167,7 @@ bool exact_multiple(const xmlNode* start, const xmlNode* end, const xmlNode* fre
         return true;
     }
     const auto a = content(start), b = content(end);
-    DATETIME_CHECK(!(a.size() != 10 || b.size() != 10),
+    DATETIME_CHECK_VALUE(!(a.size() != 10 || b.size() != 10),
         "Frequency alignment requires civil dates without timezones");
     const auto first = date::from_string(a), last = date::from_string(b);
     const auto f = frequency(freq);
@@ -624,7 +625,7 @@ void business_rules(const state& state, validation_report& report)
                         for (const auto& [id, anchor] : anchors)
                         {
                             const auto text = content(anchor);
-                            DATETIME_CHECK(!(text.size() != 10),
+                            DATETIME_CHECK_VALUE(!(text.size() != 10),
                                 "Grid validation requires civil dates without timezones");
                             check(id,
                                 anchor,
@@ -682,7 +683,8 @@ void business_rules(const state& state, validation_report& report)
                             return true;
                         }
                         const auto text = content(item);
-                        DATETIME_CHECK(!(text.size() != 10), "Roll validation requires civil date");
+                        DATETIME_CHECK_VALUE(
+                            !(text.size() != 10), "Roll validation requires civil date");
                         const auto d = date::from_string(text);
                         const auto expected =
                             roll == "EOM"

@@ -41,6 +41,8 @@ namespace datetime
  *
  * SAME, PREVIOUS, NEXT, and LAST take only a weekday; BEFORE, AFTER, STRICTLY_BEFORE and
  * STRICTLY_AFTER also take a month-day anchor (1–31, clamped to the month length at adjust time).
+ * The result of these four may fall in the adjacent month: (MONDAY<=3) in February 2024 is
+ * 2024-01-29.
  */
 class DATETIME_VISIBILITY business_day_convention_roll_weekday
     : public business_day_convention_weekday

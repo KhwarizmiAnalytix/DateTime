@@ -32,7 +32,8 @@ namespace
 template <typename Step>
 date common_business_day(const std::vector<ptr_const<calendar>>& calendars, date d, Step step)
 {
-    bool moved = true;
+    // An invalid date absorbs arithmetic, so it cannot be moved.
+    bool moved = !d.invalid();
     while (moved)
     {
         moved = false;
@@ -122,6 +123,10 @@ date calendar_sequence::add_business_days(const date& from, int number_of_busine
     // Strata HolidayCalendar::shift: each step moves to the next (n > 0) or
     // previous (n < 0) business day strictly beyond the current date.
     date current = from;
+    if (from.invalid())
+    {
+        return current;
+    }
     for (int i = 0; i < number_of_business_days; ++i)
     {
         current = next_business_day(current + 1);
@@ -137,6 +142,8 @@ date calendar_sequence::add_business_days(const date& from, int number_of_busine
 int calendar_sequence::number_of_business_days(const date& from_date, const date& to_date) const
 {
     // Half-open [from_date, to_date), as calendar::number_of_business_days.
+    DATETIME_CHECK_VALUE(
+        !from_date.invalid() && !to_date.invalid(), "Business-day counts require valid dates");
     if (from_date > to_date)
     {
         return -number_of_business_days(to_date, from_date);

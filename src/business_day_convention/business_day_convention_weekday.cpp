@@ -36,6 +36,7 @@ business_day_convention_weekday::business_day_convention_weekday(std::chrono::we
 //-----------------------------------------------------------------------------
 void business_day_convention_weekday::validate() const
 {
-    DATETIME_CHECK(weekday_.ok(), "Weekday must be a valid day of the week (Monday to Sunday)");
+    DATETIME_CHECK_VALUE(
+        weekday_.ok(), "Weekday must be a valid day of the week (Monday to Sunday)");
 }
 }  // namespace datetime

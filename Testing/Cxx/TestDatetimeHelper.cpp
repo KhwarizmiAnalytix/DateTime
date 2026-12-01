@@ -77,14 +77,12 @@ DATETIMETEST(Date, DatetimeHelper)
     EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43"));
     EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43.000"));
 
-#ifndef NDEBUG
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("202-112-08"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-120-8"));
-#endif
 
     ::datetime::date       d_(2004, 2, 29);
     auto ymd = d_.ymd();

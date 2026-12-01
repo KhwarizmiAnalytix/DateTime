@@ -26,7 +26,7 @@ int integer(const xmlNode* node)
     }
     int result              = 0;
     const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), result);
-    DATETIME_CHECK(!(error != std::errc{} || end != input.data() + input.size()),
+    DATETIME_CHECK_VALUE(!(error != std::errc{} || end != input.data() + input.size()),
         "FpML integer exceeds supported range");
     return result;
 }
@@ -47,10 +47,10 @@ date date_value(const xmlNode* node)
 {
     const auto input = content(node);
     // DateTime represents civil dates, not XML Schema dates with timezones or BCE years.
-    DATETIME_CHECK(!(input.size() != 10 || input[4] != '-' || input[7] != '-'),
+    DATETIME_CHECK_VALUE(!(input.size() != 10 || input[4] != '-' || input[7] != '-'),
         "Schedule requires an ISO civil date without a timezone");
     const auto result = date::from_string(input);
-    DATETIME_CHECK(!(!result.ymd().ok()), "Invalid FpML civil date");
+    DATETIME_CHECK_VALUE(!(!result.ymd().ok()), "Invalid FpML civil date");
     return result;
 }
 std::optional<tenor> frequency(const xmlNode* node)
@@ -59,10 +59,10 @@ std::optional<tenor> frequency(const xmlNode* node)
     const auto count = integer(required(node, "periodMultiplier"));
     if (unit == "T")
     {
-        DATETIME_CHECK(!(count != 1), "FpML term frequency requires multiplier 1");
+        DATETIME_CHECK_VALUE(!(count != 1), "FpML term frequency requires multiplier 1");
         return std::nullopt;
     }
-    DATETIME_CHECK(!(count <= 0), "FpML frequency must be positive");
+    DATETIME_CHECK_VALUE(!(count <= 0), "FpML frequency must be positive");
     return tenor(std::to_string(count) + unit);
 }
 pay_relative_to_enum relative_to(std::string_view input)
@@ -101,7 +101,7 @@ public:
     {
         if (amount_.unit() == tenor_unit_enum::BUSINESS_DAY)
         {
-            DATETIME_CHECK(!(!holidays_), "Business offset needs calendars");
+            DATETIME_CHECK_VALUE(!(!holidays_), "Business offset needs calendars");
             return holidays_->add_business_days(input, amount_.n());
         }
         const auto n = std::int64_t(amount_.n());
@@ -109,13 +109,13 @@ public:
         {
             const auto months = n * (amount_.unit() == tenor_unit_enum::YEAR ? 12 : 1);
             const auto target = std::int64_t(input.year()) * 12 + input.month() - 1 + months;
-            DATETIME_CHECK(!(target < -32767LL * 12 || target > 32767LL * 12 + 11),
+            DATETIME_CHECK_VALUE(!(target < -32767LL * 12 || target > 32767LL * 12 + 11),
                 "Date offset exceeds supported range");
             return input.add_months(static_cast<int>(months));
         }
         const auto days = n * (amount_.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        DATETIME_CHECK(!(days < (date(-32767, 1, 1) - input).count() ||
-                           days > (date(32767, 12, 31) - input).count()),
+        DATETIME_CHECK_VALUE(!(days < (date(-32767, 1, 1) - input).count() ||
+                                 days > (date(32767, 12, 31) - input).count()),
             "Date offset exceeds supported range");
         return input + date::days{days};
     }
@@ -132,7 +132,7 @@ ptr_const<business_day_convention> fpml_roll(
     const auto convention = roll == "FRN"     ? business_day_convention_enum::FRN
                             : roll == "TBILL" ? business_day_convention_enum::TBILL
                                               : business_day_convention_enum::SFE;
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(business_day_convention_from_convention::requires_calendar(convention) && !days),
         "FRN and TBILL rolls require their resolved business calendar");
     return util::make_ptr_const<business_day_convention_from_convention>(convention, days);
@@ -170,7 +170,7 @@ public:
     ptr_const<calendar> center(const std::string& code) const
     {
         const auto found = state_.options_.calendars_.find(code);
-        DATETIME_CHECK(!(found == state_.options_.calendars_.end() || !found->second),
+        DATETIME_CHECK_VALUE(!(found == state_.options_.calendars_.end() || !found->second),
             "No holiday calendar supplied for FpML business center {}",
             code);
         return found->second;
@@ -194,7 +194,7 @@ public:
                 days.push_back(center(content(c)));
             }
         }
-        DATETIME_CHECK(!(days.empty()), "Empty FpML business centers");
+        DATETIME_CHECK_VALUE(!(days.empty()), "Empty FpML business centers");
         return days.size() == 1 ? days.front()
                                 : util::make_ptr_const<calendar_sequence>(std::move(days));
     }
@@ -209,7 +209,7 @@ public:
             node = resolve(state_, ref);
         }
         auto name = value(node, "businessDayConvention");
-        DATETIME_CHECK(!(name.empty()), "Missing FpML business day convention");
+        DATETIME_CHECK_VALUE(!(name.empty()), "Missing FpML business day convention");
         const std::map<std::string, business_day_convention_enum> conventions = {
             {"NONE", business_day_convention_enum::UNADJUSTED},
             {"FOLLOWING", business_day_convention_enum::FOLLOWING},
@@ -218,9 +218,10 @@ public:
             {"MODPRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
             {"NEAREST", business_day_convention_enum::NEAREST_FOLLOWING}};
         const auto found = conventions.find(name);
-        DATETIME_CHECK(!(found == conventions.end()), "Unknown FpML business day convention");
+        DATETIME_CHECK_VALUE(!(found == conventions.end()), "Unknown FpML business day convention");
         auto days = calendar_for(node);
-        DATETIME_CHECK(!(!days && name != "NONE"), "Adjusted dates require explicit calendars");
+        DATETIME_CHECK_VALUE(
+            !(!days && name != "NONE"), "Adjusted dates require explicit calendars");
         return util::make_ptr_const<business_day_convention_from_convention>(
             found->second, std::move(days));
     }
@@ -231,17 +232,17 @@ public:
         if (unit == "D")
         {
             const auto kind = value(node, "dayType");
-            DATETIME_CHECK(
+            DATETIME_CHECK_VALUE(
                 !(kind != "Business" && kind != "Calendar" && !(count == 0 && kind.empty())),
                 "Nonzero day offset requires an explicit dayType");
             const auto work = count < 0 ? -std::int64_t(count) : std::int64_t(count);
-            DATETIME_CHECK(!(kind == "Business" &&
-                               static_cast<std::uint64_t>(work) > state_.options_.max_periods_),
+            DATETIME_CHECK_VALUE(!(kind == "Business" && static_cast<std::uint64_t>(work) >
+                                                             state_.options_.max_periods_),
                 "Business-day offset exceeds configured work limit");
             return tenor(
                 count, kind == "Business" ? tenor_unit_enum::BUSINESS_DAY : tenor_unit_enum::DAY);
         }
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             !(unit != "W" && unit != "M" && unit != "Y"), "Unsupported FpML offset unit");
         return tenor(std::to_string(count) + unit);
     }
@@ -263,7 +264,7 @@ public:
     }
     date resolved_date(const xmlNode* node, std::set<const xmlNode*>& visiting) const
     {
-        DATETIME_CHECK(!(!node || !visiting.insert(node).second || visiting.size() > 256),
+        DATETIME_CHECK_VALUE(!(!node || !visiting.insert(node).second || visiting.size() > 256),
             "Missing, cyclic or excessive FpML date reference chain");
         date result;
         if (const auto* ref = child(node, "dateRelativeTo"))
@@ -293,7 +294,7 @@ public:
         }
         {
             const auto* cached = child(node, "adjustedDate");
-            DATETIME_CHECK(!cached || date_value(cached) == result,
+            DATETIME_CHECK_VALUE(!cached || date_value(cached) == result,
                 "FpML cached adjusted date disagrees with resolved date");
         }
         visiting.erase(node);
@@ -403,7 +404,7 @@ public:
         const auto* pay = required(stream, "paymentDates");
         {
             const auto* ref = child(pay, "calculationPeriodDatesReference");
-            DATETIME_CHECK(!ref || resolve(state_, ref) == dates,
+            DATETIME_CHECK_VALUE(!ref || resolve(state_, ref) == dates,
                 "Payment calculation-period reference crosses streams");
         }
         payment_dates payments;
@@ -421,15 +422,16 @@ public:
         {
             payments.last_regular_payment_date_ = date_value(last);
         }
-        DATETIME_CHECK(!(child(pay, "valuationDatesReference") ||
-                           payments.pay_relative_to_ == pay_relative_to_enum::VALUATION_DATE ||
-                           payments.pay_relative_to_ == pay_relative_to_enum::LAST_PRICING_DATE),
+        DATETIME_CHECK_VALUE(
+            !(child(pay, "valuationDatesReference") ||
+                payments.pay_relative_to_ == pay_relative_to_enum::VALUATION_DATE ||
+                payments.pay_relative_to_ == pay_relative_to_enum::LAST_PRICING_DATE),
             "Valuation/pricing payment anchors require a resolved external schedule");
         p.payments_        = payments;
         const auto* resets = child(stream, "resetDates");
         if (resets)
         {
-            DATETIME_CHECK(
+            DATETIME_CHECK_VALUE(
                 !(resolve(state_, required(resets, "calculationPeriodDatesReference")) != dates),
                 "Reset calculation-period reference crosses streams");
             reset_dates terms;
@@ -456,19 +458,19 @@ public:
                 else
                 {
                     const auto found = std::find(days.begin(), days.end(), weekly);
-                    DATETIME_CHECK(!(found == days.end()), "Unknown FpML weekly reset roll");
+                    DATETIME_CHECK_VALUE(!(found == days.end()), "Unknown FpML weekly reset roll");
                     terms.weekly_roll_day_ = static_cast<unsigned>(found - days.begin() + 1);
                 }
             }
             const auto* fixing = required(resets, "fixingDates");
-            DATETIME_CHECK(!(resolve(state_, required(fixing, "dateRelativeTo")) != resets),
+            DATETIME_CHECK_VALUE(!(resolve(state_, required(fixing, "dateRelativeTo")) != resets),
                 "Fixing dates must reference their reset schedule");
             terms.fixing_dates_ = offset(fixing, true);
             if (const auto* initial = child(resets, "initialFixingDate"))
             {
                 if (resolve(state_, required(initial, "dateRelativeTo")) == resets)
                 {
-                    DATETIME_CHECK(!(child(initial, "adjustedDate")),
+                    DATETIME_CHECK_VALUE(!(child(initial, "adjustedDate")),
                         "Cached initial fixing on a schedule reference requires a resolved date");
                     terms.initial_fixing_dates_ = offset(initial, true);
                 }
@@ -480,7 +482,8 @@ public:
             if (const auto* cutoff = child(resets, "rateCutOffDaysOffset"))
             {
                 const auto amount = offset_amount(cutoff);
-                DATETIME_CHECK(!(amount.unit() != tenor_unit_enum::BUSINESS_DAY || amount.n() >= 0),
+                DATETIME_CHECK_VALUE(
+                    !(amount.unit() != tenor_unit_enum::BUSINESS_DAY || amount.n() >= 0),
                     "Rate cutoff requires a negative business-day offset");
                 terms.rate_cut_off_days_offset_ = amount.n();
             }
@@ -488,7 +491,7 @@ public:
         }
         {
             const auto* ref = child(pay, "resetDatesReference");
-            DATETIME_CHECK(
+            DATETIME_CHECK_VALUE(
                 !ref || resolve(state_, ref) == resets, "Payment reset reference crosses streams");
         }
         principal_exchange_dates exchanges;
@@ -504,8 +507,8 @@ public:
         {
             currency           = value(linked, "varyingNotionalCurrency");
             const auto* fixing = required(linked, "varyingNotionalFixingDates");
-            DATETIME_CHECK(!(!resets || !p.resets_ ||
-                               resolve(state_, required(fixing, "dateRelativeTo")) != resets),
+            DATETIME_CHECK_VALUE(!(!resets || !p.resets_ ||
+                                     resolve(state_, required(fixing, "dateRelativeTo")) != resets),
                 "FX fixing dates require their stream's reset reference");
             fx_reset_dates fx;
             fx.frequency_          = fx_reset_frequency_enum::CALCULATION_PERIOD;
@@ -516,9 +519,9 @@ public:
             fx.initial_notional_known_ = child(linked, "initialValue") != nullptr;
             p.fx_resets_               = fx;
             const auto* interim = required(linked, "varyingNotionalInterimExchangePaymentDates");
-            DATETIME_CHECK(!(resolve(state_, required(interim, "dateRelativeTo")) != pay),
+            DATETIME_CHECK_VALUE(!(resolve(state_, required(interim, "dateRelativeTo")) != pay),
                 "FX interim exchange dates require their payment reference");
-            DATETIME_CHECK(
+            DATETIME_CHECK_VALUE(
                 !(payments.payment_frequency_ != p.calculation_period_frequency_ || payments.term_),
                 "FX interim payment-relative offsets require matching calculation/payment "
                 "frequencies");
@@ -550,7 +553,7 @@ public:
         }
         {
             const auto* flows = child(stream, "cashflows");
-            DATETIME_CHECK(!flows || boolean(required(flows, "cashflowsMatchParameters")),
+            DATETIME_CHECK_VALUE(!flows || boolean(required(flows, "cashflowsMatchParameters")),
                 "Explicit nonmatching cashflows require an explicit cashflow importer");
         }
         (void)schedule(p);  // Validate the complete date mapping before returning it.
@@ -574,7 +577,7 @@ std::vector<swap_leg> read_legs(const state& state)
             result.push_back(parser.leg(*it));
         }
     }
-    DATETIME_CHECK(!(result.empty()), "FpML document has no swap streams");
+    DATETIME_CHECK_VALUE(!(result.empty()), "FpML document has no swap streams");
     return result;
 }
 

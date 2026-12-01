@@ -1,0 +1,454 @@
+/*
+ * Datetime: High-Performance Quantitative Library
+ * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
+ */
+
+// Contracts that must hold in every build type and under every global locale:
+// value snapshots, exception types, invalid dates, parsing, and reset grids.
+
+#include "business_day_convention/business_day_convention.h"
+#include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_roll_day.h"
+#include "business_day_convention/business_day_convention_roll_nth_weekday.h"
+#include "business_day_convention/business_day_convention_roll_weekday.h"
+#include "business_day_convention/business_day_convention_sequence.h"
+#include "business_day_convention/business_day_convention_shift.h"
+#include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
+#include "common/datetime_macros.h"
+#include "date.h"
+#include "day_count_fraction/day_count_fraction.h"
+#include "schedule/schedule.h"
+#include "tenor.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <limits>
+#include <locale>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace
+{
+namespace dt    = datetime;
+using roll_mode = dt::business_day_convention_roll_weekday::mode;
+
+dt::ptr_const<dt::calendar> weekends(const std::vector<dt::date>& holidays = {})
+{
+    return dt::util::make_ptr_const<dt::calendar_single>(
+        dt::weekend_enum::SATURDAY_SUNDAY, holidays);
+}
+
+dt::ptr_const<dt::calendar> combined(
+    dt::ptr_const<dt::calendar> first, dt::ptr_const<dt::calendar> second)
+{
+    return dt::util::make_ptr_const<dt::calendar_sequence>(
+        std::vector<dt::ptr_const<dt::calendar>>{std::move(first), std::move(second)});
+}
+
+//-----------------------------------------------------------------------------
+// Builder snapshots
+//-----------------------------------------------------------------------------
+static_assert(
+    std::is_same_v<decltype(std::declval<const dt::schedule_parameters_builder&>().create()),
+        dt::schedule_parameters>,
+    "create() must return a value: a reference would dangle or alias the builder");
+static_assert(std::is_same_v<decltype(std::declval<dt::schedule_parameters_builder>().create()),
+    dt::schedule_parameters>);
+
+TEST(InputContracts, BuilderSnapshotOutlivesAndIsIndependentOfTheBuilder)
+{
+    dt::schedule_parameters_builder builder;
+    builder.with_effective_date(dt::date(2024, 1, 15))
+        .with_termination_date(dt::date(2026, 1, 15))
+        .with_calculation_period_frequency(dt::tenor("3M"));
+    const auto& snapshot = builder.create();
+    builder.with_calculation_period_frequency(dt::tenor("6M"));
+    EXPECT_EQ(dt::schedule(snapshot).periods().size(), 8);
+
+    const auto& temporary = dt::schedule_parameters::builder()
+                                .with_effective_date(dt::date(2024, 1, 15))
+                                .with_termination_date(dt::date(2026, 1, 15))
+                                .with_calculation_period_frequency(dt::tenor("3M"))
+                                .create();
+    EXPECT_EQ(dt::schedule(temporary).periods().size(), 8);
+
+    const auto moved = std::move(builder).create();
+    EXPECT_EQ(dt::schedule(moved).periods().size(), 4);
+}
+
+//-----------------------------------------------------------------------------
+// Exception types
+//-----------------------------------------------------------------------------
+TEST(InputContracts, ValueChecksThrowInvalidArgumentWithTheFormattedMessageOnly)
+{
+    try
+    {
+        DATETIME_CHECK_VALUE(1 > 2, "bad value {}", 42);
+        FAIL() << "expected a throw";
+    }
+    catch (const std::invalid_argument& error)
+    {
+        EXPECT_STREQ(error.what(), "bad value 42");
+    }
+    EXPECT_NO_THROW(DATETIME_CHECK_VALUE(2 > 1, "unused"));
+    EXPECT_THROW(DATETIME_CHECK(1 > 2, "bad value {}", 42), std::runtime_error);
+}
+
+TEST(InputContracts, ConventionConstructorsThrowTheDocumentedType)
+{
+    const auto monday  = std::chrono::Monday;
+    const auto invalid = dt::invalid_weekday;
+    EXPECT_THROW(dt::business_day_convention_roll_day(0, false), std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_roll_day(32, false), std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_roll_nth_weekday(0, monday), std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_roll_nth_weekday(1, invalid), std::invalid_argument);
+    EXPECT_THROW(
+        dt::business_day_convention_roll_weekday(roll_mode::BEFORE, monday), std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_roll_weekday(roll_mode::SAME, 1, monday),
+        std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_roll_weekday(roll_mode::AFTER, 32, monday),
+        std::invalid_argument);
+    EXPECT_THROW(dt::business_day_convention_sequence(
+                     std::vector<dt::ptr_const<dt::business_day_convention>>{}),
+        std::invalid_argument);
+    EXPECT_THROW((void)dt::business_day_convention::from_string("(32)"), std::invalid_argument);
+
+    // Documented as runtime_error: a missing calendar, and a month without a fifth Monday.
+    EXPECT_THROW(dt::business_day_convention_from_convention(
+                     dt::business_day_convention_enum::FOLLOWING, nullptr),
+        std::runtime_error);
+    EXPECT_THROW(
+        (void)dt::business_day_convention_roll_nth_weekday(5, monday).adjust(dt::date(2023, 2, 1)),
+        std::runtime_error);
+}
+
+TEST(InputContracts, DayCountContextThrowsInvalidArgument)
+{
+    const dt::day_count_fraction icma(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    const dt::date               start(2024, 1, 1);
+    const dt::date               end(2024, 7, 1);
+    EXPECT_THROW((void)icma.fraction(start, end), std::invalid_argument);
+    EXPECT_THROW((void)icma.fraction(start, end, dt::day_count_context{}), std::invalid_argument);
+}
+
+//-----------------------------------------------------------------------------
+// Invalid dates: calendars must return, never loop
+//-----------------------------------------------------------------------------
+TEST(InputContracts, CalendarsPropagateInvalidDatesAndRejectInvalidCounts)
+{
+    const auto     single = weekends({dt::date(2024, 12, 25)});
+    const dt::date none;
+    const dt::date day(2024, 1, 2);
+    for (const auto& cal : {single, combined(single, weekends()), combined(single, single)})
+    {
+        for (const int n : {0, 1, -1, 5, 6, -6, 10, -10, 252, -252})
+        {
+            EXPECT_TRUE(cal->add_business_days(none, n).invalid()) << n;
+        }
+        EXPECT_TRUE(cal->next_business_day(none).invalid());
+        EXPECT_TRUE(cal->previous_business_day(none).invalid());
+        EXPECT_THROW((void)cal->number_of_business_days(none, day), std::invalid_argument);
+        EXPECT_THROW((void)cal->number_of_business_days(day, none), std::invalid_argument);
+        EXPECT_THROW((void)cal->number_of_business_days(none, none), std::invalid_argument);
+    }
+    const dt::business_day_convention_shift shift(10, single);
+    EXPECT_TRUE(shift.adjust(none).invalid());
+    const dt::day_count_fraction bus252(dt::day_count_fraction_enum::BUS_252, single);
+    EXPECT_THROW((void)bus252.fraction(none, day), std::invalid_argument);
+}
+
+//-----------------------------------------------------------------------------
+// Holiday lookup
+//-----------------------------------------------------------------------------
+TEST(InputContracts, HolidayLookupMatchesASetForUnsortedDuplicatedHolidays)
+{
+    std::vector<dt::date> holidays;
+    holidays.reserve(350);
+    for (int i = 0; i < 300; ++i)
+    {
+        holidays.push_back(dt::date(2020, 1, 1) + (i * 7919) % 2000);
+    }
+    const std::vector<dt::date> duplicates(holidays.begin(), holidays.begin() + 50);
+    holidays.insert(holidays.end(), duplicates.begin(), duplicates.end());
+    const std::set<dt::date>  expected(holidays.begin(), holidays.end());
+    const dt::calendar_single none(dt::weekend_enum::NONE, holidays);
+    const dt::calendar_single cal(dt::weekend_enum::SATURDAY_SUNDAY, holidays);
+    for (dt::date d(2019, 12, 1); d < dt::date(2025, 9, 1); ++d)
+    {
+        const bool holiday = expected.contains(d);
+        const bool weekend =
+            d.weekday() == std::chrono::Saturday || d.weekday() == std::chrono::Sunday;
+        ASSERT_EQ(none.is_business_day(d), !holiday) << d;
+        ASSERT_EQ(cal.is_business_day(d), !holiday && !weekend) << d;
+    }
+}
+
+//-----------------------------------------------------------------------------
+// Locale independence
+//-----------------------------------------------------------------------------
+class grouping final : public std::numpunct<char>
+{
+protected:
+    char        do_thousands_sep() const override { return '.'; }
+    std::string do_grouping() const override { return "\1"; }
+};
+
+// A locale whose month names and numbers are never recognised.
+class unreadable_dates final : public std::time_get<char>
+{
+protected:
+    iter_type do_get(iter_type begin,
+        iter_type              end,
+        std::ios_base&,
+        std::ios_base::iostate& err,
+        std::tm*,
+        char,
+        char) const override
+    {
+        (void)end;
+        err |= std::ios_base::failbit;
+        return begin;
+    }
+};
+
+class global_locale_guard
+{
+public:
+    explicit global_locale_guard(const std::locale& value) : previous_(std::locale::global(value))
+    {
+    }
+    ~global_locale_guard() { std::locale::global(previous_); }
+    global_locale_guard(const global_locale_guard&)            = delete;
+    global_locale_guard& operator=(const global_locale_guard&) = delete;
+
+private:
+    std::locale previous_;
+};
+
+TEST(InputContracts, StringsDoNotDependOnTheGlobalLocale)
+{
+    const std::locale hostile(
+        std::locale(std::locale::classic(), new grouping), new unreadable_dates);
+    const global_locale_guard guard(hostile);
+    {
+        // The locale really is in effect for a default stream.
+        std::ostringstream control;
+        control << 2024;
+        ASSERT_EQ(control.str(), "2.0.2.4");
+    }
+    const dt::date expected(2024, 3, 9);
+    EXPECT_EQ(expected.to_string(), "2024-03-09");
+    EXPECT_EQ(dt::format_date(expected, "%d %B %Y"), "09 March 2024");
+    std::ostringstream streamed;
+    streamed << expected;
+    EXPECT_EQ(streamed.str(), "2024-03-09");
+    for (const auto* text : {"2024-03-09", "2024-03-09T10:11:12", "09Mar2024"})
+    {
+        EXPECT_EQ(dt::date::from_string(text), expected) << text;
+    }
+    EXPECT_EQ(dt::date::from_string("Mar2024"), dt::date(2024, 3, 1));
+    EXPECT_EQ(dt::date::from_string("Mar24", expected), dt::date(2024, 3, 1));
+    EXPECT_EQ(dt::tenor(1000, dt::tenor_unit_enum::DAY).to_string(), "1000d");
+    EXPECT_EQ(dt::business_day_convention::from_string("(last_friday)")->adjust(expected),
+        dt::date(2024, 3, 29));
+    EXPECT_EQ(dt::detail::make_msg("n=", 1234), "n=1234");
+}
+
+//-----------------------------------------------------------------------------
+// Same result in Debug and Release
+//-----------------------------------------------------------------------------
+TEST(InputContracts, TenorParsingIsTheSameInEveryBuildType)
+{
+    EXPECT_TRUE(dt::tenor("").empty());
+    EXPECT_TRUE(dt::tenor("INVALID").empty());
+    for (const auto* text : {"3x", "5", "m", "+", "3oopsM", "99999999999d", "2147483648d"})
+    {
+        EXPECT_THROW((void)dt::tenor::from_string(text), std::runtime_error) << text;
+    }
+    using unit = dt::tenor_unit_enum;
+    EXPECT_EQ(dt::tenor("0d"), dt::tenor(0, unit::DAY));
+    EXPECT_EQ(dt::tenor("2000d"), dt::tenor(2000, unit::DAY));
+    EXPECT_EQ(dt::tenor("2000m"), dt::tenor(2000, unit::MONTH));
+    EXPECT_EQ(dt::tenor("150y"), dt::tenor(150, unit::YEAR));
+    EXPECT_EQ(dt::tenor("2147483647d").n(), std::numeric_limits<int>::max());
+    for (const int n : {-1500, -1, 0, 1, 1500})
+    {
+        for (const auto u : {unit::DAY, unit::BUSINESS_DAY, unit::WEEK, unit::MONTH, unit::YEAR})
+        {
+            const dt::tenor value(n, u);
+            EXPECT_EQ(dt::tenor::from_string(value.to_string()), value);
+        }
+    }
+}
+
+TEST(InputContracts, DatePlusTenorIsTheSameInEveryBuildType)
+{
+    using unit = dt::tenor_unit_enum;
+    const dt::date day(2990, 1, 31);
+    EXPECT_EQ(day + dt::tenor("20y"), dt::date(3010, 1, 31));
+    EXPECT_EQ(day + dt::tenor("1m"), dt::date(2990, 2, 28));
+    EXPECT_EQ(day - dt::tenor("2w"), dt::date(2990, 1, 17));
+    EXPECT_EQ(dt::date(1850, 1, 1) + dt::tenor("0d"), dt::date(1850, 1, 1));
+    EXPECT_TRUE((dt::date{} + dt::tenor("3m")).invalid());
+    EXPECT_TRUE((dt::date{} - dt::tenor("3d")).invalid());
+
+    EXPECT_THROW((void)(day + dt::tenor{}), std::runtime_error);
+    EXPECT_THROW((void)(day + dt::tenor(1, unit::BUSINESS_DAY)), std::runtime_error);
+    constexpr int huge = std::numeric_limits<int>::max();
+    for (const auto u : {unit::DAY, unit::WEEK, unit::MONTH, unit::YEAR})
+    {
+        EXPECT_THROW((void)(day + dt::tenor(huge, u)), std::runtime_error);
+        EXPECT_THROW((void)(day + dt::tenor(-huge, u)), std::runtime_error);
+    }
+    const dt::date last(32767, 12, 31);
+    const dt::date first(-32767, 1, 1);
+    EXPECT_EQ(dt::date(32767, 12, 30) + dt::tenor("1d"), last);
+    EXPECT_THROW((void)(last + dt::tenor("1d")), std::runtime_error);
+    EXPECT_THROW((void)(last + dt::tenor("1m")), std::runtime_error);
+    EXPECT_THROW((void)(first - dt::tenor("1d")), std::runtime_error);
+    EXPECT_THROW((void)(first - dt::tenor("1m")), std::runtime_error);
+}
+
+TEST(InputContracts, AnchoredWeekdayMayFallInThePreviousMonthInEveryBuildType)
+{
+    const dt::date base(2024, 2, 15);
+    EXPECT_EQ(dt::business_day_convention::from_string("(MONDAY<=3)")->adjust(base),
+        dt::date(2024, 1, 29));
+    EXPECT_EQ(dt::business_day_convention::from_string("(MONDAY<=5)")->adjust(base),
+        dt::date(2024, 2, 5));
+}
+
+//-----------------------------------------------------------------------------
+// Daily reset grid
+//-----------------------------------------------------------------------------
+dt::schedule_parameters daily_resets(
+    const dt::date& start, const dt::date& end, int step, dt::ptr_const<dt::calendar> cal)
+{
+    dt::reset_dates resets;
+    resets.reset_frequency_ = dt::tenor(step, dt::tenor_unit_enum::DAY);
+    resets.reset_calendar_  = std::move(cal);
+    return dt::schedule_parameters::builder()
+        .with_effective_date(start)
+        .with_termination_date(end)
+        .with_resets(resets)
+        .create();
+}
+
+// The rule written directly from is_business_day: stop, adding end, once at
+// most `step` business days remain in [current, end).
+std::vector<dt::date> reference_observations(
+    const dt::date& start, const dt::date& end, int step, const dt::calendar& cal)
+{
+    dt::date current = start;
+    while (!cal.is_business_day(current))
+    {
+        --current;
+    }
+    std::vector<dt::date> result;
+    while (current < end)
+    {
+        result.push_back(current);
+        dt::date next  = current;
+        int      taken = 0;
+        while (next < end && taken < step)
+        {
+            ++next;
+            taken += static_cast<int>(cal.is_business_day(next));
+        }
+        current = std::min(next, end);
+    }
+    result.push_back(end);
+    return result;
+}
+
+TEST(InputContracts, DailyResetsMatchTheCountBasedRule)
+{
+    const std::vector<dt::date> uk{{2024, 1, 1}, {2024, 3, 29}, {2024, 4, 1}, {2024, 5, 6}};
+    const std::vector<dt::date> us{{2024, 1, 1}, {2024, 1, 15}, {2024, 2, 19}, {2024, 5, 27}};
+    const dt::date              end_base(2024, 3, 25);
+    for (const auto& cal : {weekends(), weekends(uk), combined(weekends(uk), weekends(us))})
+    {
+        for (const int step : {1, 2, 3, 5, 7, 20, 64, 400, std::numeric_limits<int>::max()})
+        {
+            for (int i = 0; i < 14; ++i)
+            {
+                const dt::date start = dt::date(2023, 12, 27) + i;
+                const dt::date end   = end_base + i;
+                const auto     grid  = reference_observations(start, end, step, *cal);
+                const auto     value = dt::schedule(daily_resets(start, end, step, cal));
+                ASSERT_EQ(value.periods().size(), 1);
+                const auto& actual = value.periods().front().reset_periods_;
+                ASSERT_EQ(actual.size() + 1, grid.size())
+                    << "start " << start << " end " << end << " step " << step;
+                for (std::size_t k = 0; k < actual.size(); ++k)
+                {
+                    EXPECT_EQ(actual[k].reset_date_, grid[k]);
+                    EXPECT_EQ(actual[k].start_date_, std::max(grid[k], start));
+                    EXPECT_EQ(actual[k].end_date_, grid[k + 1]);
+                }
+            }
+        }
+    }
+}
+
+// Forwards to a Saturday/Sunday calendar and records the work requested.
+class counting_calendar final : public dt::calendar
+{
+public:
+    dt::date add_business_days(const dt::date& from, int n) const override
+    {
+        shifted_ += n < 0 ? -static_cast<long long>(n) : n;
+        return inner_.add_business_days(from, n);
+    }
+    bool     is_business_day(const dt::date& d) const override { return inner_.is_business_day(d); }
+    dt::date next_business_day(const dt::date& d) const override
+    {
+        return inner_.next_business_day(d);
+    }
+    dt::date previous_business_day(const dt::date& d) const override
+    {
+        return inner_.previous_business_day(d);
+    }
+    int number_of_business_days(const dt::date& a, const dt::date& b) const override
+    {
+        ++counts_;
+        return inner_.number_of_business_days(a, b);
+    }
+    bool is_weekend(const dt::date& d) const override { return inner_.is_weekend(d); }
+    bool has_weekends() const noexcept override { return true; }
+    bool has_holidays() const noexcept override { return false; }
+
+    mutable long long counts_  = 0;
+    mutable long long shifted_ = 0;
+
+private:
+    dt::calendar_single inner_{dt::weekend_enum::SATURDAY_SUNDAY};
+};
+
+TEST(InputContracts, DailyResetsDoWorkLinearInTheNumberOfResets)
+{
+    const auto         cal = dt::util::make_ptr_const<counting_calendar>();
+    const auto&        use = dynamic_cast<const counting_calendar&>(*cal);
+    const dt::schedule value(daily_resets({2024, 1, 2}, {2054, 1, 2}, 1, cal));
+    const auto resets = static_cast<long long>(value.periods().front().reset_periods_.size());
+    EXPECT_GT(resets, 7000);
+    EXPECT_EQ(use.counts_, 0);
+    EXPECT_LE(use.shifted_, resets + 1);
+
+    // A step beyond the leg must not be walked day by day.
+    use.shifted_ = 0;
+    (void)dt::schedule(
+        daily_resets({2024, 1, 2}, {2025, 1, 2}, std::numeric_limits<int>::max(), cal));
+    EXPECT_EQ(use.counts_, 0);
+    EXPECT_EQ(use.shifted_, 0);
+}
+}  // namespace

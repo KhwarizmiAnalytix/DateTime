@@ -27,19 +27,22 @@ bool valid(const date& value)
 date adjust(const ptr_const<business_day_convention>& rule, const date& value)
 {
     const auto result = rule ? rule->adjust(value) : value;
-    DATETIME_CHECK(valid(result), "Schedule adjustment produced an invalid date");
+    DATETIME_CHECK_VALUE(valid(result), "Schedule adjustment produced an invalid date");
     return result;
 }
 
 std::size_t assigned_payment(const calculation_period& period)
 {
-    DATETIME_CHECK(!(!period.payment_index_), "Calculation period has no assigned payment");
+    if (!period.payment_index_)
+    {
+        throw std::logic_error("Calculation period has no assigned payment");
+    }
     return *period.payment_index_;
 }
 
 std::pair<bool, std::int64_t> frequency(const tenor& value)
 {
-    DATETIME_CHECK(value.n() > 0, "Schedule frequency must be positive");
+    DATETIME_CHECK_VALUE(value.n() > 0, "Schedule frequency must be positive");
     switch (value.unit())
     {
     case tenor_unit_enum::YEAR:
@@ -57,31 +60,31 @@ std::pair<bool, std::int64_t> frequency(const tenor& value)
 
 date add_offset(const date& base, const relative_date_offset& offset)
 {
-    DATETIME_CHECK(valid(base), "Relative date anchor is invalid");
+    DATETIME_CHECK_VALUE(valid(base), "Relative date anchor is invalid");
     date result;
     if (offset.offset_.unit() == tenor_unit_enum::BUSINESS_DAY)
     {
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             offset.calendar_ != nullptr, "Business-day relative dates require a calendar");
         result = offset.calendar_->add_business_days(base, offset.offset_.n());
     }
     else
     {
         const auto unit = offset.offset_.unit();
-        DATETIME_CHECK(unit != tenor_unit_enum::INVALID, "Relative date offset is invalid");
+        DATETIME_CHECK_VALUE(unit != tenor_unit_enum::INVALID, "Relative date offset is invalid");
         const auto count = std::int64_t(offset.offset_.n());
         if (unit == tenor_unit_enum::MONTH || unit == tenor_unit_enum::YEAR)
         {
             const auto target = std::int64_t(base.year()) * 12 + base.month() - 1 +
                                 count * (unit == tenor_unit_enum::YEAR ? 12 : 1);
-            DATETIME_CHECK(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
+            DATETIME_CHECK_VALUE(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
                 "Relative date offset exceeds the supported year range");
         }
         else
         {
             const auto days = count * (unit == tenor_unit_enum::WEEK ? 7 : 1);
-            DATETIME_CHECK(days >= (date(-32767, 1, 1) - base).count() &&
-                               days <= (date(32767, 12, 31) - base).count(),
+            DATETIME_CHECK_VALUE(days >= (date(-32767, 1, 1) - base).count() &&
+                                     days <= (date(32767, 12, 31) - base).count(),
                 "Relative date offset exceeds the supported date range");
         }
         if (unit == tenor_unit_enum::MONTH || unit == tenor_unit_enum::YEAR)
@@ -95,8 +98,8 @@ date add_offset(const date& base, const relative_date_offset& offset)
         }
     }
     const auto adjusted = adjust(offset.date_adjustments_, result);
-    DATETIME_CHECK(!offset.adjusted_date_ ||
-                       (valid(*offset.adjusted_date_) && *offset.adjusted_date_ == adjusted),
+    DATETIME_CHECK_VALUE(!offset.adjusted_date_ ||
+                             (valid(*offset.adjusted_date_) && *offset.adjusted_date_ == adjusted),
         "Cached relative adjustedDate disagrees with the resolved date");
     return adjust(offset.relative_date_adjustments_, adjusted);
 }
@@ -106,8 +109,8 @@ class date_resolver
 public:
     explicit date_resolver(const schedule_parameters& parameters) : parameters_(parameters)
     {
-        DATETIME_CHECK(!parameters.reference_dates_.contains("effectiveDate") &&
-                           !parameters.reference_dates_.contains("terminationDate"),
+        DATETIME_CHECK_VALUE(!parameters.reference_dates_.contains("effectiveDate") &&
+                                 !parameters.reference_dates_.contains("terminationDate"),
             "Reference dates cannot redefine reserved schedule endpoints");
     }
 
@@ -126,7 +129,8 @@ public:
             std::string dependency;
             if (const auto* relative = std::get_if<relative_date_offset>(&value))
             {
-                DATETIME_CHECK(!relative->reference_.empty(), "Relative date reference is missing");
+                DATETIME_CHECK_VALUE(
+                    !relative->reference_.empty(), "Relative date reference is missing");
                 dependency = relative->reference_;
             }
             else if (std::holds_alternative<tenor>(value) && name == "terminationDate")
@@ -135,7 +139,8 @@ public:
             }
             if (!dependency.empty() && !values_.contains(dependency))
             {
-                DATETIME_CHECK(!visiting_.contains(dependency), "Cyclic relative date references");
+                DATETIME_CHECK_VALUE(
+                    !visiting_.contains(dependency), "Cyclic relative date references");
                 visiting_[name] = true;
                 stack.push_back(dependency);
                 continue;
@@ -184,7 +189,7 @@ public:
                 offset.offset_ = std::get<tenor>(value);
                 result         = add_offset(anchor, offset);
             }
-            DATETIME_CHECK(valid(result), "Date reference resolves to an invalid date");
+            DATETIME_CHECK_VALUE(valid(result), "Date reference resolves to an invalid date");
             values_[name] = result;
             visiting_.erase(name);
             stack.pop_back();
@@ -204,7 +209,7 @@ private:
             return parameters_.termination_date_;
         }
         const auto found = parameters_.reference_dates_.find(name);
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             found != parameters_.reference_dates_.end(), "Unresolved relative date reference");
         return found->second;
     }
@@ -267,7 +272,7 @@ double year_fraction(const schedule_parameters& parameters,
     if (counter.type() == day_count_fraction_enum::ACT_ACT_ICMA &&
         context.reference_periods_.empty())
     {
-        DATETIME_CHECK(!(!parameters.calculation_period_frequency_),
+        DATETIME_CHECK_VALUE(!(!parameters.calculation_period_frequency_),
             "ICMA requires a periodic frequency or explicit nominal coupon context");
         if (!period.is_stub_)
         {
@@ -284,17 +289,17 @@ double year_fraction(const schedule_parameters& parameters,
             auto current = anchor;
             for (std::size_t index = 1;; ++index)
             {
-                DATETIME_CHECK(
+                DATETIME_CHECK_VALUE(
                     index <= parameters.max_periods_, "ICMA nominal periods exceed max_periods");
                 const auto multiple = std::int64_t(step.n()) * static_cast<std::int64_t>(index);
-                DATETIME_CHECK(multiple <= std::numeric_limits<int>::max(),
+                DATETIME_CHECK_VALUE(multiple <= std::numeric_limits<int>::max(),
                     "ICMA frequency exceeds the supported range");
                 relative_date_offset offset;
                 offset.offset_ =
                     tenor(static_cast<int>(backwards ? -multiple : multiple), step.unit());
                 const auto candidate =
                     adjust(parameters.roll_convention_, add_offset(anchor, offset));
-                DATETIME_CHECK(backwards ? candidate < current : candidate > current,
+                DATETIME_CHECK_VALUE(backwards ? candidate < current : candidate > current,
                     "ICMA nominal coupon dates must advance");
                 const auto nominal_start = backwards ? candidate : current;
                 const auto nominal_end   = backwards ? current : candidate;
@@ -324,10 +329,14 @@ double year_fraction(const schedule_parameters& parameters,
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const schedule_parameters& parameters, const std::vector<date>& dates)
 {
-    DATETIME_CHECK(!(!parameters.payments_), "Payment grouping requires payment terms");
+    if (!parameters.payments_)
+    {
+        throw std::logic_error("Payment grouping requires payment terms");
+    }
     const auto& payment = *parameters.payments_;
-    DATETIME_CHECK(!payment.term_ || (!payment.payment_frequency_ && !payment.first_payment_date_ &&
-                                         !payment.last_regular_payment_date_),
+    DATETIME_CHECK_VALUE(
+        !payment.term_ || (!payment.payment_frequency_ && !payment.first_payment_date_ &&
+                              !payment.last_regular_payment_date_),
         "Term payment cannot specify periodic payment terms");
     std::vector<std::pair<std::size_t, std::size_t>> result;
     if (payment.term_)
@@ -336,7 +345,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     }
     if (!payment.payment_frequency_)
     {
-        DATETIME_CHECK(!payment.first_payment_date_ && !payment.last_regular_payment_date_,
+        DATETIME_CHECK_VALUE(!payment.first_payment_date_ && !payment.last_regular_payment_date_,
             "Payment stub boundaries require payment_frequency_");
         for (std::size_t i = 0; i + 1 < dates.size(); ++i)
         {
@@ -344,11 +353,11 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
         }
         return result;
     }
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(!parameters.calculation_period_frequency_), "Term accrual cannot have periodic payments");
     const auto accrual = frequency(*parameters.calculation_period_frequency_);
     const auto pay     = frequency(*payment.payment_frequency_);
-    DATETIME_CHECK(pay.first == accrual.first && pay.second % accrual.second == 0,
+    DATETIME_CHECK_VALUE(pay.first == accrual.first && pay.second % accrual.second == 0,
         "Payment frequency must be an integral multiple of the calculation frequency");
     auto grid_parameters                          = parameters;
     grid_parameters.calculation_period_frequency_ = payment.payment_frequency_;
@@ -360,7 +369,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
             payment.pay_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
         if (in_advance && payment.first_payment_date_)
         {
-            DATETIME_CHECK(*payment.first_payment_date_ == dates.front(),
+            DATETIME_CHECK_VALUE(*payment.first_payment_date_ == dates.front(),
                 "An advance first payment must reference the first calculation start");
             grid_parameters.first_regular_period_start_date_ =
                 parameters.first_regular_period_start_date_;
@@ -374,7 +383,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
         {
             const auto regular_end = adjust(parameters.roll_convention_,
                 *payment.last_regular_payment_date_ + *payment.payment_frequency_);
-            DATETIME_CHECK(regular_end <= dates.back(),
+            DATETIME_CHECK_VALUE(regular_end <= dates.back(),
                 "Last regular advance payment extends beyond termination");
             grid_parameters.last_regular_period_end_date_ =
                 regular_end == dates.back() ? std::nullopt : std::optional<date>(regular_end);
@@ -386,10 +395,10 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     for (std::size_t i = 1; i < boundaries.size(); ++i)
     {
         const auto found = std::lower_bound(dates.begin(), dates.end(), boundaries[i]);
-        DATETIME_CHECK(found != dates.end() && *found == boundaries[i],
+        DATETIME_CHECK_VALUE(found != dates.end() && *found == boundaries[i],
             "Payment boundaries must coincide with calculation boundaries");
         const auto end = static_cast<std::size_t>(found - dates.begin());
-        DATETIME_CHECK(end > previous, "Payment groups must advance");
+        DATETIME_CHECK_VALUE(end > previous, "Payment groups must advance");
         result.emplace_back(previous, end - previous);
         previous = end;
     }
@@ -403,27 +412,28 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
         return;
     }
     const auto& reset = *parameters.resets_;
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE ||
             reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_END_DATE,
         "Invalid reset relative-to value");
-    DATETIME_CHECK(!reset.term_ || (!reset.reset_frequency_ && reset.explicit_reset_dates_.empty()),
+    DATETIME_CHECK_VALUE(
+        !reset.term_ || (!reset.reset_frequency_ && reset.explicit_reset_dates_.empty()),
         "Term resets cannot specify periodic resets");
-    DATETIME_CHECK(!(reset.initial_fixing_date_ && reset.initial_fixing_dates_),
+    DATETIME_CHECK_VALUE(!(reset.initial_fixing_date_ && reset.initial_fixing_dates_),
         "Choose a resolved initial fixing or an initial fixing rule");
-    DATETIME_CHECK(reset.rate_cut_off_days_offset_ <= 0,
+    DATETIME_CHECK_VALUE(reset.rate_cut_off_days_offset_ <= 0,
         "Rate cut-off must be a negative business-day offset");
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         reset.rate_cut_off_days_offset_ == 0 || (reset.reset_calendar_ && parameters.payments_),
         "Rate cut-off requires a calendar and payment groups");
     if (reset.weekly_roll_day_)
     {
-        DATETIME_CHECK(*reset.weekly_roll_day_ >= 1 && *reset.weekly_roll_day_ <= 7 &&
-                           reset.reset_frequency_ &&
-                           reset.reset_frequency_->unit() == tenor_unit_enum::WEEK,
+        DATETIME_CHECK_VALUE(*reset.weekly_roll_day_ >= 1 && *reset.weekly_roll_day_ <= 7 &&
+                                 reset.reset_frequency_ &&
+                                 reset.reset_frequency_->unit() == tenor_unit_enum::WEEK,
             "Weekly roll requires a weekly frequency and an ISO weekday 1..7");
     }
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !reset.weekly_tbill_ ||
             (reset.reset_calendar_ && reset.reset_frequency_ &&
                 reset.reset_frequency_->unit() == tenor_unit_enum::WEEK && !reset.weekly_roll_day_),
@@ -431,21 +441,21 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
     if (reset.reset_frequency_)
     {
         (void)frequency(*reset.reset_frequency_);
-        DATETIME_CHECK(reset.reset_frequency_->unit() != tenor_unit_enum::WEEK ||
-                           reset.weekly_roll_day_ || reset.weekly_tbill_ ||
-                           !reset.explicit_reset_dates_.empty(),
+        DATETIME_CHECK_VALUE(reset.reset_frequency_->unit() != tenor_unit_enum::WEEK ||
+                                 reset.weekly_roll_day_ || reset.weekly_tbill_ ||
+                                 !reset.explicit_reset_dates_.empty(),
             "Weekly resets require weeklyRollConvention or resolved reset dates");
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             reset.reset_frequency_->unit() != tenor_unit_enum::DAY || reset.reset_calendar_,
             "Daily resets require a business-day calendar");
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             reset.reset_frequency_->unit() != tenor_unit_enum::DAY ||
                 reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE,
             "Daily reset frequency does not allow resetRelativeTo end");
     }
     for (std::size_t i = 0; i < reset.explicit_reset_dates_.size(); ++i)
     {
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             valid(reset.explicit_reset_dates_[i]) &&
                 (i == 0 || reset.explicit_reset_dates_[i] > reset.explicit_reset_dates_[i - 1]),
             "Explicit reset dates must be valid and strictly increasing");
@@ -454,7 +464,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
     {
         const bool in_advance =
             reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             in_advance ? reset.explicit_reset_dates_.front() <= periods.front().adjusted_start_date_
                        : reset.explicit_reset_dates_.back() >= periods.back().adjusted_end_date_,
             "Explicit reset dates must cover the requested accrual range");
@@ -489,7 +499,8 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
         }
         while (true)
         {
-            DATETIME_CHECK(valid(current) && observation_dates.size() <= parameters.max_periods_,
+            DATETIME_CHECK_VALUE(
+                valid(current) && observation_dates.size() <= parameters.max_periods_,
                 "Reset schedule exceeds max_periods or the supported date range");
             observation_dates.push_back(current);
             if (current >= end)
@@ -498,21 +509,30 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
             }
             const bool advance =
                 reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-            const bool beyond_end =
-                step.unit() == tenor_unit_enum::DAY
-                    ? step.n() >= reset.reset_calendar_->number_of_business_days(current, end)
-                    : std::int64_t(step.n()) * 7 >= (end - current).count() + 1;
+            date next;
+            bool beyond_end = false;
+            if (step.unit() == tenor_unit_enum::DAY)
+            {
+                // current is a business day, so [current, end) holds at most step.n()
+                // business days exactly when the next reset reaches end. The
+                // calendar-day bound keeps a long step from walking past end.
+                beyond_end = step.n() >= (end - current).count();
+                if (!beyond_end)
+                {
+                    next       = reset.reset_calendar_->add_business_days(current, step.n());
+                    beyond_end = next >= end;
+                }
+            }
+            else
+            {
+                beyond_end = std::int64_t(step.n()) * 7 >= (end - current).count() + 1;
+            }
             if (advance && beyond_end)
             {
                 observation_dates.push_back(end);
                 break;
             }
-            date next;
-            if (step.unit() == tenor_unit_enum::DAY)
-            {
-                next = reset.reset_calendar_->add_business_days(current, step.n());
-            }
-            else
+            if (step.unit() != tenor_unit_enum::DAY)
             {
                 relative_date_offset offset;
                 offset.offset_ = step;
@@ -524,7 +544,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                                .adjust(next);
                 }
             }
-            DATETIME_CHECK(next > current, "Reset schedule must advance");
+            DATETIME_CHECK_VALUE(next > current, "Reset schedule must advance");
             current = next;
         }
     }
@@ -550,7 +570,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
             }
             else
             {
-                DATETIME_CHECK(adjust(parameters.roll_convention_, end) == end,
+                DATETIME_CHECK_VALUE(adjust(parameters.roll_convention_, end) == end,
                     "Monthly reset grid requires a regular anchor or explicit reset dates");
                 reset_grid.stub_period_type_ = stub_period_type_enum::SHORT_INITIAL;
             }
@@ -567,7 +587,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                 : i + 1 == dates.size()
                     ? periods.back().adjusted_end_date_
                     : adjust(parameters.calculation_period_dates_adjustments_, dates[i]);
-            DATETIME_CHECK(observation_dates.empty() || adjusted >= observation_dates.back(),
+            DATETIME_CHECK_VALUE(observation_dates.empty() || adjusted >= observation_dates.back(),
                 "Adjusted reset grid must remain ordered");
             if (observation_dates.empty() || adjusted != observation_dates.back())
             {
@@ -606,7 +626,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
             }
             for (std::size_t i = 0; i + 1 < boundaries.size(); ++i)
             {
-                DATETIME_CHECK(++observations <= parameters.max_periods_,
+                DATETIME_CHECK_VALUE(++observations <= parameters.max_periods_,
                     "Reset schedule exceeds max_periods");
                 date anchor = in_advance ? boundaries[i] : boundaries[i + 1];
                 if (!observation_dates.empty())
@@ -615,7 +635,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                     {
                         auto found = std::upper_bound(
                             observation_dates.begin(), observation_dates.end(), anchor);
-                        DATETIME_CHECK(found != observation_dates.begin(),
+                        DATETIME_CHECK_VALUE(found != observation_dates.begin(),
                             "Missing reset before accrual start");
                         anchor = *--found;
                     }
@@ -623,7 +643,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                     {
                         const auto found = std::lower_bound(
                             observation_dates.begin(), observation_dates.end(), anchor);
-                        DATETIME_CHECK(
+                        DATETIME_CHECK_VALUE(
                             found != observation_dates.end(), "Missing reset after accrual end");
                         anchor = *found;
                     }
@@ -649,7 +669,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                     {
                         fixing = adjust(reset.initial_fixing_dates_, reset_date);
                     }
-                    DATETIME_CHECK(valid(fixing), "Initial fixing date is invalid");
+                    DATETIME_CHECK_VALUE(valid(fixing), "Initial fixing date is invalid");
                     first_observation = false;
                 }
                 known_fixings.emplace(reset_date, fixing);
@@ -676,14 +696,14 @@ void finish_observations(const schedule_parameters& parameters,
         for (const auto& payment : payments)
         {
             auto& period = periods[payment.first_period_ + payment.period_count_ - 1];
-            DATETIME_CHECK(-std::int64_t(reset.rate_cut_off_days_offset_) <=
-                               reset.reset_calendar_->number_of_business_days(
-                                   period.adjusted_start_date_, period.adjusted_end_date_),
+            DATETIME_CHECK_VALUE(-std::int64_t(reset.rate_cut_off_days_offset_) <=
+                                     reset.reset_calendar_->number_of_business_days(
+                                         period.adjusted_start_date_, period.adjusted_end_date_),
                 "Rate cut-off lies outside the final accrual");
             const auto cutoff = reset.reset_calendar_->add_business_days(
                 period.adjusted_end_date_, reset.rate_cut_off_days_offset_);
-            DATETIME_CHECK(valid(cutoff) && cutoff >= period.adjusted_start_date_ &&
-                               cutoff < period.adjusted_end_date_,
+            DATETIME_CHECK_VALUE(valid(cutoff) && cutoff >= period.adjusted_start_date_ &&
+                                     cutoff < period.adjusted_end_date_,
                 "Rate cut-off lies outside the final accrual");
             std::optional<date> fixing;
             for (const auto& observation : period.reset_periods_)
@@ -693,7 +713,7 @@ void finish_observations(const schedule_parameters& parameters,
                     fixing = observation.fixing_date_;
                 }
             }
-            DATETIME_CHECK(!(!fixing), "No observation is available at the rate cut-off");
+            DATETIME_CHECK_VALUE(!(!fixing), "No observation is available at the rate cut-off");
             for (auto& observation : period.reset_periods_)
             {
                 if (observation.reset_date_ >= cutoff)
@@ -709,8 +729,8 @@ void finish_observations(const schedule_parameters& parameters,
         return;
     }
     const auto& fx = *parameters.fx_resets_;
-    DATETIME_CHECK(fx.frequency_ == fx_reset_frequency_enum::PAYMENT_PERIOD ||
-                       fx.frequency_ == fx_reset_frequency_enum::CALCULATION_PERIOD,
+    DATETIME_CHECK_VALUE(fx.frequency_ == fx_reset_frequency_enum::PAYMENT_PERIOD ||
+                             fx.frequency_ == fx_reset_frequency_enum::CALCULATION_PERIOD,
         "Invalid FX reset frequency");
     for (std::size_t i = 0; i < periods.size(); ++i)
     {
@@ -773,14 +793,14 @@ std::vector<principal_exchange> build_principal(const schedule_parameters& param
         {
             when = adjust(terms.intermediate_exchange_days_offset_, when);
         }
-        DATETIME_CHECK(valid(when), "Principal exchange date is invalid");
+        DATETIME_CHECK_VALUE(valid(when), "Principal exchange date is invalid");
         const auto fixing = calculation_index ? periods[*calculation_index].fx_fixing_date_
                                               : payments[index].fx_fixing_date_;
         result.push_back({type, index, when, fixing, calculation_index});
     };
     auto changes = terms.notional_change_dates_;
     std::sort(changes.begin(), changes.end());
-    DATETIME_CHECK(std::adjacent_find(changes.begin(), changes.end()) == changes.end(),
+    DATETIME_CHECK_VALUE(std::adjacent_find(changes.begin(), changes.end()) == changes.end(),
         "Notional change dates must be unique");
     for (const auto& changed : changes)
     {
@@ -789,7 +809,7 @@ std::vector<principal_exchange> build_principal(const schedule_parameters& param
             changed,
             [](const auto& period, const date& value)
             { return period.adjusted_start_date_ < value; });
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             valid(changed) && found != periods.end() && found->adjusted_start_date_ == changed,
             "Notional changes must identify internal adjusted accrual boundaries");
     }
@@ -851,17 +871,18 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
     const std::vector<payment_calculation_period>&                           payments)
 {
     std::vector<compounding_period> result;
-    DATETIME_CHECK(parameters.compounding_ || (!parameters.compounding_frequency_ &&
-                                                  !parameters.first_compounding_period_end_date_),
+    DATETIME_CHECK_VALUE(
+        parameters.compounding_ ||
+            (!parameters.compounding_frequency_ && !parameters.first_compounding_period_end_date_),
         "Compounding date terms require compounding_ to be enabled");
     if (!parameters.compounding_)
     {
         return result;
     }
-    DATETIME_CHECK(parameters.payments_.has_value(), "Compounding requires payments");
+    DATETIME_CHECK_VALUE(parameters.payments_.has_value(), "Compounding requires payments");
     const auto step = parameters.compounding_frequency_ ? parameters.compounding_frequency_
                                                         : parameters.calculation_period_frequency_;
-    DATETIME_CHECK(!(!step), "Compounding requires a frequency");
+    DATETIME_CHECK_VALUE(!(!step), "Compounding requires a frequency");
     (void)frequency(*step);
     auto compounding_parameters                          = parameters;
     compounding_parameters.calculation_period_frequency_ = step;
@@ -875,8 +896,8 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
         if (index == 0 && parameters.first_compounding_period_end_date_)
         {
             const auto initial_end = *parameters.first_compounding_period_end_date_;
-            DATETIME_CHECK(valid(initial_end) && initial_end > start &&
-                               initial_end <= last.unadjusted_end_date_,
+            DATETIME_CHECK_VALUE(valid(initial_end) && initial_end > start &&
+                                     initial_end <= last.unadjusted_end_date_,
                 "Initial compounding end must lie in the first payment period");
             boundaries.push_back(start);
             start = initial_end;
@@ -896,7 +917,7 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
         }
         for (std::size_t i = 0; i + 1 < boundaries.size(); ++i)
         {
-            DATETIME_CHECK(result.size() < parameters.max_periods_,
+            DATETIME_CHECK_VALUE(result.size() < parameters.max_periods_,
                 "Compounding schedule exceeds max_periods");
             const auto adjusted_start =
                 i == 0 ? first.adjusted_start_date_
@@ -905,7 +926,7 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
                 i + 2 == boundaries.size()
                     ? last.adjusted_end_date_
                     : adjust(parameters.calculation_period_dates_adjustments_, boundaries[i + 1]);
-            DATETIME_CHECK(
+            DATETIME_CHECK_VALUE(
                 adjusted_start < adjusted_end, "Adjusted compounding period has collapsed");
             calculation_period compounding;
             compounding.unadjusted_start_date_ = boundaries[i];

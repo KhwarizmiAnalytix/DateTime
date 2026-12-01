@@ -137,8 +137,7 @@ public:
      * @param d The date to adjust
      * @return The adjusted date according to the convention
      *
-     * @throws std::invalid_argument if the convention requires a calendar but none was provided
-     * @throws std::runtime_error if the calendar operations fail
+     * A missing required calendar is rejected by the constructor, not here.
      */
     DATETIME_API date adjust(const date& d) const override;
 

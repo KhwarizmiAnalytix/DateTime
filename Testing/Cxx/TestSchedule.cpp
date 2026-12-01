@@ -98,15 +98,15 @@ TEST(Schedule, ExplicitInitialAndFinalStubBoundaries)
         (std::vector<dt::date>{
             {2024, 1, 10}, {2024, 3, 31}, {2024, 6, 30}, {2024, 9, 30}, {2024, 12, 10}}));
     p.stub_period_type_ = dt::stub_period_type_enum::SHORT_INITIAL;
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 
 TEST(Schedule, NoImplicitStubsAndRegularAnchorMustMatchRoll)
 {
     EXPECT_THROW(
-        (void)dt::schedule(parameters({2024, 1, 31}, {2024, 12, 10})), std::exception);
+        (void)dt::schedule(parameters({2024, 1, 31}, {2024, 12, 10})), std::invalid_argument);
     EXPECT_THROW(
-        (void)dt::schedule(parameters({2024, 1, 10}, {2024, 12, 31})), std::exception);
+        (void)dt::schedule(parameters({2024, 1, 10}, {2024, 12, 31})), std::invalid_argument);
     auto p              = parameters({2024, 1, 31}, {2025, 1, 31});
     p.stub_period_type_ = dt::stub_period_type_enum::LONG_FINAL;
     EXPECT_EQ(dt::schedule(p).periods().size(), 4);  // No stub to merge on a regular schedule.
@@ -210,7 +210,7 @@ TEST(Schedule, WeeklyDailyAndImmRolls)
     EXPECT_EQ(
         dt::schedule(parameters({2024, 1, 3}, {2024, 1, 31}, "2W", "WED")).periods().size(), 2);
     EXPECT_THROW((void)dt::schedule(parameters({2024, 1, 3}, {2024, 1, 31}, "2W", "MON")),
-        std::exception);
+        std::invalid_argument);
     EXPECT_EQ(
         dt::schedule(parameters({2024, 1, 3}, {2024, 1, 31}, "2W", "NONE")).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 3}, {2024, 1, 17}, {2024, 1, 31}}));
@@ -246,53 +246,53 @@ TEST(Schedule, RejectsMissingCalendarsAndCollapsedAccruals)
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING,
             dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // business_day_convention_shift requires a non-null calendar at construction
-    EXPECT_THROW((void)dt::business_day_convention_shift(1, nullptr), std::exception);
+    EXPECT_THROW((void)dt::business_day_convention_shift(1, nullptr), std::invalid_argument);
 }
 
 TEST(Schedule, RejectsInvalidRangesFrequenciesAndRolls)
 {
-    EXPECT_THROW((void)dt::schedule(dt::schedule_parameters{}), std::exception);
+    EXPECT_THROW((void)dt::schedule(dt::schedule_parameters{}), std::invalid_argument);
     EXPECT_THROW(
-        (void)dt::schedule(parameters({2025, 1, 31}, {2024, 1, 31})), std::exception);
+        (void)dt::schedule(parameters({2025, 1, 31}, {2024, 1, 31})), std::invalid_argument);
     EXPECT_THROW(
-        (void)dt::schedule(parameters({2024, 1, 31}, {2024, 1, 31})), std::exception);
+        (void)dt::schedule(parameters({2024, 1, 31}, {2024, 1, 31})), std::invalid_argument);
     for (const auto& f : {dt::tenor(0, dt::tenor_unit_enum::MONTH),
              dt::tenor(-1, dt::tenor_unit_enum::MONTH),
              dt::tenor(1, dt::tenor_unit_enum::BUSINESS_DAY)})
     {
         auto p                          = parameters({2024, 1, 31}, {2025, 1, 31});
         p.calculation_period_frequency_ = f;
-        EXPECT_THROW((void)dt::schedule(p), std::exception);
+        EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     }
     // roll_bdc() throws at construction for invalid or incompatible roll strings
     EXPECT_ANY_THROW(parameters({2024, 1, 31}, {2025, 1, 31}, "3M", "32"));
     EXPECT_ANY_THROW(parameters({2024, 1, 31}, {2025, 1, 31}, "3M", "unknown"));
     EXPECT_THROW((void)dt::schedule(parameters({2024, 1, 1}, {2024, 1, 8}, "1W", "EOM")),
-        std::exception);
+        std::invalid_argument);
     auto p = parameters({2024, 1, 31}, {2025, 1, 31});
     p.calculation_period_frequency_ =
         dt::tenor(std::numeric_limits<int>::max(), dt::tenor_unit_enum::YEAR);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 
 TEST(Schedule, RejectsInvalidExplicitBoundariesAndPeriodLimit)
 {
     auto p                             = parameters({2024, 1, 31}, {2025, 1, 31});
     p.first_regular_period_start_date_ = std::get<dt::date>(p.effective_date_);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.first_regular_period_start_date_ = dt::date(2025, 2, 28);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.first_regular_period_start_date_.reset();
     p.last_regular_period_end_date_ = dt::date(2023, 12, 31);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.last_regular_period_end_date_.reset();
     p.first_period_start_date_ = dt::date(2024, 2, 1);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.first_period_start_date_.reset();
     p.max_periods_ = 2;
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 
 TEST(Schedule, RejectsUnsupportedPaymentAndResetConfigurations)
@@ -300,9 +300,9 @@ TEST(Schedule, RejectsUnsupportedPaymentAndResetConfigurations)
     auto p = parameters({2024, 1, 31}, {2025, 1, 31});
     p.payments_.emplace();
     p.payments_->payment_frequency_ = dt::tenor("2M");
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.payments_->payment_frequency_ = dt::tenor("9M");
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.payments_->payment_frequency_ = dt::tenor("6M");
     p.stub_period_type_             = dt::stub_period_type_enum::SHORT_FINAL;
     p.termination_date_             = dt::date(2024, 12, 10);

@@ -110,18 +110,18 @@ TEST(Schedule, FxConfigurationRequiresPaymentsAndAValidAnchor)
     auto p = fx_parameters();
     p.payments_.reset();
     p.fx_resets_.emplace();
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.fx_resets_.reset();
     p.principal_exchanges_.emplace();
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     p.payments_.emplace();
     p.fx_resets_.emplace();
     p.fx_resets_->fixing_relative_to_ = static_cast<dt::pay_relative_to_enum>(-1);
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // The anchor is validated even when the first (and only) FX reset is skipped.
     p.payments_->term_                    = true;
     p.fx_resets_->initial_notional_known_ = true;
-    EXPECT_THROW((void)dt::schedule(p), std::exception);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 
 dt::date fx_unpack(int value)

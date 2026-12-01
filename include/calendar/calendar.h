@@ -35,6 +35,9 @@ namespace datetime
  * - calendar_sequence (calendar/calendar_sequence.h): several calendars,
  *   a business day in all of them (Strata CombinedHolidayCalendar).
  *
+ * An invalid date is propagated by every function returning a date;
+ * number_of_business_days rejects it.
+ *
  * Calendars are passed as ptr_const<calendar>. Named calendars live in
  * calendar_registry (calendar/calendar_registry.h), not in this class.
  */
@@ -75,6 +78,8 @@ public:
      * HolidayCalendar::daysBetween and QuantLib's businessDaysBetween
      * defaults; this is the count BUS/252 uses. If to_date < from_date the
      * result is the negated count of [to_date, from_date) (Strata throws).
+     *
+     * @throws std::invalid_argument if either date is invalid.
      */
     DATETIME_NODISCARD virtual int number_of_business_days(
         const date& from_date, const date& to_date) const = 0;

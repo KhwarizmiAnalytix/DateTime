@@ -164,8 +164,9 @@ struct document::impl
 
 document::document(std::string_view xml, read_options options)
 {
-    DATETIME_CHECK(!(xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
-                       options.max_nodes_ == 0 || options.max_periods_ == 0),
+    DATETIME_CHECK_VALUE(
+        !(xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
+            options.max_nodes_ == 0 || options.max_periods_ == 0),
         "FpML XML exceeds configured resource limits");
     auto data             = std::make_shared<impl>();
     data->state_.options_ = std::move(options);
@@ -185,12 +186,12 @@ document::document(std::string_view xml, read_options options)
         nullptr,
         XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
     auto* doc = data->state_.xml_.get();
-    DATETIME_CHECK(!(!doc || !errors.empty() || sink.dropped_),
+    DATETIME_CHECK_VALUE(!(!doc || !errors.empty() || sink.dropped_),
         "Malformed FpML XML: {}",
         errors.empty() ? "parse failed" : errors.front().message_);
-    DATETIME_CHECK(!(doc->intSubset || doc->extSubset), "FpML XML must not contain a DTD");
+    DATETIME_CHECK_VALUE(!(doc->intSubset || doc->extSubset), "FpML XML must not contain a DTD");
     const auto* root = xmlDocGetRootElement(doc);
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(!root || !root->ns || !root->ns->href ||
             detail::confirmation_namespace != reinterpret_cast<const char*>(root->ns->href) ||
             detail::attribute(root, "fpmlVersion") != "5-13"),
@@ -201,7 +202,7 @@ document::document(std::string_view xml, read_options options)
         const auto* node = pending.back();
         pending.pop_back();
         data->state_.nodes_.push_back(node);
-        DATETIME_CHECK(!(data->state_.nodes_.size() > data->state_.options_.max_nodes_),
+        DATETIME_CHECK_VALUE(!(data->state_.nodes_.size() > data->state_.options_.max_nodes_),
             "FpML XML exceeds node limit");
         const auto id = detail::attribute(node, "id");
         if (!id.empty() && !data->state_.ids_.emplace(id, node).second)
@@ -234,7 +235,10 @@ document::~document() = default;
 
 validation_report document::validate() const
 {
-    DATETIME_CHECK(!(!impl_), "Moved-from FpML document");
+    if (!impl_)
+    {
+        throw std::logic_error("Moved-from FpML document");
+    }
     validation_report result;
     // Validation can populate ID tables; keep the indexed input immutable.
     std::unique_ptr<xmlDoc, detail::doc_deleter> copy(xmlCopyDoc(impl_->state_.xml_.get(), 1));
@@ -274,7 +278,7 @@ validation_report document::validate() const
 std::vector<swap_leg> document::read_swap_legs() const
 {
     const auto report = validate();
-    DATETIME_CHECK(!(!report.schema_valid_ || !report.diagnostics_.empty()),
+    DATETIME_CHECK_VALUE(!(!report.schema_valid_ || !report.diagnostics_.empty()),
         "FpML validation failed: {}",
         report.diagnostics_.empty()
             ? std::string("XSD invalid")
@@ -287,9 +291,9 @@ namespace datetime::fpml::detail
 {
 const xmlNode* resolve(const state& state, const xmlNode* reference, std::string_view expected)
 {
-    DATETIME_CHECK(!(!reference), "Missing FpML reference");
+    DATETIME_CHECK_VALUE(!(!reference), "Missing FpML reference");
     const auto found = state.ids_.find(attribute(reference, "href"));
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(found == state.ids_.end() || (!expected.empty() && !named(found->second, expected))),
         "Unresolved or wrong-type FpML reference");
     return found->second;

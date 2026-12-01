@@ -81,7 +81,8 @@ struct schedule_parameters
 };
 
 /// Fluent parameter assembly. Each setter replaces one field. create() returns
-/// an independent value snapshot without consuming the builder. Convention and
+/// an independent value snapshot without consuming the builder; on an rvalue
+/// (std::move(builder).create()) it moves the parameters out. Convention and
 /// calendar pointers retain their existing shared ownership. Validation and date
 /// generation occur when the parameters are passed to schedule.
 class schedule_parameters_builder final
@@ -216,7 +217,8 @@ public:
         return *this;
     }
 
-    DATETIME_NODISCARD DATETIME_API const schedule_parameters& create() const;
+    DATETIME_NODISCARD DATETIME_API schedule_parameters create() const&;
+    DATETIME_NODISCARD DATETIME_API schedule_parameters create() &&;
 
     schedule_parameters_builder& with_reference_dates(
         std::map<std::string, adjustable_or_relative_date> value)

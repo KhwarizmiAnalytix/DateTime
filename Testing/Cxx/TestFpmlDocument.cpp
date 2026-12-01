@@ -78,7 +78,7 @@ TEST(FpmlDocument, OfficialExampleIsSchemaValidButViolatesBusinessRule57)
     EXPECT_TRUE(report.schema_valid_);
     EXPECT_TRUE(has_rule(report, "ird-57"));
     EXPECT_FALSE(report.fully_valid());
-    EXPECT_THROW((void)input.read_swap_legs(), std::exception);
+    EXPECT_THROW((void)input.read_swap_legs(), std::invalid_argument);
 }
 
 TEST(FpmlDocument, ReadsResolvedRelativeDateSchedulesWithExplicitCalendars)
@@ -134,25 +134,25 @@ TEST(FpmlDocument, AcceptsPrefixedNamespacesAndRejectsWrongViewOrVersion)
     EXPECT_EQ(input.read_swap_legs().size(), 2);
     EXPECT_THROW(
         (void)dt::fpml::document(replace_all(xml, "fpmlVersion=\"5-13\"", "fpmlVersion=\"5-12\"")),
-        std::exception);
+        std::invalid_argument);
     EXPECT_THROW(
         (void)dt::fpml::document(replace_all(xml, "FpML-5/confirmation", "FpML-5/reporting")),
-        std::exception);
+        std::invalid_argument);
 }
 
 TEST(FpmlDocument, RejectsMalformedXmlDtdAndResourceLimitViolations)
 {
-    EXPECT_THROW((void)dt::fpml::document("<broken>"), std::exception);
+    EXPECT_THROW((void)dt::fpml::document("<broken>"), std::invalid_argument);
     auto       xml = corrected_fixture();
     const auto end = xml.find("?>") + 2;
     xml.insert(end, "<!DOCTYPE dataDocument [<!ENTITY external SYSTEM 'file:///etc/passwd'>]>");
-    EXPECT_THROW((void)dt::fpml::document(xml), std::exception);
+    EXPECT_THROW((void)dt::fpml::document(xml), std::invalid_argument);
     auto limited           = options();
     limited.max_xml_bytes_ = 10;
-    EXPECT_THROW((void)dt::fpml::document(corrected_fixture(), limited), std::exception);
+    EXPECT_THROW((void)dt::fpml::document(corrected_fixture(), limited), std::invalid_argument);
     limited            = options();
     limited.max_nodes_ = 10;
-    EXPECT_THROW((void)dt::fpml::document(corrected_fixture(), limited), std::exception);
+    EXPECT_THROW((void)dt::fpml::document(corrected_fixture(), limited), std::invalid_argument);
 }
 
 TEST(FpmlDocument, DoesNotTrustInputSchemaLocationAndDetectsXsdFailure)
@@ -168,13 +168,13 @@ TEST(FpmlDocument, DoesNotTrustInputSchemaLocationAndDetectsXsdFailure)
     const auto               report = invalid.validate();
     EXPECT_FALSE(report.schema_valid_);
     EXPECT_TRUE(has_rule(report, "xsd"));
-    EXPECT_THROW((void)invalid.read_swap_legs(), std::exception);
+    EXPECT_THROW((void)invalid.read_swap_legs(), std::invalid_argument);
 }
 
 TEST(FpmlDocument, RejectsMissingCalendarsAndWrongReferenceTypes)
 {
     const dt::fpml::document no_calendar(corrected_fixture());
-    EXPECT_THROW((void)no_calendar.read_swap_legs(), std::exception);
+    EXPECT_THROW((void)no_calendar.read_swap_legs(), std::invalid_argument);
     auto xml = corrected_fixture();
     // Target an existing date ID rather than a calculation-period-dates object.
     const auto ref = xml.find("<calculationPeriodDatesReference href=\"");
@@ -266,6 +266,6 @@ TEST(FpmlDocument, CodingSchemeValidationDistinguishesUnknownInvalidAndCheckedVa
     report = invalid.validate();
     EXPECT_TRUE(report.coding_schemes_complete_);
     EXPECT_TRUE(has_rule(report, "invalid-code"));
-    EXPECT_THROW((void)invalid.read_swap_legs(), std::exception);
+    EXPECT_THROW((void)invalid.read_swap_legs(), std::invalid_argument);
 }
 }  // namespace

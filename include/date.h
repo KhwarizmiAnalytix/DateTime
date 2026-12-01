@@ -210,7 +210,14 @@ public:
     /// Signed number of days from @p rhs to this date.
     DATETIME_NODISCARD DATETIME_API days operator-(const date& rhs) const noexcept;
 
-    /// Calendar-day, week, month or year tenor (business-day tenors need a calendar).
+    /**
+     * @brief Calendar-day, week, month or year tenor (business-day tenors need a calendar).
+     *
+     * An invalid date is propagated.
+     *
+     * @throws std::runtime_error if the tenor is empty or in business days, or the
+     *         result is outside std::chrono's year range [-32767, 32767].
+     */
     DATETIME_NODISCARD DATETIME_API date operator+(const tenor& t) const;
     DATETIME_NODISCARD DATETIME_API date operator-(const tenor& t) const;
 

@@ -59,7 +59,7 @@ void business_day_convention_roll_nth_weekday::validate() const
     // Call parent validation for weekday
     business_day_convention_weekday::validate();
 
-    DATETIME_CHECK(n_ >= 1 && n_ <= 7, "n must be between 1 and 7 (inclusive) - got: {}", n_);
+    DATETIME_CHECK_VALUE(n_ >= 1 && n_ <= 7, "n must be between 1 and 7 (inclusive) - got: {}", n_);
 }
 
 //-----------------------------------------------------------------------------

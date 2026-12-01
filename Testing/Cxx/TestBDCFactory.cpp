@@ -537,7 +537,7 @@ TEST(BDCFactory, ModifiedFollowingBiMonthly)
     {
         const auto parsed = dt::business_day_convention::from_string(on_weekends(name));
         EXPECT_EQ(parsed->adjust(make_date(2026, 11, 14)), make_date(2026, 11, 13));
-        EXPECT_THROW((void)dt::business_day_convention::from_string(name), std::exception);
+        EXPECT_THROW((void)dt::business_day_convention::from_string(name), std::invalid_argument);
     }
     EXPECT_TRUE(bdc::requires_calendar(rule::MODIFIED_FOLLOWING_BI_MONTHLY));
     EXPECT_THROW(bdc(rule::MODIFIED_FOLLOWING_BI_MONTHLY, nullptr), std::runtime_error);
@@ -644,7 +644,7 @@ auto make_bdc = [](std::string_view s) { (void)dt::business_day_convention::from
 
 static void grouped_case_BDCFactory_Error_UnmatchedParen()
 {
-    EXPECT_THROW(make_bdc("(FRIDAY"), std::exception);
+    EXPECT_THROW(make_bdc("(FRIDAY"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_AdjustingConventionWithoutCalendar()
@@ -702,17 +702,17 @@ static void grouped_case_BDCFactory_CalendarName_Errors()
 {
     register_test_calendars();
     // Missing, unregistered or empty calendar.
-    EXPECT_THROW(make_bdc("FOLLOWING"), std::exception);
-    EXPECT_THROW(make_bdc("FOLLOWING,NOT_REGISTERED"), std::exception);
-    EXPECT_THROW(make_bdc("FOLLOWING,"), std::exception);
-    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A,"), std::exception);
+    EXPECT_THROW(make_bdc("FOLLOWING"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,NOT_REGISTERED"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A,"), std::invalid_argument);
     // Names are case-sensitive.
-    EXPECT_THROW(make_bdc("FOLLOWING,bdcf_a"), std::exception);
+    EXPECT_THROW(make_bdc("FOLLOWING,bdcf_a"), std::invalid_argument);
     // Conventions that take no calendar.
-    EXPECT_THROW(make_bdc("NONE,BDCF_A"), std::exception);
-    EXPECT_THROW(make_bdc("EOM,BDCF_A"), std::exception);
-    EXPECT_THROW(make_bdc("IMM,BDCF_A"), std::exception);
-    EXPECT_THROW(make_bdc("(15),BDCF_A"), std::exception);
+    EXPECT_THROW(make_bdc("NONE,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("EOM,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("IMM,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(15),BDCF_A"), std::invalid_argument);
 }
 
 TEST(BDCFactory, ImmCdsIsSupported)
@@ -732,53 +732,53 @@ TEST(BDCFactory, ImmCdsIsSupported)
 
 static void grouped_case_BDCFactory_Error_UnknownBareType()
 {
-    EXPECT_THROW(make_bdc("DEFINITELY_UNKNOWN_XYZ"), std::exception);
+    EXPECT_THROW(make_bdc("DEFINITELY_UNKNOWN_XYZ"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_UnknownWeekday()
 {
-    EXPECT_THROW(make_bdc("(BADDAY)"), std::exception);
+    EXPECT_THROW(make_bdc("(BADDAY)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_SingleLetterWeekdayPrefix()
 {
-    EXPECT_THROW(make_bdc("(LFRIDAY)"), std::exception);
-    EXPECT_THROW(make_bdc("(NFRIDAY)"), std::exception);
-    EXPECT_THROW(make_bdc("(PFRIDAY)"), std::exception);
+    EXPECT_THROW(make_bdc("(LFRIDAY)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(NFRIDAY)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(PFRIDAY)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_EmptyParens()
 {
-    EXPECT_THROW(make_bdc("()"), std::exception);
+    EXPECT_THROW(make_bdc("()"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_TooManyArgs()
 {
-    EXPECT_THROW(make_bdc("(1,FRIDAY,extra)"), std::exception);
+    EXPECT_THROW(make_bdc("(1,FRIDAY,extra)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_NthWeekday_BadWeekday()
 {
-    EXPECT_THROW(make_bdc("(3,BADDAY)"), std::exception);
+    EXPECT_THROW(make_bdc("(3,BADDAY)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_TwoArg_NonIntFirst()
 {
     // (FRIDAY,15) — weekday first without > or <
-    EXPECT_THROW(make_bdc("(FRIDAY,15)"), std::exception);
+    EXPECT_THROW(make_bdc("(FRIDAY,15)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_SameWeekday_BAPrefix()
 {
     // B/A no longer a valid prefix — treated as unknown weekday
-    EXPECT_THROW(make_bdc("(BMONDAY)"), std::exception);
-    EXPECT_THROW(make_bdc("(AFRIDAY)"), std::exception);
+    EXPECT_THROW(make_bdc("(BMONDAY)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("(AFRIDAY)"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Error_UnknownParameterisedType()
 {
-    EXPECT_THROW(make_bdc("ROLL_DAY(15)"), std::exception);
-    EXPECT_THROW(make_bdc("WEEKDAY(FRIDAY)"), std::exception);
+    EXPECT_THROW(make_bdc("ROLL_DAY(15)"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("WEEKDAY(FRIDAY)"), std::invalid_argument);
 }
 
 

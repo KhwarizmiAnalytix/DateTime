@@ -48,7 +48,7 @@ date business_day_convention_roll_day::adjust(const date& base_date) const
 //-----------------------------------------------------------------------------
 void business_day_convention_roll_day::validate() const
 {
-    DATETIME_CHECK(roll_day_ >= 1 && roll_day_ <= 31,
+    DATETIME_CHECK_VALUE(roll_day_ >= 1 && roll_day_ <= 31,
         "Roll day must be between 1 and 31 (inclusive), got: {}",
         roll_day_);
 }

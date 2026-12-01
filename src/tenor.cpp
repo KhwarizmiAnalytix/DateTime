@@ -205,8 +205,6 @@ tenor::tenor(std::string_view t) : tenor(from_string(t)) {}
 tenor tenor::from_string(std::string_view t)
 {
     tenor out;
-    DATETIME_CHECK_DEBUG(!t.empty(), "Tenor string cannot be empty");
-
     if (t.empty() || t == "INVALID")
     {
         out.unit_ = tenor_unit_enum::INVALID;
@@ -221,13 +219,9 @@ tenor tenor::from_string(std::string_view t)
         {
             out.unit_ = it->second.first;
             out.n_    = it->second.second;
-            DATETIME_CHECK_DEBUG(out.n_ != 0, "Tenor numeric value cannot be zero");
             return out;
         }
     }
-
-    DATETIME_CHECK_DEBUG(
-        t.length() >= 2, "Tenor string must have at least 2 characters (number + unit)");
 
     char unit = t.back();
     t.remove_suffix(1);
@@ -246,47 +240,30 @@ tenor tenor::from_string(std::string_view t)
         DATETIME_CHECK(
             ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '{}'", t);
     }
-    DATETIME_CHECK_DEBUG(out.n_ != 0, "Tenor numeric value cannot be zero");
-    DATETIME_CHECK_DEBUG(
-        out.n_ >= -1000 && out.n_ <= 1000, "Tenor numeric value must be between -1000 and 1000");
-
     switch (unit)
     {
     case 'd':
     case 'D':
         out.unit_ = tenor_unit_enum::DAY;
-        DATETIME_CHECK_DEBUG(out.n_ >= -36500 && out.n_ <= 36500,
-            "Day tenor must be between -36500 and 36500 (±100 years)");
         break;
     case 'b':
     case 'B':
         out.unit_ = tenor_unit_enum::BUSINESS_DAY;
-        DATETIME_CHECK_DEBUG(out.n_ >= -26000 && out.n_ <= 26000,
-            "Business day tenor must be between -26000 and 26000 (±100 years)");
         break;
     case 'w':
     case 'W':
         out.unit_ = tenor_unit_enum::WEEK;
-        DATETIME_CHECK_DEBUG(out.n_ >= -5200 && out.n_ <= 5200,
-            "Week tenor must be between -5200 and 5200 (±100 years)");
         break;
     case 'm':
     case 'M':
         out.unit_ = tenor_unit_enum::MONTH;
-        DATETIME_CHECK_DEBUG(out.n_ >= -1200 && out.n_ <= 1200,
-            "Month tenor must be between -1200 and 1200 (±100 years)");
         break;
     case 'y':
     case 'Y':
         out.unit_ = tenor_unit_enum::YEAR;
-        DATETIME_CHECK_DEBUG(
-            out.n_ >= -100 && out.n_ <= 100, "Year tenor must be between -100 and 100");
         break;
     default:
-        DATETIME_CHECK_DEBUG(
-            false, "Invalid tenor unit '{}'. Valid units are: D, W, M, Y, B", unit);
-        out.unit_ = tenor_unit_enum::INVALID;
-        out.n_    = 0;
+        DATETIME_THROW("Invalid tenor unit '", unit, "'. Valid units are: D, W, M, Y, B");
     }
     return out;
 }

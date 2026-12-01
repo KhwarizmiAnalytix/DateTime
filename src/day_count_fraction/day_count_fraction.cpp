@@ -422,7 +422,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
 
 double day_count_fraction::fraction(const date& start_date, const date& end_date) const
 {
-    DATETIME_CHECK(!(type_ == day_count_fraction_enum::ACT_ACT_ICMA),
+    DATETIME_CHECK_VALUE(!(type_ == day_count_fraction_enum::ACT_ACT_ICMA),
         "ACT/ACT ICMA requires coupon schedule context");
     const auto days = days_between_dates(start_date, end_date);
 
@@ -443,11 +443,12 @@ double day_count_fraction::fraction(
     {
         return -fraction(end, start, context);
     }
-    DATETIME_CHECK(
+    DATETIME_CHECK_VALUE(
         !(!start.ymd().ok() || !end.ymd().ok()), "Day-count context requires valid accrual dates");
-    DATETIME_CHECK(!(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
-                       (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
-                       (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok())),
+    DATETIME_CHECK_VALUE(
+        !(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
+            (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
+            (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok())),
         "Day-count context contains invalid coupon terms");
     if (start == end)
     {
@@ -455,31 +456,33 @@ double day_count_fraction::fraction(
     }
     if (type_ == day_count_fraction_enum::ACT_ACT_ICMA)
     {
-        DATETIME_CHECK(!(!std::isfinite(context.coupons_per_year_) ||
-                           context.coupons_per_year_ <= 0.0 || context.reference_periods_.empty()),
+        DATETIME_CHECK_VALUE(
+            !(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ <= 0.0 ||
+                context.reference_periods_.empty()),
             "ICMA requires a positive coupon frequency and nominal periods");
         double              result  = 0.0;
         auto                covered = start;
         std::optional<date> previous_end;
         for (const auto& [reference_start, reference_end] : context.reference_periods_)
         {
-            DATETIME_CHECK(!(!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
-                               reference_start >= reference_end ||
-                               (previous_end && reference_start != *previous_end)),
+            DATETIME_CHECK_VALUE(!(!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
+                                     reference_start >= reference_end ||
+                                     (previous_end && reference_start != *previous_end)),
                 "ICMA nominal periods must be ordered and contiguous");
             previous_end     = reference_end;
             const auto left  = std::max(start, reference_start);
             const auto right = std::min(end, reference_end);
             if (left < right)
             {
-                DATETIME_CHECK(!(left != covered), "ICMA nominal periods do not cover the accrual");
+                DATETIME_CHECK_VALUE(
+                    !(left != covered), "ICMA nominal periods do not cover the accrual");
                 result += static_cast<double>((right - left).count()) /
                           (static_cast<double>((reference_end - reference_start).count()) *
                               context.coupons_per_year_);
                 covered = right;
             }
         }
-        DATETIME_CHECK(!(covered != end), "ICMA nominal periods do not cover the accrual");
+        DATETIME_CHECK_VALUE(!(covered != end), "ICMA nominal periods do not cover the accrual");
         return result;
     }
     if (type_ == day_count_fraction_enum::ACT_365L && context.coupons_per_year_ > 0.0)
