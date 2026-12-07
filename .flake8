@@ -1,5 +1,4 @@
 [flake8]
-max-line-length = 100
-# Match the existing Ruff formatter's handling of slices and wrapped operators.
+max-line-length = 88
 extend-ignore = E203,W503
-exclude = ThirdParty,.git,.venv,build*,bazel-*,Testing/Integration,Testing/LegacyPython,Testing/Data
+select = E,F,W

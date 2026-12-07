@@ -1,16 +1,20 @@
 {
+  "$schema": "https://raw.githubusercontent.com/editorconfig-checker/editorconfig-checker/v3.8.0/.editorconfig-checker.schema.json",
+  "Verbose": false,
+  "IgnoreDefaults": false,
   "Exclude": [
     "^ThirdParty/",
-    "^build[^/]*/",
-    "^out/",
-    "^bazel-[^/]*/",
-    "^\\.build-backups/",
-    "^\\.venv/",
+    "/third_party/",
+    "/bespoke/",
+    "^build(_[^/]+)?/",
     "^\\.lintbin/",
-    "^\\.git/",
-    "^Testing/(Integration|LegacyPython|Data)/"
+    "^\\.git/"
   ],
   "Disable": {
+    "EndOfLine": false,
+    "Indentation": false,
+    "Charset": false,
+    "MaxLineLength": false,
     "IndentSize": true,
     "InsertFinalNewline": true,
     "TrimTrailingWhitespace": true

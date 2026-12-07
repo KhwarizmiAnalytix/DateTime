@@ -1,3 +1,6 @@
+# EditorConfig — https://editorconfig.org
+# Language formatters (clang-format, cmake-format) own wrapping.
+
 root = true
 
 [*]
@@ -8,8 +11,33 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[{CMakeLists.txt,*.cmake,*.cmake.in,*.yml,*.yaml,*.json}]
+[*.{py,pyi}]
+indent_size = 4
+
+[*.{c,cc,cxx,cpp,h,hh,hpp,hxx,cu,cuh,mm,m}]
+indent_size = 4
+
+[CMakeLists.txt]
+indent_size = 4
+
+[*.{cmake,cmake.in}]
+indent_size = 4
+
+[*.{yml,yaml}]
 indent_size = 2
 
-[*.md]
+[*.{json,jsonc}]
+indent_size = 2
+
+[*.toml]
+indent_size = 4
+
+[*.{sh,bash,zsh}]
+indent_size = 2
+
+[*.{md,mdx,markdown}]
 trim_trailing_whitespace = false
+indent_size = unset
+
+[{Makefile,makefile,GNUmakefile,*.mk}]
+indent_style = tab
