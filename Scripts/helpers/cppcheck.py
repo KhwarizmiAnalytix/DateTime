@@ -29,7 +29,7 @@ class CppcheckIssue:
         if not line or "," not in line:
             return None
 
-        parts = line.split(",", 4)
+        parts = line.split(",", 3)  # the message itself may contain commas
         if len(parts) < 4:
             return None
 
