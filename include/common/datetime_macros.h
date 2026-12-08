@@ -1,7 +1,8 @@
+// SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 /*
  * DateTime library — portable compiler macros (same pattern as Logging).
- *
- * SPDX-License-Identifier: GPL-3.0-or-later OR Commercial
  *
  * Contact: licensing@datetime.co.uk
  * Website: https://www.datetime.co.uk

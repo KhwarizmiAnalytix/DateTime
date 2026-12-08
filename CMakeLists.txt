@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 cmake_minimum_required(VERSION 3.20)
 # Standalone and add_subdirectory consumers share the same exported target.
 set(DATETIME_VERSION 1.0.0)

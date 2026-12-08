@@ -2,6 +2,7 @@
 name = "datetime"
 version = "1.0.0"
 description = "Standalone C++ date and time library"
+license = "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial"
 
 [tool.lint-tool]
 import-allowlist = ["helpers", "clang_format", "colorama", "psutil", "coverage_tool"]

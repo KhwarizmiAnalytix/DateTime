@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 #include "serialization_round_trip.h"
 
 #include <filesystem>  // for temp_directory_path, filesystem, path

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Embed the pinned official FpML 5.13 Confirmation schemas and type metadata.
 
 Usage: python3 Scripts/embed_fpml_schemas.py /path/to/confirmation-5-13_xml.zip

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("//bazel:datetime.bzl", "datetime_copts")
 cc_test(name = "DateTimeCxxTests", srcs = glob(["Test*.cpp"], exclude = ["TestStandalone.cpp"]) + ["//Testing:strata_fixtures"], copts = datetime_copts(), data = ["//Testing:fpml_fixtures"], deps = ["//:DateTime", "//:Fpml", "//Testing:test_support", "@googletest//:gtest_main", "@tinyxml2//:tinyxml2"], size = "large", timeout = "long")
