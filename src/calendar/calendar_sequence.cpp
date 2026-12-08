@@ -128,13 +128,14 @@ int calendar_sequence::number_of_business_days(const date& from_date, const date
     // Half-open [from_date, to_date), as calendar::number_of_business_days.
     DATETIME_CHECK_VALUE(
         !from_date.invalid() && !to_date.invalid(), "Business-day counts require valid dates");
-    if (from_date > to_date)
+    if (from_date.to_sys_days() > to_date.to_sys_days())
     {
         return -number_of_business_days(to_date, from_date);
     }
 
     int count = 0;
-    for (date d = next_business_day(from_date); d < to_date; d = next_business_day(d + 1))
+    for (date d = next_business_day(from_date); d.to_sys_days() < to_date.to_sys_days();
+        d       = next_business_day(d + 1))
     {
         ++count;
     }

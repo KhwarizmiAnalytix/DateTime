@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "common/constants.h"
+#include "common/date_constant.h"
 #include "common/datetime_export.h"
 #include "common/datetime_macros.h"
 #include "common/hash.h"
@@ -29,13 +29,18 @@ class tenor;
 inline constexpr std::chrono::weekday invalid_weekday{8};
 
 /**
- * @brief Calendar date backed by std::chrono::sys_days.
+ * @brief Calendar day plus a time of day, in whole seconds.
  *
- * A 4-byte, trivially copyable value type holding only a day serial. Civil
- * fields (year/month/day) are derived on demand, never cached, so copies and
- * comparisons stay as cheap as an int. It converts implicitly to and from
- * sys_days and from std::chrono::year_month_day, so chrono algorithms apply
- * directly.
+ * Trivially copyable. The day is a std::chrono::sys_days serial; year, month
+ * and day are derived from it. The clock is seconds since midnight, and hour,
+ * minute and second are derived from that. A date built without a time is
+ * midnight. It converts implicitly to and from sys_days (the conversion drops
+ * the clock) and from std::chrono::year_month_day.
+ *
+ * Calendar arithmetic keeps the time of day. operator- counts calendar days
+ * and ignores the clock. Ordering and equality include the clock. Day-count
+ * fractions and holiday calendars use the calendar day, so a time of day does
+ * not change a year fraction or hide a holiday.
  *
  * The class is the single source of calendar arithmetic for the library:
  *
@@ -78,14 +83,28 @@ public:
         const std::chrono::year_month_day& ymd) noexcept;  // NOLINT(google-explicit-constructor)
 
     /**
-     * @brief Builds a date from integer components, rolling over out-of-range
-     * months and days: (2020, 13, 1) is 2021-01-01, (2020, 3, 0) is 2020-02-29.
+     * @brief Builds a date at midnight from integer components.
+     *
+     * Out-of-range months and days roll: (2020, 13, 1) is 2021-01-01 and
+     * (2020, 3, 0) is 2020-02-29.
      */
     DATETIME_API date(int y, int m, int d) noexcept;
 
     /**
-     * @brief Builds a date from "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD",
-     * "YYYY-MM-DDTHH:MM:SS" or "YYYY-MM-DDTHH:MM:SS.mmm" (time is ignored).
+     * @brief Builds a date from integer components and a time of day.
+     *
+     * Months, days and clock fields roll, as in the midnight constructor.
+     * (2020, 1, 1, 24, 0, 0) is 2020-01-02.
+     */
+    DATETIME_API date(int y, int m, int d, int hour, int minute, int second) noexcept;
+
+    /**
+     * @brief Builds a date from "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD"
+     * or an ISO date-time "YYYY-MM-DDTHH:MM[:SS][.fraction]".
+     *
+     * A trailing Z or ±HH:MM offset is accepted and not applied: the clock is
+     * the time written in the string. A fractional second is dropped. A clock
+     * field outside 00:00:00-23:59:59 is rejected.
      *
      * @param ref_date Supplies the century for the two-digit "MonYY" form.
      * @throws std::runtime_error on malformed input.
@@ -113,8 +132,27 @@ public:
     /// Day of the month, 1 to 31.
     DATETIME_NODISCARD DATETIME_API int day() const noexcept;
 
+    /// Hour of the day, 0 to 23. Midnight when the date was built without a time.
+    DATETIME_NODISCARD int hour() const noexcept
+    {
+        return seconds_ / (date_constant::SECONDS_PER_HOUR);
+    }
+
+    /// Minute of the hour, 0 to 59.
+    DATETIME_NODISCARD int minute() const noexcept
+    {
+        return (seconds_ / date_constant::SECONDS_PER_MINUTE) % date_constant::MINUTES_PER_HOUR;
+    }
+
+    /// Second of the minute, 0 to 59.
+    DATETIME_NODISCARD int second() const noexcept
+    {
+        return seconds_ % date_constant::SECONDS_PER_MINUTE;
+    }
+
     DATETIME_NODISCARD DATETIME_API std::chrono::weekday weekday() const noexcept;
 
+    /// "YYYY-MM-DD", or "YYYY-MM-DDTHH:MM:SS" when the time is not midnight.
     DATETIME_NODISCARD DATETIME_API std::string to_string() const;
 
     // ------------------------------------------------------------------------
@@ -210,7 +248,7 @@ public:
         return *this - days{static_cast<int>(n)};
     }
 
-    /// Signed number of days from @p rhs to this date.
+    /// Signed calendar days from @p rhs to this date. The time of day is ignored.
     DATETIME_NODISCARD DATETIME_API days operator-(const date& rhs) const noexcept;
 
     /**
@@ -250,15 +288,22 @@ public:
     DATETIME_NODISCARD DATETIME_API static bool is_date(const std::string& str);
 
 private:
+    /// @p days at this date's time of day.
+    date on_day(sys_days days) const noexcept;
+
     static constexpr sys_days invalid_days_{days{std::numeric_limits<days::rep>::min()}};
 
     sys_days days_{invalid_days_};
+    /// Seconds since midnight, in [0, 86400).
+    int seconds_ = 0;
 };
 
-static_assert(sizeof(date) == sizeof(std::chrono::sys_days), "date must stay a bare day serial");
 static_assert(std::is_trivially_copyable_v<date>, "date must be trivially copyable");
+static_assert(sizeof(date) >= sizeof(std::chrono::sys_days) + sizeof(int),
+    "date stores a day serial and seconds since midnight");
 
-/// Formats with %Y, %m, %d, %b (Jan) and %B (January); other specifiers pass through.
+/// Formats with %Y, %m, %d, %b (Jan), %B (January), %H/%h (hour), %S/%s (second)
+/// and %mi (minute). %H:%M:%S is rewritten so %M is the minute there.
 DATETIME_NODISCARD DATETIME_API std::string format_date(const date& d, std::string_view format);
 
 DATETIME_API std::ostream& operator<<(std::ostream& os, const date& dt);

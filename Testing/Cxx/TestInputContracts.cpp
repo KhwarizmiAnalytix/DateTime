@@ -249,10 +249,9 @@ TEST(InputContracts, StringsDoNotDependOnTheGlobalLocale)
     std::ostringstream streamed;
     streamed << expected;
     EXPECT_EQ(streamed.str(), "2024-03-09");
-    for (const auto* text : {"2024-03-09", "2024-03-09T10:11:12", "09Mar2024"})
-    {
-        EXPECT_EQ(dt::date::from_string(text), expected) << text;
-    }
+    EXPECT_EQ(dt::date::from_string("2024-03-09"), expected);
+    EXPECT_EQ(dt::date::from_string("2024-03-09T10:11:12"), dt::date(2024, 3, 9, 10, 11, 12));
+    EXPECT_EQ(dt::date::from_string("09Mar2024"), expected);
     EXPECT_EQ(dt::date::from_string("Mar2024"), dt::date(2024, 3, 1));
     EXPECT_EQ(dt::date::from_string("Mar24", expected), dt::date(2024, 3, 1));
     EXPECT_EQ(dt::tenor(1000, dt::tenor_unit_enum::DAY).to_string(), "1000d");

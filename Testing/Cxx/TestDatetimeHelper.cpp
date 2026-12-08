@@ -3,12 +3,12 @@
 
 #include <string>
 
-#include "common/datetime_macros.h"
-#include "date.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
-#include "tenor.h"
+#include "common/datetime_macros.h"
+#include "date.h"
 #include "datetimeTest.h"
+#include "tenor.h"
 
 using namespace datetime;
 
@@ -77,8 +77,10 @@ DATETIMETEST(Date, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::date::is_date("16:56:4"));
 
-    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43"));
-    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43.000"));
+    EXPECT_EQ(::datetime::date(2021, 12, 8, 16, 56, 43),
+        ::datetime::date::from_string("2021-12-08T16:56:43"));
+    EXPECT_EQ(::datetime::date(2021, 12, 8, 16, 56, 43),
+        ::datetime::date::from_string("2021-12-08T16:56:43.000"));
 
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
@@ -87,8 +89,8 @@ DATETIMETEST(Date, DatetimeHelper)
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-120-8"));
 
-    ::datetime::date       d_(2004, 2, 29);
-    auto ymd = d_.ymd();
+    ::datetime::date d_(2004, 2, 29);
+    auto             ymd = d_.ymd();
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((ymd).day())), 29);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((ymd).month())), 2);
     EXPECT_EQ(static_cast<int>((ymd).year()), 2004);
@@ -103,14 +105,15 @@ DATETIMETEST(Date, DatetimeHelper)
         EXPECT_EQ(result_neg_day, base_date - 10);
 
         // Test large multipliers (tenor already encodes the count)
-        auto result_large_mult = base_date + ::datetime::tenor(100, ::datetime::tenor_unit_enum::DAY);
+        auto result_large_mult =
+            base_date + ::datetime::tenor(100, ::datetime::tenor_unit_enum::DAY);
         EXPECT_EQ(result_large_mult, base_date + 100);
 
         // Test month addition across year boundaries
         auto dec_date          = ::datetime::date(2023, 12, 15);
         auto month_tenor       = ::datetime::tenor("2M");
         auto result_cross_year = dec_date + month_tenor;
-        auto result_ymd = ::datetime::date(result_cross_year).ymd();
+        auto result_ymd        = ::datetime::date(result_cross_year).ymd();
         EXPECT_EQ(static_cast<int>((result_ymd).year()), 2024);
         EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_ymd).month())), 2);
         EXPECT_EQ(static_cast<int>(static_cast<unsigned>((result_ymd).day())), 15);
@@ -129,7 +132,7 @@ DATETIMETEST(Date, DatetimeHelper)
         EXPECT_TRUE(::datetime::date::is_leap_year(2000));
 
         // Test adding months to leap year dates
-        auto leap_feb29 = ::datetime::date(2024, 2, 29);
+        auto leap_feb29  = ::datetime::date(2024, 2, 29);
         auto year_later  = leap_feb29 + ::datetime::tenor("12M");
         auto result_leap = ::datetime::date(year_later).ymd();
         // Feb-29 + 12M clamps to Feb-28 in the non-leap target year 2025

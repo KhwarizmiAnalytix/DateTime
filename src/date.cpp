@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "date.h"
-#include "common/constants.h"
+#include "common/date_constant.h"
 #include "common/datetime_macros.h"
 #include "common/hash.h"
 #include "tenor.h"
@@ -121,6 +121,23 @@ date::date(const std::chrono::year_month_day& ymd) noexcept
 
 date::date(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
 
+date::date(int y, int m, int d, int hour, int minute, int second) noexcept : date(y, m, d)
+{
+    const auto tod = std::chrono::seconds{
+        static_cast<std::int64_t>(hour) * date_constant::SECONDS_PER_HOUR +
+        static_cast<std::int64_t>(minute) * date_constant::SECONDS_PER_MINUTE + second};
+    const auto tp = std::chrono::sys_seconds{days_} + tod;
+    days_         = std::chrono::floor<std::chrono::days>(tp);
+    seconds_      = static_cast<int>((tp - days_).count());
+}
+
+date date::on_day(sys_days days) const noexcept
+{
+    date result{days};
+    result.seconds_ = seconds_;
+    return result;
+}
+
 //-----------------------------------------------------------------------------
 // Observers
 //-----------------------------------------------------------------------------
@@ -204,12 +221,12 @@ date date::start_of_month() const noexcept
         return *this;
     }
     const auto ymd = this->ymd();
-    return date{ymd.year() / ymd.month() / std::chrono::day{1}};
+    return on_day(sys_days{ymd.year() / ymd.month() / std::chrono::day{1}});
 }
 
 date date::end_of_month(bool ignore_leap_years) const noexcept
 {
-    return with_day(time::MAX_DAYS_PER_MONTH, ignore_leap_years);
+    return with_day(date_constant::MAX_DAYS_PER_MONTH, ignore_leap_years);
 }
 
 date date::with_day(int day_of_month, bool ignore_leap_years) const noexcept
@@ -220,7 +237,8 @@ date date::with_day(int day_of_month, bool ignore_leap_years) const noexcept
     }
     const auto ymd     = this->ymd();
     const int  clamped = std::clamp(day_of_month, 1, days_in_month(ignore_leap_years));
-    return date{ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(clamped)}};
+    return on_day(
+        sys_days{ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(clamped)}});
 }
 
 date date::nth_weekday(int n, std::chrono::weekday wd) const noexcept
@@ -231,7 +249,7 @@ date date::nth_weekday(int n, std::chrono::weekday wd) const noexcept
     }
     const auto ymd = this->ymd();
     const auto ymw = ymd.year() / ymd.month() / wd[static_cast<unsigned>(n)];
-    return ymw.ok() ? date{sys_days{ymw}} : date{};
+    return ymw.ok() ? on_day(sys_days{ymw}) : date{};
 }
 
 date date::last_weekday(std::chrono::weekday wd) const noexcept
@@ -241,17 +259,17 @@ date date::last_weekday(std::chrono::weekday wd) const noexcept
         return {};
     }
     const auto ymd = this->ymd();
-    return date{sys_days{ymd.year() / ymd.month() / std::chrono::weekday_last{wd}}};
+    return on_day(sys_days{ymd.year() / ymd.month() / std::chrono::weekday_last{wd}});
 }
 
 date date::previous_or_same(std::chrono::weekday wd) const noexcept
 {
-    return invalid() ? *this : date{days_ - (weekday() - wd)};
+    return invalid() ? *this : on_day(days_ - (weekday() - wd));
 }
 
 date date::next_or_same(std::chrono::weekday wd) const noexcept
 {
-    return invalid() ? *this : date{days_ + (wd - weekday())};
+    return invalid() ? *this : on_day(days_ + (wd - weekday()));
 }
 
 //-----------------------------------------------------------------------------
@@ -265,12 +283,12 @@ date date::add_months(int n) const noexcept
     }
     const auto ymd = this->ymd();
     const auto ym  = ymd.year() / ymd.month() + std::chrono::months{n};
-    return date{ym / std::min(ymd.day(), (ym / std::chrono::last).day())};
+    return on_day(sys_days{ym / std::min(ymd.day(), (ym / std::chrono::last).day())});
 }
 
 date date::add_years(int n) const noexcept
 {
-    return add_months(time::MONTHS_PER_YEAR * n);
+    return add_months(date_constant::MONTHS_PER_YEAR * n);
 }
 
 date& date::operator+=(days n) noexcept
@@ -338,7 +356,7 @@ bool date::is_leap_year(int y) noexcept
 
 int date::days_in_month(int y, int m) noexcept
 {
-    if (m < 1 || m > time::MONTHS_PER_YEAR)
+    if (m < 1 || m > date_constant::MONTHS_PER_YEAR)
     {
         return 0;
     }
@@ -364,12 +382,16 @@ std::string format_date(const date& d, std::string_view format)
     oss << std::setfill('0');
 
     std::string adjusted_format(format.data(), format.size());
-    std::regex  time_pattern("(%[Hh]):([a-zA-Z]+):(%[Ss])");
-    adjusted_format = std::regex_replace(adjusted_format, time_pattern, "$1:%mi:$3");
+    // %M is the month. Between an hour and a second it is the minute, including %H:%M:%S.
+    std::regex time_pattern(R"((%[Hh]):%?[A-Za-z]+:(%[Ss]))");
+    adjusted_format = std::regex_replace(adjusted_format, time_pattern, "$1:%mi:$2");
 
-    const int year  = d.year();
-    const int month = d.month();
-    const int day   = d.day();
+    const int year   = d.year();
+    const int month  = d.month();
+    const int day    = d.day();
+    const int hour   = d.hour();
+    const int minute = d.minute();
+    const int second = d.second();
 
     for (size_t i = 0; i < adjusted_format.size(); ++i)
     {
@@ -382,12 +404,28 @@ std::string format_date(const date& d, std::string_view format)
                 oss << std::setw(4) << year;
                 break;
             case 'M':
-            case 'm':
                 oss << std::setw(2) << std::setfill('0') << month;
                 break;
             case 'D':
             case 'd':
                 oss << std::setw(2) << std::setfill('0') << day;
+                break;
+            case 'H':
+            case 'h':
+                oss << std::setw(2) << std::setfill('0') << hour;
+                break;
+            case 'S':
+            case 's':
+                oss << std::setw(2) << std::setfill('0') << second;
+                break;
+            case 'm':
+                if (i + 2 < adjusted_format.size() && adjusted_format[i + 2] == 'i')
+                {
+                    oss << std::setw(2) << std::setfill('0') << minute;
+                    ++i;  // %mi
+                    break;
+                }
+                oss << std::setw(2) << std::setfill('0') << month;
                 break;
             case 'B':
                 oss << std::setw(3) << std::setfill('0') << full_months[month - 1];
@@ -423,7 +461,8 @@ date date::operator+(const tenor& t) const
     const auto n = static_cast<std::int64_t>(t.n());
     if (t.is_month_based_interval())
     {
-        const auto months = n * (t.unit() == tenor_unit_enum::YEAR ? time::MONTHS_PER_YEAR : 1);
+        const auto months =
+            n * (t.unit() == tenor_unit_enum::YEAR ? date_constant::MONTHS_PER_YEAR : 1);
         // Decode once for both the check and the result (add_months would decode again).
         const auto from   = ymd();
         const auto target = std::int64_t{12} * static_cast<int>(from.year()) +
@@ -431,13 +470,13 @@ date date::operator+(const tenor& t) const
         DATETIME_CHECK(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
             "date + tenor: result is outside the supported year range");
         const auto to = from.year() / from.month() + std::chrono::months{static_cast<int>(months)};
-        return date{to / std::min(from.day(), (to / std::chrono::last).day())};
+        return on_day(sys_days{to / std::min(from.day(), (to / std::chrono::last).day())});
     }
 
     DATETIME_CHECK(t.unit() == tenor_unit_enum::DAY || t.unit() == tenor_unit_enum::WEEK,
         "date + tenor: unsupported tenor unit {}",
         static_cast<int>(t.unit()));
-    const auto count  = n * (t.unit() == tenor_unit_enum::WEEK ? time::DAYS_PER_WEEK : 1);
+    const auto count  = n * (t.unit() == tenor_unit_enum::WEEK ? date_constant::DAYS_PER_WEEK : 1);
     const auto target = days_.time_since_epoch().count() + count;
     DATETIME_CHECK(target >= date(-32767, 1, 1).days_.time_since_epoch().count() &&
                        target <= date(32767, 12, 31).days_.time_since_epoch().count(),
@@ -461,9 +500,10 @@ date date::from_string(std::string_view str, const date& ref_date)
 {
     DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
 
-    // ISO 8601: YYYY-MM-DD, optionally followed by a time (validated, then ignored):
+    // ISO 8601: YYYY-MM-DD, optionally followed by a time that is stored:
     // 'T' or ' ', HH:MM[:SS[.fff…]], then an optional 'Z' or ±HH:MM offset.
-    // Anything else after the date is rejected, so "2026-11-21garbage" throws.
+    // The offset is not applied and a fraction is dropped. Anything else after
+    // the date is rejected, so "2026-11-21garbage" throws.
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
         if (str.size() > 10)
@@ -475,7 +515,30 @@ date date::from_string(std::string_view str, const date& ref_date)
         }
         if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
         {
-            return date{*ymd};
+            int hour   = 0;
+            int minute = 0;
+            int second = 0;
+            if (str.size() > 10)
+            {
+                const auto clock = str.substr(11);
+                hour             = two_digit_int(clock, 0);
+                minute           = two_digit_int(clock, 3);
+                if (clock.size() >= 8 && clock[5] == ':')
+                {
+                    second = two_digit_int(clock, 6);
+                }
+                DATETIME_CHECK(hour >= 0 && hour < date_constant::HOURS_PER_DAY && minute >= 0 &&
+                                   minute < date_constant::MINUTES_PER_HOUR && second >= 0 &&
+                                   second < date_constant::SECONDS_PER_MINUTE,
+                    "Invalid ISO date-time: {}",
+                    str);
+            }
+            return date{static_cast<int>(ymd->year()),
+                static_cast<int>(static_cast<unsigned>(ymd->month())),
+                static_cast<int>(static_cast<unsigned>(ymd->day())),
+                hour,
+                minute,
+                second};
         }
         DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
     }
@@ -521,7 +584,11 @@ date date::from_string(std::string_view str, const date& ref_date)
 //-----------------------------------------------------------------------------
 std::string date::to_string() const
 {
-    return format_date(*this, "%Y-%m-%d");
+    if (seconds_ == 0)
+    {
+        return format_date(*this, "%Y-%m-%d");
+    }
+    return format_date(*this, "%Y-%m-%dT%H:%mi:%S");
 }
 
 //-----------------------------------------------------------------------------
@@ -553,7 +620,7 @@ bool date::is_date(const std::string& str)
                 &second,
                 &millis) >= 3)
         {
-            if (month < 1 || month > time::MONTHS_PER_YEAR)
+            if (month < 1 || month > date_constant::MONTHS_PER_YEAR)
             {
                 return false;
             }
@@ -582,7 +649,11 @@ bool date::is_date(const std::string& str)
 //-----------------------------------------------------------------------------
 std::size_t std::hash<datetime::date>::operator()(const datetime::date& dt) const noexcept
 {
-    return std::hash<int>()(dt.to_sys_days().time_since_epoch().count());
+    std::size_t seed = std::hash<int>()(dt.to_sys_days().time_since_epoch().count());
+    datetime::hash_combine(seed, dt.hour());
+    datetime::hash_combine(seed, dt.minute());
+    datetime::hash_combine(seed, dt.second());
+    return seed;
 }
 
 std::size_t std::hash<std::pair<datetime::date, datetime::date>>::operator()(

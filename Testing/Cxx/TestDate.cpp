@@ -7,6 +7,7 @@
  */
 
 #include <chrono>
+#include <functional>
 #include <unordered_map>
 #include <utility>
 
@@ -167,12 +168,43 @@ static void grouped_case_Date_FromStringRejectsTrailingGarbage()
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T"));
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T10:00:00junk"));
 
-    // ISO date-times are still accepted; the time is ignored.
     EXPECT_EQ(dt::date::from_string("2026-11-21"), dt::date(2026, 11, 21));
-    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30"), dt::date(2026, 11, 21));
-    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15"), dt::date(2026, 11, 21));
-    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15.250Z"), dt::date(2026, 11, 21));
-    EXPECT_EQ(dt::date::from_string("2026-11-21 10:30:15+01:00"), dt::date(2026, 11, 21));
+    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30"), dt::date(2026, 11, 21, 10, 30, 0));
+    EXPECT_EQ(dt::date::from_string("2026-11-21T10:30:15"), dt::date(2026, 11, 21, 10, 30, 15));
+    EXPECT_EQ(
+        dt::date::from_string("2026-11-21T10:30:15.250Z"), dt::date(2026, 11, 21, 10, 30, 15));
+    EXPECT_EQ(
+        dt::date::from_string("2026-11-21 10:30:15+01:00"), dt::date(2026, 11, 21, 10, 30, 15));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T24:00:00"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T12:60:00"));
+}
+
+static void grouped_case_Date_TimeOfDay()
+{
+    const dt::date stamp(2024, 1, 31, 10, 30, 15);
+    EXPECT_EQ(stamp.hour(), 10);
+    EXPECT_EQ(stamp.minute(), 30);
+    EXPECT_EQ(stamp.second(), 15);
+    EXPECT_EQ(stamp.to_string(), "2024-01-31T10:30:15");
+    EXPECT_EQ(dt::date(2024, 3, 9).to_string(), "2024-03-09");
+    EXPECT_EQ(dt::date::from_string(stamp.to_string()), stamp);
+    EXPECT_EQ(dt::format_date(stamp, "%Y-%m-%d %H:%mi:%S"), "2024-01-31 10:30:15");
+    EXPECT_EQ(dt::format_date(stamp, "%H:%M:%S"), "10:30:15");
+
+    EXPECT_EQ(stamp.add_months(1), dt::date(2024, 2, 29, 10, 30, 15));
+    EXPECT_EQ(stamp.end_of_month(), stamp);
+    EXPECT_EQ(stamp + dt::date::days{1}, dt::date(2024, 2, 1, 10, 30, 15));
+    EXPECT_EQ(stamp + dt::tenor("1d"), dt::date(2024, 2, 1, 10, 30, 15));
+
+    EXPECT_EQ(dt::date(2024, 1, 2, 1, 0, 0) - dt::date(2024, 1, 1, 23, 0, 0), dt::date::days{1});
+    EXPECT_LT(dt::date(2024, 1, 1, 10, 0, 0), dt::date(2024, 1, 1, 11, 0, 0));
+    EXPECT_LT(dt::date(2024, 1, 1, 23, 0, 0), dt::date(2024, 1, 2));
+    EXPECT_EQ(dt::date(2024, 1, 1, 23, 59, 60), dt::date(2024, 1, 2));
+    EXPECT_EQ(dt::date(2024, 1, 1, -1, 0, 0), dt::date(2023, 12, 31, 23, 0, 0));
+
+    std::hash<dt::date> hasher;
+    EXPECT_EQ(hasher(stamp), hasher(dt::date(2024, 1, 31, 10, 30, 15)));
+    EXPECT_NE(hasher(stamp), hasher(dt::date(2024, 1, 31)));
 }
 
 // Related cases share scenario-level test results; each helper keeps fatal failures local.
@@ -237,5 +269,9 @@ TEST(Date, StringParsing)
     {
         SCOPED_TRACE("FromStringRejectsTrailingGarbage");
         EXPECT_NO_FATAL_FAILURE(grouped_case_Date_FromStringRejectsTrailingGarbage());
+    }
+    {
+        SCOPED_TRACE("TimeOfDay");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_Date_TimeOfDay());
     }
 }

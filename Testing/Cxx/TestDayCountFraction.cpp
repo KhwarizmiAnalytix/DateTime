@@ -1204,6 +1204,20 @@ TEST(DayCountConventionFromString, RejectsUnknownNames)
     }
 }
 
+TEST(DayCountFraction, TimeOfDayDoesNotChangeTheYearFraction)
+{
+    day_count_fraction act365(day_count_fraction_enum::ACT_365);
+    EXPECT_DOUBLE_EQ(act365.fraction(date(2024, 1, 1, 23, 0, 0), date(2024, 1, 3, 1, 0, 0)),
+        act365.fraction(date(2024, 1, 1), date(2024, 1, 3)));
+    EXPECT_DOUBLE_EQ(act365.fraction(date(2024, 1, 3, 1, 0, 0), date(2024, 1, 1, 23, 0, 0)),
+        act365.fraction(date(2024, 1, 3), date(2024, 1, 1)));
+    EXPECT_DOUBLE_EQ(act365.fraction(date(2024, 1, 1, 9, 0, 0), date(2024, 1, 1, 18, 0, 0)), 0.0);
+
+    day_count_fraction afb(day_count_fraction_enum::ACT_ACT_AFB);
+    EXPECT_DOUBLE_EQ(afb.fraction(date(2023, 1, 1, 10, 0, 0), date(2024, 1, 1, 9, 0, 0)),
+        afb.fraction(date(2023, 1, 1), date(2024, 1, 1)));
+}
+
 TEST(DayCountConventionToString, CanonicalNamesRoundTrip)
 {
     {

@@ -5,8 +5,8 @@
 
 #include "common/datetime_macros.h"
 #include "date.h"
-#include "tenor.h"
 #include "datetimeTest.h"
+#include "tenor.h"
 
 using namespace datetime;
 
@@ -75,8 +75,10 @@ DATETIMETEST(Util, DatetimeHelper)
 
     EXPECT_FALSE(::datetime::date::is_date("16:56:4"));
 
-    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43"));
-    EXPECT_EQ(::datetime::date(d), ::datetime::date::from_string("2021-12-08T16:56:43.000"));
+    EXPECT_EQ(::datetime::date(2021, 12, 8, 16, 56, 43),
+        ::datetime::date::from_string("2021-12-08T16:56:43"));
+    EXPECT_EQ(::datetime::date(2021, 12, 8, 16, 56, 43),
+        ::datetime::date::from_string("2021-12-08T16:56:43.000"));
 
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-1-208"));
     ASSERT_ANY_THROW((void)::datetime::date::from_string("2021-12-0-"));

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#include "common/datetime_macros.h"
 #include "day_count_fraction/day_count_fraction.h"
+#include "common/datetime_macros.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,12 +25,24 @@ enum class dcc_30_360_type : int
     EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
 };
 
+// Day-count rules are defined on calendar days. A time of day must not flip a sign,
+// a leap-day test, or an ICMA coverage check.
+bool same_calendar_day(const date& lhs, const date& rhs) noexcept
+{
+    return lhs.to_sys_days() == rhs.to_sys_days();
+}
+
+bool before_calendar_day(const date& lhs, const date& rhs) noexcept
+{
+    return lhs.to_sys_days() < rhs.to_sys_days();
+}
+
 DATETIME_NODISCARD double days_between_dates_30_360(
     const date& start_date, const date& end_date, dcc_30_360_type meth) noexcept
 {
     // Match relativeYearFraction: apply the convention in chronological order,
     // then negate. The asymmetric endpoint rules must not be applied backwards.
-    if (start_date > end_date)
+    if (before_calendar_day(end_date, start_date))
     {
         return -days_between_dates_30_360(end_date, start_date, meth);
     }
@@ -119,18 +131,18 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 // intervening non-leap years. The remaining stub includes start and excludes end.
 DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
 {
-    if (start == end)
+    if (same_calendar_day(start, end))
     {
         return 0.0;
     }
-    if (start > end)
+    if (before_calendar_day(end, start))
     {
         return -year_fraction_afb(end, start);
     }
 
     int  years    = end.year() - start.year();
     date stub_end = end.add_years(-years);
-    if (stub_end < start)
+    if (before_calendar_day(stub_end, start))
     {
         --years;
         stub_end = end.add_years(-years);
@@ -140,9 +152,9 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
     // [start, stub_end) without stepping outside the date's supported range.
     const bool start_is_leap_day = start.month() == 2 && start.day() == 29;
     const bool end_is_leap_day   = stub_end.month() == 2 && stub_end.day() == 29;
-    const int  leap_days         = date::leap_days_between(start, stub_end) +
-                          static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
-    const double actual = static_cast<double>((stub_end - start).count());
+    const int  leap_days = date::leap_days_between(start, stub_end) +
+                           static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
+    const double actual  = static_cast<double>((stub_end - start).count());
     return static_cast<double>(years) + actual / (leap_days > 0 ? 366.0 : 365.0);
 }
 
@@ -150,11 +162,11 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
 // derived from the original start, restoring February 29 in leap target years.
 DATETIME_NODISCARD double year_fraction_act_act_year(const date& start, const date& end)
 {
-    if (start == end)
+    if (same_calendar_day(start, end))
     {
         return 0.0;
     }
-    if (start > end)
+    if (before_calendar_day(end, start))
     {
         return -year_fraction_act_act_year(end, start);
     }
@@ -163,7 +175,7 @@ DATETIME_NODISCARD double year_fraction_act_act_year(const date& start, const da
     // year before end's, so skip them (leaving at most two loop iterations).
     int  years       = std::max(0, end.year() - start.year() - 1);
     date anniversary = start.add_years(years);
-    while (end > anniversary.add_years(1))
+    while (before_calendar_day(anniversary.add_years(1), end))
     {
         anniversary = start.add_years(++years);
     }
@@ -299,7 +311,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
         // Act/Act ISDA: split at 1 January, each part over its own year length.
         // Not Act/Act ICMA, which needs the coupon schedule fraction() cannot take.
         // Handle reversed dates: compute forward then negate, consistent with ACT/365 sign.
-        if (start_date > end_date)
+        if (before_calendar_day(end_date, start_date))
         {
             return -days_between_dates(end_date, start_date);
         }
@@ -320,7 +332,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
     case day_count_fraction_enum::ACT_29:
     {
         // Antisymmetric, like ACT_ACT: the reversed period uses the same base.
-        if (start_date > end_date)
+        if (before_calendar_day(end_date, start_date))
         {
             return -days_between_dates(end_date, start_date);
         }
@@ -343,7 +355,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
         {
             const date feb29(year, 2, 29);
 
-            if (feb29 >= start_date && feb29 <= end_date)
+            if (!before_calendar_day(feb29, start_date) && !before_calendar_day(end_date, feb29))
             {
                 base = 366.0;
             }
@@ -393,7 +405,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
         return (double)(calendar_->number_of_business_days(start_date, end_date));
 
     case day_count_fraction_enum::B_1_1:
-        return start_date > end_date ? -1.0 : 1.0;
+        return before_calendar_day(end_date, start_date) ? -1.0 : 1.0;
 
     case day_count_fraction_enum::B_1_2:
     case day_count_fraction_enum::B_1_4:
@@ -423,7 +435,7 @@ double day_count_fraction::fraction(const date& start_date, const date& end_date
 double day_count_fraction::fraction(
     const date& start, const date& end, const day_count_context& context) const
 {
-    if (start > end)
+    if (before_calendar_day(end, start))
     {
         return -fraction(end, start, context);
     }
@@ -434,7 +446,7 @@ double day_count_fraction::fraction(
             (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
             (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok())),
         "Day-count context contains invalid coupon terms");
-    if (start == end)
+    if (same_calendar_day(start, end))
     {
         return type_ == day_count_fraction_enum::B_1_1 ? 1.0 : 0.0;
     }
@@ -449,24 +461,26 @@ double day_count_fraction::fraction(
         std::optional<date> previous_end;
         for (const auto& [reference_start, reference_end] : context.reference_periods_)
         {
-            DATETIME_CHECK_VALUE(!(!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
-                                     reference_start >= reference_end ||
-                                     (previous_end && reference_start != *previous_end)),
+            DATETIME_CHECK_VALUE(
+                !(!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
+                    !before_calendar_day(reference_start, reference_end) ||
+                    (previous_end && !same_calendar_day(reference_start, *previous_end))),
                 "ICMA nominal periods must be ordered and contiguous");
-            previous_end     = reference_end;
-            const auto left  = std::max(start, reference_start);
-            const auto right = std::min(end, reference_end);
-            if (left < right)
+            previous_end    = reference_end;
+            const auto left = before_calendar_day(start, reference_start) ? reference_start : start;
+            const auto right = before_calendar_day(end, reference_end) ? end : reference_end;
+            if (before_calendar_day(left, right))
             {
-                DATETIME_CHECK_VALUE(
-                    !(left != covered), "ICMA nominal periods do not cover the accrual");
+                DATETIME_CHECK_VALUE(!(!same_calendar_day(left, covered)),
+                    "ICMA nominal periods do not cover the accrual");
                 result += static_cast<double>((right - left).count()) /
                           (static_cast<double>((reference_end - reference_start).count()) *
                               context.coupons_per_year_);
                 covered = right;
             }
         }
-        DATETIME_CHECK_VALUE(!(covered != end), "ICMA nominal periods do not cover the accrual");
+        DATETIME_CHECK_VALUE(
+            !(!same_calendar_day(covered, end)), "ICMA nominal periods do not cover the accrual");
         return result;
     }
     if (type_ == day_count_fraction_enum::ACT_365L && context.coupons_per_year_ > 0.0)
@@ -483,7 +497,8 @@ double day_count_fraction::fraction(
     {
         const auto first = start.is_end_of_month() ? 30 : start.day();
         const auto last =
-            end.is_end_of_month() && !(end.month() == 2 && end == *context.maturity_date_)
+            end.is_end_of_month() &&
+                    !(end.month() == 2 && same_calendar_day(end, *context.maturity_date_))
                 ? 30
                 : end.day();
         return (360.0 * (end.year() - start.year()) + 30.0 * (end.month() - start.month()) + last -

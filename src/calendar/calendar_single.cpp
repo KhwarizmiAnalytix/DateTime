@@ -11,6 +11,15 @@
 
 namespace datetime
 {
+namespace
+{
+// Holidays are civil days. A query time must not miss a holiday stored at midnight.
+bool earlier_calendar_day(const date& lhs, const date& rhs) noexcept
+{
+    return lhs.to_sys_days() < rhs.to_sys_days();
+}
+}  // namespace
+
 //-----------------------------------------------------------------------------
 calendar_single::~calendar_single() = default;
 
@@ -85,9 +94,10 @@ date calendar_single::add_business_days(const date& from, int n) const
 bool calendar_single::is_business_day(const date& date) const
 {
     // First check if date is in the holiday dates list
-    if (!dates_.empty() && date <= dates_.back() && date >= dates_.front())
+    if (!dates_.empty() && !earlier_calendar_day(date, dates_.front()) &&
+        !earlier_calendar_day(dates_.back(), date))
     {
-        if (std::binary_search(dates_.begin(), dates_.end(), date))
+        if (std::binary_search(dates_.begin(), dates_.end(), date, earlier_calendar_day))
         {
             return false;
         }
@@ -179,13 +189,13 @@ int calendar_single::number_of_business_days(const date& from_date, const date& 
     // businessDaysBetween (includeFirst = true, includeLast = false).
     DATETIME_CHECK_VALUE(
         !from_date.invalid() && !to_date.invalid(), "Business-day counts require valid dates");
-    if (from_date == to_date)
+    if (from_date.to_sys_days() == to_date.to_sys_days())
     {
         return 0;
     }
 
     // Always compute ascending; negate for descending.
-    if (from_date > to_date)
+    if (from_date.to_sys_days() > to_date.to_sys_days())
     {
         return -calendar_single::number_of_business_days(to_date, from_date);
     }
@@ -231,8 +241,8 @@ int calendar_single::number_of_business_days(const date& from_date, const date& 
     // by the weekend logic, so only subtract weekday holidays.
     if (!dates_.empty())
     {
-        auto lower = std::lower_bound(dates_.begin(), dates_.end(), a);
-        auto upper = std::upper_bound(dates_.begin(), dates_.end(), b);
+        auto lower = std::lower_bound(dates_.begin(), dates_.end(), a, earlier_calendar_day);
+        auto upper = std::upper_bound(dates_.begin(), dates_.end(), b, earlier_calendar_day);
         for (auto itr = lower; itr != upper; ++itr)
         {
             if (!use_weekends_ || !calendar_single::is_weekend(*itr))
@@ -257,6 +267,10 @@ void calendar_single::initialize()
     // Sort the dates if any are provided
     if (!dates_.empty())
     {
+        for (date& holiday : dates_)
+        {
+            holiday = date{holiday.to_sys_days()};
+        }
         std::sort(dates_.begin(), dates_.end());
 
         // Remove any duplicates
