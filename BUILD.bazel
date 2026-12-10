@@ -22,7 +22,7 @@ cc_library(
 cc_library(
     name = "Fpml",
     srcs = glob(["src/fpml/*.cpp", "src/fpml/*.h", "src/fpml/*.inc"]),
-    hdrs = ["include/fpml/document.h"],
+    hdrs = ["include/fpml/conventions.h", "include/fpml/document.h"],
     copts = datetime_copts(),
     includes = ["include"],
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),

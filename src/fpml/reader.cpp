@@ -8,10 +8,10 @@
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_sequence.h"
+#include "fpml/conventions.h"
 #include "schedule/schedule.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <set>
 
@@ -19,19 +19,6 @@ namespace datetime::fpml::detail
 {
 namespace
 {
-int integer(const xmlNode* node)
-{
-    auto input = content(node);
-    if (!input.empty() && input.front() == '+')
-    {
-        input.erase(0, 1);
-    }
-    int result              = 0;
-    const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), result);
-    DATETIME_CHECK_VALUE(!(error != std::errc{} || end != input.data() + input.size()),
-        "FpML integer exceeds supported range");
-    return result;
-}
 bool boolean(const xmlNode* node)
 {
     const auto input = content(node);
@@ -44,16 +31,6 @@ bool boolean(const xmlNode* node)
         return false;
     }
     throw std::invalid_argument("Invalid FpML boolean");
-}
-date date_value(const xmlNode* node)
-{
-    const auto input = content(node);
-    // DateTime represents civil dates, not XML Schema dates with timezones or BCE years.
-    DATETIME_CHECK_VALUE(!(input.size() != 10 || input[4] != '-' || input[7] != '-'),
-        "Schedule requires an ISO civil date without a timezone");
-    const auto result = date::from_string(input);
-    DATETIME_CHECK_VALUE(!(!result.ymd().ok()), "Invalid FpML civil date");
-    return result;
 }
 std::optional<tenor> frequency(const xmlNode* node)
 {
@@ -91,40 +68,6 @@ pay_relative_to_enum relative_to(std::string_view input)
     }
     throw std::invalid_argument("Unsupported FpML date basis");
 }
-
-class offset_rule final : public business_day_convention
-{
-public:
-    offset_rule(tenor amount, ptr_const<calendar> days)
-        : business_day_convention(std::move(days)), amount_(amount)
-    {
-    }
-    date adjust(const date& input) const override
-    {
-        if (amount_.unit() == tenor_unit_enum::BUSINESS_DAY)
-        {
-            DATETIME_CHECK_VALUE(!(!holidays_), "Business offset needs calendars");
-            return holidays_->add_business_days(input, amount_.n());
-        }
-        const auto n = std::int64_t(amount_.n());
-        if (amount_.is_month_based_interval())
-        {
-            const auto months = n * (amount_.unit() == tenor_unit_enum::YEAR ? 12 : 1);
-            const auto target = std::int64_t(input.year()) * 12 + input.month() - 1 + months;
-            DATETIME_CHECK_VALUE(!(target < -32767LL * 12 || target > 32767LL * 12 + 11),
-                "Date offset exceeds supported range");
-            return input.add_months(static_cast<int>(months));
-        }
-        const auto days = n * (amount_.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        DATETIME_CHECK_VALUE(!(days < (date(-32767, 1, 1) - input).count() ||
-                                 days > (date(32767, 12, 31) - input).count()),
-            "Date offset exceeds supported range");
-        return input + date::days{days};
-    }
-
-private:
-    tenor amount_;
-};
 
 // FpML RollConventionEnum FRN, TBILL or SFE. FRN and TBILL need their resolved
 // calendar; report a missing one as malformed input, like the other FpML checks.
@@ -177,28 +120,30 @@ public:
             code);
         return found->second;
     }
-    ptr_const<calendar> calendar_for(const xmlNode* node) const
+    // Business center codes of @p node, following businessCentersReference.
+    std::vector<std::string> centers(const xmlNode* node) const
     {
-        auto* centers = child(node, "businessCenters");
+        auto* found = child(node, "businessCenters");
         if (const auto* ref = child(node, "businessCentersReference"))
         {
-            centers = resolve(state_, ref, "businessCenters");
+            found = resolve(state_, ref, "businessCenters");
         }
-        if (!centers)
-        {
-            return nullptr;
-        }
-        std::vector<ptr_const<calendar>> days;
-        for (auto* c = centers->children; c; c = c->next)
+        std::vector<std::string> codes;
+        for (auto* c = found ? found->children : nullptr; c; c = c->next)
         {
             if (named(c, "businessCenter"))
             {
-                days.push_back(center(content(c)));
+                codes.push_back(content(c));
             }
         }
-        DATETIME_CHECK_VALUE(!(days.empty()), "Empty FpML business centers");
-        return days.size() == 1 ? days.front()
-                                : util::make_ptr_const<calendar_sequence>(std::move(days));
+        DATETIME_CHECK_VALUE(!(found && codes.empty()), "Empty FpML business centers");
+        return codes;
+    }
+    ptr_const<calendar> calendar_for(const xmlNode* node) const
+    {
+        const auto codes = centers(node);
+        return codes.empty() ? nullptr
+                             : business_centers_calendar(codes, state_.options_.calendars_);
     }
     ptr_const<business_day_convention> adjustment(const xmlNode* node) const
     {
@@ -210,59 +155,52 @@ public:
         {
             node = resolve(state_, ref);
         }
-        auto name = value(node, "businessDayConvention");
-        DATETIME_CHECK_VALUE(!(name.empty()), "Missing FpML business day convention");
-        const std::map<std::string, business_day_convention_enum> conventions = {
-            {"NONE", business_day_convention_enum::UNADJUSTED},
-            {"FOLLOWING", business_day_convention_enum::FOLLOWING},
-            {"PRECEDING", business_day_convention_enum::PRECEDING},
-            {"MODFOLLOWING", business_day_convention_enum::MODIFIED_FOLLOWING},
-            {"MODPRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
-            {"NEAREST", business_day_convention_enum::NEAREST_FOLLOWING}};
-        const auto found = conventions.find(name);
-        DATETIME_CHECK_VALUE(!(found == conventions.end()), "Unknown FpML business day convention");
-        auto days = calendar_for(node);
-        DATETIME_CHECK_VALUE(
-            !(!days && name != "NONE"), "Adjusted dates require explicit calendars");
-        return util::make_ptr_const<business_day_convention_from_convention>(
-            found->second, std::move(days));
+        business_day_adjustments section;
+        section.business_day_convention_ = value(node, "businessDayConvention");
+        section.business_centers_        = centers(node);
+        return to_business_day_convention(section, state_.options_.calendars_);
     }
-    tenor offset_amount(const xmlNode* node) const
+    // The Offset-based section at @p node, with its business center references resolved.
+    date_offset offset_section(const xmlNode* node) const
     {
-        const auto count = integer(required(node, "periodMultiplier"));
-        const auto unit  = value(node, "period");
-        if (unit == "D")
+        date_offset result;
+        result.period_multiplier_                    = integer(required(node, "periodMultiplier"));
+        result.period_                               = value(node, "period");
+        result.day_type_                             = value(node, "dayType");
+        result.adjustments_.business_day_convention_ = value(node, "businessDayConvention");
+        result.adjustments_.business_centers_        = centers(node);
+        if (const auto* extra = child(node, "relativeDateAdjustments"))
         {
-            const auto kind = value(node, "dayType");
-            DATETIME_CHECK_VALUE(
-                !(kind != "Business" && kind != "Calendar" && !(count == 0 && kind.empty())),
-                "Nonzero day offset requires an explicit dayType");
-            const auto work = count < 0 ? -std::int64_t(count) : std::int64_t(count);
-            DATETIME_CHECK_VALUE(!(kind == "Business" && static_cast<std::uint64_t>(work) >
-                                                             state_.options_.max_periods_),
-                "Business-day offset exceeds configured work limit");
-            return tenor(
-                count, kind == "Business" ? tenor_unit_enum::BUSINESS_DAY : tenor_unit_enum::DAY);
+            result.relative_date_adjustments_ =
+                business_day_adjustments{value(extra, "businessDayConvention"), centers(extra), {}};
         }
-        DATETIME_CHECK_VALUE(
-            !(unit != "W" && unit != "M" && unit != "Y"), "Unsupported FpML offset unit");
-        return tenor(std::to_string(count) + unit);
+        if (const auto* ref = child(node, "dateRelativeTo"))
+        {
+            result.date_relative_to_ = attribute(ref, "href");
+        }
+        const auto amount = offset_tenor(result);
+        const auto work =
+            std::int64_t(amount.n()) < 0 ? -std::int64_t(amount.n()) : std::int64_t(amount.n());
+        DATETIME_CHECK_VALUE(!(amount.unit() == tenor_unit_enum::BUSINESS_DAY &&
+                                 static_cast<std::uint64_t>(work) > state_.options_.max_periods_),
+            "Business-day offset exceeds configured work limit");
+        return result;
     }
-    ptr_const<business_day_convention> offset(const xmlNode* node, bool adjust) const
+    tenor offset_amount(const xmlNode* node) const { return offset_tenor(offset_section(node)); }
+    // @p centers_from supplies the business centers of a plain Offset, which has none.
+    ptr_const<business_day_convention> offset(
+        const xmlNode* node, const xmlNode* centers_from = nullptr) const
     {
         if (!node)
         {
             return nullptr;
         }
-        const auto                                      amount = offset_amount(node);
-        std::vector<ptr_const<business_day_convention>> steps;
-        steps.push_back(util::make_ptr_const<offset_rule>(
-            amount, amount.unit() == tenor_unit_enum::BUSINESS_DAY ? calendar_for(node) : nullptr));
-        if (adjust)
+        auto section = offset_section(node);
+        if (centers_from)
         {
-            steps.push_back(adjustment(node));
+            section.adjustments_.business_centers_ = centers(centers_from);
         }
-        return util::make_ptr_const<business_day_convention_sequence>(std::move(steps));
+        return to_business_day_convention(section, state_.options_.calendars_);
     }
     date resolved_date(const xmlNode* node, std::set<const xmlNode*>& visiting) const
     {
@@ -272,11 +210,8 @@ public:
         if (const auto* ref = child(node, "dateRelativeTo"))
         {
             result = resolved_date(resolve(state_, ref), visiting);
-            result = offset(node, true)->adjust(result);
-            if (const auto* extra = child(node, "relativeDateAdjustments"))
-            {
-                result = adjustment(extra)->adjust(result);
-            }
+            // Includes relativeDateAdjustments.
+            result = offset(node)->adjust(result);
         }
         else if (const auto* unadjusted = child(node, "unadjustedDate"))
         {
@@ -401,8 +336,8 @@ public:
         {
             p.last_regular_period_end_date_ = date_value(last);
         }
-        p.day_count_fraction_ =
-            util::make_ptr_const<day_count_fraction>(from_string(value(calc, "dayCountFraction")));
+        p.day_count_fraction_ = util::make_ptr_const<day_count_fraction>(
+            day_count_fraction_from_fpml(value(calc, "dayCountFraction")));
         const auto* pay = required(stream, "paymentDates");
         {
             const auto* ref = child(pay, "calculationPeriodDatesReference");
@@ -414,7 +349,7 @@ public:
         payments.term_                = !payments.payment_frequency_;
         payments.pay_relative_to_     = relative_to(value(pay, "payRelativeTo"));
         payments.payment_days_offset_ = business_day_convention_sequence::compose(
-            offset(child(pay, "paymentDaysOffset"), false),
+            offset(child(pay, "paymentDaysOffset"), required(pay, "paymentDatesAdjustments")),
             adjustment(required(pay, "paymentDatesAdjustments")));
         if (const auto* first = child(pay, "firstPaymentDate"))
         {
@@ -467,14 +402,14 @@ public:
             const auto* fixing = required(resets, "fixingDates");
             DATETIME_CHECK_VALUE(!(resolve(state_, required(fixing, "dateRelativeTo")) != resets),
                 "Fixing dates must reference their reset schedule");
-            terms.fixing_dates_ = offset(fixing, true);
+            terms.fixing_dates_ = offset(fixing);
             if (const auto* initial = child(resets, "initialFixingDate"))
             {
                 if (resolve(state_, required(initial, "dateRelativeTo")) == resets)
                 {
                     DATETIME_CHECK_VALUE(!(child(initial, "adjustedDate")),
                         "Cached initial fixing on a schedule reference requires a resolved date");
-                    terms.initial_fixing_dates_ = offset(initial, true);
+                    terms.initial_fixing_dates_ = offset(initial);
                 }
                 else
                 {
@@ -517,7 +452,7 @@ public:
             fx.fixing_relative_to_ = p.resets_->reset_relative_to_;
             fx.fixing_days_offset_ = util::make_ptr_const<business_day_convention_sequence>(
                 std::vector<ptr_const<business_day_convention>>{
-                    p.resets_->reset_dates_adjustments_, offset(fixing, true)});
+                    p.resets_->reset_dates_adjustments_, offset(fixing)});
             fx.initial_notional_known_ = child(linked, "initialValue") != nullptr;
             p.fx_resets_               = fx;
             const auto* interim = required(linked, "varyingNotionalInterimExchangePaymentDates");
@@ -527,7 +462,7 @@ public:
                 !(payments.payment_frequency_ != p.calculation_period_frequency_ || payments.term_),
                 "FX interim payment-relative offsets require matching calculation/payment "
                 "frequencies");
-            exchanges.intermediate_exchange_days_offset_ = offset(interim, true);
+            exchanges.intermediate_exchange_days_offset_ = offset(interim);
             p.principal_exchanges_                       = exchanges;
         }
         else

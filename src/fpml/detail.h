@@ -4,6 +4,7 @@
 #ifndef DATETIME_SRC_FPML_DETAIL_H
 #define DATETIME_SRC_FPML_DETAIL_H
 #include "common/datetime_macros.h"
+#include "fpml/conventions.h"
 #include "fpml/document.h"
 
 #include <libxml/parser.h>
@@ -105,6 +106,17 @@ struct state
     std::vector<const xmlNode*>           nodes_;
     std::vector<diagnostic>               reference_errors_;
 };
+/// Parses @p xml without network, external entities or DTDs; throws invalid_argument.
+std::unique_ptr<xmlDoc, doc_deleter> parse_xml(std::string_view xml, std::size_t max_bytes);
+/// One calendar per FpML business center code; several form a calendar_sequence.
+ptr_const<calendar> business_centers_calendar(const std::vector<std::string>& codes,
+    const std::map<std::string, ptr_const<calendar>>&                         calendars);
+/// The shift of an FpML Offset; throws for units or dayTypes FpML forbids.
+tenor offset_tenor(const date_offset& offset);
+/// xs:int content, with an optional leading '+'.
+int integer(const xmlNode* node);
+/// ISO civil date content without a timezone.
+date           date_value(const xmlNode* node);
 const xmlNode* resolve(
     const state& state, const xmlNode* reference, std::string_view expected = {});
 std::vector<swap_leg> read_legs(const state& state);
