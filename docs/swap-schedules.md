@@ -240,9 +240,12 @@ Calendars are explicit `ptr_const<calendar>` values. `calendar`
 (`calendar/calendar.h`) is the interface; `calendar_single` holds one weekend
 rule and holiday list, and `calendar_sequence` combines several calendars: a
 date is a business day only if it is one in every calendar, as Strata's
-`CombinedHolidayCalendar`. Named calendars live in `calendar_registry`;
-`calendar_registry::from_string("GBLO,USNY")` returns a `calendar_sequence` for
-a list of names.
+`CombinedHolidayCalendar`. `calendar_union` is the opposite combination: a
+date is a business day if it is one in any calendar. Named calendars live in
+`calendar_registry`; `calendar_registry::from_string("GBLO+USNY")` returns a
+`calendar_sequence` and `calendar_registry::from_string("GBLO~USNY")` a
+`calendar_union`, as Strata's `LinkedHolidayCalendar`. `+` binds tighter
+than `~`.
 
 A nonzero business-day offset requires a calendar even if it has no
 holidays. A zero offset leaves the anchor unchanged; its separate date

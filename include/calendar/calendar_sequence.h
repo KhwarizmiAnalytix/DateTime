@@ -23,7 +23,9 @@ namespace datetime
  * The calendars are not merged: every calendar function is answered by
  * querying the calendars of the sequence, which are kept as given and
  * returned by calendars(). A sequence may contain other sequences.
- * calendar_registry::from_string("GBLO,USNY") builds one from registered names.
+ * calendar_registry::from_string("GBLO+USNY") builds one from registered names.
+ *
+ * calendar_union is the opposite combination: a business day in any calendar.
  */
 class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_sequence : public calendar
 {

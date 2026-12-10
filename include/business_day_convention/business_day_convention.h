@@ -71,10 +71,11 @@ public:
      * NONE / NOTAPPLICABLE / EOM needs a calendar, written after a comma as a
      * name registered with calendar_registry::register_calendar:
      *
-     * | String                | Meaning                                         |
-     * |-----------------------|-------------------------------------------------|
-     * | `FOLLOWING,GBLO`      | FOLLOWING on the GBLO calendar                  |
-     * | `MODFOLLOWING,GBLO,USNY` | MODIFIED_FOLLOWING on GBLO and USNY combined |
+     * | String                   | Meaning                                      |
+     * |--------------------------|----------------------------------------------|
+     * | `FOLLOWING,GBLO`         | FOLLOWING on the GBLO calendar               |
+     * | `MODFOLLOWING,GBLO+USNY` | MODIFIED_FOLLOWING, business day in both     |
+     * | `FOLLOWING,GBLO~USNY`    | FOLLOWING, business day in either            |
      *
      * The string is the only way to give the calendar. Calendar names are
      * case-sensitive and must be registered. A name after a convention that

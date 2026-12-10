@@ -189,7 +189,7 @@ static void grouped_case_CalendarSequence_FromRegisteredNames()
     EXPECT_EQ(a->next_business_day(MON_), TUE_);
     EXPECT_EQ(a, dt::calendar_registry::from_string("CALSEQ_A"));
 
-    const auto ab  = dt::calendar_registry::from_string("CALSEQ_A,CALSEQ_B");
+    const auto ab  = dt::calendar_registry::from_string("CALSEQ_A+CALSEQ_B");
     const auto seq = std::dynamic_pointer_cast<const dt::calendar_sequence>(ab);
     ASSERT_NE(seq, nullptr);
     EXPECT_EQ(seq->calendars().size(), 2U);
@@ -211,14 +211,16 @@ TEST(CalendarSequence, Errors)
     EXPECT_ANY_THROW(
         (dt::calendar_sequence{calendars_t{make_cal(dt::weekend_enum::SATURDAY), nullptr}}));
 
-    for (const char* names : {"", ",", "CALSEQ_A,", ",CALSEQ_A", "CALSEQ_A,,CALSEQ_A",
-             "CALSEQ_UNREGISTERED", "CALSEQ_A,CALSEQ_UNREGISTERED"})
+    for (const char* names : {"", "+", "CALSEQ_A+", "+CALSEQ_A", "CALSEQ_A++CALSEQ_A",
+             "CALSEQ_A,CALSEQ_A", "CALSEQ_UNREGISTERED", "CALSEQ_A+CALSEQ_UNREGISTERED"})
     {
         EXPECT_ANY_THROW((void)dt::calendar_registry::from_string(names)) << names;
     }
     EXPECT_ANY_THROW(dt::calendar_registry::register_calendar("", make_cal(dt::weekend_enum::NONE)));
     EXPECT_ANY_THROW(
         dt::calendar_registry::register_calendar("A,B", make_cal(dt::weekend_enum::NONE)));
+    EXPECT_ANY_THROW(
+        dt::calendar_registry::register_calendar("A+B", make_cal(dt::weekend_enum::NONE)));
     EXPECT_ANY_THROW(dt::calendar_registry::register_calendar("CALSEQ_NULL", nullptr));
 }
 

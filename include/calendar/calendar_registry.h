@@ -28,7 +28,7 @@ public:
     /**
      * @brief Registers @p value under @p name, replacing any earlier entry.
      *
-     * @throws if @p name is empty or contains a comma, or @p value is null.
+     * @throws if @p name is empty or contains ',', '+' or '~', or @p value is null.
      */
     DATETIME_API static void register_calendar(const std::string& name, ptr_const<calendar> value);
 
@@ -38,11 +38,17 @@ public:
     /**
      * @brief Returns the registered calendar(s) named by @p registered_names.
      *
-     * One name returns the registered calendar. A comma-separated list
-     * ("GBLO,USNY") returns a calendar_sequence of the registered calendars,
-     * as Strata's HolidayCalendarId "GBLO+USNY".
+     * One name returns the registered calendar. Names combine with:
+     * - '+': "GBLO+USNY" returns a calendar_sequence, a business day in every
+     *   calendar, as Strata's HolidayCalendarId "GBLO+USNY";
+     * - '~': "GBLO~USNY" returns a calendar_union, a business day in any
+     *   calendar, as Strata's HolidayCalendarId "GBLO~USNY".
      *
-     * @throws if the list or a name in it is empty, or a name is not registered.
+     * '+' binds tighter than '~': "GBLO+USNY~JPTO" is the union of the
+     * sequence GBLO+USNY and JPTO. Spaces around names are ignored.
+     *
+     * @throws if the expression or a name in it is empty, or a name is not
+     * registered.
      */
     DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> from_string(
         const std::string& registered_names);

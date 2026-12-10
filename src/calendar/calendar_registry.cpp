@@ -5,11 +5,12 @@
 
 #include <map>
 #include <mutex>
-#include <sstream>
 #include <utility>
 #include <vector>
 
 #include "calendar/calendar_sequence.h"
+#include "calendar/calendar_union.h"
+#include "calendar_expression.h"
 
 namespace datetime
 {
@@ -40,7 +41,10 @@ ptr_const<calendar> find_registered(const std::string& name)
 //-----------------------------------------------------------------------------
 void calendar_registry::register_calendar(const std::string& name, ptr_const<calendar> value)
 {
-    DATETIME_CHECK(!name.empty() && name.find(',') == std::string::npos, "Invalid calendar name");
+    // ',' separates a convention from its calendars; '+' and '~' combine calendars.
+    DATETIME_CHECK(!name.empty() && name.find_first_of(",+~") == std::string::npos,
+        "Invalid calendar name '{}'",
+        name);
     DATETIME_CHECK(value != nullptr, "Calendar '{}' is null", name);
     std::lock_guard<std::mutex> lock(calendar_mutex());
     named_calendars().insert_or_assign(name, std::move(value));
@@ -56,22 +60,25 @@ bool calendar_registry::is_registered(const std::string& name)
 //-----------------------------------------------------------------------------
 ptr_const<calendar> calendar_registry::from_string(const std::string& registered_names)
 {
-    if (registered_names.find(',') == std::string::npos)
-    {
-        return find_registered(registered_names);
-    }
+    // find_registered rejects an empty name ("", "+GBLO", "GBLO++USNY", "GBLO~").
+    const auto terms = detail::parse_calendar_expression(registered_names);
 
-    std::vector<ptr_const<calendar>> calendars;
-    std::istringstream               names(registered_names);
-    std::string                      name;
-    while (std::getline(names, name, ','))
+    std::vector<ptr_const<calendar>> united;
+    united.reserve(terms.size());
+    for (const auto& names : terms)
     {
-        // find_registered rejects an empty name (",GBLO", "GBLO,,USNY").
-        calendars.push_back(find_registered(name));
+        std::vector<ptr_const<calendar>> sequence;
+        sequence.reserve(names.size());
+        for (const auto name : names)
+        {
+            sequence.push_back(find_registered(std::string(name)));
+        }
+        united.push_back(sequence.size() == 1
+                             ? std::move(sequence.front())
+                             : util::make_ptr_const<calendar_sequence>(std::move(sequence)));
     }
-    // getline drops a trailing empty field ("GBLO,").
-    DATETIME_CHECK(registered_names.back() != ',', "Invalid calendar list '{}'", registered_names);
-    return util::make_ptr_const<calendar_sequence>(std::move(calendars));
+    return united.size() == 1 ? std::move(united.front())
+                              : util::make_ptr_const<calendar_union>(std::move(united));
 }
 
 }  // namespace datetime

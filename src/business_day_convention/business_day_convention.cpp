@@ -4,6 +4,7 @@
 #include "business_day_convention/business_day_convention.h"
 #include "common/datetime_macros.h"
 
+#include "../calendar/calendar_expression.h"
 #include "business_day_convention/business_day_convention_enum.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
@@ -13,14 +14,12 @@
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
-#include "calendar/calendar_sequence.h"
 #include "date.h"
 #include "tenor.h"
 
 #include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -190,28 +189,18 @@ std::vector<std::string_view> split_union(std::string_view sv)
     return parts;
 }
 
-// Splits "CONVENTION,CAL1[,CAL2...]" at the first comma outside parentheses.
-// `calendars_` is empty when there is no such comma.
+// Splits "CONVENTION,CALENDARS" at the first comma outside parentheses.
+// CALENDARS is a calendar_registry expression ("GBLO", "GBLO+USNY",
+// "GBLO~USNY"); `calendars_` is empty when there is no such comma.
 struct ConventionAndCalendars
 {
-    std::string_view         convention_;
-    std::vector<std::string> calendars_;
+    std::string_view convention_;
+    std::string      calendars_;
 };
 
-// One registered name gives that calendar; several give their calendar_sequence.
-ptr_const<calendar> make_calendar(const std::vector<std::string>& names)
+ptr_const<calendar> make_calendar(const std::string& calendars)
 {
-    if (names.size() == 1)
-    {
-        return calendar_registry::from_string(names.front());
-    }
-    std::vector<ptr_const<calendar>> calendars;
-    calendars.reserve(names.size());
-    std::transform(names.begin(),
-        names.end(),
-        std::back_inserter(calendars),
-        [](const auto& name) { return calendar_registry::from_string(name); });
-    return util::make_ptr_const<calendar_sequence>(std::move(calendars));
+    return calendar_registry::from_string(calendars);
 }
 
 ConventionAndCalendars split_calendars(std::string_view sv)
@@ -229,26 +218,25 @@ ConventionAndCalendars split_calendars(std::string_view sv)
         }
         else if (sv[i] == ',' && depth == 0)
         {
-            ConventionAndCalendars result{trim(sv.substr(0, i)), {}};
-            std::string_view       rest = sv.substr(i + 1);
-            while (true)
+            const std::string_view rest = trim(sv.substr(i + 1));
+            DATETIME_CHECK_VALUE(rest.find(',') == std::string_view::npos,
+                "business_day_convention::from_string: combine calendars with '+' or '~', "
+                "not ',', in '{}'",
+                sv);
+            // Reject bad names here, as std::invalid_argument, before the registry builds them.
+            for (const auto& names : detail::parse_calendar_expression(rest))
             {
-                const auto comma = rest.find(',');
-                const auto name  = trim(rest.substr(0, comma));
-                DATETIME_CHECK_VALUE(!(name.empty()),
-                    "business_day_convention::from_string: empty calendar name in '{}'",
-                    sv);
-                DATETIME_CHECK_VALUE(!(!calendar_registry::is_registered(std::string(name))),
-                    "business_day_convention::from_string: unregistered calendar '{}'",
-                    name);
-                result.calendars_.emplace_back(name);
-                if (comma == std::string_view::npos)
+                for (const auto name : names)
                 {
-                    break;
+                    DATETIME_CHECK_VALUE(!name.empty(),
+                        "business_day_convention::from_string: empty calendar name in '{}'",
+                        sv);
+                    DATETIME_CHECK_VALUE(calendar_registry::is_registered(std::string(name)),
+                        "business_day_convention::from_string: unregistered calendar '{}'",
+                        name);
                 }
-                rest = rest.substr(comma + 1);
             }
-            return result;
+            return {trim(sv.substr(0, i)), std::string(rest)};
         }
     }
     return {sv, {}};
@@ -326,8 +314,15 @@ std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view s
 //-----------------------------------------------------------------------------
 ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
 {
-    // Handle union: "A & B & C" → business_day_convention_sequence
+    // "A & B & C" → business_day_convention_sequence, applied left to right.
     const auto parts = split_union(trim(str));
+    // An empty part ("", "A &", "& A", "A && B") would otherwise be reported
+    // by the parser of whatever convention it was taken for.
+    DATETIME_CHECK_VALUE(
+        std::none_of(
+            parts.begin(), parts.end(), [](std::string_view part) { return part.empty(); }),
+        "business_day_convention::from_string: empty convention in '{}'",
+        str);
     if (parts.size() > 1)
     {
         std::vector<ptr_const<business_day_convention>> seq;
@@ -340,10 +335,11 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     }
 
     // "CONVENTION,CALENDAR": the calendar is looked up by registered name.
-    // Several names ("MODFOLLOWING,GBLO,USNY") are combined into a calendar_sequence.
+    // Names combine as in calendar_registry::from_string: "MODFOLLOWING,GBLO+USNY"
+    // (business day in both) or "MODFOLLOWING,GBLO~USNY" (in either).
     const auto [convention_str, calendar_names] = split_calendars(trim(str));
 
-    // "NB,CAL[,CAL2…]", "NBD,CAL[,CAL2…]", or "ND,CAL[,CAL2…]" → business_day_convention_shift
+    // "NB,CAL[+CAL2…]", "NBD,CAL[+CAL2…]", or "ND,CAL[+CAL2…]" → business_day_convention_shift
     {
         const std::string upper = to_upper(trim(convention_str));
         // Determine suffix: "BD" > "B" > "D" (longest match first).

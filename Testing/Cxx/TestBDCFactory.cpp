@@ -33,6 +33,7 @@
 #include "date.h"
 #include "datetimeTest.h"
 
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -650,6 +651,30 @@ static void grouped_case_BDCFactory_Error_UnmatchedParen()
     EXPECT_THROW(make_bdc("(FRIDAY"), std::invalid_argument);
 }
 
+static void grouped_case_BDCFactory_Error_EmptySequencePart()
+{
+    // Rejected before any part is parsed, so the calendars need not be registered.
+    for (const char* str : {"",
+             "  ",
+             "&",
+             "-2D,BDCF_A&",
+             "&PRECEDING,BDCF_A",
+             "-2D,BDCF_A&&PRECEDING,BDCF_A",
+             "-2D,BDCF_A& &PRECEDING,BDCF_A"})
+    {
+        try
+        {
+            make_bdc(str);
+            ADD_FAILURE() << "accepted '" << str << "'";
+        }
+        catch (const std::invalid_argument& e)
+        {
+            EXPECT_NE(std::string(e.what()).find("empty convention"), std::string::npos)
+                << "'" << str << "': " << e.what();
+        }
+    }
+}
+
 static void grouped_case_BDCFactory_Error_AdjustingConventionWithoutCalendar()
 {
     // Rejected at parse time in every build type, not on the first adjust().
@@ -689,8 +714,13 @@ static void grouped_case_BDCFactory_CalendarName_Combined()
 {
     register_test_calendars();
     const dt::date sat = make_date(2023, 7, 15);
-    EXPECT_EQ(dt::business_day_convention::from_string("MODFOLLOWING,BDCF_A,BDCF_B")->adjust(sat),
+    EXPECT_EQ(dt::business_day_convention::from_string("MODFOLLOWING,BDCF_A+BDCF_B")->adjust(sat),
         make_date(2023, 7, 19));
+    // Union: a business day on either calendar.
+    EXPECT_EQ(dt::business_day_convention::from_string("FOLLOWING,BDCF_A~BDCF_B")->adjust(sat),
+        make_date(2023, 7, 17));
+    EXPECT_EQ(dt::business_day_convention::from_string("1B,BDCF_A ~ BDCF_B")->adjust(sat),
+        make_date(2023, 7, 17));
 }
 
 static void grouped_case_BDCFactory_CalendarName_InSequence()
@@ -701,6 +731,43 @@ static void grouped_case_BDCFactory_CalendarName_InSequence()
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 3)), make_date(2023, 7, 18));
 }
 
+static void grouped_case_BDCFactory_CalendarName_ShiftThenRollInSequence()
+{
+    // BDCF_EUTA: Sat/Sun and Wed 2023-07-12. BDCF_GBLO: Sat/Sun and Fri 2023-07-07.
+    dt::calendar_registry::register_calendar("BDCF_EUTA",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 12)})));
+    dt::calendar_registry::register_calendar("BDCF_GBLO",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 7)})));
+
+    // Two business days back on BDCF_EUTA, then PRECEDING on BDCF_GBLO.
+    const auto bdc = dt::business_day_convention::from_string("-2D,BDCF_EUTA&PRECEDING,BDCF_GBLO");
+    ASSERT_NE(std::dynamic_pointer_cast<const dt::business_day_convention_sequence>(bdc), nullptr);
+    // Thu 13 → Mon 10 (skips the BDCF_EUTA holiday); a BDCF_GBLO business day.
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 13)), make_date(2023, 7, 10));
+    // Tue 11 → Fri 7, a BDCF_GBLO holiday → Thu 6.
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 11)), make_date(2023, 7, 6));
+    // Mon 10 → Thu 6.
+    EXPECT_EQ(bdc->adjust(make_date(2023, 7, 10)), make_date(2023, 7, 6));
+
+    // The parts apply left to right: rolling first leaves Tue 11, then Fri 7.
+    const auto reversed =
+        dt::business_day_convention::from_string("PRECEDING,BDCF_GBLO&-2D,BDCF_EUTA");
+    EXPECT_EQ(reversed->adjust(make_date(2023, 7, 11)), make_date(2023, 7, 7));
+
+    // Spaces around '&' are ignored; each part may combine calendars.
+    const auto spaced =
+        dt::business_day_convention::from_string("  -2D,BDCF_EUTA  &  PRECEDING,BDCF_GBLO ");
+    const auto combined =
+        dt::business_day_convention::from_string("-2B,BDCF_EUTA&PRECEDING,BDCF_GBLO+BDCF_EUTA");
+    for (dt::date d = make_date(2023, 6, 1); d < make_date(2023, 9, 1); ++d)
+    {
+        EXPECT_EQ(spaced->adjust(d), bdc->adjust(d)) << d.to_string();
+        EXPECT_EQ(combined->adjust(d), bdc->adjust(d)) << d.to_string();
+    }
+}
+
 static void grouped_case_BDCFactory_CalendarName_Errors()
 {
     register_test_calendars();
@@ -709,6 +776,12 @@ static void grouped_case_BDCFactory_CalendarName_Errors()
     EXPECT_THROW(make_bdc("FOLLOWING,NOT_REGISTERED"), std::invalid_argument);
     EXPECT_THROW(make_bdc("FOLLOWING,"), std::invalid_argument);
     EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A,"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A+"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,+BDCF_A"), std::invalid_argument);
+    // Calendars are combined with '+'; a second comma is rejected.
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A,BDCF_B"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A~"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FOLLOWING,BDCF_A~NOT_REGISTERED"), std::invalid_argument);
     // Names are case-sensitive.
     EXPECT_THROW(make_bdc("FOLLOWING,bdcf_a"), std::invalid_argument);
     // Conventions that take no calendar.
@@ -1068,6 +1141,10 @@ TEST(BDCFactory, CalendarResolution)
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_InSequence());
     }
     {
+        SCOPED_TRACE("CalendarName_ShiftThenRollInSequence");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_ShiftThenRollInSequence());
+    }
+    {
         SCOPED_TRACE("CalendarName_Errors");
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_CalendarName_Errors());
     }
@@ -1078,6 +1155,10 @@ TEST(BDCFactory, InvalidFactoryInputs)
     {
         SCOPED_TRACE("Error_UnmatchedParen");
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnmatchedParen());
+    }
+    {
+        SCOPED_TRACE("Error_EmptySequencePart");
+        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_EmptySequencePart());
     }
     {
         SCOPED_TRACE("Error_AdjustingConventionWithoutCalendar");

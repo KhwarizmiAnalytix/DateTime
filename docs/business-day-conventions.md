@@ -19,13 +19,22 @@ const auto calendar = dt::util::make_ptr_const<dt::calendar_single>(
 dt::calendar_registry::register_calendar("GBLO", calendar);
 ```
 
-One calendar name selects one calendar. A comma-separated list creates a
+One calendar name selects one calendar. A `+`-separated list creates a
 combined calendar, where a date is a business day only when it is a business
 day in every calendar in the list:
 
 ```cpp
 auto gblo_usny =
-    dt::business_day_convention::from_string("MODFOLLOWING,GBLO,USNY");
+    dt::business_day_convention::from_string("MODFOLLOWING,GBLO+USNY");
+```
+
+A `~`-separated list creates a union instead, where a date is a business day
+when it is a business day in any calendar (Strata's `GBLO~USNY`). `+` binds
+tighter than `~`, so `GBLO+USNY~JPTO` is the union of `GBLO+USNY` and `JPTO`:
+
+```cpp
+auto gblo_or_usny =
+    dt::business_day_convention::from_string("FOLLOWING,GBLO~USNY");
 ```
 
 The convention factory enforces that calendar-requiring conventions have a
@@ -94,7 +103,7 @@ Calendar-adjusting names require a registered calendar:
 ```cpp
 auto following = dt::business_day_convention::from_string("FOLLOWING,GBLO");
 auto modified  = dt::business_day_convention::from_string(
-    "MODFOLLOWING,GBLO,USNY");
+    "MODFOLLOWING,GBLO+USNY");
 ```
 
 Calendar names are case-sensitive. The convention names before the first comma
@@ -155,7 +164,7 @@ Use `NB,CALENDAR` to shift strictly by a fixed number of business days:
 ```cpp
 auto add_two = dt::business_day_convention::from_string("2B,USNY");
 auto subtract_two =
-    dt::business_day_convention::from_string("-2B,GBLO,USNY");
+    dt::business_day_convention::from_string("-2B,GBLO+USNY");
 ```
 
 Positive values move forward, negative values move backward, and `0B` returns

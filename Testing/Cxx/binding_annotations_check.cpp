@@ -18,6 +18,7 @@
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
 #include "date.h"
 #include "day_count_fraction/day_count_context.h"
 #include "day_count_fraction/day_count_fraction.h"

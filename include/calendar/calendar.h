@@ -18,6 +18,8 @@ namespace datetime
  *   list of holidays (Strata ImmutableHolidayCalendar);
  * - calendar_sequence (calendar/calendar_sequence.h): several calendars,
  *   a business day in all of them (Strata CombinedHolidayCalendar).
+ * - calendar_union (calendar/calendar_union.h): several calendars, a
+ *   business day in any of them.
  *
  * An invalid date is propagated by every function returning a date;
  * number_of_business_days rejects it.

@@ -66,7 +66,8 @@ DateTime separates calendar and date-adjustment rules:
 - `datetime::calendar` determines weekends and holidays.
   `datetime::calendar_single` combines a `datetime::weekend_enum` with holiday
   dates; `datetime::calendar_sequence` combines multiple calendars so a date
-  must be a business day in every one of them.
+  must be a business day in every one of them, and `datetime::calendar_union`
+  combines them so a date is a business day if it is one in any of them.
 - `datetime::business_day_convention` moves dates according to
   `datetime::business_day_convention_enum` and/or a registered holiday calendar.
 - `datetime::day_count_fraction` calculates the year fraction between two
@@ -112,8 +113,9 @@ The weekend enum includes `NONE`, `SATURDAY`, `SUNDAY`,
 `FRIDAY_SATURDAY_SUNDAY`, `THURSDAY_FRIDAY_SATURDAY`,
 `THURSDAY_FRIDAY_SUNDAY`, and `THURSDAY_FRIDAY_SATURDAY_SUNDAY`.
 Register named calendars with `calendar_registry::register_calendar`; the
-convention factory accepts comma-separated names such as
-`"MODFOLLOWING,GBLO,USNY"` to combine them. Calendar operations include
+convention factory combines them with `+` (a business day in every calendar,
+`"MODFOLLOWING,GBLO+USNY"`) or `~` (a business day in any calendar,
+`"MODFOLLOWING,GBLO~USNY"`), as Strata's calendar identifiers. Calendar operations include
 `is_business_day`, `next_business_day`, `previous_business_day`,
 `add_business_days`, and half-open business-day counts in
 `[from_date, to_date)`.
@@ -122,7 +124,7 @@ convention factory accepts comma-separated names such as
 
 Use `business_day_convention::from_string` for FpML names and the library's
 roll conventions. Calendar-adjusting conventions require a registered calendar
-name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO,USNY"`.
+name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO+USNY"`.
 
 Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
 `MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
