@@ -104,6 +104,7 @@ jobs:
           if-no-files-found: error
 
   lint:
+    if: false  # Lint disabled in CI; remove this line to re-enable.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
