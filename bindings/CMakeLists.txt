@@ -2,6 +2,9 @@
 #
 # Language bindings of DateTime, built and packaged on their own:
 #   pip wheel ./bindings --no-deps -w dist
+# To debug a script, start this interpreter in a C++ debugger instead of `python`:
+#   cmake -S bindings -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBINDINGS_LANGUAGES=python
+#   cmake --build build-debug --target datetimepython
 #   cmake -S bindings -B build -DCMAKE_BUILD_TYPE=Release   (JAVA_HOME: JDK 22 or later)
 #   cmake --build build --target DateTime_java
 #   cmake --install build --component java --prefix dist
@@ -47,6 +50,11 @@ xsigma_add_bindings(DateTime
   LANGUAGES   ${BINDINGS_LANGUAGES}
   ${_extensions}
   INSTALL)
+
+# Not in a wheel build: it is a tool for this build tree.
+if("python" IN_LIST BINDINGS_LANGUAGES AND NOT SKBUILD)
+  xsigma_add_python_interpreter(datetimepython DateTime)
+endif()
 
 # The library's licence travels with the package.
 if(SKBUILD AND EXISTS "${_library_dir}/LICENSE")
