@@ -112,7 +112,8 @@ datetime_apply_options(DateTime)
 if(DATETIME_ENABLE_FPML)
   datetime_setup_fpml_xml()
   add_library(
-    DateTimeFpml src/fpml/document.cpp src/fpml/reader.cpp src/fpml/rules.cpp
+    DateTimeFpml src/fpml/conventions.cpp src/fpml/document.cpp src/fpml/reader.cpp
+    src/fpml/rules.cpp
   )
   add_library(DateTime::Fpml ALIAS DateTimeFpml)
   set_target_properties(

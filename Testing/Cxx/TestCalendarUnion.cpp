@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
 #include <vector>
 
 #include "calendar/calendar.h"
@@ -224,6 +225,21 @@ TEST(CalendarUnion, FromRegisteredNames)
     }
     EXPECT_ANY_THROW(
         dt::calendar_registry::register_calendar("A~B", make_cal(dt::weekend_enum::NONE)));
+}
+
+TEST(CalendarRegistry, UnregisteredCalendarStaysUsableByItsHolders)
+{
+    const std::string name = "CALREG_REMOVED";
+    dt::calendar_registry::register_calendar(name, make_cal(dt::weekend_enum::SATURDAY_SUNDAY));
+    const auto held = dt::calendar_registry::from_string(name);
+
+    dt::calendar_registry::unregister_calendar(name);
+    EXPECT_FALSE(dt::calendar_registry::is_registered(name));
+    EXPECT_ANY_THROW((void)dt::calendar_registry::from_string(name));
+    EXPECT_TRUE(held->is_business_day(MON_));
+    EXPECT_FALSE(held->is_business_day(SAT_));
+
+    EXPECT_NO_THROW(dt::calendar_registry::unregister_calendar(name));  // already gone
 }
 
 TEST(CalendarUnion, InvalidDatesAndErrors)

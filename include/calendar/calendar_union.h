@@ -64,7 +64,7 @@ public:
     DATETIME_API bool is_weekend(const date& date) const override;
 
     /// True if some weekday is a weekend day in every calendar.
-    DATETIME_API bool has_weekends() const noexcept override;
+    DATETIME_API bool has_weekends() const override;
 
     /**
      * @brief True if the union may have a holiday.
@@ -73,7 +73,7 @@ public:
      * holidays. This is necessary for the union to have a holiday, not
      * sufficient: it is also true when the calendars' days off never coincide.
      */
-    DATETIME_API bool has_holidays() const noexcept override;
+    DATETIME_API bool has_holidays() const override;
 
 private:
     calendar_union() = default;

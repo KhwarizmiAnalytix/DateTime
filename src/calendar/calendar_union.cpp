@@ -47,7 +47,7 @@ bool calendar_union::is_weekend(const date& date) const
 }
 
 //-----------------------------------------------------------------------------
-bool calendar_union::has_weekends() const noexcept
+bool calendar_union::has_weekends() const
 {
     // Weekends repeat weekly: check the seven days of one week (Mon 2024-01-01).
     const date monday(2024, 1, 1);
@@ -62,7 +62,7 @@ bool calendar_union::has_weekends() const noexcept
 }
 
 //-----------------------------------------------------------------------------
-bool calendar_union::has_holidays() const noexcept
+bool calendar_union::has_holidays() const
 {
     const bool every_calendar_has_days_off = std::all_of(calendars_.begin(),
         calendars_.end(),

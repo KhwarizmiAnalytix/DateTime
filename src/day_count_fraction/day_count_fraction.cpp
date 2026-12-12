@@ -25,6 +25,12 @@ enum class dcc_30_360_type : int
     EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
 };
 
+// ymd().ok() alone is true for the invalid sentinel.
+bool is_valid(const date& value) noexcept
+{
+    return !value.invalid() && value.ymd().ok();
+}
+
 // Day-count rules are defined on calendar days. A time of day must not flip a sign,
 // a leap-day test, or an ICMA coverage check.
 bool same_calendar_day(const date& lhs, const date& rhs) noexcept
@@ -193,6 +199,13 @@ day_count_fraction::day_count_fraction(
 {
     initialize();
 };
+
+//-----------------------------------------------------------------------------
+day_count_fraction day_count_fraction::from_string(
+    std::string_view str, ptr_const<calendar> holiday_list)
+{
+    return day_count_fraction(datetime::from_string(str), std::move(holiday_list));
+}
 
 //-----------------------------------------------------------------------------
 void day_count_fraction::validate() const
@@ -420,6 +433,8 @@ double day_count_fraction::fraction(const date& start_date, const date& end_date
 {
     DATETIME_CHECK_VALUE(!(type_ == day_count_fraction_enum::ACT_ACT_ICMA),
         "ACT/ACT ICMA requires coupon schedule context");
+    DATETIME_CHECK_VALUE(
+        !(!is_valid(start_date) || !is_valid(end_date)), "Day-count fractions require valid dates");
     const auto days = days_between_dates(start_date, end_date);
 
     if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT ||
@@ -440,11 +455,11 @@ double day_count_fraction::fraction(
         return -fraction(end, start, context);
     }
     DATETIME_CHECK_VALUE(
-        !(!start.ymd().ok() || !end.ymd().ok()), "Day-count context requires valid accrual dates");
+        !(!is_valid(start) || !is_valid(end)), "Day-count context requires valid accrual dates");
     DATETIME_CHECK_VALUE(
         !(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
-            (context.maturity_date_ && !context.maturity_date_->ymd().ok()) ||
-            (context.coupon_end_date_ && !context.coupon_end_date_->ymd().ok())),
+            (context.maturity_date_ && !is_valid(*context.maturity_date_)) ||
+            (context.coupon_end_date_ && !is_valid(*context.coupon_end_date_))),
         "Day-count context contains invalid coupon terms");
     if (same_calendar_day(start, end))
     {
@@ -462,7 +477,7 @@ double day_count_fraction::fraction(
         for (const auto& [reference_start, reference_end] : context.reference_periods_)
         {
             DATETIME_CHECK_VALUE(
-                !(!reference_start.ymd().ok() || !reference_end.ymd().ok() ||
+                !(!is_valid(reference_start) || !is_valid(reference_end) ||
                     !before_calendar_day(reference_start, reference_end) ||
                     (previous_end && !same_calendar_day(reference_start, *previous_end))),
                 "ICMA nominal periods must be ordered and contiguous");

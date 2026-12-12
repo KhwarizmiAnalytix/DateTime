@@ -1229,3 +1229,21 @@ TEST(DayCountConventionToString, CanonicalNamesRoundTrip)
         EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConventionToString_InvalidThrows());
     }
 }
+
+TEST(DayCountFraction, BuiltFromItsName)
+{
+    const date start(2026, 1, 15);
+    const date end(2026, 7, 15);
+    EXPECT_EQ(
+        day_count_fraction::from_string("30E/360").type(), day_count_fraction_enum::B_30E_360);
+    EXPECT_DOUBLE_EQ(
+        day_count_fraction::from_string("ACT/360").fraction(start, end), 181.0 / 360.0);
+
+    const auto weekdays =
+        util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY));
+    EXPECT_DOUBLE_EQ(day_count_fraction::from_string("BUS/252", weekdays).fraction(start, end),
+        weekdays->number_of_business_days(start, end) / 252.0);
+    EXPECT_ANY_THROW(static_cast<void>(day_count_fraction::from_string("BUS/252")));
+    EXPECT_THROW(
+        static_cast<void>(day_count_fraction::from_string("act/360")), std::invalid_argument);
+}

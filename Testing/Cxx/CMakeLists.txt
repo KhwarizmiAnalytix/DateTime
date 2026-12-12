@@ -11,6 +11,7 @@ list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestStandalone.cpp")
 if(NOT DATETIME_ENABLE_FPML)
   list(REMOVE_ITEM test_sources
        "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlDocument.cpp"
+       "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlConventions.cpp"
   )
 endif()
 add_executable(DateTimeCxxTests ${test_sources} ../serialization_round_trip.cpp)

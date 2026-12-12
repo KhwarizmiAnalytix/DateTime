@@ -32,6 +32,13 @@ public:
      */
     DATETIME_API static void register_calendar(const std::string& name, ptr_const<calendar> value);
 
+    /**
+     * @brief Removes the calendar registered under @p name; does nothing if there is none.
+     *
+     * Objects that already hold the calendar keep it.
+     */
+    DATETIME_API static void unregister_calendar(const std::string& name);
+
     /// True if a calendar is registered under @p name.
     DATETIME_NODISCARD DATETIME_API static bool is_registered(const std::string& name);
 

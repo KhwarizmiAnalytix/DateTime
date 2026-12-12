@@ -72,14 +72,14 @@ bool calendar_sequence::is_weekend(const date& date) const
 }
 
 //-----------------------------------------------------------------------------
-bool calendar_sequence::has_weekends() const noexcept
+bool calendar_sequence::has_weekends() const
 {
     return std::any_of(
         calendars_.begin(), calendars_.end(), [](const auto& cal) { return cal->has_weekends(); });
 }
 
 //-----------------------------------------------------------------------------
-bool calendar_sequence::has_holidays() const noexcept
+bool calendar_sequence::has_holidays() const
 {
     return std::any_of(
         calendars_.begin(), calendars_.end(), [](const auto& cal) { return cal->has_holidays(); });

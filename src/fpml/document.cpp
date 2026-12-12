@@ -166,33 +166,12 @@ struct document::impl
 
 document::document(std::string_view xml, read_options options)
 {
-    DATETIME_CHECK_VALUE(
-        !(xml.empty() || xml.size() > options.max_xml_bytes_ || xml.size() > INT_MAX ||
-            options.max_nodes_ == 0 || options.max_periods_ == 0),
+    DATETIME_CHECK_VALUE(!(options.max_nodes_ == 0 || options.max_periods_ == 0),
         "FpML XML exceeds configured resource limits");
     auto data             = std::make_shared<impl>();
+    data->state_.xml_     = detail::parse_xml(xml, options.max_xml_bytes_);
     data->state_.options_ = std::move(options);
-    parser context(xmlNewParserCtxt());
-    if (!context)
-    {
-        throw std::bad_alloc();
-    }
-    std::vector<diagnostic> errors;
-    error_sink              sink{&errors};
-    xmlCtxtSetErrorHandler(context.get(), xml_error, &sink);
-    xmlCtxtSetResourceLoader(context.get(), deny_resource, nullptr);
-    data->state_.xml_.reset(xmlCtxtReadMemory(context.get(),
-        xml.data(),
-        static_cast<int>(xml.size()),
-        "document.xml",
-        nullptr,
-        XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
-    auto* doc = data->state_.xml_.get();
-    DATETIME_CHECK_VALUE(!(!doc || !errors.empty() || sink.dropped_),
-        "Malformed FpML XML: {}",
-        errors.empty() ? "parse failed" : errors.front().message_);
-    DATETIME_CHECK_VALUE(!(doc->intSubset || doc->extSubset), "FpML XML must not contain a DTD");
-    const auto* root = xmlDocGetRootElement(doc);
+    const auto* root      = xmlDocGetRootElement(data->state_.xml_.get());
     DATETIME_CHECK_VALUE(
         !(!root || !root->ns || !root->ns->href ||
             detail::confirmation_namespace != reinterpret_cast<const char*>(root->ns->href) ||
@@ -291,6 +270,31 @@ std::vector<swap_leg> document::read_swap_legs() const
 
 namespace datetime::fpml::detail
 {
+std::unique_ptr<xmlDoc, doc_deleter> parse_xml(std::string_view xml, std::size_t max_bytes)
+{
+    DATETIME_CHECK_VALUE(!(xml.empty() || xml.size() > max_bytes || xml.size() > INT_MAX),
+        "FpML XML exceeds configured resource limits");
+    parser context(xmlNewParserCtxt());
+    if (!context)
+    {
+        throw std::bad_alloc();
+    }
+    std::vector<diagnostic> errors;
+    error_sink              sink{&errors};
+    xmlCtxtSetErrorHandler(context.get(), xml_error, &sink);
+    xmlCtxtSetResourceLoader(context.get(), deny_resource, nullptr);
+    std::unique_ptr<xmlDoc, doc_deleter> doc(xmlCtxtReadMemory(context.get(),
+        xml.data(),
+        static_cast<int>(xml.size()),
+        "document.xml",
+        nullptr,
+        XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
+    DATETIME_CHECK_VALUE(!(!doc || !errors.empty() || sink.dropped_),
+        "Malformed FpML XML: {}",
+        errors.empty() ? "parse failed" : errors.front().message_);
+    DATETIME_CHECK_VALUE(!(doc->intSubset || doc->extSubset), "FpML XML must not contain a DTD");
+    return doc;
+}
 const xmlNode* resolve(const state& state, const xmlNode* reference, std::string_view expected)
 {
     DATETIME_CHECK_VALUE(!(!reference), "Missing FpML reference");

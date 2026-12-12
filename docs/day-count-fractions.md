@@ -141,10 +141,34 @@ The implementation:
 
 Reversed periods are the negated forward fraction.
 
+## Strict FpML conversion
+
+`fpml/conventions.h` (target `DateTime::Fpml`) converts between FpML
+day-count-fraction codes and `day_count_fraction_enum`, in both directions,
+accepting exact codes only. The FpML document reader uses it.
+
+| FpML code | Enum |
+| --- | --- |
+| `1/1` | `B_1_1` |
+| `30/360` | `B_30_360` |
+| `30E/360` | `B_30E_360` (`ISMA` also writes `30E/360`) |
+| `30E/360.ISDA` | `B_30E_360_ISDA` |
+| `ACT/360` | `ACT_360` |
+| `ACT/365.FIXED` | `ACT_365` |
+| `ACT/365L` | `ACT_365L` |
+| `ACT/ACT.AFB` | `ACT_ACT_AFB` |
+| `ACT/ACT.ICMA` | `ACT_ACT_ICMA` (`ACT/ACT.ISMA` is read as the same) |
+| `ACT/ACT.ISDA` | `ACT_ACT` |
+| `BUS/252` | `BUS_252` |
+
+`to_fpml` throws for every other enum value. `30E+/360` and `ACT/365A` are
+accepted by the lenient parser below but are not FpML codes.
+
 ## String parsing
 
-`day_count_fraction::from_string` (also available through
-`day_count_fraction_enum::from_string`) accepts FpML canonical names and the
+`day_count_fraction::from_string("ACT/360")` builds a day count from its name;
+`BUS/252` also needs the calendar as second argument. `datetime::from_string`
+returns the enum value alone. Both accept FpML canonical names and the
 aliases in the table below.
 
 ### FpML canonical names
@@ -155,8 +179,8 @@ aliases in the table below.
 | `ACT/365.FIXED` | `ACT_365` |
 | `ACT/ACT.ISDA` | `ACT_ACT` |
 | `ACT/ACT.AFB` | `ACT_ACT_AFB` |
-| `ACT/ACT.ICMA` | `ISMA` |
-| `ACT/ACT.ISMA` | `ISMA` |
+| `ACT/ACT.ICMA` | `ACT_ACT_ICMA` |
+| `ACT/ACT.ISMA` | `ACT_ACT_ICMA` |
 | `30/360` | `B_30_360` |
 | `30E/360` | `B_30E_360` |
 | `30E/360.ISDA` | `B_30E_360_ISDA` |

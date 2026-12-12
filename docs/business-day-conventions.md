@@ -77,8 +77,68 @@ Registered calendars are captured at construction. Unregistered business
 centres fall back to a Saturday/Sunday weekend calendar. Bare factory strings
 continue using these defaults.
 
+## Strict FpML conversion
+
+`fpml/conventions.h` (target `DateTime::Fpml`) converts between FpML 5.13
+`BusinessDayConventionEnum` codes and `business_day_convention_enum`, in both
+directions, accepting exact codes only. The FpML document reader uses it.
+
+| FpML code | Enum |
+| --- | --- |
+| `NONE` | `UNADJUSTED` |
+| `FOLLOWING` | `FOLLOWING` |
+| `PRECEDING` | `PRECEDING` |
+| `MODFOLLOWING` | `MODIFIED_FOLLOWING` |
+| `MODPRECEDING` | `MODIFIED_PRECEDING` |
+| `NEAREST` | `NEAREST_FOLLOWING` |
+| `FRN` | `FRN` |
+
+`business_day_convention_from_fpml("NotApplicable")` throws, because that code
+means the adjustment is defined elsewhere. `to_fpml` throws for every other
+enum value. Roll conventions such as `IMM` are FpML `RollConventionEnum` codes,
+not business day conventions.
+
+A whole FpML `BusinessDayAdjustments` section (`<dateAdjustments>`,
+`<calculationPeriodDatesAdjustments>`, `<paymentDatesAdjustments>`, …) converts
+in two steps:
+
+```cpp
+auto section = datetime::fpml::read_business_day_adjustments(xml);   // convention + centers
+auto bdc     = datetime::fpml::to_business_day_convention(section, calendars);
+```
+
+`calendars` maps each business center code (`GBLO`, `USNY`, …) to its holiday
+calendar. Several centers combine as a `calendar_sequence`, so a date is a
+business day only when it is one in every center. `NONE` needs no centers; any
+other convention needs at least one. A `<businessCentersReference>` read from a
+standalone section is kept in `business_centers_reference_`. Copy the referenced
+codes into `business_centers_` before converting. The document reader resolves
+references itself and uses the same conversion.
+
+Every FpML field that carries an adjustment is one of three section types.
+Each has a reader for standalone XML and a conversion:
+
+| FpML type | Fields (examples) | Read | Convert |
+| --- | --- | --- | --- |
+| `BusinessDayAdjustments` | `dateAdjustments`, `calculationPeriodDatesAdjustments`, `paymentDatesAdjustments`, `resetDatesAdjustments`, `relativeDateAdjustments` | `read_business_day_adjustments` | `to_business_day_convention` |
+| `Offset`, `DateOffset`, `RelativeDateOffset`, `AdjustedRelativeDateOffset`, `FxFixingDate` | `fixingDates`, `initialFixingDate`, `paymentDaysOffset`, `varyingNotionalFixingDates` | `read_date_offset` | `to_business_day_convention` |
+| `AdjustableDate` | `effectiveDate`, `terminationDate`, `firstPeriodStartDate` | `read_adjustable_date` | `to_business_day_convention`, `to_adjusted_date` |
+
+An offset converts to one convention that applies three steps in order: the
+shift, then `businessDayConvention` on its business centers, then
+`relativeDateAdjustments`. Business-day shifts count on the business centers.
+FpML requires them to have `businessDayConvention` `NONE` (shared-4). `dayType`
+must be present exactly for a nonzero `D` offset (shared-15). A plain `Offset`
+such as `paymentDaysOffset` has no centers of its own. The document reader counts
+it on the centers of the sibling `paymentDatesAdjustments`. `periodSkip` and
+`scheduleBounds` (`RelativeDates`) are rejected: they choose which dates apply,
+which a business day convention cannot express. `AdjustableDates`, which holds
+several unadjusted dates, is not read.
+
 ## FpML and project string names
 
+The lenient factory below differs from the strict conversion: it folds case,
+reads `NOTAPPLICABLE` as `UNADJUSTED` and `FRN` as `MODIFIED_FOLLOWING`.
 Names are case-insensitive for bare factory strings.
 
 | String | Result |
