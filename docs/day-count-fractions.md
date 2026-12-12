@@ -166,8 +166,9 @@ accepted by the lenient parser below but are not FpML codes.
 
 ## String parsing
 
-`day_count_fraction::from_string` (also available through
-`day_count_fraction_enum::from_string`) accepts FpML canonical names and the
+`day_count_fraction::from_string("ACT/360")` builds a day count from its name;
+`BUS/252` also needs the calendar as second argument. `datetime::from_string`
+returns the enum value alone. Both accept FpML canonical names and the
 aliases in the table below.
 
 ### FpML canonical names

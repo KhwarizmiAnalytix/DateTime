@@ -4,6 +4,8 @@
 #ifndef DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 #define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 
+#include <string_view>
+
 #include "common/datetime_export.h"
 #include "day_count_fraction/day_count_context.h"
 #include "day_count_fraction/day_count_fraction_enum.h"
@@ -22,6 +24,19 @@ class DATETIME_EXPOSE day_count_fraction final
 public:
     DATETIME_API day_count_fraction(day_count_fraction_enum type = day_count_fraction_enum::ACT_365,
         ptr_const<calendar>                                 holiday_list = nullptr);
+
+    /**
+     * @brief Builds a day count from its name, such as "ACT/360" or "30E/360".
+     *
+     * The names are those of from_string(std::string_view) in
+     * day_count_fraction_enum.h (docs/day-count-fractions.md).
+     *
+     * @param str          Name of the day count; case-sensitive.
+     * @param holiday_list Calendar, required by "BUS/252" only.
+     * @throws std::invalid_argument if the name is unknown.
+     */
+    DATETIME_NODISCARD DATETIME_API static day_count_fraction from_string(
+        std::string_view str, ptr_const<calendar> holiday_list = nullptr);
 
     ~day_count_fraction() = default;
 

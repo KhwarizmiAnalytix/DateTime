@@ -195,6 +195,13 @@ day_count_fraction::day_count_fraction(
 };
 
 //-----------------------------------------------------------------------------
+day_count_fraction day_count_fraction::from_string(
+    std::string_view str, ptr_const<calendar> holiday_list)
+{
+    return day_count_fraction(datetime::from_string(str), std::move(holiday_list));
+}
+
+//-----------------------------------------------------------------------------
 void day_count_fraction::validate() const
 {
     if (type_ == day_count_fraction_enum::BUS_252)
