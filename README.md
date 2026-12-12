@@ -1,5 +1,13 @@
 # DateTime
 
+[![CI](https://github.com/KhwarizmiAnalytix/DateTime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KhwarizmiAnalytix/DateTime/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/KhwarizmiAnalytix/DateTime/branch/main/graph/badge.svg)](https://app.codecov.io/gh/KhwarizmiAnalytix/DateTime)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](CMakeLists.txt)
+[![Platforms: Linux, macOS, Windows](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](https://github.com/KhwarizmiAnalytix/DateTime/actions/workflows/ci.yml)
+[![License: noncommercial or commercial](https://img.shields.io/badge/license-noncommercial%20%2F%20commercial-blue.svg)](LICENSE)
+
+[Quick start](#cmake) · [Documentation](docs) · [Examples](Examples) · [Issues](https://github.com/KhwarizmiAnalytix/DateTime/issues)
+
 DateTime is a standalone C++20/23 date, calendar, business-day adjustment,
 tenor, day-count and schedule library. Public headers live in `include/`,
 implementations in `src/`, and standalone GoogleTest tests in `Testing/Cxx/`.
@@ -297,6 +305,11 @@ Java/Maven are needed only to
 regenerate the fixtures. See [reference tooling, mappings, and coverage
 limits](Testing/Reference/strata/README.md).
 
+## Related projects
+
+- [Market](https://github.com/KhwarizmiAnalytix/Market): curves, fixings and rate indices
+- [Instruments](https://github.com/KhwarizmiAnalytix/Instruments): interest-rate instruments
+
 ## License
 
 <!-- license:begin (managed by lint-tool license) -->
@@ -310,6 +323,4 @@ Third-party material keeps its own licence.
 
 ## Author
 
-**QuarismAnalytix**
-- GitHub: [@QuarismAnalytix](https://github.com/QuarismAnalytix)
-- Organization: [QuarismAnalytix](https://github.com/QuarismAnalytix)
+Developed and maintained by [KhwarizmiAnalytix](https://github.com/KhwarizmiAnalytix).
