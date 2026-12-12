@@ -17,14 +17,14 @@ Done, as decided on 2026-12-12:
 
 `bindings/tests` runs every Strata reference case for day counts and business days (14,680)
 through Python and compares the rest with independent calculations. No wrong date or year
-fraction was found for valid input. The faults are at the edges. Each has a strict `xfail` test
-in `test_python_behaviour.py`, which fails the suite once the fault is fixed, until the marker
-is removed.
+fraction was found for valid input. The faults are at the edges. Each open one has a strict
+`xfail` test in `test_python_behaviour.py`, which fails the suite once the fault is fixed, until
+the marker is removed.
 
 | # | Fault | Where | Effect |
 |---|---|---|---|
-| 1 | `ACT_ACT_YEAR` never returns if a date is `None`; other day counts return a meaningless number | DateTime | Hang, or a silent wrong result |
-| 2 | An error in a Python calendar's `has_weekends()` or `has_holidays()`, or leaving one out | XsigmaBind (C++ `noexcept`) | The process is ended |
+| 1 | Fixed: `ACT_ACT_YEAR` never returned if a date was `None`; other day counts returned a meaningless number | DateTime | Now `ValueError` |
+| 2 | Fixed: an error in a Python calendar's `has_weekends()` or `has_holidays()`, or leaving one out, ended the process | DateTime (C++ `noexcept`) | Now an ordinary Python error |
 | 3 | `is_business_day(None)` is `True` | DateTime | Silent wrong result |
 | 4 | Each calendar registration keeps 74 bytes for ever | XsigmaBind | Slow growth in a service |
 | 5 | Bad arguments raise `RuntimeError` quoting C++ source, not `ValueError` | DateTime (`DATETIME_CHECK`) | Hard to handle |
@@ -37,15 +37,17 @@ Wednesday. The code, the headers and FpML say strictly after the 9th.
 
 ## Step 1. Fix the faults
 
-Faults 1 to 3 come first: they hang, end the process or give wrong answers.
+Faults 1 and 2 are fixed. `calendar::has_weekends()` and `has_holidays()` are no longer
+`noexcept`, and XsigmaBind now warns about `noexcept` virtual methods that scripts can override.
+Fault 3 comes next, because it gives a wrong answer.
 
-- **DateTime:** reject empty dates in `day_count_fraction::fraction`; use `DATETIME_CHECK_VALUE`
-  for argument checks; correct the `IMMNZD` text.
-- **XsigmaBind:** report an error from a `noexcept` override without ending the process; forget a
-  calendar when it is unregistered or replaced; raise `OverflowError` for dates out of range;
-  return lists as tuples, so that `append` fails; refuse to create abstract classes.
+- **DateTime:** reject empty dates in `is_business_day`; use `DATETIME_CHECK_VALUE` for argument
+  checks; correct the `IMMNZD` text.
+- **XsigmaBind:** forget a calendar when it is unregistered or replaced; raise `OverflowError` for
+  dates out of range; return lists as tuples, so that `append` fails; refuse to create abstract
+  classes.
 
-Done when faults 1 to 7 have no `xfail` left.
+Done when faults 3 to 7 have no `xfail` left.
 
 ## Step 2. Teach XsigmaBind what the rest of the API needs
 

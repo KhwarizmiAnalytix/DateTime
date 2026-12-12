@@ -164,6 +164,20 @@ def test_other_arguments() -> None:
         kdt.CalendarRegistry()
 
 
+def test_day_count_without_a_date() -> None:
+    # In its own process: ACT_ACT_YEAR used to loop forever here.
+    proc = run_python("""
+for t in kdt.DayCountFractionType:
+    if t.name not in ('INVALID', 'ACT_ACT_ICMA'):
+        for dates in ((None, dt.date(2026, 1, 1)), (dt.date(2026, 1, 1), None), (None, None)):
+            for args in (dates, (*dates, kdt.DayCountContext())):
+                try: kdt.DayCountFraction(t, kdt.CalendarSingle()).fraction(*args)
+                except ValueError: continue
+                raise SystemExit(f'{t} accepts {args}')
+""", timeout=15)
+    assert proc.returncode == 0, proc.stderr
+
+
 # ------------------------------------------------------------------ built from text
 def test_day_count_from_its_name() -> None:
     cal = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY)
@@ -245,6 +259,28 @@ def test_errors_from_python_code() -> None:
         NoInit()
 
 
+@pytest.mark.parametrize("combine", [kdt.CalendarSequence, kdt.CalendarUnion])
+def test_errors_from_has_weekends_and_has_holidays(combine) -> None:  # type: ignore[no-untyped-def]
+    # C++ used to declare both noexcept, so any error ended the process.
+    class Broken(kdt.Calendar):
+        def has_weekends(self) -> bool:
+            raise KeyError("boom")
+
+        def is_weekend(self, date: dt.date) -> bool:  # what CalendarUnion.has_weekends() asks
+            raise KeyError("boom")
+
+        has_holidays = has_weekends
+
+    class Unfinished(kdt.Calendar):
+        pass
+
+    for method in ("has_weekends", "has_holidays"):
+        with pytest.raises(KeyError, match="boom"):
+            getattr(combine([Broken()]), method)()
+        with pytest.raises(RuntimeError, match="pure virtual"):
+            getattr(combine([Unfinished()]), method)()
+
+
 # ------------------------------------------------------------------ lifetimes, threads, exit
 def test_cpp_keeps_a_python_calendar_alive() -> None:
     calendar = Weekdays()
@@ -299,28 +335,6 @@ def test_clean_exit(setup: str) -> None:
 # the suite (strict) until the marker is removed.
 def known_fault(reason: str):  # type: ignore[no-untyped-def]
     return pytest.mark.xfail(reason=reason, strict=True)
-
-
-@known_fault("ACT_ACT_YEAR never returns when a date is empty; other day counts give a number")
-def test_day_count_without_a_date() -> None:
-    proc = run_python("""
-for t in kdt.DayCountFractionType:
-    if t.name not in ('INVALID', 'ACT_ACT_ICMA'):
-        for dates in ((None, dt.date(2026, 1, 1)), (dt.date(2026, 1, 1), None), (None, None)):
-            try: kdt.DayCountFraction(t, kdt.CalendarSingle()).fraction(*dates)
-            except ValueError: continue
-            raise SystemExit(f'{t} accepts {dates}')
-""", timeout=15)
-    assert proc.returncode == 0, proc.stderr
-
-
-@known_fault("has_weekends() and has_holidays() are noexcept in C++, so the process is ended")
-@pytest.mark.parametrize("body", ["pass", "def has_weekends(self): raise KeyError('boom')"])
-def test_error_in_has_weekends(body: str) -> None:
-    proc = run_python(f"class C(kdt.Calendar):\n    {body}\n"
-                      "try: kdt.CalendarSequence([C()]).has_weekends()\n"
-                      "except Exception: pass\nprint('still here')")
-    assert "still here" in proc.stdout, proc.stderr
 
 
 @known_fault("XsigmaBind's registry wrapper never forgets a registration (74 bytes each)")

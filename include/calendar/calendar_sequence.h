@@ -66,10 +66,10 @@ public:
     DATETIME_API bool is_weekend(const date& date) const override;
 
     /// True if any calendar has weekends.
-    DATETIME_API bool has_weekends() const noexcept override;
+    DATETIME_API bool has_weekends() const override;
 
     /// True if any calendar has holidays.
-    DATETIME_API bool has_holidays() const noexcept override;
+    DATETIME_API bool has_holidays() const override;
 
 private:
     calendar_sequence() = default;

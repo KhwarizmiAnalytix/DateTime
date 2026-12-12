@@ -13,6 +13,7 @@
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
 #include "common/datetime_macros.h"
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
@@ -160,8 +161,34 @@ TEST(InputContracts, CalendarsPropagateInvalidDatesAndRejectInvalidCounts)
     }
     const dt::business_day_convention_shift shift(10, single);
     EXPECT_TRUE(shift.adjust(none).invalid());
-    const dt::day_count_fraction bus252(dt::day_count_fraction_enum::BUS_252, single);
-    EXPECT_THROW((void)bus252.fraction(none, day), std::invalid_argument);
+}
+
+// ACT/ACT YEAR used to loop forever on an invalid start; the others returned a number.
+TEST(InputContracts, DayCountsRejectInvalidDates)
+{
+    const auto     weekdays = weekends();
+    const dt::date none;
+    const dt::date day(2026, 1, 15);
+    ASSERT_TRUE(none.invalid());
+    for (int type = 0; type <= static_cast<int>(dt::day_count_fraction_enum::ACT_ACT_YEAR); ++type)
+    {
+        SCOPED_TRACE(type);
+        const dt::day_count_fraction convention(
+            static_cast<dt::day_count_fraction_enum>(type), weekdays);
+        EXPECT_THROW((void)convention.fraction(none, day), std::invalid_argument);
+        EXPECT_THROW((void)convention.fraction(day, none), std::invalid_argument);
+        EXPECT_THROW((void)convention.fraction(none, none), std::invalid_argument);
+        EXPECT_THROW((void)convention.fraction(none, day, {}), std::invalid_argument);
+        EXPECT_THROW((void)convention.fraction(day, none, {}), std::invalid_argument);
+        EXPECT_THROW((void)convention.fraction(none, none, {}), std::invalid_argument);
+
+        dt::day_count_context context;
+        context.maturity_date_ = none;
+        EXPECT_THROW((void)convention.fraction(day, day + 30, context), std::invalid_argument);
+        context.maturity_date_.reset();
+        context.coupon_end_date_ = none;
+        EXPECT_THROW((void)convention.fraction(day, day + 30, context), std::invalid_argument);
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -430,6 +457,34 @@ public:
 private:
     dt::calendar_single inner_{dt::weekend_enum::SATURDAY_SUNDAY};
 };
+
+// A calendar written in Python or Java can fail in any method.
+class failing_calendar final : public dt::calendar
+{
+public:
+    dt::date add_business_days(const dt::date&, int) const override { fail(); }
+    bool     is_business_day(const dt::date&) const override { fail(); }
+    dt::date next_business_day(const dt::date&) const override { fail(); }
+    dt::date previous_business_day(const dt::date&) const override { fail(); }
+    int      number_of_business_days(const dt::date&, const dt::date&) const override { fail(); }
+    bool     is_weekend(const dt::date&) const override { fail(); }
+    bool     has_weekends() const override { fail(); }
+    bool     has_holidays() const override { fail(); }
+
+private:
+    [[noreturn]] static void fail() { throw std::out_of_range("failing calendar"); }
+};
+
+TEST(InputContracts, CombinedCalendarsPassOnErrors)
+{
+    const dt::ptr_const<dt::calendar> failing = dt::util::make_ptr_const<failing_calendar>();
+    const dt::calendar_sequence       sequence({failing});
+    const dt::calendar_union          either({failing});
+    EXPECT_THROW((void)sequence.has_weekends(), std::out_of_range);
+    EXPECT_THROW((void)sequence.has_holidays(), std::out_of_range);
+    EXPECT_THROW((void)either.has_weekends(), std::out_of_range);
+    EXPECT_THROW((void)either.has_holidays(), std::out_of_range);
+}
 
 TEST(InputContracts, DailyResetsDoWorkLinearInTheNumberOfResets)
 {

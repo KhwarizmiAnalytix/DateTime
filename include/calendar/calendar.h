@@ -74,10 +74,10 @@ public:
     DATETIME_NODISCARD virtual bool is_weekend(const date& date) const = 0;
 
     /// True if some weekday is a weekend day.
-    DATETIME_NODISCARD virtual bool has_weekends() const noexcept = 0;
+    DATETIME_NODISCARD virtual bool has_weekends() const = 0;
 
     /// True if the calendar has at least one holiday.
-    DATETIME_NODISCARD virtual bool has_holidays() const noexcept = 0;
+    DATETIME_NODISCARD virtual bool has_holidays() const = 0;
 
     /// Business days in calendar year @p year.
     DATETIME_NODISCARD DATETIME_API int number_of_business_days_in_year(int year) const;

@@ -40,6 +40,12 @@ public:
 
     ~day_count_fraction() = default;
 
+    /**
+     * @brief Year fraction from @p start to @p end; negative when @p end is earlier.
+     *
+     * @throws std::invalid_argument if either date is invalid, or for ACT/ACT ICMA,
+     *         which needs the coupon schedule.
+     */
     DATETIME_EXCEL("DT.YEARFRAC")
     DATETIME_API double fraction(const date& start, const date& end) const;
     DATETIME_API double fraction(
