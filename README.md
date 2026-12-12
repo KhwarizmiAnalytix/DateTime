@@ -112,7 +112,8 @@ The weekend enum includes `NONE`, `SATURDAY`, `SUNDAY`,
 `SATURDAY_SUNDAY`, `FRIDAY_SATURDAY`, `THURSDAY_FRIDAY`,
 `FRIDAY_SATURDAY_SUNDAY`, `THURSDAY_FRIDAY_SATURDAY`,
 `THURSDAY_FRIDAY_SUNDAY`, and `THURSDAY_FRIDAY_SATURDAY_SUNDAY`.
-Register named calendars with `calendar_registry::register_calendar`; the
+Register named calendars with `calendar_registry::register_calendar` (and remove
+them with `unregister_calendar`); the
 convention factory combines them with `+` (a business day in every calendar,
 `"MODFOLLOWING,GBLO+USNY"`) or `~` (a business day in any calendar,
 `"MODFOLLOWING,GBLO~USNY"`), as Strata's calendar identifiers. Calendar operations include

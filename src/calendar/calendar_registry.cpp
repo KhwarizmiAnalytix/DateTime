@@ -51,6 +51,16 @@ void calendar_registry::register_calendar(const std::string& name, ptr_const<cal
 }
 
 //-----------------------------------------------------------------------------
+void calendar_registry::unregister_calendar(const std::string& name)
+{
+    // Declared before the lock, so the calendar is destroyed after it is released:
+    // the destructor may run code outside this library (a calendar written in a script).
+    std::map<std::string, ptr_const<calendar>>::node_type removed;
+    std::lock_guard<std::mutex>                           lock(calendar_mutex());
+    removed = named_calendars().extract(name);
+}
+
+//-----------------------------------------------------------------------------
 bool calendar_registry::is_registered(const std::string& name)
 {
     std::lock_guard<std::mutex> lock(calendar_mutex());
