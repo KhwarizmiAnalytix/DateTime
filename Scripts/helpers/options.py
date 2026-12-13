@@ -33,6 +33,7 @@ OPTIONS = [
     {"name": "clangtidy", "cache": "DATETIME_ENABLE_CLANGTIDY", "kind": "bool"},
     {"name": "coverage", "cache": "DATETIME_ENABLE_COVERAGE", "kind": "bool"},
     {"name": "examples", "cache": "DATETIME_ENABLE_EXAMPLES", "kind": "bool"},
+    {"name": "bindings", "cache": "DATETIME_ENABLE_BINDINGS", "kind": "bool"},
     {"name": "fix", "cache": "DATETIME_ENABLE_FIX", "kind": "bool"},
     {"name": "icecc", "cache": "DATETIME_ENABLE_ICECC", "kind": "bool"},
     {"name": "iwyu", "cache": "DATETIME_ENABLE_IWYU", "kind": "bool"},
@@ -51,6 +52,7 @@ OPTIONS = [
 BOOLEAN_OPTIONS = {
     "testing": "ON",
     "examples": "OFF",
+    "bindings": "OFF",
     "shared": "ON",
     "cache": "ON",
     "sanitizer": "OFF",

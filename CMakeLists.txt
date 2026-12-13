@@ -29,6 +29,14 @@ option(DATETIME_ENABLE_TESTING "Build DateTime tests"
        ${datetime_testing_default}
 )
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
+option(
+  DATETIME_ENABLE_BINDINGS
+  "Generate language bindings with XsigmaBind (python, see Cmake/DateTimeBindings.cmake)"
+  OFF
+)
+set(DATETIME_BINDINGS_LANGUAGES "python"
+    CACHE STRING "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;excel"
+)
 option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
 option(DATETIME_ENABLE_COVERAGE "Enable coverage instrumentation" OFF)
@@ -166,6 +174,9 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake"
               "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake"
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
 )
+if(DATETIME_ENABLE_BINDINGS)
+  include(DateTimeBindings)
+endif()
 if(DATETIME_ENABLE_TESTING)
   enable_testing()
   add_subdirectory(Testing/Cxx)
@@ -177,6 +188,7 @@ message(STATUS "DateTime configuration")
 message("  C++ standard        : ${DATETIME_CXX_STANDARD}")
 message("  Shared libraries    : ${BUILD_SHARED_LIBS}")
 message("  Testing             : ${DATETIME_ENABLE_TESTING}")
+message("  Bindings            : ${DATETIME_ENABLE_BINDINGS}")
 message("  Sanitizers          : ${DATETIME_ENABLE_SANITIZER}")
 message("  Coverage            : ${DATETIME_ENABLE_COVERAGE}")
 message("  Clang-tidy          : ${DATETIME_ENABLE_CLANGTIDY}")

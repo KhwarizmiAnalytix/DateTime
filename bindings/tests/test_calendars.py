@@ -150,7 +150,8 @@ def test_registry(register) -> None:  # type: ignore[no-untyped-def]
     lambda: kdt.CalendarRegistry.from_string("A+"),
     lambda: kdt.CalendarSingle().number_of_business_days(None, dt.date(2026, 1, 1))])
 def test_invalid_arguments(call) -> None:  # type: ignore[no-untyped-def]
-    # Most are a RuntimeError today: see test_bad_arguments_are_value_errors.
-    with pytest.raises((ValueError, RuntimeError)):
+    # Most are a RuntimeError today: see test_bad_arguments_are_value_errors. A None where an
+    # object is required is a TypeError, raised before C++ is called.
+    with pytest.raises((ValueError, RuntimeError, TypeError)):
         call()
     assert not kdt.CalendarRegistry.is_registered("A")

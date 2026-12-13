@@ -80,7 +80,7 @@ def normalize(args, backend):
             defaults["cache"] = "ON"
             defaults["cache_backend"] = token
         elif (
-            token in {"clangtidy", "iwyu", "coverage", "icecc", "lto", "cppcheck", "fix"}
+            token in {"clangtidy", "iwyu", "coverage", "icecc", "lto", "cppcheck", "fix", "bindings"}
             and backend == "cmake"
         ):
             features.add(token)

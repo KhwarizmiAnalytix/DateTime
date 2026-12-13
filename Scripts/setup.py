@@ -14,6 +14,7 @@ DateTime's standalone date and calendar APIs.
 Usage:
     python Scripts/setup.py config.build.test
     python Scripts/setup.py config.build.test.coverage
+    python Scripts/setup.py config.build.bindings      # + XsigmaBind language bindings
     python Scripts/setup.py config.build.test.cxx23
     python Scripts/setup.py config.build.test.gcc.release
 """
@@ -434,6 +435,7 @@ class DateTimeFlags:
             "static",
             "test",
             "examples",
+            "bindings",
             "gtest",
             "benchmark",
             "cxademangle",
@@ -461,6 +463,7 @@ class DateTimeFlags:
             "build shared (default) or static libraries",
             "build the DateTime test suite (DATETIME_ENABLE_TESTING; default ON)",
             "build DateTime example programs",
+            "generate the language bindings with XsigmaBind (DATETIME_ENABLE_BINDINGS; default OFF)",
             "enable GoogleTest for DateTime (default ON; token disables it)",
             "enable Google Benchmark for DateTime (default ON; token disables it)",
             "force Itanium ABI demangling on (default: auto-detected by CMake)",
@@ -489,6 +492,7 @@ class DateTimeFlags:
             "static",
             "test",
             "examples",
+            "bindings",
             "icecc",
             "cache",
             "cache_type",
@@ -516,6 +520,7 @@ class DateTimeFlags:
             "static": "BUILD_SHARED_LIBS",
             "test": "DATETIME_ENABLE_TESTING",
             "examples": "DATETIME_ENABLE_EXAMPLES",
+            "bindings": "DATETIME_ENABLE_BINDINGS",
             "gtest": "DATETIME_ENABLE_GTEST",
             "benchmark": "DATETIME_ENABLE_BENCHMARK",
             "cxademangle": "DATETIME_ENABLE_CXA_DEMANGLE",
