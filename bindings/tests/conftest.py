@@ -27,14 +27,20 @@ def day(packed: str) -> dt.date:
 def strata_rows(file: str, macro: str) -> list[list[str]]:
     """Arguments of every ``macro(...)`` line of a file generated from OpenGamma Strata."""
     text = (STRATA / file).read_text(encoding="utf-8")
-    return [[a.strip() for a in m.split(",")]
-            for m in re.findall(rf"^{macro}\((.*)\)", text, re.MULTILINE)]
+    return [
+        [a.strip() for a in m.split(",")]
+        for m in re.findall(rf"^{macro}\((.*)\)", text, re.MULTILINE)
+    ]
 
 
 @pytest.fixture(scope="session")
 def strata_calendars() -> dict[str, object]:
-    return {name: kdt.CalendarSingle(getattr(kdt.Weekend, weekend), [day(h) for h in holidays])
-            for name, weekend, *holidays in strata_rows("calendars.inc", "STRATA_CALENDAR")}
+    return {
+        name: kdt.CalendarSingle(
+            getattr(kdt.Weekend, weekend), [day(h) for h in holidays]
+        )
+        for name, weekend, *holidays in strata_rows("calendars.inc", "STRATA_CALENDAR")
+    }
 
 
 @pytest.fixture
@@ -55,5 +61,10 @@ def register() -> Iterator[Callable[[str, object], object]]:
 def run_python(code: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
     """For code that may hang or end the process."""
     prelude = "import datetime as dt, khwarizmi.datetime as kdt\n"
-    return subprocess.run([sys.executable, "-c", prelude + code], capture_output=True, text=True,
-                          timeout=timeout, check=False)
+    return subprocess.run(
+        [sys.executable, "-c", prelude + code],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )

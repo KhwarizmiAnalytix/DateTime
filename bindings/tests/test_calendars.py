@@ -42,8 +42,11 @@ class Simple:
 
 
 def weekend_days(weekend) -> set[int]:  # type: ignore[no-untyped-def]
-    return set() if weekend.name == "NONE" else {DAY_NAMES.index(n)
-                                                 for n in weekend.name.split("_")}
+    return (
+        set()
+        if weekend.name == "NONE"
+        else {DAY_NAMES.index(n) for n in weekend.name.split("_")}
+    )
 
 
 def check(actual, expected, rng: random.Random, n: int = 60) -> None:  # type: ignore[no-untyped-def]
@@ -55,12 +58,18 @@ def check(actual, expected, rng: random.Random, n: int = 60) -> None:  # type: i
         assert actual.next_business_day(d) == expected.step(d, 1), d
         assert actual.previous_business_day(d) == expected.step(d, -1), d
         assert actual.add_business_days(d, shift) == expected.add(d, shift), (d, shift)
-        assert actual.number_of_business_days(d, other) == expected.count(d, other), (d, other)
+        assert actual.number_of_business_days(d, other) == expected.count(d, other), (
+            d,
+            other,
+        )
 
 
 def some_holidays(rng: random.Random) -> set[dt.date]:
-    runs = {dt.date(2023, 11, 1) + ONE * (s + i) for s in rng.sample(range(600), 6)
-            for i in range(rng.randrange(1, 12))}
+    runs = {
+        dt.date(2023, 11, 1) + ONE * (s + i)
+        for s in rng.sample(range(600), 6)
+        for i in range(rng.randrange(1, 12))
+    }
     return runs | {dt.date(2023, 11, 1) + ONE * i for i in rng.sample(range(600), 25)}
 
 
@@ -73,22 +82,29 @@ def test_single(weekend) -> None:  # type: ignore[no-untyped-def]
     check(cal, Simple(days, holidays), rng)
     check(kdt.CalendarSingle(weekend), Simple(days, set()), rng)
     monday = dt.date(2024, 1, 1)
-    assert [cal.is_weekend(monday + ONE * i) for i in range(7)] == [i in days for i in range(7)]
+    assert [cal.is_weekend(monday + ONE * i) for i in range(7)] == [
+        i in days for i in range(7)
+    ]
     assert cal.has_weekends() is bool(days) and cal.has_holidays()
     assert not kdt.CalendarSingle(weekend).has_holidays()
 
 
-@pytest.mark.parametrize(("cls", "business"), [(kdt.CalendarSequence, all),
-                                               (kdt.CalendarUnion, any)])
+@pytest.mark.parametrize(
+    ("cls", "business"), [(kdt.CalendarSequence, all), (kdt.CalendarUnion, any)]
+)
 def test_combined(cls, business) -> None:  # type: ignore[no-untyped-def]
     """A business day in every calendar of a sequence, in any calendar of a union."""
     rng = random.Random(cls.__name__)
-    parts = [(kdt.Weekend.SATURDAY_SUNDAY, some_holidays(rng)),
-             (kdt.Weekend.FRIDAY_SATURDAY, some_holidays(rng)), (kdt.Weekend.SUNDAY, set())]
+    parts = [
+        (kdt.Weekend.SATURDAY_SUNDAY, some_holidays(rng)),
+        (kdt.Weekend.FRIDAY_SATURDAY, some_holidays(rng)),
+        (kdt.Weekend.SUNDAY, set()),
+    ]
     simple = [Simple(weekend_days(w), h) for w, h in parts]
     expected = Simple(set(), set())
     expected.is_business_day = lambda d: business(  # type: ignore[method-assign]
-        s.is_business_day(d) for s in simple)
+        s.is_business_day(d) for s in simple
+    )
     singles = [kdt.CalendarSingle(w, list(h)) for w, h in parts]
     combined = cls(singles)
     check(combined, expected, rng)
@@ -110,8 +126,12 @@ def test_years() -> None:
         leap = pycalendar.isleap(year)
         assert kdt.CalendarSingle.is_leap_year(year) is leap
         assert kdt.CalendarSingle().number_of_business_days_in_year(year) == 365 + leap
-    assert kdt.CalendarSingle(
-        kdt.Weekend.SATURDAY_SUNDAY).number_of_business_days_in_year(2026) == 261
+    assert (
+        kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY).number_of_business_days_in_year(
+            2026
+        )
+        == 261
+    )
 
 
 def test_registry(register) -> None:  # type: ignore[no-untyped-def]
@@ -137,18 +157,24 @@ def test_registry(register) -> None:  # type: ignore[no-untyped-def]
     assert register("Zürich 日本", a) and registry.from_string("Zürich 日本") is a
 
 
-@pytest.mark.parametrize("call", [
-    lambda: kdt.CalendarSequence([]), lambda: kdt.CalendarUnion([]),
-    lambda: kdt.CalendarSequence([None]), lambda: kdt.CalendarUnion([None]),
-    lambda: kdt.CalendarRegistry.register_calendar("", kdt.CalendarSingle()),
-    lambda: kdt.CalendarRegistry.register_calendar("A,B", kdt.CalendarSingle()),
-    lambda: kdt.CalendarRegistry.register_calendar("A+B", kdt.CalendarSingle()),
-    lambda: kdt.CalendarRegistry.register_calendar("A~B", kdt.CalendarSingle()),
-    lambda: kdt.CalendarRegistry.register_calendar("A", None),
-    lambda: kdt.CalendarRegistry.from_string("NOT_REGISTERED"),
-    lambda: kdt.CalendarRegistry.from_string(""),
-    lambda: kdt.CalendarRegistry.from_string("A+"),
-    lambda: kdt.CalendarSingle().number_of_business_days(None, dt.date(2026, 1, 1))])
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: kdt.CalendarSequence([]),
+        lambda: kdt.CalendarUnion([]),
+        lambda: kdt.CalendarSequence([None]),
+        lambda: kdt.CalendarUnion([None]),
+        lambda: kdt.CalendarRegistry.register_calendar("", kdt.CalendarSingle()),
+        lambda: kdt.CalendarRegistry.register_calendar("A,B", kdt.CalendarSingle()),
+        lambda: kdt.CalendarRegistry.register_calendar("A+B", kdt.CalendarSingle()),
+        lambda: kdt.CalendarRegistry.register_calendar("A~B", kdt.CalendarSingle()),
+        lambda: kdt.CalendarRegistry.register_calendar("A", None),
+        lambda: kdt.CalendarRegistry.from_string("NOT_REGISTERED"),
+        lambda: kdt.CalendarRegistry.from_string(""),
+        lambda: kdt.CalendarRegistry.from_string("A+"),
+        lambda: kdt.CalendarSingle().number_of_business_days(None, dt.date(2026, 1, 1)),
+    ],
+)
 def test_invalid_arguments(call) -> None:  # type: ignore[no-untyped-def]
     # Most are a RuntimeError today: see test_bad_arguments_are_value_errors. A None where an
     # object is required is a TypeError, raised before C++ is called.

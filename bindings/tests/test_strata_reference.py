@@ -22,16 +22,19 @@ def test_all_rows_are_read() -> None:
 def test_day_count(convention: str, strata_calendars: dict[str, object]) -> None:
     for name, calendar, start, end, expected in DAY_COUNTS:
         if name == convention:
-            rule = kdt.DayCountFraction(getattr(kdt.DayCountFractionType, name),
-                                        strata_calendars[calendar])
+            rule = kdt.DayCountFraction(
+                getattr(kdt.DayCountFractionType, name), strata_calendars[calendar]
+            )
             tolerance = 32 * sys.float_info.epsilon * max(1.0, abs(float(expected)))
             assert rule.fraction(day(start), day(end)) == pytest.approx(
-                float(expected), rel=0, abs=tolerance), (calendar, start, end)
+                float(expected), rel=0, abs=tolerance
+            ), (calendar, start, end)
 
 
 @pytest.mark.parametrize("convention", sorted({r[0] for r in BUSINESS_DAYS}))
-def test_business_day_convention(convention: str, strata_calendars: dict[str, object],
-                                 register) -> None:  # type: ignore[no-untyped-def]
+def test_business_day_convention(
+    convention: str, strata_calendars: dict[str, object], register
+) -> None:  # type: ignore[no-untyped-def]
     rules = {}
     for name, calendar in strata_calendars.items():
         register(name, calendar)
@@ -39,4 +42,7 @@ def test_business_day_convention(convention: str, strata_calendars: dict[str, ob
         rules[name] = kdt.BusinessDayConvention.from_string(text)
     for name, calendar, given, expected in BUSINESS_DAYS:
         if name == convention:
-            assert rules[calendar].adjust(day(given)) == day(expected), (calendar, given)
+            assert rules[calendar].adjust(day(given)) == day(expected), (
+                calendar,
+                given,
+            )

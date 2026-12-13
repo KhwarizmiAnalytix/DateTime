@@ -64,11 +64,12 @@ DEBUG_FLAG = False
 class ErrorLogger:
     """Centralized error logging system for comprehensive error tracking."""
 
-    def __init__(self, log_dir: str = "logs"):
+    def __init__(self, log_dir: str = "logs") -> None:
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(exist_ok=True)
         self.log_file = (
-            self.log_dir / f"datetime_build_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+            self.log_dir
+            / f"datetime_build_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
         )
         self.errors = []
 
@@ -78,7 +79,7 @@ class ErrorLogger:
         error_output: str,
         context: str = "",
         suggestions: Optional[list[str]] = None,
-    ):
+    ) -> None:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         self.errors.append(
             {
@@ -112,10 +113,10 @@ class ErrorLogger:
 class SummaryReporter:
     """Generate and display summary reports for various analysis tools."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.reports = {}
 
-    def add_cppcheck_report(self, log_file: str, exit_code: int):
+    def add_cppcheck_report(self, log_file: str, exit_code: int) -> None:
         if not os.path.exists(log_file):
             self.reports["cppcheck"] = {
                 "status": "not_run",
@@ -146,7 +147,7 @@ class SummaryReporter:
                 "message": f"Failed to parse cppcheck results: {e}",
             }
 
-    def add_valgrind_report(self, build_path: str, exit_code: int):
+    def add_valgrind_report(self, build_path: str, exit_code: int) -> None:
         valgrind_logs = glob.glob(
             os.path.join(build_path, "Testing", "Temporary", "MemoryChecker.*.log")
         )
@@ -163,7 +164,9 @@ class SummaryReporter:
                 with open(log_file, encoding="utf-8") as f:
                     content = f.read()
                 memory_leaks += sum(
-                    int(m) for m in re.findall(r"definitely lost: (\d+)", content) if int(m) > 0
+                    int(m)
+                    for m in re.findall(r"definitely lost: (\d+)", content)
+                    if int(m) > 0
                 )
                 memory_errors += sum(
                     int(m)
@@ -183,7 +186,7 @@ class SummaryReporter:
                 "message": f"Failed to parse valgrind results: {e}",
             }
 
-    def add_coverage_report(self, build_path: str, exit_code: int):
+    def add_coverage_report(self, build_path: str, exit_code: int) -> None:
         """Parse the coverage-tool JSON report and extract summary metrics."""
         import json
 
@@ -191,7 +194,9 @@ class SummaryReporter:
             os.path.join(build_path, "coverage_report", "coverage_summary.json"),
             os.path.join(build_path, "coverage_report", "coverage.json"),
         ]
-        coverage_json = next((p for p in coverage_json_paths if os.path.exists(p)), None)
+        coverage_json = next(
+            (p for p in coverage_json_paths if os.path.exists(p)), None
+        )
         if not coverage_json:
             self.reports["coverage"] = {
                 "status": "not_run",
@@ -211,10 +216,14 @@ class SummaryReporter:
                     "line_coverage_percent": metrics.get("line_coverage_percent", 0.0),
                     "total_functions": metrics.get("total_functions", 0),
                     "covered_functions": metrics.get("covered_functions", 0),
-                    "function_coverage_percent": metrics.get("function_coverage_percent", 0.0),
+                    "function_coverage_percent": metrics.get(
+                        "function_coverage_percent", 0.0
+                    ),
                     "total_regions": metrics.get("total_regions", 0),
                     "covered_regions": metrics.get("covered_regions", 0),
-                    "region_coverage_percent": metrics.get("region_coverage_percent", 0.0),
+                    "region_coverage_percent": metrics.get(
+                        "region_coverage_percent", 0.0
+                    ),
                     "report_file": coverage_json,
                 }
             elif "summary" in coverage_data:
@@ -246,7 +255,7 @@ class SummaryReporter:
                 "message": f"Failed to parse coverage results: {e}",
             }
 
-    def display_summary(self):
+    def display_summary(self) -> None:
         if not self.reports:
             return
         print_status("\n" + "=" * 80, "INFO")
@@ -256,7 +265,7 @@ class SummaryReporter:
             self._display_tool_summary(tool, report)
         print_status("=" * 80, "INFO")
 
-    def _display_tool_summary(self, tool: str, report: dict):
+    def _display_tool_summary(self, tool: str, report: dict) -> None:
         tool_name = tool.upper()
         if report["status"] == "not_run":
             print_status(f"{tool_name}: Not executed", "INFO")
@@ -345,9 +354,13 @@ def check_dependencies() -> list[str]:
                 missing_deps.append("C++ compiler (MSVC or Clang)")
     elif platform.system() == "Darwin":
         try:
-            subprocess.run(["xcode-select", "--print-path"], capture_output=True, check=True)
+            subprocess.run(
+                ["xcode-select", "--print-path"], capture_output=True, check=True
+            )
         except (subprocess.CalledProcessError, FileNotFoundError):
-            missing_deps.append("Xcode Command Line Tools (run: xcode-select --install)")
+            missing_deps.append(
+                "Xcode Command Line Tools (run: xcode-select --install)"
+            )
         try:
             subprocess.run(["clang++", "--version"], capture_output=True, check=True)
         except (subprocess.CalledProcessError, FileNotFoundError):
@@ -375,7 +388,9 @@ def check_xcode_availability() -> bool:
         return True
     except subprocess.CalledProcessError as e:
         stderr_output = (
-            e.stderr if isinstance(e.stderr, str) else (e.stderr.decode() if e.stderr else "")
+            e.stderr
+            if isinstance(e.stderr, str)
+            else (e.stderr.decode() if e.stderr else "")
         )
         if "command line tools instance" in stderr_output:
             print_status(
@@ -404,7 +419,7 @@ def print_status(message: str, status: str = "INFO", end: str = "\n") -> None:
     print(f"{color}[{status}]{Style.RESET_ALL} {message}", end=end)
 
 
-def debug_print(message):
+def debug_print(message) -> None:
     if DEBUG_FLAG:
         print(message)
 
@@ -415,7 +430,7 @@ class DateTimeFlags:
     OFF = "OFF"
     ON = "ON"
 
-    def __init__(self, arg_list):
+    def __init__(self, arg_list) -> None:
         self.requested_build_type = next(
             (
                 cli_helper.canonical_build_type(arg)
@@ -430,7 +445,7 @@ class DateTimeFlags:
             self.__fill_option_flags(arg_list)
             self.__validate_flags()
 
-    def __initialize_flags(self):
+    def __initialize_flags(self) -> None:
         self.__key = [
             "static",
             "test",
@@ -514,7 +529,7 @@ class DateTimeFlags:
         self.__key = [key for key, _ in entries]
         self.__description = [description for _, description in entries]
 
-    def __build_cmake_flag(self):
+    def __build_cmake_flag(self) -> None:
         debug_print("Build cmake flag")
         self.__name = {
             "static": "BUILD_SHARED_LIBS",
@@ -546,14 +561,16 @@ class DateTimeFlags:
             # CMakeLists.txt option consumes it (avoid an unused-var warning).
         }
 
-        self.__name = {key: value for key, value in self.__name.items() if key in self.__key}
+        self.__name = {
+            key: value for key, value in self.__name.items() if key in self.__key
+        }
 
-    def __fill_option_flags(self, arg_list):
+    def __fill_option_flags(self, arg_list) -> None:
         debug_print("Fill option flags")
         self.__set_default_flags()
         self.__process_arg_list(arg_list)
 
-    def __set_default_flags(self):
+    def __set_default_flags(self) -> None:
         # Mirrors CMakeLists.txt's option()/set() defaults exactly.
         self.__value = dict.fromkeys(self.__key, self.OFF)
         self.__value.update(
@@ -574,7 +591,7 @@ class DateTimeFlags:
             }
         )
 
-    def __process_arg_list(self, arg_list):
+    def __process_arg_list(self, arg_list) -> None:
         sanitizer_list = ["address", "undefined", "thread", "memory", "leak"]
         cxx_std_list = ["cxx17", "cxx20", "cxx23"]
         cache_type_list = ["none", "ccache", "sccache", "buildcache"]
@@ -628,7 +645,9 @@ class DateTimeFlags:
                     self.builder_suffix += f"_linker_{linker_value}"
                     print_status(f"Setting linker to {linker_value}", "INFO")
                 else:
-                    valid_linkers = ", ".join(name for name in linker_list if name != "default")
+                    valid_linkers = ", ".join(
+                        name for name in linker_list if name != "default"
+                    )
                     print_status(
                         f"Unknown linker '{linker_value}'. Valid options: {valid_linkers}",
                         "ERROR",
@@ -660,14 +679,20 @@ class DateTimeFlags:
                 if arg not in ("test", "build", "benchmark"):
                     self.builder_suffix += f"_{arg}"
 
-    def __validate_flags(self):
-        if self.__value.get("sanitizer") == self.ON and self.__value.get("valgrind") == self.ON:
+    def __validate_flags(self) -> None:
+        if (
+            self.__value.get("sanitizer") == self.ON
+            and self.__value.get("valgrind") == self.ON
+        ):
             print_status(
                 "Both sanitizer and valgrind enabled - consider using only one.",
                 "WARNING",
             )
 
-        if self.__value.get("coverage") == self.ON and self.__value.get("test") != self.ON:
+        if (
+            self.__value.get("coverage") == self.ON
+            and self.__value.get("test") != self.ON
+        ):
             print_status(
                 "Coverage enabled but testing is disabled - enabling tests automatically.",
                 "WARNING",
@@ -718,7 +743,9 @@ class DateTimeFlags:
 
     def create_cmake_flags(self, cmake_cmd_flags, build_enum, system):
         debug_print("Create cmake flags")
-        del system  # unused; kept for parity with the CMake-driven build-type selection below
+        del (
+            system
+        )  # unused; kept for parity with the CMake-driven build-type selection below
         if not self.requested_build_type and (
             self.__value.get("valgrind") == self.ON
             or self.__value.get("sanitizer") == self.ON
@@ -742,7 +769,7 @@ class DateTimeFlags:
         cmake_cmd_flags.append("-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
         return build_type
 
-    def helper(self):
+    def helper(self) -> None:
         for key, description in zip(self.__key, self.__description):
             print(f"{key:<20}{description}")
 
@@ -764,7 +791,7 @@ class DateTimeFlags:
 class DateTimeConfiguration:
     """Drives config/build/test/coverage for DateTime from parsed dotted-token args."""
 
-    def __init__(self, args_list):
+    def __init__(self, args_list) -> None:
         self.source_path = Path(__file__).resolve().parents[1]
         self.extra_cmake_args: list[str] = []
         missing_deps = check_dependencies()
@@ -793,7 +820,7 @@ class DateTimeConfiguration:
         if self.__value["build_enum"] != "Release":
             self.__value["build_folder"] += "_" + self.__value["build_enum"].lower()
 
-    def __initialize_values(self):
+    def __initialize_values(self) -> None:
         default_cxx_compiler = "clang++"
         default_c_compiler = "clang"
         self.__value = {
@@ -813,11 +840,11 @@ class DateTimeConfiguration:
         self.__compiler_user_specified = False
         print(f"================= {self.__value['system']} platform =================")
 
-    def __fill_compilation_flags(self, args_list):
+    def __fill_compilation_flags(self, args_list) -> None:
         for arg in args_list:
             self.__process_arg(arg)
 
-    def __process_arg(self, arg):
+    def __process_arg(self, arg) -> None:
         if arg == "ninja":
             self.__set_ninja_flags()
         elif arg == "xcode":
@@ -839,16 +866,20 @@ class DateTimeConfiguration:
         elif arg in ["vv", "v"]:
             self.__set_verbose_flags()
 
-    def __set_ninja_flags(self):
+    def __set_ninja_flags(self) -> None:
         self.__value["cmake_generator"] = "Ninja"
         self.__value["builder"] = "ninja"
-        self.__value["build_folder"] = f"build_ninja{self.__datetime_flags.builder_suffix}"
+        self.__value["build_folder"] = (
+            f"build_ninja{self.__datetime_flags.builder_suffix}"
+        )
 
-    def __set_xcode_flags(self):
+    def __set_xcode_flags(self) -> None:
         if self.__value["system"] == "Darwin" and check_xcode_availability():
             self.__value["cmake_generator"] = "Xcode"
             self.__value["builder"] = "xcodebuild"
-            self.__value["build_folder"] = f"build_xcode{self.__datetime_flags.builder_suffix}"
+            self.__value["build_folder"] = (
+                f"build_xcode{self.__datetime_flags.builder_suffix}"
+            )
             print_status("Using Xcode generator", "SUCCESS")
         else:
             if self.__value["system"] == "Darwin":
@@ -860,7 +891,7 @@ class DateTimeConfiguration:
     def __is_clang_compiler(self, arg):
         return "clang" in arg and arg not in ["clang-cl", "clangtidy"]
 
-    def __set_clang_compiler(self, arg):
+    def __set_clang_compiler(self, arg) -> None:
         self.__value["cmake_c_compiler"] = f"-DCMAKE_C_COMPILER={arg}"
         self.__value["cmake_cxx_compiler"] = (
             f"-DCMAKE_CXX_COMPILER={arg.replace('clang', 'clang++')}"
@@ -870,19 +901,26 @@ class DateTimeConfiguration:
     def __is_gcc_compiler(self, arg):
         return ("gcc" in arg or "g++" in arg) and arg not in ["cppcheck"]
 
-    def __set_gcc_compiler(self, arg):
+    def __set_gcc_compiler(self, arg) -> None:
         if "g++" in arg:
             self.__value["cmake_cxx_compiler"] = f"-DCMAKE_CXX_COMPILER={arg}"
-            self.__value["cmake_c_compiler"] = f"-DCMAKE_C_COMPILER={arg.replace('g++', 'gcc')}"
+            self.__value["cmake_c_compiler"] = (
+                f"-DCMAKE_C_COMPILER={arg.replace('g++', 'gcc')}"
+            )
         else:
             self.__value["cmake_c_compiler"] = f"-DCMAKE_C_COMPILER={arg}"
-            self.__value["cmake_cxx_compiler"] = f"-DCMAKE_CXX_COMPILER={arg.replace('gcc', 'g++')}"
+            self.__value["cmake_cxx_compiler"] = (
+                f"-DCMAKE_CXX_COMPILER={arg.replace('gcc', 'g++')}"
+            )
         self.__compiler_user_specified = True
 
     def __is_visual_studio(self, arg):
-        return arg in ["vs17", "vs19", "vs22", "vs26"] and self.__value["system"] == "Windows"
+        return (
+            arg in ["vs17", "vs19", "vs22", "vs26"]
+            and self.__value["system"] == "Windows"
+        )
 
-    def __set_visual_studio(self, arg):
+    def __set_visual_studio(self, arg) -> None:
         vs_versions = {
             "vs17": ("Visual Studio 15 2017 Win64", "build_vs17"),
             "vs19": ("Visual Studio 16 2019", "build_vs19"),
@@ -891,16 +929,18 @@ class DateTimeConfiguration:
         }
         self.__value["cmake_generator"], base_build_folder = vs_versions[arg]
         self.__value["builder"] = "cmake"
-        self.__value["build_folder"] = f"{base_build_folder}{self.__datetime_flags.builder_suffix}"
+        self.__value["build_folder"] = (
+            f"{base_build_folder}{self.__datetime_flags.builder_suffix}"
+        )
         if not self.__compiler_user_specified:
             self.__value["cmake_cxx_compiler"] = ""
             self.__value["cmake_c_compiler"] = ""
 
-    def __set_verbose_flags(self):
+    def __set_verbose_flags(self) -> None:
         self.__value["arg_cmake_verbose"] = "--loglevel=VERBOSE"
         self.__value["verbosity"] = "-VV"
 
-    def config(self, source_path, build_path):
+    def config(self, source_path, build_path) -> Optional[int]:
         if self.__value["config"] != "config":
             return 0
         print_status("Configuring build...", "INFO")
@@ -939,7 +979,7 @@ class DateTimeConfiguration:
             print_status(f"Configuration failed: {e}", "ERROR")
             sys.exit(1)
 
-    def build(self):
+    def build(self) -> Optional[int]:
         if self.__value["build"] != "build":
             return 0
         print_status("Building project...", "INFO")
@@ -983,7 +1023,9 @@ class DateTimeConfiguration:
         try:
             original_dir = os.getcwd()
             os.chdir(source_path)
-            result = subprocess.run(cppcheck_cmd, capture_output=True, text=True, check=False)
+            result = subprocess.run(
+                cppcheck_cmd, capture_output=True, text=True, check=False
+            )
             os.chdir(original_dir)
             exit_code = cppcheck_helper.process_cppcheck_results(result, output_file)
             self.summary_reporter.add_cppcheck_report(output_file, exit_code)
@@ -999,7 +1041,9 @@ class DateTimeConfiguration:
         if self.__value["test"] != "test":
             return 0
         if self.__datetime_flags.is_valgrind():
-            exit_code = test_helper.run_valgrind_test(source_path, build_path, self.__shell_flag())
+            exit_code = test_helper.run_valgrind_test(
+                source_path, build_path, self.__shell_flag()
+            )
             self.summary_reporter.add_valgrind_report(build_path, exit_code)
             return exit_code
         return test_helper.run_ctest(
@@ -1012,10 +1056,12 @@ class DateTimeConfiguration:
             source_path=source_path,
         )
 
-    def coverage(self, source_path, build_path):
+    def coverage(self, source_path, build_path) -> int:
         if self.__value["build"] != "build" or not self.__datetime_flags.is_coverage():
             return 0
-        print_status("Starting code coverage collection and report generation...", "INFO")
+        print_status(
+            "Starting code coverage collection and report generation...", "INFO"
+        )
         try:
             from coverage_tool import get_coverage
         except ImportError:
@@ -1040,7 +1086,7 @@ class DateTimeConfiguration:
         print_status("Coverage collection failed", "ERROR")
         return 1
 
-    def __shell_flag(self):
+    def __shell_flag(self) -> bool:
         return False
 
     def move_to_build_folder(self):
@@ -1089,7 +1135,9 @@ def parse_args(args):
                 sys.exit(1)
         elif arg.startswith("--linker."):
             processed_args.append(f"linker.{arg.split('.', 1)[1].lower()}")
-        elif re.search(r"[/\\]", arg) and re.search(r"[Cc]lang|[Gg][Cc][Cc]|[Gg]\+\+", arg):
+        elif re.search(r"[/\\]", arg) and re.search(
+            r"[Cc]lang|[Gg][Cc][Cc]|[Gg]\+\+", arg
+        ):
             # Compiler path argument (e.g. C:/msys64/mingw64/bin/clang.exe) — pass through verbatim.
             processed_args.append(arg)
         else:
@@ -1187,7 +1235,9 @@ def main(argv=None):
 
             print_status(f"Config time: {config_end - start:.4f} seconds", "INFO")
             print_status(f"Build time: {build_end - config_end:.4f} seconds", "INFO")
-            print_status(f"Cppcheck time: {cppcheck_end - build_end:.4f} seconds", "INFO")
+            print_status(
+                f"Cppcheck time: {cppcheck_end - build_end:.4f} seconds", "INFO"
+            )
             print_status(f"Test time: {test_end - cppcheck_end:.4f} seconds", "INFO")
             print_status(f"Coverage time: {end - test_end:.4f} seconds", "INFO")
             print_status(f"Total time: {end - start:.4f} seconds", "INFO")

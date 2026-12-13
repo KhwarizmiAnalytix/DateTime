@@ -10,7 +10,7 @@ using namespace datetime;
 
 DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
 {
-    int                         index = 0;
+    int                                      index = 0;
     std::vector<std::chrono::year_month_day> dates;
     dates.reserve(1000);  // Reserve space for 1000 dates
     for (int year = 2004; year <= 2005; ++year)
@@ -31,12 +31,12 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
 
     ::datetime::date d(2004, 1, 1);
     ::datetime::date end(2006, 1, 1);
-    int      i = 0;
+    int              i = 0;
 
     while (d < end)
     {
-        const auto     tmp2 = dates[i++];
-        auto mdy = ::datetime::date(d).ymd();
+        const auto tmp2 = dates[i++];
+        auto       mdy  = ::datetime::date(d).ymd();
         EXPECT_EQ(static_cast<int>((mdy).year()), static_cast<int>((tmp2).year()));
         EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())),
             static_cast<int>(static_cast<unsigned>((tmp2).month())));
@@ -48,8 +48,8 @@ DATETIMETEST_VOID(MonthDayYearTest, ConstructorFromDatetime)
         ++d;
     }
 
-    ::datetime::date       dt(2020, 1, 1);
-    auto mdy = dt.ymd();
+    ::datetime::date dt(2020, 1, 1);
+    auto             mdy = dt.ymd();
 
     EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
@@ -134,28 +134,28 @@ DATETIMETEST_VOID(MonthDayYearTest, Normalize)
 DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 {
     // Test current date
-    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
-    auto           dt = ::datetime::date(mdy);
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
+    auto dt  = ::datetime::date(mdy);
     EXPECT_EQ(static_cast<int>((dt.ymd()).year()), 2020);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt.ymd()).month())), 1);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt.ymd()).day())), 1);
 
     // Test historical date - 1900-01-01
-    auto           historical    = ::datetime::date(1900, 1, 1).ymd();
-    auto           dt_historical = ::datetime::date(historical);
-    auto historical2 = dt_historical.ymd();
+    auto historical    = ::datetime::date(1900, 1, 1).ymd();
+    auto dt_historical = ::datetime::date(historical);
+    auto historical2   = dt_historical.ymd();
     EXPECT_EQ(dt_historical, ::datetime::date(historical2));
 
     // Test historical date - 1800-01-01 (pre-1900)
-    auto           pre1900    = ::datetime::date(1800, 1, 1).ymd();
-    auto           dt_pre1900 = ::datetime::date(pre1900);
+    auto pre1900    = ::datetime::date(1800, 1, 1).ymd();
+    auto dt_pre1900 = ::datetime::date(pre1900);
     EXPECT_EQ(static_cast<int>((dt_pre1900.ymd()).year()), 1800);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_pre1900.ymd()).month())), 1);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_pre1900.ymd()).day())), 1);
 
     // Test future date - 2100-01-01
-    auto           future    = ::datetime::date(2100, 1, 1).ymd();
-    auto           dt_future = ::datetime::date(future);
+    auto future    = ::datetime::date(2100, 1, 1).ymd();
+    auto dt_future = ::datetime::date(future);
     EXPECT_EQ(static_cast<int>((dt_future.ymd()).year()), 2100);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_future.ymd()).month())), 1);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt_future.ymd()).day())), 1);
@@ -173,9 +173,9 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
                     continue;
                 }
 
-                auto           original     = ::datetime::date(year, month, day).ymd();
-                auto           dt_converted = ::datetime::date(original);
-                auto roundtrip = ::datetime::date(dt_converted).ymd();
+                auto original     = ::datetime::date(year, month, day).ymd();
+                auto dt_converted = ::datetime::date(original);
+                auto roundtrip    = ::datetime::date(dt_converted).ymd();
 
                 EXPECT_EQ(
                     static_cast<int>((roundtrip).year()), static_cast<int>((original).year()));
@@ -190,8 +190,8 @@ DATETIMETEST_VOID(MonthDayYearTest, ToDatetime)
 
 DATETIMETEST_VOID(MonthDayYearTest, WeekDay)
 {
-    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
-    auto           wd = ::datetime::date(mdy).weekday();
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
+    auto wd  = ::datetime::date(mdy).weekday();
 
     EXPECT_EQ(wd, std::chrono::Wednesday);
 }

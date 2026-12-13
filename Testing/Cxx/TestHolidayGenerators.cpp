@@ -7,14 +7,12 @@
 #include <string>
 #include <vector>
 
-
-
 #include "calendar/calendar.h"
-#include "calendar/calendar_single.h"
 #include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
 #include "date.h"
-#include "holiday_generators.h"
 #include "datetimeTest.h"
+#include "holiday_generators.h"
 
 using namespace datetime;
 namespace

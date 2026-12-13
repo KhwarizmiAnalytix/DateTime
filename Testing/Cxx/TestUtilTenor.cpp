@@ -6,8 +6,8 @@
 #include <string>
 
 #include "common/datetime_macros.h"
-#include "tenor.h"
 #include "datetimeTest.h"
+#include "tenor.h"
 
 using namespace datetime;
 
@@ -121,8 +121,8 @@ DATETIMETEST(Util, Tenor)
     }
     {
         ::datetime::tenor t2;
-        std::string   str("15y");
-        int           n = 15;
+        std::string       str("15y");
+        int               n = 15;
 
         auto t1 = ::datetime::tenor(n, ::datetime::tenor_unit_enum::YEAR);
         t2      = ::datetime::tenor::from_string(str);

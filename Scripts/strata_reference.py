@@ -27,10 +27,18 @@ FILES = (
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Regenerate and fail on fixture drift")
-    parser.add_argument("--offline", action="store_true", help="Use only cached Maven dependencies")
-    parser.add_argument("--maven", default="mvn", help="Maven executable (default: mvn on PATH)")
-    parser.add_argument("--java-home", type=Path, help="JDK 17+ home; otherwise use JAVA_HOME/PATH")
+    parser.add_argument(
+        "--check", action="store_true", help="Regenerate and fail on fixture drift"
+    )
+    parser.add_argument(
+        "--offline", action="store_true", help="Use only cached Maven dependencies"
+    )
+    parser.add_argument(
+        "--maven", default="mvn", help="Maven executable (default: mvn on PATH)"
+    )
+    parser.add_argument(
+        "--java-home", type=Path, help="JDK 17+ home; otherwise use JAVA_HOME/PATH"
+    )
     parser.add_argument(
         "--build-dir",
         type=Path,
@@ -47,7 +55,9 @@ def main() -> int:
     env = os.environ.copy()
     if args.java_home:
         env["JAVA_HOME"] = str(args.java_home.resolve())
-        env["PATH"] = str(args.java_home.resolve() / "bin") + os.pathsep + env.get("PATH", "")
+        env["PATH"] = (
+            str(args.java_home.resolve() / "bin") + os.pathsep + env.get("PATH", "")
+        )
     build_dir = args.build_dir.resolve()
     build_dir.mkdir(parents=True, exist_ok=True)
     output_dir = args.output_dir.resolve()
@@ -98,7 +108,11 @@ def main() -> int:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, destination)
         if args.check:
-            print("Reference fixtures differ" if drift else "Reference fixtures are reproducible")
+            print(
+                "Reference fixtures differ"
+                if drift
+                else "Reference fixtures are reproducible"
+            )
         else:
             print(f"Wrote Strata reference fixtures to {output_dir}")
         return int(drift)

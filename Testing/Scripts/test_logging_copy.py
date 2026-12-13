@@ -15,7 +15,9 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "Scripts"
-SPEC = importlib.util.spec_from_file_location("datetime_copied_setup", SCRIPTS / "setup.py")
+SPEC = importlib.util.spec_from_file_location(
+    "datetime_copied_setup", SCRIPTS / "setup.py"
+)
 setup = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", [str(SCRIPTS), *sys.path]):
     SPEC.loader.exec_module(setup)
@@ -23,11 +25,13 @@ bazel = importlib.import_module("helpers.bazel")
 
 
 class CopiedSetupTests(unittest.TestCase):
-    def test_flags_use_only_datetime_cmake_options(self):
+    def test_flags_use_only_datetime_cmake_options(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
             flags = setup.DateTimeFlags(
                 setup.parse_args(
-                    ["config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto"]
+                    [
+                        "config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto"
+                    ]
                 )
             )
             command = []
@@ -45,7 +49,7 @@ class CopiedSetupTests(unittest.TestCase):
         )
         self.assertFalse(flags.is_valgrind())
 
-    def test_named_options_override_dotted_flags(self):
+    def test_named_options_override_dotted_flags(self) -> None:
         with patch.object(
             setup.cli_helper.subprocess, "run", return_value=Mock(returncode=0)
         ) as run:
@@ -68,7 +72,7 @@ class CopiedSetupTests(unittest.TestCase):
         self.assertIn("-DDATETIME_CXX_STANDARD=23", command)
         self.assertFalse(any("LOGGING_" in arg for arg in command))
 
-    def test_native_command_exit_status_is_preserved(self):
+    def test_native_command_exit_status_is_preserved(self) -> None:
         with patch.object(
             setup.cli_helper.subprocess,
             "run",
@@ -79,7 +83,7 @@ class CopiedSetupTests(unittest.TestCase):
                 7,
             )
 
-    def test_help_needs_no_optional_python_packages(self):
+    def test_help_needs_no_optional_python_packages(self) -> None:
         result = subprocess.run(
             [sys.executable, "-S", str(SCRIPTS / "setup.py"), "--help"],
             text=True,
@@ -89,7 +93,7 @@ class CopiedSetupTests(unittest.TestCase):
         self.assertIn("DateTime Build Configuration Helper", result.stdout)
         self.assertNotIn("--backend", result.stdout)
 
-    def test_bazel_uses_copied_execution_and_coverage_class(self):
+    def test_bazel_uses_copied_execution_and_coverage_class(self) -> None:
         with patch.object(bazel.shutil, "which", return_value="bazel"):
             build = bazel.BazelBuild(
                 ["build.test.shared.cxx23", "--target=//Testing/Cxx:DateTimeCxxTests"],
@@ -100,7 +104,7 @@ class CopiedSetupTests(unittest.TestCase):
         self.assertTrue(callable(build.coverage))
         self.assertFalse(any("logging_" in flag for flag in build.flags))
 
-    def test_unsupported_logging_backend_is_rejected(self):
+    def test_unsupported_logging_backend_is_rejected(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             bazel.parse_arguments(["build", "--backend=loguru"])
 

@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--build-dir", type=Path, default=Path(__file__).resolve().parents[1] / "build"
@@ -19,23 +19,36 @@ def main():
     build = args.build_dir.resolve()
     profiles = sorted((build / "coverage").glob("*.profraw"))
     if not profiles:
-        parser.error("No LLVM profiles found; configure with --coverage=ON and run test first")
+        parser.error(
+            "No LLVM profiles found; configure with --coverage=ON and run test first"
+        )
     tools = {}
     for tool in ["llvm-profdata", "llvm-cov"]:
         tools[tool] = shutil.which(tool)
         if not tools[tool]:
-            parser.error(tool + " is required; use the version matching your Clang compiler")
+            parser.error(
+                tool + " is required; use the version matching your Clang compiler"
+            )
     report = build / "coverage_report"
     report.mkdir(exist_ok=True)
     merged = report / "datetime.profdata"
     subprocess.run(
-        [tools["llvm-profdata"], "merge", "-sparse", *map(str, profiles), "-o", str(merged)],
+        [
+            tools["llvm-profdata"],
+            "merge",
+            "-sparse",
+            *map(str, profiles),
+            "-o",
+            str(merged),
+        ],
         check=True,
     )
     binaries = list(build.rglob("DateTimeCxxTests"))
     if not binaries:
         parser.error("DateTimeCxxTests executable not found")
-    libraries = list(build.glob("**/libDateTime.so")) + list(build.glob("**/libDateTime.dylib"))
+    libraries = list(build.glob("**/libDateTime.so")) + list(
+        build.glob("**/libDateTime.dylib")
+    )
     options = [
         str(binaries[0]),
         "-instr-profile=" + str(merged),
@@ -45,7 +58,9 @@ def main():
         options += ["-object", str(libraries[0])]
     with (report / "datetime.lcov").open("w") as output:
         subprocess.run(
-            [tools["llvm-cov"], "export", *options, "-format=lcov"], stdout=output, check=True
+            [tools["llvm-cov"], "export", *options, "-format=lcov"],
+            stdout=output,
+            check=True,
         )
     subprocess.run(
         [

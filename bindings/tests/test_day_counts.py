@@ -37,25 +37,45 @@ def test_fixed_ratios() -> None:
         for a, b in ((start, end), (end, start)):
             assert rule(T.B_1_2).fraction(a, b) == 0.5
             assert rule(T.B_1_4).fraction(a, b) == 0.25
-            assert rule(T.ACT_3656).fraction(a, b) == pytest.approx((b - a).days / 365.6)
+            assert rule(T.ACT_3656).fraction(a, b) == pytest.approx(
+                (b - a).days / 365.6
+            )
 
 
 def test_actual_29() -> None:
     """Over 366 when 29 February of the start year, else of the end year, is in the period."""
+
     def expected(start: dt.date, end: dt.date) -> float:
-        leap = next((y for y in (start.year, end.year)
-                     if y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)), None)
+        leap = next(
+            (
+                y
+                for y in (start.year, end.year)
+                if y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+            ),
+            None,
+        )
         in_period = leap is not None and start <= D(leap, 2, 29) <= end
         return (end - start).days / (366 if in_period else 365)
 
-    for start, end in [*random_periods(), (D(2024, 2, 29), D(2024, 3, 1)),
-                       (D(2023, 2, 28), D(2024, 2, 29))]:
-        assert rule(T.ACT_29).fraction(start, end) == pytest.approx(expected(start, end)), (
-            start, end)
+    for start, end in [
+        *random_periods(),
+        (D(2024, 2, 29), D(2024, 3, 1)),
+        (D(2023, 2, 28), D(2024, 2, 29)),
+    ]:
+        assert rule(T.ACT_29).fraction(start, end) == pytest.approx(
+            expected(start, end)
+        ), (start, end)
 
 
-@pytest.mark.parametrize("type_", [t for t in T if t.name not in (
-    "INVALID", "ACT_ACT_ICMA", "B_1_1", "B_1_2", "B_1_4")], ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    "type_",
+    [
+        t
+        for t in T
+        if t.name not in ("INVALID", "ACT_ACT_ICMA", "B_1_1", "B_1_2", "B_1_4")
+    ],
+    ids=lambda t: t.name,
+)
 def test_reversed_period_is_the_negative(type_) -> None:  # type: ignore[no-untyped-def]
     r = rule(type_)
     assert r.type is type_
@@ -82,7 +102,8 @@ def test_icma() -> None:
     assert icma.fraction(D(1999, 7, 1), D(2000, 7, 1), memo) == 1.0
     # Across a coupon date: each part over its own period.
     assert icma.fraction(D(2025, 12, 15), D(2026, 2, 15), half_years) == pytest.approx(
-        31 / (184 * 2) + 31 / (181 * 2))
+        31 / (184 * 2) + 31 / (181 * 2)
+    )
     assert icma.fraction(D(2026, 7, 15), D(2026, 1, 15), half_years) == -0.5
 
 
@@ -105,8 +126,13 @@ def test_invalid_contexts() -> None:
     a, b, c = D(2026, 1, 1), D(2026, 7, 1), D(2027, 1, 1)
     with pytest.raises(ValueError, match="requires coupon schedule context"):
         icma.fraction(a, b)
-    for context in (kdt.DayCountContext(), coupons(a, b, per_year=0), coupons(a, b, per_year=-2),
-                    coupons(a, b, per_year=float("nan")), coupons(b, c, per_year=2)):
+    for context in (
+        kdt.DayCountContext(),
+        coupons(a, b, per_year=0),
+        coupons(a, b, per_year=-2),
+        coupons(a, b, per_year=float("nan")),
+        coupons(b, c, per_year=2),
+    ):
         with pytest.raises(ValueError):
             icma.fraction(a, b, context)
     gap = coupons(a, b, per_year=2)

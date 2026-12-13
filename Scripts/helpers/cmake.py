@@ -10,13 +10,13 @@ import sys
 from pathlib import Path
 
 from .datetime_cli import (
-    ROOT,
     boolean,
     build_type,
     check_cache,
     lint_command,
     normalize,
     preserve_build,
+    ROOT,
     run_commands,
 )
 from .options import BOOLEAN_OPTIONS
@@ -54,10 +54,14 @@ def parser():
     result.add_argument("--sanitizer-types", default="address,undefined")
     result.add_argument("--install-prefix", type=Path)
     result.add_argument("--prefix-path")
-    result.add_argument("--jobs", "--parallel", type=int, default=min(os.cpu_count() or 2, 8))
+    result.add_argument(
+        "--jobs", "--parallel", type=int, default=min(os.cpu_count() or 2, 8)
+    )
     result.add_argument("--test-filter", help="CTest test-name regular expression")
     result.add_argument("--target", help="Optional build target")
-    result.add_argument("-D", dest="definitions", action="append", default=[], metavar="NAME=VALUE")
+    result.add_argument(
+        "-D", dest="definitions", action="append", default=[], metavar="NAME=VALUE"
+    )
     result.add_argument("--dry-run", action="store_true")
     return result
 
@@ -98,22 +102,28 @@ def commands(args):
             for name in BOOLEAN_OPTIONS:
                 if name == "shared":
                     continue
-                command.append("-DDATETIME_ENABLE_" + name.upper() + "=" + getattr(args, name))
+                command.append(
+                    "-DDATETIME_ENABLE_" + name.upper() + "=" + getattr(args, name)
+                )
             cache_backend = args.cache_backend
             command.append("-DDATETIME_CACHE_BACKEND=" + cache_backend)
             command.append(
-                "-DDATETIME_LTO_MODE=" + (args.lto_mode or ("auto" if args.lto == "ON" else "off"))
+                "-DDATETIME_LTO_MODE="
+                + (args.lto_mode or ("auto" if args.lto == "ON" else "off"))
             )
             if args.generator != "default":
                 command += ["-G", args.generator]
             if args.compiler in {"clang", "gcc"}:
                 command.append(
-                    "-DCMAKE_CXX_COMPILER=" + ("clang++" if args.compiler == "clang" else "g++")
+                    "-DCMAKE_CXX_COMPILER="
+                    + ("clang++" if args.compiler == "clang" else "g++")
                 )
             if args.compiler == "msvc":
                 command.append("-DCMAKE_CXX_COMPILER=cl")
             if args.install_prefix:
-                command.append("-DCMAKE_INSTALL_PREFIX=" + str(args.install_prefix.resolve()))
+                command.append(
+                    "-DCMAKE_INSTALL_PREFIX=" + str(args.install_prefix.resolve())
+                )
             if args.prefix_path:
                 command.append("-DCMAKE_PREFIX_PATH=" + args.prefix_path)
             command += ["-D" + value for value in args.definitions]
@@ -176,7 +186,7 @@ def _cppcheck_command(source_dir, build_dir):
     ]
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     cli = parser()
     args = cli.parse_args(argv)
     try:

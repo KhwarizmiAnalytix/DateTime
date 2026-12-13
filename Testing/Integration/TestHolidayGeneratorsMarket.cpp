@@ -7,13 +7,13 @@
 #include <vector>
 
 #include "TestingDataSerializer.h"
-#include "common/currency_mapping_config.h"
 #include "calendar/calendar.h"
-#include "calendar/calendar_single.h"
 #include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
+#include "common/currency_mapping_config.h"
 #include "date.h"
-#include "holiday_generators.h"
 #include "datetimeTest.h"
+#include "holiday_generators.h"
 
 using namespace datetime;
 namespace
@@ -62,13 +62,11 @@ bool is_holiday(const std::vector<date>& holidays, const date& date)
  * @param holidays2 Second vector of dates
  * @return bool True if vectors are identical, false otherwise
  */
-bool compare_holidays(
-    const std::vector<date>& holidays1, const std::vector<date>& holidays2)
+bool compare_holidays(const std::vector<date>& holidays1, const std::vector<date>& holidays2)
 {
     if (holidays1.size() != holidays2.size())
     {
-        DATETIME_LOG(
-            INFO,
+        DATETIME_LOG(INFO,
             "Different number of holidays: " << holidays1.size() << " vs " << holidays2.size());
         return false;
     }
@@ -77,8 +75,7 @@ bool compare_holidays(
     {
         if (holidays1[i] != holidays2[i])
         {
-            DATETIME_LOG(
-                INFO,
+            DATETIME_LOG(INFO,
                 "Difference at index " << i << ": " << format_date(holidays1[i]) << " vs "
                                        << format_date(holidays2[i]));
             return false;
@@ -106,8 +103,8 @@ void test_basic_calendar_creation()
     EXPECT_TRUE(nyse != nullptr);
 
     // Test a few known NYSE holidays in 2023
-    date new_years = date(2023, 1, 2);   // New Year's Day (observed)
-    date mlk_day   = date(2023, 1, 16);  // Martin Luther King Jr. Day
+    date new_years        = date(2023, 1, 2);    // New Year's Day (observed)
+    date mlk_day          = date(2023, 1, 16);   // Martin Luther King Jr. Day
     date presidents_day   = date(2023, 2, 20);   // Presidents' Day
     date good_friday      = date(2023, 4, 7);    // Good Friday
     date memorial_day     = date(2023, 5, 29);   // Memorial Day
@@ -162,8 +159,8 @@ void test_multiple_calendar_types()
     ptr_const<calendar> japan =
         holiday_generators::create_calendar("TOK", start_year - 1, end_year);
 
-    const auto d = uk->add_business_days(
-        date(2023, 1, 15), -20);  // Add a business day to the calendar_single
+    const auto d =
+        uk->add_business_days(date(2023, 1, 15), -20);  // Add a business day to the calendar_single
     EXPECT_TRUE(uk->is_business_day(d));
 
     EXPECT_TRUE(nyse != nullptr);
@@ -207,7 +204,8 @@ void test_calendar_merging()
     ptr_const<calendar> uk   = holiday_generators::create_calendar("LDN", start_year, end_year);
 
     // Create merged calendar using constructor
-    ptr_const<calendar> merged = util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{nyse, uk});
+    ptr_const<calendar> merged =
+        util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{nyse, uk});
 
     // Test US-specific holidays
     date independence_day = date(2023, 7, 4);  // Independence Day
@@ -311,10 +309,9 @@ void test_multi_year_calendar()
     EXPECT_TRUE(nyse->is_business_day(business_day_2024));
 
     // Test business day calculations across year boundaries
-    date end_of_year = date(2022, 12, 30);  // Last business day of 2022
-    date next_year   = nyse->add_business_days(end_of_year, 1);
-    date expected_next_year =
-        date(2023, 1, 3);  // First business day of 2023
+    date end_of_year        = date(2022, 12, 30);  // Last business day of 2022
+    date next_year          = nyse->add_business_days(end_of_year, 1);
+    date expected_next_year = date(2023, 1, 3);  // First business day of 2023
 
     EXPECT_EQ(next_year, expected_next_year);
 }
@@ -341,8 +338,8 @@ void test_holidays_list_function()
     log_holidays(nyse_holidays);
 
     // Test a few known NYSE holidays in 2023
-    date new_years = date(2023, 1, 2);   // New Year's Day (observed)
-    date mlk_day   = date(2023, 1, 16);  // Martin Luther King Jr. Day
+    date new_years        = date(2023, 1, 2);    // New Year's Day (observed)
+    date mlk_day          = date(2023, 1, 16);   // Martin Luther King Jr. Day
     date presidents_day   = date(2023, 2, 20);   // Presidents' Day
     date good_friday      = date(2023, 4, 7);    // Good Friday
     date memorial_day     = date(2023, 5, 29);   // Memorial Day
@@ -369,8 +366,7 @@ void test_holidays_list_function()
     EXPECT_FALSE(is_holiday(nyse_holidays, business_day));
 
     // Test multi-year holiday list
-    std::vector<date> multi_year_holidays =
-        holiday_generators::holidays_list("NYSE", 2022, 2024);
+    std::vector<date> multi_year_holidays = holiday_generators::holidays_list("NYSE", 2022, 2024);
 
     // Test holidays across different years
     date holiday_2022 = date(2022, 12, 26);  // Christmas observed
@@ -486,9 +482,29 @@ void test_currency_calendar_mapping()
     EXPECT_EQ(mapping->value("JPY"), "TOK");
 
     // List of currencies to test
-    std::vector<std::string> currencies = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "CNY",
-                                           "HKD", "SGD", "KRW", "INR", "IDR", "SEK", "NOK", "DKK",
-                                           "NZD", "BRL", "RUB", "MXN", "ZAR", "TRY", "SAR"};
+    std::vector<std::string> currencies = {"USD",
+        "EUR",
+        "GBP",
+        "JPY",
+        "CHF",
+        "AUD",
+        "CAD",
+        "CNY",
+        "HKD",
+        "SGD",
+        "KRW",
+        "INR",
+        "IDR",
+        "SEK",
+        "NOK",
+        "DKK",
+        "NZD",
+        "BRL",
+        "RUB",
+        "MXN",
+        "ZAR",
+        "TRY",
+        "SAR"};
 
     // Create and test calendars for each currency
     for (const auto& currency : currencies)
@@ -535,7 +551,7 @@ void test_currency_calendar_mapping()
  */
 DATETIMETEST(Util, HolidayGenerators)
 {
-    //INITIALIZE_REGRESSION_TEST(HolidayGenerators);
+    // INITIALIZE_REGRESSION_TEST(HolidayGenerators);
 
     DATETIME_LOG(INFO, "Testing holiday generators functionality");
     test_basic_calendar_creation();
@@ -547,6 +563,6 @@ DATETIMETEST(Util, HolidayGenerators)
     test_testing_data_serializer_calendars();  // Test TestingDataSerializer::createCalendar
     test_currency_calendar_mapping();          // Test currency-to-calendar mapping
 
-    //REGRESSION_TEST(HolidayGenerators);
+    // REGRESSION_TEST(HolidayGenerators);
     END_TEST();
 }

@@ -408,10 +408,14 @@ TEST(ImmConvention, StrictAndInclusiveWeekdayRollsDifferOnlyOnAnchor)
     // Anchor on a matching weekday: strict skips it, inclusive keeps it.
     // 2021-06-09 is a Wednesday.
     const date base(2021, 6, 1);
-    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>=9)")->adjust(base), date(2021, 6, 9));
-    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>9)")->adjust(base), date(2021, 6, 16));
-    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<=9)")->adjust(base), date(2021, 6, 9));
-    EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<9)")->adjust(base), date(2021, 6, 2));
+    EXPECT_EQ(
+        business_day_convention::from_string("(WEDNESDAY>=9)")->adjust(base), date(2021, 6, 9));
+    EXPECT_EQ(
+        business_day_convention::from_string("(WEDNESDAY>9)")->adjust(base), date(2021, 6, 16));
+    EXPECT_EQ(
+        business_day_convention::from_string("(WEDNESDAY<=9)")->adjust(base), date(2021, 6, 9));
+    EXPECT_EQ(
+        business_day_convention::from_string("(WEDNESDAY<9)")->adjust(base), date(2021, 6, 2));
     // Anchor on a non-matching weekday (8th is Tuesday): both forms agree.
     EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY>8)")->adjust(base),
         business_day_convention::from_string("(WEDNESDAY>=8)")->adjust(base));

@@ -158,9 +158,9 @@ DATETIME_NODISCARD double year_fraction_afb(const date& start, const date& end)
     // [start, stub_end) without stepping outside the date's supported range.
     const bool start_is_leap_day = start.month() == 2 && start.day() == 29;
     const bool end_is_leap_day   = stub_end.month() == 2 && stub_end.day() == 29;
-    const int  leap_days = date::leap_days_between(start, stub_end) +
-                           static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
-    const double actual  = static_cast<double>((stub_end - start).count());
+    const int  leap_days         = date::leap_days_between(start, stub_end) +
+                          static_cast<int>(start_is_leap_day) - static_cast<int>(end_is_leap_day);
+    const double actual = static_cast<double>((stub_end - start).count());
     return static_cast<double>(years) + actual / (leap_days > 0 ? 366.0 : 365.0);
 }
 

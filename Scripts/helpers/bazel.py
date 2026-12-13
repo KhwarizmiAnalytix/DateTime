@@ -25,7 +25,7 @@ ACTIONS = {
 FEATURES = {"clangtidy", "iwyu", "cppcheck", "icecc", "sccache", "lto"}
 
 
-def boolean(value):
+def boolean(value) -> bool:
     if value.lower() in ("on", "true", "1", "yes"):
         return True
     if value.lower() in ("off", "false", "0", "no"):
@@ -52,7 +52,9 @@ def argument_parser():
         "--target", action="append", help="Target pattern; repeat for multiple targets"
     )
     parser.add_argument("--compilation-mode", choices=("fastbuild", "dbg", "opt"))
-    parser.add_argument("--test-output", choices=("errors", "all", "summary", "streamed"))
+    parser.add_argument(
+        "--test-output", choices=("errors", "all", "summary", "streamed")
+    )
     parser.add_argument("--batch", action="store_true")
     parser.add_argument(
         "--output-root",
@@ -60,10 +62,14 @@ def argument_parser():
     )
     parser.add_argument("--cxx-standard", choices=("17", "20", "23"))
     parser.add_argument("--linkage", choices=("static", "shared"))
-    parser.add_argument("--jobs", "--parallel", type=int, default=min(os.cpu_count() or 2, 8))
+    parser.add_argument(
+        "--jobs", "--parallel", type=int, default=min(os.cpu_count() or 2, 8)
+    )
     parser.add_argument("--sanitizer", choices=("address", "undefined"))
     parser.add_argument("--install-prefix", type=Path)
-    parser.add_argument("--lockfile-mode", choices=("error", "update", "off"), default="error")
+    parser.add_argument(
+        "--lockfile-mode", choices=("error", "update", "off"), default="error"
+    )
     parser.add_argument(
         "--analysis-dir",
         type=Path,
@@ -160,10 +166,16 @@ def compiler_pair(compiler):
     if re.fullmatch(r"(?:gcc|g\+\+)(?:-\d+)?", name):
         if "g++" in name:
             return (
-                str(Path(compiler).with_name(Path(compiler).name.replace("g++", "gcc", 1))),
+                str(
+                    Path(compiler).with_name(
+                        Path(compiler).name.replace("g++", "gcc", 1)
+                    )
+                ),
                 compiler,
             )
-        return compiler, str(Path(compiler).with_name(Path(compiler).name.replace("gcc", "g++", 1)))
+        return compiler, str(
+            Path(compiler).with_name(Path(compiler).name.replace("gcc", "g++", 1))
+        )
     raise ValueError(f"Unsupported compiler {compiler!r}")
 
 
@@ -174,7 +186,7 @@ def valid_lcov(text):
 
 
 class BazelBuild:
-    def __init__(self, arguments, root=None):
+    def __init__(self, arguments, root=None) -> None:
         self.options, self.settings, self.actions = parse_arguments(arguments)
         self.root = Path(root or Path(__file__).resolve().parents[2]).resolve()
         if self.settings["features"] and self.settings["compiler"] == "default":
@@ -193,7 +205,8 @@ class BazelBuild:
         ]
         if self.options.sanitizer:
             self.flags.append(
-                "--config=" + ("asan" if self.options.sanitizer == "address" else "ubsan")
+                "--config="
+                + ("asan" if self.options.sanitizer == "address" else "ubsan")
             )
         if self.options.output_root:
             output = Path(self.options.output_root).resolve()
@@ -231,11 +244,18 @@ class BazelBuild:
             self.feature_tools.configure()
 
     def run(self, action, extra=(), targets=True, capture=False):
-        command = self.prefix + [action] + (self.flags if action != "clean" else []) + list(extra)
+        command = (
+            self.prefix
+            + [action]
+            + (self.flags if action != "clean" else [])
+            + list(extra)
+        )
         if targets:
             command.extend(["--", *self.targets])
         print("Running:", subprocess.list2cmdline(command), flush=True)
-        return subprocess.run(command, cwd=self.root, check=True, text=True, capture_output=capture)
+        return subprocess.run(
+            command, cwd=self.root, check=True, text=True, capture_output=capture
+        )
 
     def info(self, key):
         return self.run("info", [key], targets=False, capture=True).stdout.strip()
@@ -257,7 +277,7 @@ class BazelBuild:
             raise RuntimeError(f"{name} is required to collect Clang coverage")
         return tool
 
-    def coverage(self):
+    def coverage(self) -> None:
         clang = "clang" in self.settings["compiler"].lower()
         extra = [
             "--combined_report=lcov",
@@ -321,7 +341,7 @@ class BazelBuild:
                 check=True,
             )
 
-    def execute(self):
+    def execute(self) -> int:
         if "lint" in self.actions or "lint-init" in self.actions:
             from .datetime_cli import lint_command, run_commands
 

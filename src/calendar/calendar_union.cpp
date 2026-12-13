@@ -67,10 +67,9 @@ bool calendar_union::has_holidays() const
     const bool every_calendar_has_days_off = std::all_of(calendars_.begin(),
         calendars_.end(),
         [](const auto& cal) { return cal->has_holidays() || cal->has_weekends(); });
-    return every_calendar_has_days_off &&
-           std::any_of(calendars_.begin(),
-               calendars_.end(),
-               [](const auto& cal) { return cal->has_holidays(); });
+    return every_calendar_has_days_off && std::any_of(calendars_.begin(),
+                                              calendars_.end(),
+                                              [](const auto& cal) { return cal->has_holidays(); });
 }
 
 //-----------------------------------------------------------------------------

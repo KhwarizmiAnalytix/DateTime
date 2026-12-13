@@ -35,7 +35,8 @@ option(
   OFF
 )
 set(DATETIME_BINDINGS_LANGUAGES "python"
-    CACHE STRING "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;excel"
+    CACHE STRING
+          "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;excel"
 )
 option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
@@ -120,8 +121,8 @@ datetime_apply_options(DateTime)
 if(DATETIME_ENABLE_FPML)
   datetime_setup_fpml_xml()
   add_library(
-    DateTimeFpml src/fpml/conventions.cpp src/fpml/document.cpp src/fpml/reader.cpp
-    src/fpml/rules.cpp
+    DateTimeFpml src/fpml/conventions.cpp src/fpml/document.cpp
+                 src/fpml/reader.cpp src/fpml/rules.cpp
   )
   add_library(DateTime::Fpml ALIAS DateTimeFpml)
   set_target_properties(

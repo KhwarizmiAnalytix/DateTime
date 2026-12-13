@@ -7,8 +7,8 @@
 
 namespace datetime
 {
-//std::string output_path = "C:/dev/temp/";
+// std::string output_path = "C:/dev/temp/";
 void tester_helper::pahtfilename(std::string& file_name) {
-    //Sfile_name = output_path + file_name;
+    // Sfile_name = output_path + file_name;
 };
 }  // namespace datetime

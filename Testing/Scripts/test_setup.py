@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "Scripts" / (name + ".py"))
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "Scripts" / (name + ".py")
+    )
     module = importlib.util.module_from_spec(spec)
     with mock.patch.object(sys, "path", [str(ROOT / "Scripts"), *sys.path]):
         spec.loader.exec_module(module)
@@ -22,7 +24,7 @@ def load(name):
 
 
 class SetupTests(unittest.TestCase):
-    def test_cmake_preserves_paths_with_spaces_and_literal_definitions(self):
+    def test_cmake_preserves_paths_with_spaces_and_literal_definitions(self) -> None:
         module = load("setup")
         args = module.parser().parse_args(
             [
@@ -37,7 +39,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(commands[1][0:2], ["cmake", "--build"])
         self.assertEqual(commands[2][0], "ctest")
 
-    def test_feature_tokens_set_flags_and_scope_cppcheck(self):
+    def test_feature_tokens_set_flags_and_scope_cppcheck(self) -> None:
         module = load("setup")
         args = module.parser().parse_args(
             ["config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto"]
@@ -54,20 +56,22 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(commands[3][0], "ctest")
         self.assertEqual(commands[4][1], str(ROOT / "Scripts/coverage.py"))
 
-    def test_action_order_and_standalone_coverage_are_preserved(self):
+    def test_action_order_and_standalone_coverage_are_preserved(self) -> None:
         module = load("setup")
-        commands = list(module.commands(module.parser().parse_args(["clean.config.build"])))
+        commands = list(
+            module.commands(module.parser().parse_args(["clean.config.build"]))
+        )
         self.assertEqual(commands[0][-2:], ["--target", "clean"])
         self.assertIn("-S", commands[1])
         coverage = list(module.commands(module.parser().parse_args(["coverage"])))
         self.assertEqual(coverage[0][1], str(ROOT / "Scripts/coverage.py"))
 
-    def test_invalid_action_is_rejected_before_any_command(self):
+    def test_invalid_action_is_rejected_before_any_command(self) -> None:
         module = load("setup")
         with self.assertRaises(ValueError):
             list(module.commands(module.parser().parse_args(["build.unknown"])))
 
-    def test_bazel_startup_flags_precede_command(self):
+    def test_bazel_startup_flags_precede_command(self) -> None:
         module = load("setup_bazel")
         args = module.parser().parse_args(
             [
@@ -85,7 +89,7 @@ class SetupTests(unittest.TestCase):
         self.assertIn("--define=build_shared_libs=true", commands[1])
         self.assertIn("--define=datetime_cxx_standard=17", commands[1])
 
-    def test_named_options_override_logging_style_shortcuts(self):
+    def test_named_options_override_logging_style_shortcuts(self) -> None:
         module = load("setup")
         args = module.parser().parse_args(
             [
@@ -108,7 +112,7 @@ class SetupTests(unittest.TestCase):
             self.assertIn(definition, command)
         self.assertEqual(command[command.index("-G") + 1], "Ninja")
 
-    def test_bazel_multiple_targets_and_strict_lockfile(self):
+    def test_bazel_multiple_targets_and_strict_lockfile(self) -> None:
         module = load("setup_bazel")
         args = module.parser().parse_args(
             [
@@ -122,10 +126,12 @@ class SetupTests(unittest.TestCase):
         self.assertIn("--lockfile_mode=error", commands[0])
         self.assertIn("--compilation_mode=opt", commands[0])
         self.assertIn("--repo_env=CXX=clang++", commands[0])
-        self.assertEqual(commands[0][-2:], ["//:DateTime", "//Testing/Cxx:DateTimeCxxTests"])
+        self.assertEqual(
+            commands[0][-2:], ["//:DateTime", "//Testing/Cxx:DateTimeCxxTests"]
+        )
         self.assertIn("--test_output=all", commands[1])
 
-    def test_relocated_cache_is_rejected_without_touching_files(self):
+    def test_relocated_cache_is_rejected_without_touching_files(self) -> None:
         load("setup")
         from helpers.datetime_cli import check_cache, preserve_build
 
@@ -146,29 +152,35 @@ class SetupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preserve_build(source, source)
 
-    def test_dry_run_never_moves_a_relocated_build(self):
+    def test_dry_run_never_moves_a_relocated_build(self) -> None:
         module = load("setup")
         with mock.patch("helpers.cmake.preserve_build") as preserve:
             module.main(["cleanbuild.config", "--dry-run"])
         preserve.assert_not_called()
 
-    def test_lint_is_available_from_both_build_helpers(self):
+    def test_lint_is_available_from_both_build_helpers(self) -> None:
         for backend in ["setup", "setup_bazel"]:
             module = load(backend)
             command = list(module.commands(module.parser().parse_args(["lint"])))[0]
             self.assertEqual(command[1], str(ROOT / "Scripts/lint.py"))
 
-    def test_every_boolean_cmake_option_has_a_definition(self):
+    def test_every_boolean_cmake_option_has_a_definition(self) -> None:
         module = load("setup")
         from helpers.options import BOOLEAN_OPTIONS
 
         options = ["--" + name + "=OFF" for name in BOOLEAN_OPTIONS]
-        command = list(module.commands(module.parser().parse_args(["config", *options])))[0]
+        command = list(
+            module.commands(module.parser().parse_args(["config", *options]))
+        )[0]
         for name in BOOLEAN_OPTIONS:
-            key = "BUILD_SHARED_LIBS" if name == "shared" else "DATETIME_ENABLE_" + name.upper()
+            key = (
+                "BUILD_SHARED_LIBS"
+                if name == "shared"
+                else "DATETIME_ENABLE_" + name.upper()
+            )
             self.assertIn("-D" + key + "=OFF", command)
 
-    def test_bazel_install_requires_explicit_destination(self):
+    def test_bazel_install_requires_explicit_destination(self) -> None:
         module = load("setup_bazel")
         args = module.parser().parse_args(["install"])
         with self.assertRaises(ValueError):

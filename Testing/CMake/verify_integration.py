@@ -15,17 +15,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def run(command, **kwargs):
+def run(command, **kwargs) -> None:
     print("Running:", subprocess.list2cmdline(list(map(str, command))), flush=True)
     subprocess.run(list(map(str, command)), check=True, **kwargs)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--build-dir", type=Path)
     inputs.add_argument("--package", type=Path)
-    parser.add_argument("--config", help="Configuration; defaults to the build's CMAKE_BUILD_TYPE")
+    parser.add_argument(
+        "--config", help="Configuration; defaults to the build's CMAKE_BUILD_TYPE"
+    )
     args = parser.parse_args()
     configuration = args.config or "Release"
     if args.build_dir and not args.config:
@@ -69,7 +71,9 @@ def main():
         )
         run(["cmake", "--build", build, "--config", configuration])
         environment = dict(os.environ)
-        environment["PATH"] = str(prefix / "bin") + os.pathsep + environment.get("PATH", "")
+        environment["PATH"] = (
+            str(prefix / "bin") + os.pathsep + environment.get("PATH", "")
+        )
         run(
             [
                 "ctest",

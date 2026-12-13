@@ -115,8 +115,7 @@ static void grouped_case_CalendarSequence_MatchesDayByDayReference()
 
 static void grouped_case_CalendarSequence_HolidaysOfAnyCalendarAreHolidays()
 {
-    const dt::calendar_sequence seq(calendars_t{
-        make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
+    const dt::calendar_sequence seq(calendars_t{make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
         make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {TUE_}),
         make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {WED_})});
 
@@ -159,9 +158,9 @@ static void grouped_case_CalendarSequence_NoWeekendsOrHolidays()
 
 static void grouped_case_CalendarSequence_NestedSequences()
 {
-    const calendars_t inner_cals = {make_cal(dt::weekend_enum::SATURDAY, {MON_})};
-    const auto        inner      = dt::util::make_ptr_const<dt::calendar_sequence>(inner_cals);
-    const calendars_t outer_cals = {inner, make_cal(dt::weekend_enum::SUNDAY, {TUE_})};
+    const calendars_t           inner_cals = {make_cal(dt::weekend_enum::SATURDAY, {MON_})};
+    const auto                  inner = dt::util::make_ptr_const<dt::calendar_sequence>(inner_cals);
+    const calendars_t           outer_cals = {inner, make_cal(dt::weekend_enum::SUNDAY, {TUE_})};
     const dt::calendar_sequence outer(outer_cals);
 
     EXPECT_EQ(outer.calendars().front(), inner);
@@ -170,9 +169,9 @@ static void grouped_case_CalendarSequence_NestedSequences()
 
 static void grouped_case_CalendarSequence_UsedThroughBaseInterface()
 {
-    const calendars_t cals = {make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
-        make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {TUE_})};
-    const dt::ptr_const<dt::calendar> cal = dt::util::make_ptr_const<dt::calendar_sequence>(cals);
+    const calendars_t                 cals = {make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_}),
+                        make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {TUE_})};
+    const dt::ptr_const<dt::calendar> cal  = dt::util::make_ptr_const<dt::calendar_sequence>(cals);
     EXPECT_EQ(cal->next_business_day(MON_), WED_);
     EXPECT_EQ(cal->number_of_business_days_in_year(2023), 260 - 2);
 }
@@ -211,12 +210,19 @@ TEST(CalendarSequence, Errors)
     EXPECT_ANY_THROW(
         (dt::calendar_sequence{calendars_t{make_cal(dt::weekend_enum::SATURDAY), nullptr}}));
 
-    for (const char* names : {"", "+", "CALSEQ_A+", "+CALSEQ_A", "CALSEQ_A++CALSEQ_A",
-             "CALSEQ_A,CALSEQ_A", "CALSEQ_UNREGISTERED", "CALSEQ_A+CALSEQ_UNREGISTERED"})
+    for (const char* names : {"",
+             "+",
+             "CALSEQ_A+",
+             "+CALSEQ_A",
+             "CALSEQ_A++CALSEQ_A",
+             "CALSEQ_A,CALSEQ_A",
+             "CALSEQ_UNREGISTERED",
+             "CALSEQ_A+CALSEQ_UNREGISTERED"})
     {
         EXPECT_ANY_THROW((void)dt::calendar_registry::from_string(names)) << names;
     }
-    EXPECT_ANY_THROW(dt::calendar_registry::register_calendar("", make_cal(dt::weekend_enum::NONE)));
+    EXPECT_ANY_THROW(
+        dt::calendar_registry::register_calendar("", make_cal(dt::weekend_enum::NONE)));
     EXPECT_ANY_THROW(
         dt::calendar_registry::register_calendar("A,B", make_cal(dt::weekend_enum::NONE)));
     EXPECT_ANY_THROW(

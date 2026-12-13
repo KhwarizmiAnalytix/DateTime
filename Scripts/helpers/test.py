@@ -72,7 +72,9 @@ def run_ctest(
                     addition = f"suppressions={suppressions_file}:print_suppressions=1"
                     env[option] = existing + (":" if existing else "") + addition
 
-        return subprocess.check_call(ctest_cmd, stderr=subprocess.STDOUT, shell=False, env=env)
+        return subprocess.check_call(
+            ctest_cmd, stderr=subprocess.STDOUT, shell=False, env=env
+        )
 
     except subprocess.CalledProcessError:
         return 1

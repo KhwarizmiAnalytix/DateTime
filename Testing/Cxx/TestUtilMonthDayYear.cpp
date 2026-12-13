@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#include "date.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
+#include "date.h"
 #include "datetimeTest.h"
 
 using namespace datetime;
@@ -11,7 +11,7 @@ using namespace datetime;
 DATETIMETEST_VOID(UtilMonthDayYearTest, ConstructorFromDatetime)
 {
     ::datetime::date dt(2020, 1, 1);
-    auto mdy = dt.ymd();
+    auto             mdy = dt.ymd();
 
     EXPECT_EQ(static_cast<int>((mdy).year()), 2020);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((mdy).month())), 1);
@@ -47,8 +47,8 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, Normalize)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, ToDatetime)
 {
-    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
-    auto           dt = ::datetime::date(mdy);
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
+    auto dt  = ::datetime::date(mdy);
 
     EXPECT_EQ(static_cast<int>((dt.ymd()).year()), 2020);
     EXPECT_EQ(static_cast<int>(static_cast<unsigned>((dt.ymd()).month())), 1);
@@ -57,8 +57,8 @@ DATETIMETEST_VOID(UtilMonthDayYearTest, ToDatetime)
 
 DATETIMETEST_VOID(UtilMonthDayYearTest, WeekDay)
 {
-    auto           mdy = ::datetime::date(2020, 1, 1).ymd();
-    auto           wd = ::datetime::date(mdy).weekday();
+    auto mdy = ::datetime::date(2020, 1, 1).ymd();
+    auto wd  = ::datetime::date(mdy).weekday();
 
     EXPECT_EQ(wd, std::chrono::Wednesday);
 }

@@ -110,8 +110,12 @@ def argument_parser(bazel: bool = False) -> argparse.ArgumentParser:
         default=4,
         help="Number of build jobs (default: 4)",
     )
-    parser.add_argument("--install-prefix", help="Installation prefix for config/install actions")
-    parser.add_argument("--test-filter", help="Only run tests matching this regular expression")
+    parser.add_argument(
+        "--install-prefix", help="Installation prefix for config/install actions"
+    )
+    parser.add_argument(
+        "--test-filter", help="Only run tests matching this regular expression"
+    )
     parser.add_argument("--test-label", help="Only run tests with a matching label")
     parser.add_argument(
         "--test-timeout",
@@ -122,13 +126,21 @@ def argument_parser(bazel: bool = False) -> argparse.ArgumentParser:
     parser.add_argument(
         "--memcheck", action="store_true", help="Run the CTest memory-check dashboard"
     )
-    parser.add_argument("--verbose", action="store_true", help="Show verbose build/test output")
+    parser.add_argument(
+        "--verbose", action="store_true", help="Show verbose build/test output"
+    )
     for option in OPTIONS:
         kind = option["kind"]
         converter = (
             boolean
             if kind in ("bool", "cuda-compat")
-            else (str.upper if kind == "upper-enum" else str.lower if kind == "enum" else str)
+            else (
+                str.upper
+                if kind == "upper-enum"
+                else str.lower
+                if kind == "enum"
+                else str
+            )
         )
         aliases = ["--" + option["name"]]
         if "-" in option["name"]:
@@ -168,18 +180,26 @@ def print_help() -> None:
     print("  python Scripts/setup.py ctest --test-dir build")
     print("  python Scripts/setup.py config.build -- -DCMAKE_PREFIX_PATH=...")
     print("  python Scripts/setup.py verify-cache --build-dir build --target DateTime")
-    print("  python Scripts/setup.py verify-toolchain --build-dir build --compiler clang")
+    print(
+        "  python Scripts/setup.py verify-toolchain --build-dir build --compiler clang"
+    )
     print("\nSupported setup actions (combine with dots):")
     print("  config.build.test, install, cleanbuild, verifycache, verifytoolchain")
-    print("  python Scripts/setup.py config.build.test.release.ninja.clang --build-dir build")
-    print("  python Scripts/setup.py install.release --build-dir build --install-prefix install")
+    print(
+        "  python Scripts/setup.py config.build.test.release.ninja.clang --build-dir build"
+    )
+    print(
+        "  python Scripts/setup.py install.release --build-dir build --install-prefix install"
+    )
     print("\nOfficial named options:")
     print(argument_parser().format_help())
 
 
 def print_bazel_help() -> None:
     print("\nSupported Bazel actions: config.build.test, clean, coverage")
-    print("  python Scripts/setup_bazel.py build.test --target //Testing/... --compiler default")
+    print(
+        "  python Scripts/setup_bazel.py build.test --target //Testing/... --compiler default"
+    )
     print(argument_parser(bazel=True).format_help())
 
 
@@ -214,10 +234,12 @@ def parse_options(arguments: list[str], bazel: bool = False):
     return options, remaining
 
 
-def validate_legacy(tokens, flags_factory, parser):
+def validate_legacy(tokens, flags_factory, parser) -> None:
     """Reject misspelled actions rather than silently ignoring them."""
     flags = flags_factory([])
-    allowed = set(next(value for name, value in vars(flags).items() if name.endswith("__key")))
+    allowed = set(
+        next(value for name, value in vars(flags).items() if name.endswith("__key"))
+    )
     allowed.update(
         ACTIONS
         | {
@@ -401,7 +423,9 @@ def _configuration(build, requested):
         return requested
     cache = build / "CMakeCache.txt"
     if cache.is_file():
-        match = re.search(r"^CMAKE_BUILD_TYPE:\w+=(.+)$", cache.read_text(encoding="utf-8"), re.M)
+        match = re.search(
+            r"^CMAKE_BUILD_TYPE:\w+=(.+)$", cache.read_text(encoding="utf-8"), re.M
+        )
         if match:
             return canonical_build_type(match.group(1))
     return "Release"
@@ -421,7 +445,9 @@ def verify_cache(build: Path, target: str, parallel: int) -> None:
         raise RuntimeError("BuildCache is missing from the generated compiler commands")
     _run(["cmake", "--build", str(build), "--parallel", str(parallel)])
     _run(["cmake", "--build", str(build), "--clean-first", "--parallel", str(parallel)])
-    statistics = _run(["buildcache", "--show-stats"], capture_output=True, text=True).stdout
+    statistics = _run(
+        ["buildcache", "--show-stats"], capture_output=True, text=True
+    ).stdout
     print(statistics, end="")
     (build / "cache-stats.txt").write_text(statistics, encoding="utf-8")
     if not re.search(r"(?:Direct|Local|Remote) hits: +[1-9]", statistics):
@@ -431,7 +457,9 @@ def verify_cache(build: Path, target: str, parallel: int) -> None:
 def verify_toolchain(build: Path, expected: str, generator: str = "Ninja") -> None:
     """Verify the realized generator and compiler rather than trusting a matrix label."""
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
-    if not re.search(rf"^CMAKE_GENERATOR:INTERNAL={re.escape(generator)}$", cache, re.M):
+    if not re.search(
+        rf"^CMAKE_GENERATOR:INTERNAL={re.escape(generator)}$", cache, re.M
+    ):
         raise RuntimeError(f"Expected the {generator} generator")
     files = list((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
     if len(files) != 1:
@@ -444,11 +472,15 @@ def verify_toolchain(build: Path, expected: str, generator: str = "Ninja") -> No
         "gcc": ("GNU",),
     }.get(expected, ())
     if not any(
-        f'set(CMAKE_CXX_COMPILER_ID "{expected_id}")' in compiler for expected_id in expected_ids
+        f'set(CMAKE_CXX_COMPILER_ID "{expected_id}")' in compiler
+        for expected_id in expected_ids
     ):
         raise RuntimeError(f"CMake did not select the requested compiler {expected}")
     frontend = {"clang": "GNU", "clang-cl": "MSVC"}.get(expected)
-    if frontend and f'set(CMAKE_CXX_COMPILER_FRONTEND_VARIANT "{frontend}")' not in compiler:
+    if (
+        frontend
+        and f'set(CMAKE_CXX_COMPILER_FRONTEND_VARIANT "{frontend}")' not in compiler
+    ):
         raise RuntimeError(f"Expected the {frontend} frontend")
     print(f"Verified {expected} with {generator}")
 
@@ -498,7 +530,9 @@ def dispatch(
         parser.error("specify an action such as config.build.test")
     root = Path(root).resolve()
     source = Path(options.source_dir).resolve() if options.source_dir else root
-    build = Path(options.build_dir).resolve() if options.build_dir else root / "build_ninja"
+    build = (
+        Path(options.build_dir).resolve() if options.build_dir else root / "build_ninja"
+    )
     requested_type = options.build_type or next(
         (
             canonical_build_type(token)
@@ -507,9 +541,13 @@ def dispatch(
         ),
         None,
     )
-    compiler = options.compiler or next((token for token in tokens if token in COMPILERS), "clang")
+    compiler = options.compiler or next(
+        (token for token in tokens if token in COMPILERS), "clang"
+    )
     generator = options.generator or ("Xcode" if "xcode" in tokens else "Ninja")
-    definitions = _explicit_legacy_definitions(tokens, flags_factory) + _definitions(options)
+    definitions = _explicit_legacy_definitions(tokens, flags_factory) + _definitions(
+        options
+    )
     resolved_type = apply_cmake_args(definitions, overrides, requested_type or "")
     if resolved_type:
         requested_type = resolved_type
@@ -590,7 +628,9 @@ def dispatch(
         configuration = None
         if analysis:
             configuration = configuration_factory(tokens)
-            values = getattr(configuration, "_" + type(configuration).__name__ + "__value")
+            values = getattr(
+                configuration, "_" + type(configuration).__name__ + "__value"
+            )
             values["build_enum"] = build_type
         original_dir = Path.cwd()
         try:

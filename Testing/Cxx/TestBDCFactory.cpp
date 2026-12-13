@@ -44,14 +44,18 @@ namespace dt = ::datetime;
 namespace
 {
 
-dt::date make_date(int y, int m, int d) { return dt::date(y, m, d); }
+dt::date make_date(int y, int m, int d)
+{
+    return dt::date(y, m, d);
+}
 
 // Adjusting conventions (FOLLOWING, PRECEDING, ...) need a calendar name:
 // registers a weekends-only calendar and returns "<convention>,BDCF_WEEKENDS".
 std::string on_weekends(std::string_view convention)
 {
-    dt::calendar_registry::register_calendar(
-        "BDCF_WEEKENDS", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY)));
+    dt::calendar_registry::register_calendar("BDCF_WEEKENDS",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY)));
     return std::string(convention) + ",BDCF_WEEKENDS";
 }
 
@@ -353,9 +357,9 @@ static void grouped_case_BDCFactory_CaseInsensitive_RollDay()
 
 static void grouped_case_BDCFactory_CaseInsensitive_SameWeekday()
 {
-    const auto a = dt::business_day_convention::from_string("(FRIDAY)");
-    const auto b = dt::business_day_convention::from_string("(friday)");
-    const auto c = dt::business_day_convention::from_string("(Friday)");
+    const auto     a   = dt::business_day_convention::from_string("(FRIDAY)");
+    const auto     b   = dt::business_day_convention::from_string("(friday)");
+    const auto     c   = dt::business_day_convention::from_string("(Friday)");
     const dt::date wed = make_date(2023, 7, 19);
     EXPECT_EQ(a->adjust(wed), b->adjust(wed));
     EXPECT_EQ(a->adjust(wed), c->adjust(wed));
@@ -371,8 +375,8 @@ static void grouped_case_BDCFactory_CaseInsensitive_LastWeekday()
 
 static void grouped_case_BDCFactory_CaseInsensitive_AfterBefore()
 {
-    const auto a = dt::business_day_convention::from_string("(MONDAY>=15)");
-    const auto b = dt::business_day_convention::from_string("(monday>15)");
+    const auto     a    = dt::business_day_convention::from_string("(MONDAY>=15)");
+    const auto     b    = dt::business_day_convention::from_string("(monday>15)");
     const dt::date base = make_date(2023, 7, 1);
     EXPECT_EQ(a->adjust(base), b->adjust(base));
 }
@@ -600,10 +604,9 @@ static void grouped_case_BDCFactory_NearestFollowing_WednesdayHolidayGoesPrecedi
     // Calendar: weekends + Wednesday 2023-07-12 as a holiday.
     // Equidistant: Tue 2023-07-11 (1 day back) and Thu 2023-07-13 (1 day forward).
     // Strata Nearest selects preceding on Wednesday, including a distance tie.
-    dt::calendar_registry::register_calendar(
-        "BDCF_TIE_FWD",
-        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
-                     {dt::date(2023, 7, 12)})));
+    dt::calendar_registry::register_calendar("BDCF_TIE_FWD",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {dt::date(2023, 7, 12)})));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_TIE_FWD");
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
@@ -611,10 +614,9 @@ static void grouped_case_BDCFactory_NearestFollowing_WednesdayHolidayGoesPrecedi
 static void grouped_case_BDCFactory_NearestPreceding_TieBreakGoesPreceding()
 {
     // Same equidistant scenario as above; NEAREST_PRECEDING → preceding (Tuesday).
-    dt::calendar_registry::register_calendar(
-        "BDCF_TIE_BWD",
-        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
-                     {dt::date(2023, 7, 12)})));
+    dt::calendar_registry::register_calendar("BDCF_TIE_BWD",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {dt::date(2023, 7, 12)})));
     const auto bdc = dt::business_day_convention::from_string("NEAREST_PRECEDING,BDCF_TIE_BWD");
     EXPECT_EQ(bdc->adjust(make_date(2023, 7, 12)), make_date(2023, 7, 11));
 }
@@ -622,12 +624,13 @@ static void grouped_case_BDCFactory_NearestPreceding_TieBreakGoesPreceding()
 static void grouped_case_BDCFactory_NearestFollowing_MondayUsesFollowingEvenWhenFarther()
 {
     dt::calendar_registry::register_calendar("BDCF_NEAREST_MONDAY",
-        dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
-            {dt::date(2023, 7, 10),
-                dt::date(2023, 7, 11),
-                dt::date(2023, 7, 12),
-                dt::date(2023, 7, 13),
-                dt::date(2023, 7, 14)})));
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY,
+                {dt::date(2023, 7, 10),
+                    dt::date(2023, 7, 11),
+                    dt::date(2023, 7, 12),
+                    dt::date(2023, 7, 13),
+                    dt::date(2023, 7, 14)})));
     const auto bdc =
         dt::business_day_convention::from_string("NEAREST_FOLLOWING,BDCF_NEAREST_MONDAY");
     // Friday 7th is three days away; Strata's Monday rule selects Monday 17th.
@@ -691,10 +694,12 @@ void register_test_calendars()
 {
     // Sat 2023-07-15; Mon 2023-07-17 is a holiday on BDCF_A only and
     // Tue 2023-07-18 on BDCF_B only.
-    dt::calendar_registry::register_calendar(
-        "BDCF_A", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 17)})));
-    dt::calendar_registry::register_calendar(
-        "BDCF_B", dt::util::make_ptr_const<dt::calendar_single>(dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 18)})));
+    dt::calendar_registry::register_calendar("BDCF_A",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 17)})));
+    dt::calendar_registry::register_calendar("BDCF_B",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2023, 7, 18)})));
 }
 }  // namespace
 
@@ -856,7 +861,6 @@ static void grouped_case_BDCFactory_Error_UnknownParameterisedType()
     EXPECT_THROW(make_bdc("ROLL_DAY(15)"), std::invalid_argument);
     EXPECT_THROW(make_bdc("WEEKDAY(FRIDAY)"), std::invalid_argument);
 }
-
 
 }  // namespace
 

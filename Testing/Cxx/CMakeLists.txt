@@ -40,8 +40,9 @@ set_target_properties(
 )
 datetime_target_apply_cache(DateTimeCxxTests)
 datetime_target_apply_lto(DateTimeCxxTests)
-# The annotated public headers must compile with the binding annotations switched on
-# (__XSIGMA_WRAP__, as when XsigmaBind parses them). Built with the tests; not linked.
+# The annotated public headers must compile with the binding annotations
+# switched on (__XSIGMA_WRAP__, as when XsigmaBind parses them). Built with the
+# tests; not linked.
 add_library(DateTimeBindingAnnotations OBJECT binding_annotations_check.cpp)
 target_link_libraries(DateTimeBindingAnnotations PRIVATE DateTime::DateTime)
 target_compile_definitions(DateTimeBindingAnnotations PRIVATE __XSIGMA_WRAP__)

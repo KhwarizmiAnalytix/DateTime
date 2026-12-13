@@ -18,8 +18,8 @@ class DATETIME_API tester_helper
 
 public:
     template <typename T>
-    static auto binary_round_trip(
-        DATETIME_UNUSED const ptr_mutable<T>& obj, DATETIME_UNUSED std::string file_name = "file.bin")
+    static auto binary_round_trip(DATETIME_UNUSED const ptr_mutable<T>& obj,
+        DATETIME_UNUSED std::string file_name = "file.bin")
     {
         pahtfilename(file_name);
         T::write_to_binary(file_name, obj);
@@ -27,8 +27,8 @@ public:
     }
 
     template <typename T>
-    static auto json_round_trip(
-        DATETIME_UNUSED const ptr_mutable<T>& obj, DATETIME_UNUSED std::string file_name = "file.json")
+    static auto json_round_trip(DATETIME_UNUSED const ptr_mutable<T>& obj,
+        DATETIME_UNUSED std::string file_name = "file.json")
     {
         pahtfilename(file_name);
         T::write_to_json(file_name, obj);

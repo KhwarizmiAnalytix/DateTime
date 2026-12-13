@@ -34,7 +34,12 @@ def analysis_arguments(arguments):
             continue
         if argument in {"-o", "-MF", "-MT", "-MQ"}:
             skip = True
-        elif argument not in {"-c", "-MD", "-MMD", "--coverage"} and not argument.startswith(
+        elif argument not in {
+            "-c",
+            "-MD",
+            "-MMD",
+            "--coverage",
+        } and not argument.startswith(
             ("-fprofile-", "-fcoverage-", "-flto", "-frandom-seed=")
         ):
             result.append(argument)
@@ -49,7 +54,11 @@ def compilation_database(graph, execution_root, compiler):
         if action.get("mnemonic") != "CppCompile" or "-c" not in arguments:
             continue
         source = arguments[arguments.index("-c") + 1]
-        if not source.startswith("src/") or Path(source).suffix not in {".cpp", ".cc", ".cxx"}:
+        if not source.startswith("src/") or Path(source).suffix not in {
+            ".cpp",
+            ".cc",
+            ".cxx",
+        }:
             continue
         path = str(execution_root / source)
         entries[path] = {
@@ -58,7 +67,9 @@ def compilation_database(graph, execution_root, compiler):
             "arguments": [compiler, *analysis_arguments(arguments)],
         }
     if not entries:
-        raise RuntimeError("Bazel action graph contains no first-party C++ compilation actions")
+        raise RuntimeError(
+            "Bazel action graph contains no first-party C++ compilation actions"
+        )
     return [entries[name] for name in sorted(entries)]
 
 
@@ -79,12 +90,14 @@ def system_include_arguments(output):
                 value.removesuffix(" (framework directory)"),
             ]
     if not result:
-        raise RuntimeError("Unable to determine the selected compiler's system include paths")
+        raise RuntimeError(
+            "Unable to determine the selected compiler's system include paths"
+        )
     return result
 
 
 class BazelFeatures:
-    def __init__(self, build):
+    def __init__(self, build) -> None:
         self.build = build
         self.features = build.settings["features"]
         self.directory = (
@@ -92,7 +105,7 @@ class BazelFeatures:
         ).resolve()
         self.tools = {}
 
-    def configure(self):
+    def configure(self) -> None:
         from .bazel import compiler_pair
 
         for feature, names in {
@@ -106,13 +119,17 @@ class BazelFeatures:
                 self.tools[feature] = required_tool(*names)
         pair = compiler_pair(self.build.settings["compiler"])
         self.compiler = required_tool(pair[1])
-        if self.features & {"clangtidy", "iwyu"} and "clang" not in Path(self.compiler).name:
+        if (
+            self.features & {"clangtidy", "iwyu"}
+            and "clang" not in Path(self.compiler).name
+        ):
             raise ValueError("clangtidy/iwyu require a Clang toolchain")
         self.directory.mkdir(parents=True, exist_ok=True)
         if "lto" in self.features:
             if "coverage" in self.build.actions or self.build.options.sanitizer:
                 print(
-                    "LTO skipped: coverage/sanitizer instrumentation takes precedence", flush=True
+                    "LTO skipped: coverage/sanitizer instrumentation takes precedence",
+                    flush=True,
                 )
             else:
                 flag = "-flto=thin" if "clang" in Path(self.compiler).name else "-flto"
@@ -123,7 +140,10 @@ class BazelFeatures:
                 setting = os.environ["ICECC"]
                 self.build.flags.append("--action_env=ICECC=" + setting)
                 if setting in {"no", "disable"}:
-                    print("ICECC distributed compilation disabled by ICECC=" + setting, flush=True)
+                    print(
+                        "ICECC distributed compilation disabled by ICECC=" + setting,
+                        flush=True,
+                    )
             if "icecc" in self.tools and "sccache" in self.tools:
                 print(
                     "ICECC takes precedence over SCCACHE; verify SCCACHE separately without ICECC",
@@ -134,7 +154,9 @@ class BazelFeatures:
             wrappers = []
             for driver in pair:
                 compiler = required_tool(driver)
-                identity = hashlib.sha256((compiler + launcher).encode()).hexdigest()[:16]
+                identity = hashlib.sha256((compiler + launcher).encode()).hexdigest()[
+                    :16
+                ]
                 wrapper = self.directory / "launchers" / identity / Path(compiler).name
                 wrapper.parent.mkdir(parents=True, exist_ok=True)
                 content = (
@@ -154,19 +176,24 @@ class BazelFeatures:
                     wrapper.write_text(content)
                     wrapper.chmod(0o755)
                 wrappers.append(str(wrapper))
-            self.build.flags += ["--repo_env=CC=" + wrappers[0], "--repo_env=CXX=" + wrappers[1]]
+            self.build.flags += [
+                "--repo_env=CC=" + wrappers[0],
+                "--repo_env=CXX=" + wrappers[1],
+            ]
             # The cache service/ICECC daemon lives outside the compiler sandbox.
             self.build.flags.append("--strategy=CppCompile=local")
             print("Compiler launcher:", launcher, flush=True)
 
-    def analyze(self):
+    def analyze(self) -> None:
         if not self.features & {"clangtidy", "iwyu", "cppcheck"}:
             return
         build = self.build
         execution_root = Path(build.info("execution_root"))
         query = 'mnemonic("CppCompile", deps(set(' + " ".join(build.targets) + ")))"
         graph = json.loads(
-            build.run("aquery", ["--output=jsonproto", query], targets=False, capture=True).stdout
+            build.run(
+                "aquery", ["--output=jsonproto", query], targets=False, capture=True
+            ).stdout
         )
         entries = compilation_database(graph, execution_root, self.compiler)
         database = self.directory / "compile_commands.json"
@@ -204,7 +231,9 @@ class BazelFeatures:
             else:
                 # Bazel's dependency headers take precedence over SDK fallbacks.
                 command = [self.tools[feature], *arguments, *iwyu_includes]
-            result = subprocess.run(command, cwd=execution_root, text=True, capture_output=True)
+            result = subprocess.run(
+                command, cwd=execution_root, text=True, capture_output=True
+            )
             log = self.directory / (Path(entry["file"]).name + "." + feature + ".log")
             log.write_text(result.stdout + result.stderr)
             print(
@@ -240,7 +269,9 @@ class BazelFeatures:
                 "--suppress=missingInclude",
                 "--suppress=checkersReport",
             ]
-            result = subprocess.run(command, cwd=execution_root, text=True, capture_output=True)
+            result = subprocess.run(
+                command, cwd=execution_root, text=True, capture_output=True
+            )
             log = self.directory / "cppcheck.xml"
             log.write_text(result.stderr)
             errors = ET.fromstring(result.stderr).findall(".//error[@severity='error']")

@@ -14,7 +14,7 @@ from .options import BOOLEAN_OPTIONS
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def boolean(value):
+def boolean(value) -> str:
     value = value.lower()
     if value in {"on", "true", "1", "yes"}:
         return "ON"
@@ -25,7 +25,8 @@ def boolean(value):
 
 def build_type(value):
     return {
-        name.lower(): name for name in ("Debug", "Release", "RelWithDebInfo", "MinSizeRel")
+        name.lower(): name
+        for name in ("Debug", "Release", "RelWithDebInfo", "MinSizeRel")
     }.get(value.lower(), value)
 
 
@@ -80,7 +81,17 @@ def normalize(args, backend):
             defaults["cache"] = "ON"
             defaults["cache_backend"] = token
         elif (
-            token in {"clangtidy", "iwyu", "coverage", "icecc", "lto", "cppcheck", "fix", "bindings"}
+            token
+            in {
+                "clangtidy",
+                "iwyu",
+                "coverage",
+                "icecc",
+                "lto",
+                "cppcheck",
+                "fix",
+                "bindings",
+            }
             and backend == "cmake"
         ):
             features.add(token)
@@ -101,17 +112,19 @@ def normalize(args, backend):
 def lint_command(initialize=False):
     import sys
 
-    return [sys.executable, str(ROOT / "Scripts/lint.py")] + (["--init"] if initialize else [])
+    return [sys.executable, str(ROOT / "Scripts/lint.py")] + (
+        ["--init"] if initialize else []
+    )
 
 
-def run_commands(planned, dry_run=False, environment=None):
+def run_commands(planned, dry_run=False, environment=None) -> None:
     for command in planned:
         print("Running:", shlex.join(command), flush=True)
         if not dry_run:
             subprocess.run(command, cwd=ROOT, env=environment, check=True)
 
 
-def check_cache(source, build):
+def check_cache(source, build) -> None:
     """Reject moved caches before invoking CMake; preserve all existing files."""
     cache = build.resolve() / "CMakeCache.txt"
     if not cache.is_file():
@@ -133,7 +146,7 @@ def check_cache(source, build):
         )
 
 
-def preserve_build(build, source):
+def preserve_build(build, source) -> None:
     """Move only a recognized, disjoint CMake build tree; never remove source."""
     from datetime import datetime
 
@@ -144,9 +157,13 @@ def preserve_build(build, source):
     if build == source or build in source.parents or (build / ".git").exists():
         raise ValueError("Refusing to move a source directory: " + str(build))
     if not (build / "CMakeCache.txt").is_file():
-        raise ValueError("cleanbuild requires a recognized CMake build tree: " + str(build))
+        raise ValueError(
+            "cleanbuild requires a recognized CMake build tree: " + str(build)
+        )
     backup_root = build.parent / ".build-backups"
     backup_root.mkdir(exist_ok=True)
-    backup = backup_root / (build.name + "-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+    backup = backup_root / (
+        build.name + "-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    )
     build.rename(backup)
     print("Preserved previous CMake build:", backup, flush=True)

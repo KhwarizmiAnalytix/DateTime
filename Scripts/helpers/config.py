@@ -52,7 +52,10 @@ def configure_build(
             arg_cmake_verbose,
         ]
 
-        if cmake_generator.startswith("Visual Studio") and "=clang-cl" in cmake_cxx_compiler:
+        if (
+            cmake_generator.startswith("Visual Studio")
+            and "=clang-cl" in cmake_cxx_compiler
+        ):
             generator_toolset = "ClangCL"
             cmake_cxx_compiler = ""
             cmake_c_compiler = ""

@@ -22,7 +22,7 @@ with mock.patch.object(sys, "path", [str(ROOT / "Scripts"), *sys.path]):
 
 
 class BazelFeatureTests(unittest.TestCase):
-    def test_full_dotted_command_preserves_all_requested_features(self):
+    def test_full_dotted_command_preserves_all_requested_features(self) -> None:
         options, settings, actions = bazel.parse_arguments(
             ["build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto.config"]
         )
@@ -30,9 +30,13 @@ class BazelFeatureTests(unittest.TestCase):
         self.assertEqual(settings["features"], bazel.FEATURES)
         self.assertEqual(options.lockfile_mode, "error")
 
-    def test_database_excludes_dependencies_tests_and_instrumentation(self):
+    def test_database_excludes_dependencies_tests_and_instrumentation(self) -> None:
         actions = []
-        for source in ("src/schedule/schedule.cpp", "external/xml/xml.cpp", "Testing/Cxx/Test.cpp"):
+        for source in (
+            "src/schedule/schedule.cpp",
+            "external/xml/xml.cpp",
+            "Testing/Cxx/Test.cpp",
+        ):
             actions.append(
                 {
                     "mnemonic": "CppCompile",
@@ -55,7 +59,9 @@ class BazelFeatureTests(unittest.TestCase):
                 }
             )
         root = Path("/execution root")
-        entries = bazel_features.compilation_database({"actions": actions}, root, "/bin/clang++")
+        entries = bazel_features.compilation_database(
+            {"actions": actions}, root, "/bin/clang++"
+        )
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["file"], str(root / "src/schedule/schedule.cpp"))
         self.assertEqual(
@@ -69,31 +75,41 @@ class BazelFeatureTests(unittest.TestCase):
             ],
         )
         with self.assertRaisesRegex(RuntimeError, "no first-party"):
-            bazel_features.compilation_database({"actions": actions[1:]}, root, "/bin/clang++")
+            bazel_features.compilation_database(
+                {"actions": actions[1:]}, root, "/bin/clang++"
+            )
 
     @unittest.skipIf(os.name == "nt", "POSIX compiler symlink")
-    def test_compiler_lookup_preserves_cxx_driver_symlink(self):
+    def test_compiler_lookup_preserves_cxx_driver_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             driver = Path(directory) / "clang++"
             target = Path(directory) / "clang"
             target.touch()
             driver.symlink_to(target)
-            with mock.patch.object(bazel_features.shutil, "which", return_value=str(driver)):
+            with mock.patch.object(
+                bazel_features.shutil, "which", return_value=str(driver)
+            ):
                 self.assertEqual(bazel_features.required_tool("clang++"), str(driver))
 
-    def test_system_include_paths_come_from_the_compiler_search_list(self):
+    def test_system_include_paths_come_from_the_compiler_search_list(self) -> None:
         paths = bazel_features.system_include_arguments(
             'compiler diagnostics\n#include "..." search starts here:\n local\n'
             "#include <...> search starts here:\n /sdk/include/c++/v1\n"
             " /SDK With Spaces/Frameworks (framework directory)\nEnd of search list.\n"
         )
         self.assertEqual(
-            paths, ["-isystem", "/sdk/include/c++/v1", "-iframework", "/SDK With Spaces/Frameworks"]
+            paths,
+            [
+                "-isystem",
+                "/sdk/include/c++/v1",
+                "-iframework",
+                "/SDK With Spaces/Frameworks",
+            ],
         )
         with self.assertRaisesRegex(RuntimeError, "system include paths"):
             bazel_features.system_include_arguments("compiler failed")
 
-    def test_iwyu_dependency_headers_take_precedence_over_sdk_headers(self):
+    def test_iwyu_dependency_headers_take_precedence_over_sdk_headers(self) -> None:
         compiler = shutil.which("clang++") or shutil.which("g++")
         if not compiler:
             self.skipTest("A C++ compiler is required to verify header search order")
@@ -126,7 +142,9 @@ class BazelFeatureTests(unittest.TestCase):
                 options=SimpleNamespace(analysis_dir=root / "analysis", jobs=1),
                 info=mock.Mock(return_value=str(root)),
                 run=mock.Mock(
-                    return_value=SimpleNamespace(stdout=json.dumps({"actions": actions}))
+                    return_value=SimpleNamespace(
+                        stdout=json.dumps({"actions": actions})
+                    )
                 ),
             )
             features = bazel_features.BazelFeatures(build)
@@ -138,7 +156,9 @@ class BazelFeatureTests(unittest.TestCase):
                 features.analyze()
 
     @unittest.skipIf(os.name == "nt", "POSIX compiler launcher")
-    def test_launcher_preserves_arguments_and_bypasses_dependencies_and_linking(self):
+    def test_launcher_preserves_arguments_and_bypasses_dependencies_and_linking(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory(prefix="bazel features ") as directory:
             root = Path(directory)
             log = root / "commands.log"
@@ -162,11 +182,15 @@ class BazelFeatureTests(unittest.TestCase):
                 flags=[],
                 settings={"compiler": "clang", "features": {"icecc", "sccache", "lto"}},
                 actions={"build", "coverage"},
-                options=SimpleNamespace(analysis_dir=root / "analysis", sanitizer=None, jobs=1),
+                options=SimpleNamespace(
+                    analysis_dir=root / "analysis", sanitizer=None, jobs=1
+                ),
             )
             with (
                 mock.patch.object(
-                    bazel_features, "required_tool", side_effect=lambda *names: str(root / names[0])
+                    bazel_features,
+                    "required_tool",
+                    side_effect=lambda *names: str(root / names[0]),
                 ),
                 mock.patch.dict(os.environ, {"ICECC": "disable"}),
                 contextlib.redirect_stdout(io.StringIO()) as messages,
@@ -176,31 +200,41 @@ class BazelFeatureTests(unittest.TestCase):
             self.assertIn("ICECC takes precedence", messages.getvalue())
             self.assertIn("LTO skipped", messages.getvalue())
             self.assertIn("--action_env=ICECC=disable", build.flags)
-            self.assertFalse(any(flag.startswith("--copt=-flto") for flag in build.flags))
+            self.assertFalse(
+                any(flag.startswith("--copt=-flto") for flag in build.flags)
+            )
             cc = next(
-                flag.split("=", 2)[2] for flag in build.flags if flag.startswith("--repo_env=CC=")
+                flag.split("=", 2)[2]
+                for flag in build.flags
+                if flag.startswith("--repo_env=CC=")
             )
             cxx = next(
-                flag.split("=", 2)[2] for flag in build.flags if flag.startswith("--repo_env=CXX=")
+                flag.split("=", 2)[2]
+                for flag in build.flags
+                if flag.startswith("--repo_env=CXX=")
             )
             self.assertEqual(Path(cc).name, "clang")
             self.assertEqual(Path(cxx).name, "clang++")
             self.assertNotEqual(cc, cxx)
             subprocess.run(
-                [cxx, "-c", "src/file with spaces.cpp", "-DVALUE=literal;$HOME"], check=True
+                [cxx, "-c", "src/file with spaces.cpp", "-DVALUE=literal;$HOME"],
+                check=True,
             )
             subprocess.run([cxx, "-c", "external/other.cpp"], check=True)
             subprocess.run([cxx, "object.o", "-o", "binary"], check=True)
             self.assertEqual(
-                log.read_text().splitlines(), ["launcher", "compiler", "compiler", "compiler"]
+                log.read_text().splitlines(),
+                ["launcher", "compiler", "compiler", "compiler"],
             )
 
-    def test_missing_tools_fail_before_running_a_build(self):
+    def test_missing_tools_fail_before_running_a_build(self) -> None:
         with mock.patch.object(bazel_features.shutil, "which", return_value=None):
             with self.assertRaisesRegex(RuntimeError, "Required tool not found"):
                 bazel_features.required_tool("clang-tidy")
 
-    def test_genhtml_resolves_workspace_relative_sources_from_repository_root(self):
+    def test_genhtml_resolves_workspace_relative_sources_from_repository_root(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             output = root / "bazel-out"
@@ -214,7 +248,7 @@ class BazelFeatureTests(unittest.TestCase):
                 llvm_tool=mock.Mock(return_value="/usr/bin/llvm-profdata"),
             )
 
-            def run(action, _extra):
+            def run(action, _extra) -> None:
                 self.assertEqual(action, "coverage")
                 (coverage_dir / "_coverage_report.dat").write_text(
                     "SF:Testing/Cxx/Test.cpp\nDA:1,1\nend_of_record\n"
@@ -222,7 +256,9 @@ class BazelFeatureTests(unittest.TestCase):
 
             build.run = mock.Mock(side_effect=run)
             with (
-                mock.patch.object(bazel.shutil, "which", return_value="/usr/bin/genhtml"),
+                mock.patch.object(
+                    bazel.shutil, "which", return_value="/usr/bin/genhtml"
+                ),
                 mock.patch.object(bazel.subprocess, "run") as subprocess_run,
             ):
                 bazel.BazelBuild.coverage(build)

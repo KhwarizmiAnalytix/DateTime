@@ -76,18 +76,18 @@ TEST(ScheduleBuilder, ReusingOrSeedingABuilderPreservesPreviousSnapshots)
         .with_resets(dt::reset_dates{})
         .with_fx_resets(dt::fx_reset_dates{})
         .with_principal_exchanges(dt::principal_exchange_dates{});
-    const auto         original = builder.create();
-    const auto         term     = builder.with_effective_date(dt::tenor("2D"))
-                                      .with_termination_date(dt::tenor("1Y"))
-                                      .with_anchor_date(dt::date(2024, 1, 29))
-                                      .with_calculation_period_frequency(std::nullopt)
-                                      .with_roll_convention(nullptr)
-                                      .with_payments(std::nullopt)
-                                      .with_resets(std::nullopt)
-                                      .with_fx_resets(std::nullopt)
-                                      .with_principal_exchanges(std::nullopt)
-                                      .with_max_periods(1)
-                                      .create();
+    const auto original = builder.create();
+    const auto term     = builder.with_effective_date(dt::tenor("2D"))
+                          .with_termination_date(dt::tenor("1Y"))
+                          .with_anchor_date(dt::date(2024, 1, 29))
+                          .with_calculation_period_frequency(std::nullopt)
+                          .with_roll_convention(nullptr)
+                          .with_payments(std::nullopt)
+                          .with_resets(std::nullopt)
+                          .with_fx_resets(std::nullopt)
+                          .with_principal_exchanges(std::nullopt)
+                          .with_max_periods(1)
+                          .create();
     const dt::schedule term_schedule(term);
     EXPECT_EQ(
         term_schedule.unadjusted_dates(), (std::vector<dt::date>{{2024, 1, 31}, {2025, 1, 31}}));
