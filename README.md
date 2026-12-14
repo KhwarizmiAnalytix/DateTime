@@ -186,6 +186,98 @@ For the complete rule definitions and accepted string forms, see:
 - [Day-count fractions](docs/day-count-fractions.md)
 - [Code comments and calculation guidance](docs/code-comments-and-calculations.md)
 
+## Language bindings
+
+`bindings` (or `binding`) in either setup script triggers XsigmaBind, which must be installed
+in the Python that runs the script (`pip install -e "<XSigmaBind>[build]"`). On Windows, set
+`XSIGMA_BIND_LIBCLANG` to LLVM's `libclang.dll`.
+
+Bindings are off by default. When on, they cover Python, Java and the Excel add-in; compiling
+the Java archive needs JDK 21 or later (`JAVA_HOME`). To build fewer, set
+`DATETIME_BINDINGS_LANGUAGES`, for example `-DDATETIME_BINDINGS_LANGUAGES=python`.
+An existing build folder keeps its cached list.
+
+```sh
+python3 Scripts/setup.py config.build.bindings       # generate and compile
+python3 Scripts/setup_bazel.py bindings              # generate only
+```
+
+With CMake, the Python module is built in the build tree. Bazel has no rules that compile
+bindings, so `setup_bazel.py` writes `api.json` and the generated sources under
+`build-bazel-bindings/` (`--bindings-dir` to change it), using Bazel's include paths and
+defines. It combines with other actions, as in `config.build.bindings`.
+
+## Build and debug from Python
+
+`datetimepython` is a Python interpreter built with the library, for debugging a script into the
+C++ (as `vtkpython` is used in VTK). It takes the same arguments as `python`. It needs sibling
+checkouts of `XSigmaBind`, Python 3.10 or later with its development files, a C++20 compiler and
+libclang. The commands are for Windows (PowerShell, clang-cl and Ninja); on Linux and macOS,
+drop the two compiler options and `XSIGMA_BIND_LIBCLANG`, use `/` in paths and `:` between
+`PYTHONPATH` entries.
+
+### Build
+
+From the DateTime checkout:
+
+```powershell
+pip install -e "../XSigmaBind[build]"   # once
+cmake -S bindings -B build-debug `
+  -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBINDINGS_LANGUAGES=python `
+  -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
+  -DXSIGMA_BIND_LIBCLANG=C:/LLVM/bin/libclang.dll
+cmake --build build-debug --target datetimepython
+```
+
+### Run
+
+```powershell
+build-debug\datetimepython.exe script.py
+build-debug\datetimepython.exe -m pytest bindings\tests   # needs pytest
+```
+
+A script to try, with a breakpoint in `src/day_count_fraction/day_count_fraction.cpp`:
+
+```python
+import datetime as dt
+import khwarizmi.datetime as kdt
+
+day_count = kdt.DayCountFraction(kdt.DayCountFractionType.ACT_360)
+print(day_count.fraction(dt.date(2026, 1, 15), dt.date(2026, 7, 15)))
+```
+
+### Debug
+
+A breakpoint in a `.cpp` file stays pending until the script imports the module. While stopped
+in C++, `python_stack()` prints the Python line that led there.
+
+**VS Code** with the CodeLLDB extension: add this to `.vscode/launch.json`, set a breakpoint in
+a `.cpp` file (or a function breakpoint on `datetime::day_count_fraction::fraction`), open the
+Python script and press F5. Evaluate `python_stack()` in the Debug Console. On Linux and macOS,
+drop `.exe`.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "datetimepython: current file",
+    "type": "lldb",
+    "request": "launch",
+    "program": "${workspaceFolder}/build-debug/datetimepython.exe",
+    "args": ["${file}"],
+    "cwd": "${workspaceFolder}"
+  }]
+}
+```
+
+**Visual Studio**: run `devenv /debugexe build-debug\datetimepython.exe script.py`, open the
+`.cpp` file, set the breakpoint and press F5. Call `python_stack()` in the Immediate window.
+
+**Linux and macOS**: `lldb -- build-debug/datetimepython script.py` (or `gdb --args`).
+
+To stop where the C++ throws, and for more, see XSigmaBind's
+[debugging guide](https://github.com/KhwarizmiAnalytix/XSigmaBind/blob/main/docs/debugging.md).
+
 ## Bazel
 
 ```sh

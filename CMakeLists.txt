@@ -31,10 +31,10 @@ option(DATETIME_ENABLE_TESTING "Build DateTime tests"
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
 option(
   DATETIME_ENABLE_BINDINGS
-  "Generate language bindings with XsigmaBind (python, see Cmake/DateTimeBindings.cmake)"
+  "Generate language bindings with XsigmaBind (see Cmake/DateTimeBindings.cmake)"
   OFF
 )
-set(DATETIME_BINDINGS_LANGUAGES "python"
+set(DATETIME_BINDINGS_LANGUAGES "python;java;excel"
     CACHE STRING
           "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;excel"
 )

@@ -63,6 +63,8 @@ def normalize(args, backend):
     else:
         allowed.add("coverage")
     for token in args.action.lower().split("."):
+        if token == "binding":
+            token = "bindings"
         if token in allowed:
             actions.append(token)
         elif token in {"debug", "release", "relwithdebinfo", "minsizerel"}:

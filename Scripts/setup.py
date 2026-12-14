@@ -15,6 +15,7 @@ Usage:
     python Scripts/setup.py config.build.test
     python Scripts/setup.py config.build.test.coverage
     python Scripts/setup.py config.build.bindings      # + XsigmaBind language bindings
+                                                      # (or: binding)
     python Scripts/setup.py config.build.test.cxx23
     python Scripts/setup.py config.build.test.gcc.release
 """
@@ -1143,7 +1144,7 @@ def parse_args(args):
         else:
             for part in re.split(r"\.|\ ", arg.lower()):
                 processed_args.extend(re.split(r"_", part))
-    return processed_args
+    return ["bindings" if arg == "binding" else arg for arg in processed_args]
 
 
 def main(argv=None):

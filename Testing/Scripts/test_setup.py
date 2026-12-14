@@ -158,6 +158,42 @@ class SetupTests(unittest.TestCase):
             module.main(["cleanbuild.config", "--dry-run"])
         preserve.assert_not_called()
 
+    def test_binding_and_bindings_select_the_same_action(self) -> None:
+        module = load("setup")
+        self.assertIn("bindings", module.parse_args(["config.build.binding"]))
+        command = list(
+            module.commands(module.parser().parse_args(["config.build.binding"]))
+        )[0]
+        self.assertIn("-DDATETIME_ENABLE_BINDINGS=ON", command)
+
+        load("setup_bazel")
+        from helpers.bazel import parse_arguments
+
+        for token in ("binding", "bindings"):
+            self.assertEqual(parse_arguments([token])[2], {"bindings"})
+
+    def test_binding_flags_come_from_this_repository_only(self) -> None:
+        load("setup_bazel")
+        from helpers.bazel_bindings import compile_flags
+
+        graph = {
+            "targets": [
+                {"id": 1, "label": "//:library"},
+                {"id": 2, "label": "@@other+//:library"},
+            ],
+            "actions": [
+                {
+                    "targetId": 1,
+                    "arguments": ["cl", "/Iinclude", "/external:I", "dep", "/DA=1"],
+                },
+                {"targetId": 1, "arguments": ["cc", "-isystem", "system", "-DB"]},
+                {"targetId": 2, "arguments": ["cc", "-Iprivate", "-DPRIVATE"]},
+            ],
+        }
+        self.assertEqual(
+            compile_flags(graph), (["include", "dep", "system"], ["A=1", "B"])
+        )
+
     def test_lint_is_available_from_both_build_helpers(self) -> None:
         for backend in ["setup", "setup_bazel"]:
             module = load(backend)

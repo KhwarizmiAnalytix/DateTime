@@ -21,6 +21,7 @@ ACTIONS = {
     "install",
     "lint",
     "lint-init",
+    "bindings",
 }
 FEATURES = {"clangtidy", "iwyu", "cppcheck", "icecc", "sccache", "lto"}
 
@@ -40,7 +41,8 @@ def argument_parser():
             "Examples: build.test.release; config.shared --target //:DateTime; "
             "coverage --compiler clang. Feature tokens: clangtidy, iwyu, cppcheck, "
             "ICECC, SCCACHE, lto. Coverage/sanitizers disable LTO; ICECC takes "
-            "precedence over SCCACHE. ICECC=disable selects local compilation."
+            "precedence over SCCACHE. ICECC=disable selects local compilation. "
+            "bindings (or binding) generates the language bindings with XsigmaBind."
         ),
         allow_abbrev=False,
     )
@@ -75,6 +77,11 @@ def argument_parser():
         type=Path,
         help="Analysis logs and compilation database (default: build-bazel-analysis)",
     )
+    parser.add_argument(
+        "--bindings-dir",
+        type=Path,
+        help="Generated bindings (default: build-bazel-bindings)",
+    )
     return parser
 
 
@@ -104,6 +111,8 @@ def parse_arguments(arguments):
         else:
             tokens.extend(argument.lower().split("."))
     for token in tokens:
+        if token == "binding":
+            token = "bindings"
         if token in ACTIONS:
             actions.add(token)
         elif token in FEATURES:
@@ -147,7 +156,7 @@ def parse_arguments(arguments):
     if "install" in actions and not named.install_prefix:
         parser.error("install requires --install-prefix")
     if not actions:
-        parser.error("specify config, build, test, coverage, or clean")
+        parser.error("specify config, build, test, coverage, bindings, or clean")
     return named, legacy, actions
 
 
@@ -191,6 +200,10 @@ class BazelBuild:
         self.root = Path(root or Path(__file__).resolve().parents[2]).resolve()
         if self.settings["features"] and self.settings["compiler"] == "default":
             self.settings["compiler"] = "clang"
+        if "bindings" in self.actions:
+            from .bazel_bindings import require_xsigma_bind
+
+            require_xsigma_bind()
         executable = shutil.which("bazelisk") or shutil.which("bazel")
         if not executable:
             raise RuntimeError("Install bazelisk or bazel")
@@ -367,6 +380,10 @@ class BazelBuild:
                 self.run("build")
             if "test" in self.actions:
                 self.run("test", ["--test_output=" + self.settings["test_output"]])
+        if "bindings" in self.actions:
+            from .bazel_bindings import generate
+
+            generate(self)
         if self.feature_tools:
             self.feature_tools.analyze()
         return 0
