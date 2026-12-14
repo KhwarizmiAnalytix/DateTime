@@ -79,6 +79,8 @@ endif()
 set(DATETIME_SANITIZER_TYPE "address,undefined"
     CACHE STRING "Clang/GCC sanitizer list"
 )
+include("${CMAKE_CURRENT_SOURCE_DIR}/Cmake/OptionalLogging.cmake")
+khwarizmi_find_logging()
 include(DateTimeDependencies)
 datetime_setup_dependencies()
 file(GLOB_RECURSE datetime_sources CONFIGURE_DEPENDS
@@ -91,6 +93,12 @@ file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
 )
 add_library(DateTime ${datetime_sources} ${datetime_headers})
 add_library(DateTime::DateTime ALIAS DateTime)
+set(DATETIME_HAS_LOGGING OFF)
+if(KHWARIZMI_ENABLE_LOGGING AND TARGET Logging::Logging)
+  target_link_libraries(DateTime PUBLIC Logging::Logging)
+  target_compile_definitions(DateTime PUBLIC DATETIME_HAS_LOGGING=1)
+  set(DATETIME_HAS_LOGGING ON)
+endif()
 target_compile_features(DateTime PUBLIC cxx_std_${DATETIME_CXX_STANDARD})
 # Public headers use __VA_OPT__, which cl only expands with its conforming
 # preprocessor, so consumers need the flag too. clang-cl always conforms.
@@ -195,6 +203,7 @@ message("  C++ standard        : ${DATETIME_CXX_STANDARD}")
 message("  Shared libraries    : ${BUILD_SHARED_LIBS}")
 message("  Testing             : ${DATETIME_ENABLE_TESTING}")
 message("  Bindings            : ${DATETIME_ENABLE_BINDINGS}")
+message("  Logging             : ${DATETIME_HAS_LOGGING}")
 message("  Sanitizers          : ${DATETIME_ENABLE_SANITIZER}")
 message("  Coverage            : ${DATETIME_ENABLE_COVERAGE}")
 message("  Clang-tidy          : ${DATETIME_ENABLE_CLANGTIDY}")

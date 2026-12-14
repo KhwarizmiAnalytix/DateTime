@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 @PACKAGE_INIT@
+if(@DATETIME_HAS_LOGGING@ AND NOT TARGET Logging::Logging)
+  include(CMakeFindDependencyMacro)
+  find_dependency(Logging CONFIG)
+endif()
 if(@DATETIME_ENABLE_FPML@ AND NOT @BUILD_SHARED_LIBS@)
   include(CMakeFindDependencyMacro)
   find_dependency(

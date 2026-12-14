@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from .architecture import add_bits, build_directory, check_target, cmake_flags
 from .options import OPTIONS
 
 ACTIONS = {
@@ -101,6 +102,7 @@ def argument_parser(bazel: bool = False) -> argparse.ArgumentParser:
     )
     parser.add_argument("--c-compiler", help="C compiler executable")
     parser.add_argument("--cxx-compiler", help="C++ compiler executable")
+    add_bits(parser)
     parser.add_argument("--architecture", help="Visual Studio target architecture")
     parser.add_argument("--preload-file", help="Initial project configuration file")
     parser.add_argument(
@@ -503,6 +505,8 @@ def dispatch(
     if flags_factory is None or configuration_factory is None or parse_legacy is None:
         argument_parser().error("specify an action such as config.build.test")
     options, remaining = parse_options(arguments)
+    if options.bits and options.architecture:
+        argument_parser().error("choose either --bits or --architecture")
     tokens = parse_legacy(remaining)
     parser = argument_parser()
     validate_legacy(tokens, flags_factory, parser)
@@ -531,7 +535,9 @@ def dispatch(
     root = Path(root).resolve()
     source = Path(options.source_dir).resolve() if options.source_dir else root
     build = (
-        Path(options.build_dir).resolve() if options.build_dir else root / "build_ninja"
+        Path(options.build_dir).resolve()
+        if options.build_dir
+        else build_directory(root, options.bits, "build_ninja")
     )
     requested_type = options.build_type or next(
         (
@@ -542,9 +548,14 @@ def dispatch(
         None,
     )
     compiler = options.compiler or next(
-        (token for token in tokens if token in COMPILERS), "clang"
+        (token for token in tokens if token in COMPILERS), None
     )
+    if options.bits and compiler in (None, "default"):
+        compiler = "clang-cl"
+    compiler = compiler or "clang"
     generator = options.generator or ("Xcode" if "xcode" in tokens else "Ninja")
+    if options.bits and generator == "default":
+        generator = os.environ.get("CMAKE_GENERATOR", "Ninja")
     definitions = _explicit_legacy_definitions(tokens, flags_factory) + _definitions(
         options
     )
@@ -559,6 +570,9 @@ def dispatch(
             run_commands,
         )
 
+        target_flags = cmake_flags(options.bits, generator, compiler)
+        if not {"cleanbuild", "config"} <= phases:
+            check_target(build, options.bits, generator, compiler)
         if "lint" in phases or "lint-init" in phases:
             run_commands([lint_command("lint-init" in phases)])
         if "config" in phases:
@@ -570,6 +584,7 @@ def dispatch(
             command = ["cmake", "-S", str(source), "-B", str(build)]
             if generator != "default":
                 command.extend(["-G", generator])
+            command.extend(target_flags)
             if options.architecture:
                 command.extend(["-A", options.architecture])
             if options.preload_file:
@@ -592,6 +607,7 @@ def dispatch(
             if cxx:
                 command.append("-DCMAKE_CXX_COMPILER=" + cxx)
             _run(command + definitions)
+            check_target(build, options.bits, generator, compiler)
         build_type = _configuration(build, requested_type)
         if "verifytoolchain" in phases:
             verify_toolchain(build, compiler, generator)

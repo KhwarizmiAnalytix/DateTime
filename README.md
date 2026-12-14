@@ -26,6 +26,35 @@ python3 Scripts/setup.py config.build.test --shared=OFF --build-dir=build-static
 python3 Scripts/setup.py config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto
 ```
 
+On Windows, both setup scripts accept `--bits 32` (x86) and `--bits 64` (x64).
+Omitting the option keeps the existing defaults. CMake uses separate
+`build-x86` and `build-x64` directories unless you specify `--build-dir`.
+For Ninja, use the matching Visual Studio developer prompt with clang-cl or
+MSVC. For Visual Studio generators, the flag selects Win32 or x64 directly.
+Bazel uses the Windows target platform and the MSVC cross compiler for x86.
+
+```
+
+**Optional Logging.** CMake reuses `Logging::Logging` from the parent project,
+then looks for a package with `find_package(Logging CONFIG)`, then tries a
+sibling `../Logging` checkout with its Git submodules initialized. Set
+`-DKHWARIZMI_LOGGING_SOURCE_DIR=<checkout>` to select a source tree explicitly,
+or `-DKHWARIZMI_ENABLE_LOGGING=OFF` to use the standalone implementation.
+An enabled installation requires the Logging package on the consumer's
+`CMAKE_PREFIX_PATH`. In throw mode, callers can still catch the documented
+standard exceptions and recover the original `logging::exception` with
+`std::rethrow_if_nested`. Logging's `LOG_FATAL` mode terminates on failure.
+
+Bazel uses the sibling checkout's `//:Logging` target when available. Use
+`--repo_env=KHWARIZMI_LOGGING_SOURCE_DIR=<checkout>` for another checkout or
+`--repo_env=KHWARIZMI_ENABLE_LOGGING=OFF` for the fallback. Bazel packages
+built with Logging also require its CMake package when installed.
+
+powershell
+python Scripts/setup.py config.build.test.release --bits 32
+python Scripts/setup_bazel.py build.test.release --bits 64
+```
+
 Named options override dotted shortcuts. C++ standard shortcuts are `cxx20`
 and `cxx23` (C++17 is not supported: dates use `std::chrono` calendar types); `--parallel` and `--jobs` select the build concurrency.
 `CMakePresets.json` also provides debug, release, static, asan and coverage presets.

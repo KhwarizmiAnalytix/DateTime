@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .architecture import add_bits, bazel_flags
+
 BACKENDS = ()
 ACTIONS = {
     "config",
@@ -57,6 +59,7 @@ def argument_parser():
     parser.add_argument(
         "--test-output", choices=("errors", "all", "summary", "streamed")
     )
+    add_bits(parser)
     parser.add_argument("--batch", action="store_true")
     parser.add_argument(
         "--output-root",
@@ -216,6 +219,7 @@ class BazelBuild:
             "--lockfile_mode=" + self.options.lockfile_mode,
             "--jobs=" + str(self.options.jobs),
         ]
+        self.flags.extend(bazel_flags(self.options.bits))
         if self.options.sanitizer:
             self.flags.append(
                 "--config="
@@ -329,7 +333,7 @@ class BazelBuild:
         content = combined.read_text(encoding="utf-8") if combined.is_file() else ""
         content = re.sub(
             r"^SF:.*?/execroot/[^/]+/",
-            "SF:" + str(self.root) + "/",
+            "SF:" + self.root.as_posix() + "/",
             content,
             flags=re.MULTILINE,
         )

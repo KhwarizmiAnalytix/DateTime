@@ -9,6 +9,7 @@ import os
 import sys
 from pathlib import Path
 
+from .architecture import add_bits, build_directory, cmake_flags
 from .datetime_cli import (
     boolean,
     build_type,
@@ -33,7 +34,8 @@ def parser():
         ),
     )
     result.add_argument("--source-dir", type=Path, default=ROOT)
-    result.add_argument("--build-dir", type=Path, default=ROOT / "build")
+    add_bits(result)
+    result.add_argument("--build-dir", type=Path)
     result.add_argument(
         "--build-type",
         type=build_type,
@@ -41,7 +43,9 @@ def parser():
         default=None,
     )
     result.add_argument("--generator")
-    result.add_argument("--compiler", choices=["default", "clang", "gcc", "msvc"])
+    result.add_argument(
+        "--compiler", choices=["default", "clang", "clang-cl", "gcc", "msvc"]
+    )
     result.add_argument("--cxx-standard", choices=[17, 20, 23], type=int)
     for name in BOOLEAN_OPTIONS:
         result.add_argument("--" + name, type=boolean)
@@ -67,7 +71,13 @@ def parser():
 
 
 def commands(args):
+    args.build_dir = args.build_dir or build_directory(ROOT, args.bits, "build")
     args, actions, features = normalize(args, "cmake")
+    if args.bits:
+        if args.generator == "default":
+            args.generator = "Ninja"
+        if args.compiler == "default":
+            args.compiler = "clang-cl"
     build = str(args.build_dir.resolve())
 
     if not actions and features == {"coverage"}:
@@ -113,6 +123,15 @@ def commands(args):
             )
             if args.generator != "default":
                 command += ["-G", args.generator]
+            command += cmake_flags(args.bits, args.generator, args.compiler)
+            if args.compiler == "clang-cl":
+                if args.generator.startswith("Visual Studio"):
+                    command += ["-T", "ClangCL"]
+                else:
+                    command += [
+                        "-DCMAKE_C_COMPILER=clang-cl",
+                        "-DCMAKE_CXX_COMPILER=clang-cl",
+                    ]
             if args.compiler in {"clang", "gcc"}:
                 command.append(
                     "-DCMAKE_CXX_COMPILER="

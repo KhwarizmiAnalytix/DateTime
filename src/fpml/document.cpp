@@ -218,7 +218,7 @@ validation_report document::validate() const
 {
     if (!impl_)
     {
-        throw std::logic_error("Moved-from FpML document");
+        ::datetime::detail::raise_error<std::logic_error>("Moved-from FpML document");
     }
     validation_report result;
     // Validation can populate ID tables; keep the indexed input immutable.

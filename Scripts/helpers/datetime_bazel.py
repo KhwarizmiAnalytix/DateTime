@@ -9,6 +9,7 @@ import os
 import shutil
 from pathlib import Path
 
+from .architecture import add_bits, bazel_flags
 from .datetime_cli import lint_command, normalize, run_commands
 
 
@@ -18,6 +19,7 @@ def parser():
     result.add_argument(
         "--target", action="append", help="Repeat for multiple Bazel targets"
     )
+    add_bits(result)
     result.add_argument("--batch", action="store_true")
     result.add_argument("--output-root", type=Path)
     result.add_argument(
@@ -58,6 +60,7 @@ def commands(args, executable="bazel"):
     if os.name == "nt" and args.cxx_standard == 23:
         standard = "/std:c++latest"
     options = [
+        *bazel_flags(args.bits),
         "--lockfile_mode=" + args.lockfile_mode,
         "--compilation_mode=" + args.compilation_mode,
         "--jobs=" + str(args.jobs),

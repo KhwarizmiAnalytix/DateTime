@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "day_count_fraction/day_count_fraction_enum.h"
+#include "common/datetime_macros.h"
 
 #include <algorithm>
 #include <iterator>
@@ -102,7 +103,7 @@ day_count_fraction_enum from_string(std::string_view str)
         return found->value_;
     }
 
-    throw std::invalid_argument(
+    ::datetime::detail::raise_error<std::invalid_argument>(
         "day_count_fraction_enum::from_string: unknown day count fraction '" + std::string(str) +
         "'");
 }
@@ -144,10 +145,10 @@ std::string_view to_string(day_count_fraction_enum e)
     case day_count_fraction_enum::ACT_3656:   return "ACT/365.6";
     case day_count_fraction_enum::ACT_1230D:  return "ACT/1230D";
     case day_count_fraction_enum::INVALID:
-        throw std::invalid_argument("day_count_fraction_enum::to_string: INVALID");
+        ::datetime::detail::raise_error<std::invalid_argument>("day_count_fraction_enum::to_string: INVALID");
     }
     // clang-format on
-    throw std::invalid_argument("day_count_fraction_enum::to_string: unrecognised value " +
+    ::datetime::detail::raise_error<std::invalid_argument>("day_count_fraction_enum::to_string: unrecognised value " +
                                 std::to_string(static_cast<int>(e)));
 }
 

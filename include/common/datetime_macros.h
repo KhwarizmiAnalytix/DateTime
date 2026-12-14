@@ -14,6 +14,10 @@
 #ifndef DATETIME_PORTABLE_MACROS_INCLUDED_
 #define DATETIME_PORTABLE_MACROS_INCLUDED_
 
+#if defined(DATETIME_HAS_LOGGING)
+#include "include/logging.h"
+#endif
+
 #include <cstring>
 #include <format>
 #include <iostream>
@@ -413,6 +417,19 @@ template <typename... Args> inline std::string make_msg(const Args&... args)
     return oss.str();
 }
 
+#if defined(DATETIME_HAS_LOGGING)
+/// Keep the existing diagnostic separator and retain Logging's original backtrace.
+[[noreturn]] inline void rethrow_check(const ::logging::exception& error, std::string_view condition)
+{
+    auto message = error.msg();
+    const auto offset = std::string_view("Check failed: ").size() + condition.size();
+    if (message.size() > offset && message.compare(offset, 3, " - ") == 0)
+    {
+        message.replace(offset, 3, " — ");
+    }
+    std::throw_with_nested(std::runtime_error(message));
+}
+#else
 inline std::string make_check_msg(std::string_view condition)
 {
     return std::format("Check failed: {}", condition);
@@ -425,11 +442,29 @@ inline std::string make_check_msg(
     return std::format(
         "Check failed: {} — {}", condition, std::format(format, std::forward<Args>(args)...));
 }
+#endif
+
+/// Honor Logging's failure policy and retain the public C++ exception contract.
+template <typename Error> [[noreturn]] inline void raise_error(const std::string& message)
+{
+#if defined(DATETIME_HAS_LOGGING)
+    try
+    {
+        LOGGING_THROW("{}", message);
+    }
+    catch (const ::logging::exception& error)
+    {
+        std::throw_with_nested(Error(error.msg()));
+    }
+#else
+    throw Error(message);
+#endif
+}
 
 template <typename... Args>
 [[noreturn]] inline void throw_value_error(std::format_string<Args...> format, Args&&... args)
 {
-    throw std::invalid_argument(std::format(format, std::forward<Args>(args)...));
+    raise_error<std::invalid_argument>(std::format(format, std::forward<Args>(args)...));
 }
 }  // namespace detail
 }  // namespace datetime
@@ -440,13 +475,17 @@ template <typename... Args>
 // Names are fully qualified (::datetime::detail) so the macros also expand
 // correctly inside members of class datetime::date, where an unqualified
 // "datetime" names the class rather than the namespace.
-#define DATETIME_THROW(...) throw std::runtime_error(::datetime::detail::make_msg(__VA_ARGS__))
+#define DATETIME_THROW(...)                                                                        \
+    ::datetime::detail::raise_error<::std::runtime_error>(::datetime::detail::make_msg(__VA_ARGS__))
 
 // ============================================================================
-// DATETIME_LOG_{INFO,WARNING,ERROR} — write to stderr (mirror LOGGING_LOG_*)
-// Dependency-free stand-ins for the Logging library's macros; all levels go to
-// stderr, as Logging's default (Loguru) backend does.
+// Preserve the existing stream-style arguments and Logging's lazy filtering.
 // ============================================================================
+#if defined(DATETIME_HAS_LOGGING)
+#define DATETIME_LOG_INFO(...) LOGGING_LOG_INFO("{}", ::datetime::detail::make_msg(__VA_ARGS__))
+#define DATETIME_LOG_WARNING(...) LOGGING_LOG_WARNING("{}", ::datetime::detail::make_msg(__VA_ARGS__))
+#define DATETIME_LOG_ERROR(...) LOGGING_LOG_ERROR("{}", ::datetime::detail::make_msg(__VA_ARGS__))
+#else
 #define DATETIME_LOG_IMPL(level, ...)                                                              \
     do                                                                                             \
     {                                                                                              \
@@ -456,10 +495,25 @@ template <typename... Args>
 #define DATETIME_LOG_INFO(...) DATETIME_LOG_IMPL("INFO", __VA_ARGS__)
 #define DATETIME_LOG_WARNING(...) DATETIME_LOG_IMPL("WARNING", __VA_ARGS__)
 #define DATETIME_LOG_ERROR(...) DATETIME_LOG_IMPL("ERROR", __VA_ARGS__)
+#endif
 
 // ============================================================================
 // DATETIME_CHECK — throw if condition is false (mirrors LOGGING_CHECK)
 // ============================================================================
+#if defined(DATETIME_HAS_LOGGING)
+#define DATETIME_CHECK(condition, ...)                                                             \
+    do                                                                                             \
+    {                                                                                              \
+        try                                                                                        \
+        {                                                                                          \
+            LOGGING_CHECK(condition __VA_OPT__(, "{}", ::std::format(__VA_ARGS__)));               \
+        }                                                                                          \
+        catch (const ::logging::exception& error)                                                  \
+        {                                                                                          \
+            ::datetime::detail::rethrow_check(error, #condition);                                  \
+        }                                                                                          \
+    } while (0)
+#else
 #define DATETIME_CHECK(cond, ...)                                                                  \
     do                                                                                             \
     {                                                                                              \
@@ -468,6 +522,7 @@ template <typename... Args>
             DATETIME_THROW(::datetime::detail::make_check_msg(#cond __VA_OPT__(, __VA_ARGS__)));   \
         }                                                                                          \
     } while (0)
+#endif
 
 // ============================================================================
 // DATETIME_CHECK_DEBUG — debug-only DATETIME_CHECK, no-op in release

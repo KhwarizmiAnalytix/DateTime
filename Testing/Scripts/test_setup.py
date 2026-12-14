@@ -24,6 +24,65 @@ def load(name):
 
 
 class SetupTests(unittest.TestCase):
+    @mock.patch.object(sys, "platform", "win32")
+    def test_windows_target_width(self):
+        cmake = load("setup")
+        bazel = load("setup_bazel")
+        from helpers.bazel import BazelBuild
+
+        for bits, arch, cpu, vs in [
+            ("32", "x86", "i686", "Win32"),
+            ("64", "x64", "x86_64", "x64"),
+        ]:
+            with self.subTest(bits=bits):
+                options = ["--bits", bits]
+                args = cmake.parser().parse_args(["config.build", *options])
+                config, build = cmake.commands(args)
+                self.assertIn(str(ROOT / ("build-" + arch)), build)
+                for lang in ("C", "CXX"):
+                    self.assertIn(
+                        f"-DCMAKE_{lang}_COMPILER_TARGET={cpu}-pc-windows-msvc", config
+                    )
+                args = cmake.parser().parse_args(
+                    ["config", *options, "--generator", "Visual Studio 18 2026"]
+                )
+                config = next(cmake.commands(args))
+                self.assertEqual(config[config.index("-A") + 1], vs)
+                self.assertFalse(any("_COMPILER_TARGET=" in arg for arg in config))
+
+                args = bazel.parser().parse_args(["build.test", *options])
+                with mock.patch("shutil.which", return_value="bazel"):
+                    flags = BazelBuild(["build.test", *options]).flags
+                for command in [flags, *bazel.commands(args)]:
+                    self.assertIn("--platforms=//bazel:windows_" + arch, command)
+                    self.assertEqual(
+                        any(s.startswith("--extra_toolchains=") for s in command),
+                        bits == "32",
+                    )
+
+    def test_reject_wrong_width_cache(self):
+        load("setup")
+        from helpers.architecture import check_target
+
+        with tempfile.TemporaryDirectory() as temp:
+            build = Path(temp)
+            info = build / "CMakeFiles/4.2/CMakeCXXCompiler.cmake"
+            info.parent.mkdir(parents=True)
+            info.write_text('set(CMAKE_CXX_SIZEOF_DATA_PTR "4")', encoding="utf-8")
+            check_target(build, 32, "Visual Studio 18 2026", "msvc")
+            with self.assertRaisesRegex(ValueError, "build-dir"):
+                check_target(build, 64, "Visual Studio 18 2026", "msvc")
+
+    def test_bits_are_opt_in(self):
+        for name in ("setup", "setup_bazel"):
+            module = load(name)
+            command = next(module.commands(module.parser().parse_args(["build"])))
+            self.assertFalse(
+                any(s.startswith("--platforms=") or "build-x" in s for s in command)
+            )
+            with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                module.parser().parse_args(["build", "--bits", "16"])
+
     def test_cmake_preserves_paths_with_spaces_and_literal_definitions(self) -> None:
         module = load("setup")
         args = module.parser().parse_args(

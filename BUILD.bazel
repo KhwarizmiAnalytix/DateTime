@@ -7,6 +7,7 @@ load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:pkg.bzl", "pkg_tar")
 load("//bazel:datetime.bzl", "datetime_copts")
 load("//bazel:distribution.bzl", "datetime_distribution", "shared_consumer")
+load("@logging//:available.bzl", "HAS_LOGGING")
 package(default_visibility = ["//visibility:public"])
 filegroup(name = "datetime_hdrs", srcs = glob(["include/**/*.h"]))
 cc_library(
@@ -15,8 +16,9 @@ cc_library(
     hdrs = [":datetime_hdrs"],
     includes = ["include"],
     copts = datetime_copts(),
-    defines = select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
+    defines = (["DATETIME_HAS_LOGGING=1"] if HAS_LOGGING else []) + select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
+    deps = ["@logging//:Logging"] if HAS_LOGGING else [],
     linkstatic = True,
 )
 cc_library(
@@ -26,7 +28,9 @@ cc_library(
     copts = datetime_copts(),
     includes = ["include"],
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
-    deps = [":DateTime", "@libxml2//:xml2"],
+    deps = [":DateTime"],
+    # Keep libxml2's version file off consumers' C++ <version> search path.
+    implementation_deps = ["@libxml2//:xml2"],
 )
 cc_shared_library(
     name = "datetime_shared",
@@ -34,7 +38,7 @@ cc_shared_library(
     deps = [":datetime_lib"],
     tags = ["manual"],
 )
-shared_consumer(name = "datetime_dynamic", library = ":datetime_lib", shared = ":datetime_shared", tags = ["manual"])
+shared_consumer(name = "datetime_dynamic", library = ":datetime_lib", shared = ":datetime_shared", deps = ["@logging//:Logging"] if HAS_LOGGING else [], tags = ["manual"])
 alias(name = "DateTime", actual = select({"//bazel:shared_libs": ":datetime_dynamic", "//conditions:default": ":datetime_lib"}))
 datetime_distribution(
     name = "datetime_distribution",

@@ -111,7 +111,7 @@ std::vector<const xmlNode*> fields(const xmlNode* root)
 [[noreturn]] void unexpected(const xmlNode* field)
 {
     DATETIME_CHECK_VALUE(false, "Unexpected FpML element '{}'", local_name(field));
-    throw std::logic_error("unreachable");
+    ::datetime::detail::raise_error<std::logic_error>("unreachable");
 }
 
 // Reads businessDayConvention, businessCenters or businessCentersReference into

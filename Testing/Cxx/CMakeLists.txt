@@ -53,6 +53,16 @@ if(NOT MSVC)
 endif()
 set_target_properties(DateTimeBindingAnnotations PROPERTIES CXX_EXTENSIONS OFF)
 
+# On Windows the test process needs Logging and the other runtime DLLs beside it.
+if(WIN32 AND BUILD_SHARED_LIBS AND NOT CMAKE_VERSION VERSION_LESS 3.21)
+  add_custom_command(
+    TARGET DateTimeCxxTests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_RUNTIME_DLLS:DateTimeCxxTests>
+            $<TARGET_FILE_DIR:DateTimeCxxTests>
+    COMMAND_EXPAND_LISTS
+  )
+endif()
 include(GoogleTest)
 set(datetime_test_properties TIMEOUT 120)
 if(DATETIME_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")

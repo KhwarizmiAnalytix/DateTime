@@ -76,7 +76,7 @@ frequency_step frequency(const tenor& value)
     case tenor_unit_enum::DAY:
         break;
     default:
-        throw std::invalid_argument("Schedule frequency must use D, W, M or Y");
+        ::datetime::detail::raise_error<std::invalid_argument>("Schedule frequency must use D, W, M or Y");
     }
     DATETIME_CHECK_VALUE(
         count <= std::numeric_limits<int>::max(), "Schedule frequency is too large");
@@ -437,7 +437,7 @@ schedule::schedule(const schedule_parameters& parameters)
                 base = payment.reference_dates_[payments_.size()];
                 break;
             default:
-                throw std::invalid_argument("Invalid payment relative-to value");
+                ::datetime::detail::raise_error<std::invalid_argument>("Invalid payment relative-to value");
             }
             DATETIME_CHECK_VALUE(valid_date(base), "Invalid payment anchor date");
             const auto payment_date = do_adjust(payment.payment_days_offset_.get(), base);
