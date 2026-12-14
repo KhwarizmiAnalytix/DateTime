@@ -92,6 +92,11 @@ file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
 add_library(DateTime ${datetime_sources} ${datetime_headers})
 add_library(DateTime::DateTime ALIAS DateTime)
 target_compile_features(DateTime PUBLIC cxx_std_${DATETIME_CXX_STANDARD})
+# Public headers use __VA_OPT__, which cl only expands with its conforming
+# preprocessor, so consumers need the flag too. clang-cl always conforms.
+target_compile_options(
+  DateTime PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
+)
 set_target_properties(
   DateTime
   PROPERTIES CXX_EXTENSIONS OFF

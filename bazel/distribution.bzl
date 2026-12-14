@@ -59,6 +59,9 @@ def _distribution_impl(ctx):
     ]
     defines = [d for d in ctx.attr.implementation[CcInfo].compilation_context.defines.to_list() if d.startswith("DATETIME_")]
     properties.append('  INTERFACE_COMPILE_DEFINITIONS "%s"' % ";".join(defines))
+    if windows:
+        # Public headers use __VA_OPT__; see CMakeLists.txt.
+        properties.append('  INTERFACE_COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>"')
     if windows and shared:
         interface = ctx.attr.library[OutputGroupInfo].interface_library.to_list()[0]
         files["lib/DateTime.lib"] = interface

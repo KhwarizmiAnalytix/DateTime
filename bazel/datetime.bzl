@@ -4,8 +4,8 @@
 """Shared compiler settings for the DateTime library and tests."""
 def datetime_copts():
     return select({
-        "//bazel:cxx23_windows": ["/std:c++latest", "/Zc:__cplusplus", "/EHsc", "/bigobj"],
+        "//bazel:cxx23_windows": ["/std:c++latest", "/Zc:__cplusplus", "/Zc:preprocessor", "/EHsc", "/bigobj"],
         "//bazel:cxx23": ["-std=c++23"],
-        "@platforms//os:windows": ["/std:c++20", "/Zc:__cplusplus", "/EHsc", "/bigobj"],
+        "@platforms//os:windows": ["/std:c++20", "/Zc:__cplusplus", "/Zc:preprocessor", "/EHsc", "/bigobj"],
         "//conditions:default": ["-std=c++20", "-Wall", "-Wextra"],
     })

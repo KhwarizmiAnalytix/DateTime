@@ -274,10 +274,9 @@ template <typename T, typename... Args> ptr_mutable<T> make_ptr_mutable(Args&&..
 #if defined(__GNUC__) || defined(__ICL) || defined(__clang__)
 #define DATETIME_LIKELY(expr) (__builtin_expect(static_cast<bool>(expr), 1))
 #define DATETIME_UNLIKELY(expr) (__builtin_expect(static_cast<bool>(expr), 0))
-#elif DATETIME_HAVE_CPP_ATTRIBUTE(likely) && DATETIME_HAVE_CPP_ATTRIBUTE(unlikely)
-#define DATETIME_LIKELY(expr) (expr) [[likely]]
-#define DATETIME_UNLIKELY(expr) (expr) [[unlikely]]
 #else
+// MSVC has no expression-level hint: [[likely]] applies to statements, and these
+// macros are used inside an if() condition.
 #define DATETIME_LIKELY(expr) (expr)
 #define DATETIME_UNLIKELY(expr) (expr)
 #endif
