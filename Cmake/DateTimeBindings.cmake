@@ -10,7 +10,13 @@
 # packaged wheel is built by bindings/CMakeLists.txt instead (pip install
 # ./bindings).
 
-find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+# Only the Python module needs Python's libraries: a 32-bit Excel add-in is built with
+# -DDATETIME_BINDINGS_LANGUAGES=excel and whatever Python is installed.
+set(_bindings_python Interpreter)
+if("python" IN_LIST DATETIME_BINDINGS_LANGUAGES)
+  list(APPEND _bindings_python Development.Module)
+endif()
+find_package(Python3 REQUIRED COMPONENTS ${_bindings_python})
 if(NOT XsigmaBind_DIR)
   execute_process(
     COMMAND "${Python3_EXECUTABLE}" -m xsigma_bind cmake-dir
