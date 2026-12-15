@@ -236,6 +236,8 @@ tenor tenor::from_string(std::string_view t)
         if (!digits.empty() && digits.front() == '+')
         {
             digits.remove_prefix(1);
+            // from_chars accepts a '-' of its own: "+-3M" would be read as -3M.
+            DATETIME_CHECK(digits.empty() || digits.front() != '-', "Invalid tenor number '{}'", t);
         }
         const char* const last = digits.data() + digits.size();
         const auto [ptr, ec]   = std::from_chars(

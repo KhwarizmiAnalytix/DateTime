@@ -64,7 +64,7 @@ The following table gives the behavior of every public
 | `IMM_CDS` | No | Return the 20th of March, June, September or December on or after the date. |
 | `IMMAUD` | Registered calendars | Return the Sydney (`AUSY`) business day strictly before the second Friday of the date's month. |
 | `IMMNZD` | No | Return the first Wednesday on or after the 9th of the date's month, including the 9th if it is Wednesday. |
-| `FRN` | Yes | Adjust like `MODIFIED_FOLLOWING`. `roll()`, `next()` and `previous()` with a month or year tenor keep a last-business-day date on the last business day of each later month (ISDA 2000 §4.11). Not produced by the bare string `FRN`, which still maps to `MODIFIED_FOLLOWING`. |
+| `FRN` | Yes | Adjust like `MODIFIED_FOLLOWING`. `roll()`, `next()` and `previous()` with a month or year tenor keep a last-business-day date on the last business day of each later month (ISDA 2000 §4.11). The bare string `FRN,<CALENDAR>` produces it. |
 | `SFE` | No | Return the second Friday of the date's month. |
 | `TBILL` | Yes (USNY) | Return the Monday of the date's ISO week, or the Tuesday when that Monday is a holiday. |
 | `INVALID` | No | Invalid sentinel value; it cannot be constructed or adjusted. |
@@ -138,7 +138,7 @@ several unadjusted dates, is not read.
 ## FpML and project string names
 
 The lenient factory below differs from the strict conversion: it folds case,
-reads `NOTAPPLICABLE` as `UNADJUSTED` and `FRN` as `MODIFIED_FOLLOWING`.
+reads `NOTAPPLICABLE` as `UNADJUSTED`.
 Names are case-insensitive for bare factory strings.
 
 | String | Result |
@@ -147,7 +147,10 @@ Names are case-insensitive for bare factory strings.
 | `UNADJUSTED` | `UNADJUSTED` |
 | `FOLLOWING` | `FOLLOWING` |
 | `PRECEDING` | `PRECEDING` |
-| `MODFOLLOWING`, `MODIFIED_FOLLOWING`, `FRN` | `MODIFIED_FOLLOWING` |
+| `MODFOLLOWING`, `MODIFIED_FOLLOWING` | `MODIFIED_FOLLOWING` |
+| `FRN` | `FRN` (calendar required) |
+| `SFE` | `SFE` (no calendar) |
+| `TBILL` | `TBILL` (calendar required, normally `USNY`) |
 | `MODIFIED_FOLLOWING_BI_MONTHLY`, `ModifiedFollowingBiMonthly` | `MODIFIED_FOLLOWING_BI_MONTHLY` (internal/Strata name, no FpML code) |
 | `MODPRECEDING`, `MODIFIED_PRECEDING` | `MODIFIED_PRECEDING` |
 | `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |

@@ -36,6 +36,10 @@ business_day_convention::~business_day_convention() = default;
 //-----------------------------------------------------------------------------
 date business_day_convention::roll(const date& d, const tenor& t) const
 {
+    // "", "INVALID" and other unparsed tenors carry n() == 0: reject them before the zero test so
+    // only an explicit zero tenor such as "0D" means "adjust the base date".
+    DATETIME_CHECK_VALUE(t.unit() != tenor_unit_enum::INVALID, "Cannot roll by an invalid tenor");
+
     // Handle zero tenor - just apply adjustment to the base date
     if (t.n() == 0)
     {
@@ -139,20 +143,26 @@ Parsed parse_call(std::string_view sv)
         return {to_upper(sv), {}};
     }
 
+    // The call must end at its closing parenthesis: "(15)junk" is not "(15)".
     const auto rparen = sv.rfind(')');
-    DATETIME_CHECK_VALUE(!(rparen == std::string_view::npos || rparen < lparen),
-        "business_day_convention::from_string: unmatched '(' in '{}'",
+    DATETIME_CHECK_VALUE(
+        !(rparen == std::string_view::npos || rparen < lparen) && rparen + 1 == sv.size(),
+        "business_day_convention::from_string: unmatched '(' or text after ')' in '{}'",
         sv);
 
     Parsed result;
     result.type_           = to_upper(trim(sv.substr(0, lparen)));
     std::string_view inner = sv.substr(lparen + 1, rparen - lparen - 1);
 
-    // Split on commas.
-    while (!inner.empty())
+    // Split on commas. Every argument must be present: "()", "(15,)" and "(,15)" are errors.
+    for (;;)
     {
         const auto comma = inner.find(',');
-        result.args_.push_back(std::string(trim(inner.substr(0, comma))));
+        const auto arg   = trim(inner.substr(0, comma));
+        DATETIME_CHECK_VALUE(!arg.empty(),
+            "business_day_convention::from_string: empty argument in '{}'",
+            sv);
+        result.args_.push_back(std::string(arg));
         if (comma == std::string_view::npos)
         {
             break;
@@ -444,7 +454,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"MODFOLLOWING", business_day_convention_enum::MODIFIED_FOLLOWING},
         {"MODPRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
         {"NEAREST", business_day_convention_enum::NEAREST_FOLLOWING},
-        {"FRN", business_day_convention_enum::MODIFIED_FOLLOWING},
+        {"FRN", business_day_convention_enum::FRN},
         {"EOM", business_day_convention_enum::LAST_DAY},
     };
 
@@ -464,6 +474,8 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"FIRST_DAY", business_day_convention_enum::FIRST_DAY},
         {"LAST_BUSINESS_DAY", business_day_convention_enum::LAST_BUSINESS_DAY},
         {"FIRST_BUSINESS_DAY", business_day_convention_enum::FIRST_BUSINESS_DAY},
+        {"SFE", business_day_convention_enum::SFE},
+        {"TBILL", business_day_convention_enum::TBILL},
         {"IMM", business_day_convention_enum::IMM},
         {"IMMCAD", business_day_convention_enum::IMMCAD},
         {"IMM_CDS", business_day_convention_enum::IMM_CDS},

@@ -93,6 +93,9 @@ date calendar_single::add_business_days(const date& from, int n) const
 //-----------------------------------------------------------------------------
 bool calendar_single::is_business_day(const date& date) const
 {
+    // A bool cannot propagate an invalid date, and "business day" would be a silent wrong answer.
+    DATETIME_CHECK_VALUE(!date.invalid(), "Business-day queries require a valid date");
+
     // First check if date is in the holiday dates list
     if (!dates_.empty() && !earlier_calendar_day(date, dates_.front()) &&
         !earlier_calendar_day(dates_.back(), date))

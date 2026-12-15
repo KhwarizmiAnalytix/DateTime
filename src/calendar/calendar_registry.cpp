@@ -46,8 +46,21 @@ void calendar_registry::register_calendar(const std::string& name, ptr_const<cal
         "Invalid calendar name '{}'",
         name);
     DATETIME_CHECK(value != nullptr, "Calendar '{}' is null", name);
+    // Declared before the lock, so a replaced calendar is destroyed after it is released:
+    // its destructor may call back into the registry (a calendar written in a script).
+    ptr_const<calendar>         replaced;
     std::lock_guard<std::mutex> lock(calendar_mutex());
-    named_calendars().insert_or_assign(name, std::move(value));
+    auto&                       slot  = named_calendars();
+    const auto                  found = slot.find(name);
+    if (found != slot.end())
+    {
+        replaced = std::move(found->second);
+        found->second = std::move(value);
+    }
+    else
+    {
+        slot.emplace(name, std::move(value));
+    }
 }
 
 //-----------------------------------------------------------------------------

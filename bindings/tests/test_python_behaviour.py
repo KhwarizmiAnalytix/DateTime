@@ -521,7 +521,6 @@ def test_abstract_classes() -> None:
         kdt.Calendar()
 
 
-@known_fault("a None date counts as a business day")
 def test_is_business_day_without_a_date() -> None:
     with pytest.raises(ValueError):
         kdt.CalendarSingle().is_business_day(None)

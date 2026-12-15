@@ -90,7 +90,7 @@ public:
      * | `PRECEDING`      | PRECEDING               |
      * | `MODFOLLOWING`   | MODIFIED_FOLLOWING      |
      * | `MODPRECEDING`   | MODIFIED_PRECEDING      |
-     * | `FRN`            | MODIFIED_FOLLOWING      |
+     * | `FRN`            | FRN (needs a calendar)  |
      * | `EOM`            | LAST_DAY                |
      * | `NEAREST_FOLLOWING` | NEAREST_FOLLOWING    |
      * | `NEAREST_PRECEDING` | NEAREST_PRECEDING    |

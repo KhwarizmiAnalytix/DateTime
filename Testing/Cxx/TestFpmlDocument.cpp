@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <regex>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -280,3 +281,25 @@ TEST(FpmlDocument, CodingSchemeValidationDistinguishesUnknownInvalidAndCheckedVa
     EXPECT_THROW((void)invalid.read_swap_legs(), std::invalid_argument);
 }
 }  // namespace
+
+TEST(FpmlDocument, Bus252UsesTheCalculationPeriodBusinessCenters)
+{
+    const auto xml = std::regex_replace(corrected_fixture(),
+        std::regex("<dayCountFraction>[^<]*</dayCountFraction>"),
+        "<dayCountFraction>BUS/252</dayCountFraction>");
+    const auto opts = options();
+    const auto legs = dt::fpml::document(xml, opts).read_swap_legs();
+    ASSERT_EQ(legs.size(), 2);
+    const auto calendar = opts.calendars_.at("GBLO");
+    for (const auto& leg : legs)
+    {
+        const dt::schedule value(leg.parameters_);
+        for (const auto& period : value.periods())
+        {
+            const int days =
+                calendar->number_of_business_days(period.adjusted_start_date_, period.adjusted_end_date_);
+            EXPECT_GT(days, 0);
+            EXPECT_DOUBLE_EQ(period.year_fraction_, days / 252.0);
+        }
+    }
+}

@@ -11,6 +11,7 @@
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "business_day_convention/business_day_convention_shift.h"
+#include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
@@ -504,3 +505,92 @@ TEST(InputContracts, DailyResetsDoWorkLinearInTheNumberOfResets)
     EXPECT_EQ(use.shifted_, 0);
 }
 }  // namespace
+
+//-----------------------------------------------------------------------------
+// Confirmed defects from the DateTime review
+//-----------------------------------------------------------------------------
+TEST(InputContracts, BusinessDayQueryRejectsAnInvalidDate)
+{
+    const dt::calendar_single none_cal;
+    EXPECT_THROW((void)none_cal.is_business_day(dt::date{}), std::invalid_argument);
+    const auto single = weekends({dt::date(2024, 12, 25)});
+    EXPECT_THROW((void)single->is_business_day(dt::date{}), std::invalid_argument);
+    EXPECT_THROW((void)combined(single, weekends())->is_business_day(dt::date{}),
+        std::invalid_argument);
+}
+
+TEST(InputContracts, RollRejectsAnUnparsedTenorButKeepsAnExplicitZero)
+{
+    const auto imm = dt::business_day_convention::from_string("IMM");
+    const dt::date d(2026, 12, 25);
+    EXPECT_THROW((void)imm->roll(d, dt::tenor("")), std::invalid_argument);
+    EXPECT_THROW((void)imm->roll(d, dt::tenor("INVALID")), std::invalid_argument);
+    EXPECT_NO_THROW((void)imm->roll(d, dt::tenor("0D")));
+    EXPECT_THROW((void)dt::tenor("+-3M"), std::exception);
+    EXPECT_THROW((void)dt::tenor("+"), std::exception);
+    EXPECT_EQ(dt::tenor("+3M").n(), 3);
+    EXPECT_EQ(dt::tenor("-3M").n(), -3);
+}
+
+namespace
+{
+// A calendar whose destructor calls back into the registry, as a script-defined one may.
+class reentrant_calendar final : public dt::calendar
+{
+public:
+    ~reentrant_calendar() override { (void)dt::calendar_registry::is_registered("REENTRANT"); }
+    dt::date add_business_days(const dt::date& from, int) const override { return from; }
+    bool     is_business_day(const dt::date&) const override { return true; }
+    dt::date next_business_day(const dt::date& d) const override { return d; }
+    dt::date previous_business_day(const dt::date& d) const override { return d; }
+    int      number_of_business_days(const dt::date&, const dt::date&) const override { return 0; }
+    bool     is_weekend(const dt::date&) const override { return false; }
+    bool     has_weekends() const noexcept override { return false; }
+    bool     has_holidays() const noexcept override { return false; }
+};
+}  // namespace
+
+TEST(InputContracts, ReplacingARegisteredCalendarDestroysTheOldOneOutsideTheLock)
+{
+    dt::calendar_registry::register_calendar(
+        "REENTRANT", dt::util::make_ptr_const<reentrant_calendar>());
+    EXPECT_NO_THROW(dt::calendar_registry::register_calendar("REENTRANT", weekends()));
+    EXPECT_TRUE(dt::calendar_registry::is_registered("REENTRANT"));
+    dt::calendar_registry::unregister_calendar("REENTRANT");
+    EXPECT_FALSE(dt::calendar_registry::is_registered("REENTRANT"));
+}
+
+TEST(InputContracts, ConventionStringsAreValidatedWhole)
+{
+    for (const char* bad : {"(15)junk", "(15,)", "(,15)", "()", "(15", "FOLLOWING()", "(6,MON)", "(7,MON)",
+             "(0,MON)", "(15))"})
+    {
+        EXPECT_THROW((void)dt::business_day_convention::from_string(bad), std::invalid_argument)
+            << bad;
+    }
+    EXPECT_NO_THROW((void)dt::business_day_convention::from_string("(15)"));
+    EXPECT_NO_THROW((void)dt::business_day_convention::from_string(" ( 15 , true ) "));
+    EXPECT_NO_THROW((void)dt::business_day_convention::from_string("(5,MON)"));
+}
+
+TEST(InputContracts, ConventionStringsNameTheWholeConventionSet)
+{
+    dt::calendar_registry::register_calendar("BDCF_USNY_TEST", weekends());
+    const dt::date friday(2026, 7, 31);  // last business day of July 2026
+    const auto     sfe = dt::business_day_convention::from_string("SFE");
+    EXPECT_EQ(sfe->adjust(dt::date(2026, 7, 20)), dt::date(2026, 7, 10));
+    const auto tbill = dt::business_day_convention::from_string("tbill,BDCF_USNY_TEST");
+    EXPECT_EQ(tbill->adjust(dt::date(2026, 7, 16)), dt::date(2026, 7, 13));
+    EXPECT_THROW((void)dt::business_day_convention::from_string("TBILL"), std::invalid_argument);
+
+    // FRN keeps a last-business-day start on the last business day of each later month;
+    // MODFOLLOWING does not.
+    const auto frn = dt::business_day_convention::from_string("FRN,BDCF_USNY_TEST");
+    const auto mod = dt::business_day_convention::from_string("MODFOLLOWING,BDCF_USNY_TEST");
+    EXPECT_EQ(frn->roll(friday, dt::tenor("1M")), dt::date(2026, 8, 31));
+    EXPECT_EQ(mod->roll(friday, dt::tenor("1M")), dt::date(2026, 8, 31));
+    const dt::date jun_end(2026, 6, 30);
+    EXPECT_EQ(frn->roll(jun_end, dt::tenor("1M")), dt::date(2026, 7, 31));
+    EXPECT_EQ(mod->roll(jun_end, dt::tenor("1M")), dt::date(2026, 7, 30));
+    dt::calendar_registry::unregister_calendar("BDCF_USNY_TEST");
+}

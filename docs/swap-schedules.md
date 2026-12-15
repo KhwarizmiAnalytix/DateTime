@@ -381,9 +381,8 @@ a positive frequency. When a step does not move a month-pinned rule, they retry
 with one month. If the result still does not move, they throw rather than
 return a date out of order. `advance()` is the signed form: a positive step
 calls `next()`, a negative one `previous()`. FRN and TBILL require explicit calendars. The FpML IMMNZD rule
-uses Wednesday strictly after the ninth through the bare `IMMNZD` alias. The legacy bare `FRN` string alias
-still maps to `MODIFIED_FOLLOWING`; construct `business_day_convention_enum::FRN`
-explicitly for a schedule. `NEAREST` is accepted as the
+uses Wednesday strictly after the ninth through the bare `IMMNZD` alias. The bare `FRN` string maps to
+`business_day_convention_enum::FRN`, so its month-end rule applies; `SFE` and `TBILL` are also accepted. `NEAREST` is accepted as the
 FpML business-day convention name. Other existing numeric/EOM/IMM/weekday rolls
 remain available.
 

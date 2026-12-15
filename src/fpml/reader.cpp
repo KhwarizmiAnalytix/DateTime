@@ -336,8 +336,19 @@ public:
         {
             p.last_regular_period_end_date_ = date_value(last);
         }
-        p.day_count_fraction_ = util::make_ptr_const<day_count_fraction>(
-            day_count_fraction_from_fpml(value(calc, "dayCountFraction")));
+        // BUS/252 counts business days, so it needs a calendar. FpML names none for the day
+        // count: use the business centers of the calculation period dates adjustments, the
+        // calendar that decides which days of the period are business days.
+        const auto          fraction_type = day_count_fraction_from_fpml(value(calc, "dayCountFraction"));
+        ptr_const<calendar> fraction_calendar;
+        if (fraction_type == day_count_fraction_enum::BUS_252)
+        {
+            fraction_calendar = calendar_for(child(dates, "calculationPeriodDatesAdjustments"));
+            DATETIME_CHECK_VALUE(fraction_calendar != nullptr,
+                "BUS/252 requires business centers in calculationPeriodDatesAdjustments");
+        }
+        p.day_count_fraction_ =
+            util::make_ptr_const<day_count_fraction>(fraction_type, std::move(fraction_calendar));
         const auto* pay = required(stream, "paymentDates");
         {
             const auto* ref = child(pay, "calculationPeriodDatesReference");
