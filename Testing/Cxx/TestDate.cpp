@@ -210,6 +210,10 @@ static void grouped_case_Date_ValueTypeAndHash()
 static void grouped_case_Date_FromStringRejectsTrailingGarbage()
 {
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21garbage"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-2x"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("1Jan2026x"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("Jan202x"));
+    EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T10:30+88:99"));
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21 "));
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T"));
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21T10:00:00junk"));

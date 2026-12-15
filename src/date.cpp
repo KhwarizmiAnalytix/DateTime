@@ -43,7 +43,7 @@ std::optional<std::chrono::year_month_day> try_chrono_parse(std::string_view str
     ss.imbue(std::locale::classic());  // English month names under any global locale
     std::tm tm{};
     ss >> std::get_time(&tm, fmt);
-    if (ss.fail())
+    if (ss.fail() || ss.peek() != std::char_traits<char>::eof())
     {
         return std::nullopt;
     }
@@ -526,10 +526,14 @@ date date::from_string(std::string_view str, const date& ref_date)
     // the date is rejected, so "2026-11-21garbage" throws.
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
+        DATETIME_CHECK(two_digit_int(str, 0) >= 0 && two_digit_int(str, 2) >= 0 &&
+                           two_digit_int(str, 5) >= 0 && two_digit_int(str, 8) >= 0,
+            "Invalid ISO date: {}",
+            str);
         if (str.size() > 10)
         {
             static const std::regex time_suffix(
-                R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)");
+                R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)");
             const std::string suffix(str.substr(10));
             DATETIME_CHECK(std::regex_match(suffix, time_suffix), "Invalid ISO date-time: {}", str);
         }
@@ -566,6 +570,10 @@ date date::from_string(std::string_view str, const date& ref_date)
     // DDMonYYYY — e.g. "01Jan2024"
     if (str.size() == 9)
     {
+        DATETIME_CHECK(
+            two_digit_int(str, 0) >= 0 && two_digit_int(str, 5) >= 0 && two_digit_int(str, 7) >= 0,
+            "Invalid DDMonYYYY date: {}",
+            str);
         if (auto ymd = try_chrono_parse(str, "%d%b%Y"))
         {
             return date{*ymd};
@@ -576,6 +584,9 @@ date date::from_string(std::string_view str, const date& ref_date)
     // MonYYYY — e.g. "Jan2024"; first of the month
     if (str.size() == 7)
     {
+        DATETIME_CHECK(two_digit_int(str, 3) >= 0 && two_digit_int(str, 5) >= 0,
+            "Invalid MonYYYY date: {}",
+            str);
         if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
         {
             return date{*ymd};

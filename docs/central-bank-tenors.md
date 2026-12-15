@@ -30,7 +30,8 @@ pass and reports the zero-based input index of the first day that precedes
 its predecessor. Unsorted input, invalid dates and lists longer than `INT_MAX`
 raise `std::invalid_argument` (Python `ValueError`, Excel `#VALUE!`).
 Repeated days count once. C++ ignores the time of day and stores dates at
-midnight. Python and Excel callers should supply dates without a time of day.
+midnight. Python and Excel accept date strings and Excel serials, including
+fractional days. Calendar lookups use only the calendar day.
 
 The lookup uses binary search to find the exact calendar day in O(log n)
 time. It adds the signed index to the position using 64-bit arithmetic

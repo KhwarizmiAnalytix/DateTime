@@ -9,7 +9,8 @@ conventions. Convention types, date tools and schedules are missing.
 Done, as decided on 2026-12-12:
 
 - **Local install:** `pip install --no-build-isolation ./bindings` (XsigmaBind README).
-- **Dates** also accept a number, as an Excel date. A number with a time of day is refused.
+- **Dates** accept `datetime.date`, Excel serials including fractional days, and date
+  strings such as `"2026-12-25"` or `"25Dec2026"`. Results contain the calendar day.
 - **From text:** `DayCountFraction("ACT/360")`, `BusinessDayConvention("FOLLOWING,GBLO")`.
 - **Tenors** are plain strings (`"3M"`) in Python.
 

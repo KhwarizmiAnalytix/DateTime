@@ -174,7 +174,6 @@ def test_dates() -> None:
     assert cal.next_business_day(MyDate(2026, 12, 25)) == D(2026, 12, 28)
     assert type(cal.next_business_day(D(2026, 12, 24))) is dt.date
     for bad in (
-        "2026-01-15",
         True,
         dt.datetime(2026, 1, 15),
         dt.datetime(2026, 1, 15, 15, 30, tzinfo=dt.timezone.utc),
@@ -187,6 +186,46 @@ def test_dates() -> None:
     for d in (D.min, D(1582, 10, 15), D(1969, 12, 31), D(1970, 1, 1), D.max):
         assert plain.next_business_day(d) == d
     assert plain.number_of_business_days(D.min, D.max) == (D.max - D.min).days
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("2026-12-25", D(2026, 12, 25)),
+        ("2026-12-25T12:30:00", D(2026, 12, 25)),
+        ("25Dec2026", D(2026, 12, 25)),
+        ("Dec2026", D(2026, 12, 1)),
+        (46381.5, D(2026, 12, 25)),
+        (59.25, D(1900, 2, 28)),
+    ],
+)
+def test_date_arguments(value: str | float, expected: D) -> None:
+    assert kdt.CalendarSingle().next_business_day(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["2026-02-29", "2026-02-01junk", "2026-01-1x", "1Jan2026X", "46381", "3M", ""],
+)
+def test_bad_date_text(value: str) -> None:
+    with pytest.raises(ValueError):
+        kdt.CalendarSingle().next_business_day(value)
+
+
+def test_mixed_date_inputs_and_tenor_strings() -> None:
+    dates = kdt.CalendarDates(["2026-12-24", 46381.5, D(2026, 12, 26)])
+    assert dates.relative_date("25Dec2026", 1) == D(2026, 12, 26)
+    assert dates.relative_date(46381.25, -1) == D(2026, 12, 24)
+    ctx = kdt.DayCountContext()
+    ctx.reference_periods = [("2026-12-24", 46381.5)]
+    assert ctx.reference_periods == [(D(2026, 12, 24), D(2026, 12, 25))]
+    imm = kdt.BusinessDayConvention("IMM")
+    assert imm.roll("2026-12-25", "3M") == D(2027, 3, 17)
+    assert imm.roll(46381.5, "3m") == D(2027, 3, 17)
+    with pytest.raises(TypeError):
+        imm.roll("2026-12-25", 3)
+    with pytest.raises(RuntimeError):
+        imm.roll("2026-12-25", "3Q")
 
 
 def test_excel_dates(register) -> None:  # type: ignore[no-untyped-def]
@@ -219,7 +258,7 @@ def test_excel_dates(register) -> None:  # type: ignore[no-untyped-def]
         0,
         60,
         -5,
-        46381.25,
+        60.25,
         20261225,
         2958466,
         float("nan"),
@@ -241,8 +280,7 @@ def test_holidays_from_any_collection() -> None:
     d = D(2026, 1, 1)
     for holidays in ([d], (d,), {d}, {d: 1}.keys(), (x for x in [d])):
         assert not kdt.CalendarSingle(kdt.Weekend.NONE, holidays).is_business_day(d)
-    with pytest.raises(TypeError):
-        kdt.CalendarSingle(kdt.Weekend.NONE, ["2026-01-01"])
+    assert not kdt.CalendarSingle(kdt.Weekend.NONE, ["2026-01-01"]).is_business_day(d)
 
 
 def test_other_arguments() -> None:
@@ -369,7 +407,7 @@ def test_errors_from_python_code() -> None:
 
     with pytest.raises(KeyError, match="boom"):
         kdt.CalendarSequence([Broken()]).is_business_day(D(2026, 1, 1))
-    with pytest.raises(RuntimeError, match="Unable to cast"):
+    with pytest.raises(ValueError, match="not a date"):
         kdt.CalendarSequence([Broken()]).next_business_day(D(2026, 1, 1))
     with pytest.raises(RuntimeError, match="pure virtual"):
         kdt.BusinessDayConvention().adjust(D(2026, 1, 1))

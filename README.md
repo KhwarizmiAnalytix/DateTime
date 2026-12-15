@@ -147,8 +147,26 @@ const datetime::date noon(46381.5);       // 2026-12-25 12:00:00
 
 The constructor throws `std::invalid_argument` for non-finite values,
 serials outside `[1, 2958466)` and serials in `[60, 61)`, which represent
-the fictitious 1900-02-29. Python and Excel binding arguments of type
-`date` still require whole-day serials.
+the fictitious 1900-02-29.
+
+### Date and tenor arguments in Python and Excel
+
+Where a function expects a date, pass an Excel serial, including a fractional
+day, or text accepted by `date::from_string`. Supported formats include
+`2026-12-25`, `2026-12-25T12:00:00`, `25Dec2026` and `Dec2026` (the first of
+the month). Python also accepts `datetime.date`. Pass tenors as strings.
+
+```python
+from khwarizmi.datetime import BusinessDayConvention
+
+imm = BusinessDayConvention("IMM")
+imm.roll("2026-12-25", "3M")  # datetime.date(2027, 3, 17)
+imm.roll(46381.5, "3M")       # same IMM date
+```
+
+In Excel, put `=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")` in A1 and
+use `=DT.BUSINESS_DAY_CONVENTION.ROLL(A1,"2026-12-25","3M")` in another cell.
+Date results contain only the calendar day in both bindings.
 
 ### Date calendars
 
