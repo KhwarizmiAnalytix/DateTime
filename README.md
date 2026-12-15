@@ -134,6 +134,22 @@ const auto convention =
 dt::date adjusted = convention->adjust(dt::date(2024, 8, 31));
 ```
 
+### Excel serial dates in C++
+
+Construct a `datetime::date` explicitly from a serial in Excel's 1900 date
+system. The fractional part represents time and rounds to the nearest
+whole second within the same day.
+
+```cpp
+const datetime::date christmas(46381.0);  // 2026-12-25 00:00:00
+const datetime::date noon(46381.5);       // 2026-12-25 12:00:00
+```
+
+The constructor throws `std::invalid_argument` for non-finite values,
+serials outside `[1, 2958466)` and serials in `[60, 61)`, which represent
+the fictitious 1900-02-29. Python and Excel binding arguments of type
+`date` still require whole-day serials.
+
 ### Date calendars
 
 Create a single calendar with a weekend rule and optional holiday dates:
@@ -214,6 +230,10 @@ For the complete rule definitions and accepted string forms, see:
 - [Business-day conventions](docs/business-day-conventions.md)
 - [Day-count fractions](docs/day-count-fractions.md)
 - [Code comments and calculation guidance](docs/code-comments-and-calculations.md)
+
+Use [calendar_dates](docs/central-bank-tenors.md) to select events from a
+sorted list of dates. For example, `events.relative_date(reference_date, 1)`
+returns the next event after a reference date in the list.
 
 ## Language bindings
 

@@ -19,6 +19,7 @@
 #endif
 
 #include <cstring>
+#include <exception>
 #include <format>
 #include <iostream>
 #include <locale>
@@ -418,6 +419,14 @@ template <typename... Args> inline std::string make_msg(const Args&... args)
 }
 
 #if defined(DATETIME_HAS_LOGGING)
+// Copying a throw_with_nested wrapper into an exception_ptr can recursively
+// capture itself with clang-cl and the MSVC STL. A regular copy constructor
+// keeps the original Logging cause when Python captures the exception.
+template <typename Error> struct logged_error final : Error, std::nested_exception
+{
+    explicit logged_error(const std::string& message) : Error(message) {}
+};
+
 /// Keep the existing diagnostic separator and retain Logging's original backtrace.
 [[noreturn]] inline void rethrow_check(const ::logging::exception& error, std::string_view condition)
 {
@@ -427,7 +436,7 @@ template <typename... Args> inline std::string make_msg(const Args&... args)
     {
         message.replace(offset, 3, " — ");
     }
-    std::throw_with_nested(std::runtime_error(message));
+    throw logged_error<std::runtime_error>(message);
 }
 #else
 inline std::string make_check_msg(std::string_view condition)
@@ -454,7 +463,7 @@ template <typename Error> [[noreturn]] inline void raise_error(const std::string
     }
     catch (const ::logging::exception& error)
     {
-        std::throw_with_nested(Error(error.msg()));
+        throw logged_error<Error>(error.msg());
     }
 #else
     throw Error(message);

@@ -7,7 +7,11 @@
  */
 
 #include <chrono>
+#include <cmath>
 #include <functional>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -17,6 +21,48 @@
 
 namespace dt = ::datetime;
 using namespace std::chrono;
+
+static_assert(std::is_constructible_v<dt::date, double>);
+static_assert(!std::is_convertible_v<double, dt::date>);
+
+TEST(Date, ExcelSerialCalendarDays)
+{
+    EXPECT_EQ(dt::date(1.0), dt::date(1900, 1, 1));
+    EXPECT_EQ(dt::date(59.0), dt::date(1900, 2, 28));
+    EXPECT_EQ(dt::date(61.0), dt::date(1900, 3, 1));
+    EXPECT_EQ(dt::date(25569.0), dt::date(1970, 1, 1));
+    EXPECT_EQ(dt::date(46381.0), dt::date(2026, 12, 25));
+    EXPECT_EQ(dt::date(2958465.0), dt::date(9999, 12, 31));
+}
+
+TEST(Date, ExcelSerialFractionalDays)
+{
+    EXPECT_EQ(dt::date(59.25), dt::date(1900, 2, 28, 6, 0, 0));
+    EXPECT_EQ(dt::date(46381.5), dt::date(2026, 12, 25, 12, 0, 0));
+    EXPECT_EQ(dt::date(46381.75), dt::date(2026, 12, 25, 18, 0, 0));
+    EXPECT_EQ(dt::date(46381.0 + 1.0 / 86400.0), dt::date(2026, 12, 25, 0, 0, 1));
+    EXPECT_EQ(dt::date(46381.0 + 1.7 / 86400.0), dt::date(2026, 12, 25, 0, 0, 2));
+    EXPECT_EQ(dt::date(std::nextafter(60.0, 0.0)), dt::date(1900, 2, 28, 23, 59, 59));
+    EXPECT_EQ(dt::date(std::nextafter(2958466.0, 0.0)), dt::date(9999, 12, 31, 23, 59, 59));
+}
+
+TEST(Date, RejectsInvalidExcelSerials)
+{
+    const double infinity = std::numeric_limits<double>::infinity();
+    for (double serial : {-infinity,
+             -1.0,
+             0.0,
+             0.5,
+             60.0,
+             60.5,
+             std::nextafter(61.0, 0.0),
+             2958466.0,
+             infinity,
+             std::numeric_limits<double>::quiet_NaN()})
+    {
+        EXPECT_THROW((void)dt::date(serial), std::invalid_argument) << serial;
+    }
+}
 
 static void grouped_case_Date_CalendarArithmetic()
 {

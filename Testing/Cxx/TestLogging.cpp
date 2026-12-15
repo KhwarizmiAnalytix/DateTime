@@ -10,6 +10,7 @@
 
 TEST(DateTimeLogging, PreservesPublicExceptionAndUsesConfiguredBackend)
 {
+    std::exception_ptr captured;
     try
     {
         DATETIME_CHECK_VALUE(false, "bad value {}", 42);
@@ -18,10 +19,22 @@ TEST(DateTimeLogging, PreservesPublicExceptionAndUsesConfiguredBackend)
     catch (const std::invalid_argument& error)
     {
         EXPECT_NE(std::string(error.what()).find("bad value 42"), std::string::npos);
+        captured = std::current_exception();
+    }
+
+    // Language bindings capture exceptions and translate them after the catch.
+    ASSERT_TRUE(captured);
+    try
+    {
+        std::rethrow_exception(captured);
+    }
+    catch (const std::invalid_argument& copy)
+    {
+        EXPECT_NE(std::string(copy.what()).find("bad value 42"), std::string::npos);
 #if defined(DATETIME_HAS_LOGGING)
-        EXPECT_THROW(std::rethrow_if_nested(error), logging::exception);
+        EXPECT_THROW(std::rethrow_if_nested(copy), logging::exception);
 #else
-        EXPECT_NO_THROW(std::rethrow_if_nested(error));
+        EXPECT_NO_THROW(std::rethrow_if_nested(copy));
 #endif
     }
 }

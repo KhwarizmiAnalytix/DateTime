@@ -76,6 +76,7 @@ def test_everything_in_the_model_is_there() -> None:
     assert set(kdt.__all__) == {
         "BusinessDayConvention",
         "Calendar",
+        "CalendarDates",
         "CalendarRegistry",
         "CalendarSequence",
         "CalendarSingle",
@@ -94,6 +95,42 @@ def test_everything_in_the_model_is_there() -> None:
         ]
         assert members
     assert "half-open interval" in kdt.Calendar.number_of_business_days.__doc__
+
+
+def test_calendar_dates_relative_lookup() -> None:
+    dates = [D(2027, 2, 4), D(2027, 3, 18), D(2027, 4, 29)]
+    events = kdt.CalendarDates([dates[0], *dates])
+    for offset, reference in enumerate(dates):
+        for position, day in enumerate(dates):
+            assert events.relative_date(reference, position - offset) == day
+        for index in (-1 - offset, len(dates) - offset):
+            with pytest.raises(IndexError, match="out of range"):
+                events.relative_date(reference, index)
+
+
+@pytest.mark.parametrize("index", [-1, 0, 1])
+def test_calendar_dates_requires_listed_reference(index: int) -> None:
+    day = D(2027, 3, 18)
+    events = kdt.CalendarDates([day - ONE, day + ONE])
+    with pytest.raises(ValueError, match="not in the calendar"):
+        events.relative_date(day, index)
+
+
+def test_calendar_dates_rejects_unsorted_input() -> None:
+    day = D(2027, 3, 18)
+    with pytest.raises(ValueError, match="sorted.*index 3"):
+        kdt.CalendarDates([day, day, day + ONE, day])
+
+
+def test_calendar_dates_empty_invalid_and_excel_serials() -> None:
+    events = kdt.CalendarDates([46381.0, 46382.0])
+    assert events.relative_date(46381.0, 1) == D(2026, 12, 26)
+    with pytest.raises(ValueError, match="not in the calendar"):
+        kdt.CalendarDates([]).relative_date(46381.0, 0)
+    with pytest.raises(ValueError, match="Invalid reference date"):
+        events.relative_date(None, 0)
+    with pytest.raises(ValueError, match="Invalid event date"):
+        kdt.CalendarDates([None])
 
 
 @pytest.mark.parametrize(

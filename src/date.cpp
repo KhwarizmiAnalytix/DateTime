@@ -8,6 +8,7 @@
 #include "tenor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <locale>
@@ -112,6 +113,25 @@ std::chrono::sys_days from_civil(int y, int m, int d) noexcept
 //-----------------------------------------------------------------------------
 // Construction
 //-----------------------------------------------------------------------------
+date::date(double serial)
+{
+    DATETIME_CHECK_VALUE(std::isfinite(serial) && serial >= 1.0 && serial < 2958466.0,
+        "Excel serial {} must be in [1, 2958466)",
+        serial);
+    const int day = static_cast<int>(serial);
+    DATETIME_CHECK_VALUE(
+        day != 60, "Excel serial {} represents the invalid date 1900-02-29", serial);
+
+    // Excel counts a fictitious leap day between 1900-02-28 and 1900-03-01.
+    constexpr sys_days epoch{std::chrono::year{1899} / 12 / 31};
+    days_ = epoch + days{day > 60 ? day - 1 : day};
+
+    // Keep the civil day even when rounding a fraction just below midnight.
+    constexpr int seconds_per_day = date_constant::HOURS_PER_DAY * date_constant::SECONDS_PER_HOUR;
+    seconds_                      = std::min(
+        static_cast<int>(std::round((serial - day) * seconds_per_day)), seconds_per_day - 1);
+}
+
 date::date(sys_days d) noexcept : days_(d) {}
 
 date::date(const std::chrono::year_month_day& ymd) noexcept

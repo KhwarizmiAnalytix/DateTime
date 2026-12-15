@@ -70,6 +70,16 @@ public:
     /// Invalid (empty) date.
     date() noexcept = default;
 
+    /**
+     * @brief Builds a date from an Excel serial in the 1900 date system.
+     *
+     * Serial 1 is 1900-01-01. The fractional day is rounded to the nearest
+     * whole second within that day.
+     * @throws std::invalid_argument for non-finite values, values outside
+     * [1, 2958466) or the fictitious 1900-02-29 (serials in [60, 61)).
+     */
+    DATETIME_API explicit date(double serial);
+
     /// Wraps a chrono day point.
     DATETIME_API date(sys_days d) noexcept;  // NOLINT(google-explicit-constructor)
 
