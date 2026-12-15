@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
+"""Calls the built DateTime Excel add-in through XsigmaBind's mock Excel host.
+
+    python check_dt_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
+
+For example, after `python Scripts/setup.py config.build.bindings.release.ninja.clang-cl`:
+    python check_dt_excel.py <build>/xsigma_bind/excel/datetime.xll <build>/bin
+The mock host is tests/e2e/mock_excel.py of the XSigmaBind checkout next to this repository.
+"""
+
+import datetime as dt
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[4] / "XSigmaBind" / "tests" / "e2e")
+)
+os.add_dll_directory(str(Path(sys.argv[2]).resolve()))
+from mock_excel import CellError, Excel  # noqa: E402
+
+xl = Excel(sys.argv[1])
+call = xl.call
+n = 0
+
+
+def ok(cond, what):
+    global n
+    n += 1
+    assert cond, what
+    print("ok  ", what)
+
+
+def day(y, m, d):
+    return (dt.date(y, m, d) - dt.date(1899, 12, 30)).days
+
+
+def is_error(v):
+    return isinstance(v, CellError)
+
+
+xmas, newyear = day(2026, 12, 25), day(2027, 1, 1)
+cal = call(
+    "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 1)
+)
+ok(
+    isinstance(cal, str) and cal.startswith("calendar_single:"),
+    f"calendar handle {cal}",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.WEEKEND_TYPE", cal) == "SATURDAY_SUNDAY",
+    "weekend type round-trips",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.IS_BUSINESS_DAY", cal, xmas) is False,
+    "Christmas is not a business day",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.IS_BUSINESS_DAY", cal, day(2026, 12, 24)) is True,
+    "Dec 24 is a business day",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.IS_WEEKEND", cal, day(2026, 12, 26)) is True,
+    "Saturday is a weekend",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.NEXT_BUSINESS_DAY", cal, xmas) == day(2026, 12, 28),
+    "next business day after Christmas",
+)
+ok(
+    call("DT.CALENDAR_SINGLE.ADD_BUSINESS_DAYS", cal, day(2026, 12, 24), 1)
+    == day(2026, 12, 28),
+    "add 1 business day",
+)
+
+# Against a day-by-day count done here
+holidays = {dt.date(2026, 12, 25), dt.date(2027, 1, 1)}
+wrong = windows = 0
+for start in range(0, 400, 7):
+    for length in (1, 5, 30, 100, 251, 363):
+        a = dt.date(2026, 1, 1) + dt.timedelta(start)
+        b = a + dt.timedelta(length)
+        expected = sum(
+            1
+            for i in range(length)
+            if (a + dt.timedelta(i)).weekday() < 5
+            and (a + dt.timedelta(i)) not in holidays
+        )
+        got = call(
+            "DT.CALENDAR_SINGLE.NUMBER_OF_BUSINESS_DAYS",
+            cal,
+            day(a.year, a.month, a.day),
+            day(b.year, b.month, b.day),
+        )
+        windows += 1
+        wrong += got != expected
+ok(wrong == 0, f"business-day counts match a day-by-day count in {windows} windows")
+
+sunday = call("DT.CALENDAR_SINGLE.NEW", "SUNDAY", cell=(1, 2))
+seq = call("DT.CALENDAR_SEQUENCE.NEW", [[cal], [sunday]], cell=(1, 3))
+uni = call("DT.CALENDAR_UNION.NEW", [[cal], [sunday]], cell=(1, 4))
+sat = day(2026, 12, 26)
+ok(
+    call("DT.CALENDAR_SEQUENCE.IS_BUSINESS_DAY", seq, sat) is False,
+    "sequence: Saturday closed",
+)
+ok(call("DT.CALENDAR_UNION.IS_BUSINESS_DAY", uni, sat) is True, "union: Saturday open")
+
+# Day counts, BUS/252 equality by content
+act = call("DT.DAY_COUNT_FRACTION.NEW", "ACT_360", cell=(2, 1))
+yf = call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1))
+ok(abs(yf - 181 / 360) < 1e-12, f"ACT/360 YEARFRAC {yf}")
+cal2 = call(
+    "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
+)
+bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cal, cell=(2, 2))
+bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cal2, cell=(2, 3))
+other = call("DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", cell=(1, 6))
+bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", other, cell=(2, 4))
+ok(
+    call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, bus2) is True,
+    "BUS/252 with a content-equal calendar object is equal",
+)
+ok(
+    call("DT.DAY_COUNT_FRACTION.HASH", bus1)
+    == call("DT.DAY_COUNT_FRACTION.HASH", bus2),
+    "and has the same hash",
+)
+ok(
+    call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, bus3) is False,
+    "different holidays: not equal",
+)
+ok(
+    call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, act) is False,
+    "BUS/252 differs from ACT/360",
+)
+
+# Registry and text conventions
+call("DT.CALENDAR_REGISTRY.REGISTER_CALENDAR", "XLCHK", cal, cell=(3, 1))
+ok(call("DT.CALENDAR_REGISTRY.IS_REGISTERED", "XLCHK") is True, "calendar registered")
+conv = call("DT.BUSINESS_DAY_CONVENTION.FROM_STRING", "MODFOLLOWING,XLCHK", cell=(3, 2))
+ok(
+    call("DT.BUSINESS_DAY_CONVENTION.ADJUST", conv, xmas) == day(2026, 12, 28),
+    "MODFOLLOWING,XLCHK moves Christmas to Monday",
+)
+ok(
+    call("DT.BUSINESS_DAY_CONVENTION.TO_STRING", conv) == "MODFOLLOWING,XLCHK",
+    "convention text round-trips",
+)
+call("DT.CALENDAR_REGISTRY.UNREGISTER_CALENDAR", "XLCHK")
+ok(
+    call("DT.CALENDAR_REGISTRY.IS_REGISTERED", "XLCHK") is False,
+    "calendar unregistered",
+)
+
+# Errors become #VALUE! with DT.LASTERROR
+bad = call("DT.DAY_COUNT_FRACTION.FROM_STRING", "NOPE/999", cell=(4, 1))
+ok(is_error(bad), f"unknown day count gives an error cell ({bad})")
+ok("NOPE/999" in call("DT.LASTERROR"), "DT.LASTERROR names it: " + call("DT.LASTERROR"))
+bad = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cell=(4, 2))
+ok(
+    is_error(bad) and "calendar" in call("DT.LASTERROR"),
+    "BUS/252 without a calendar: " + call("DT.LASTERROR"),
+)
+print(f"ALL {n} EXCEL CHECKS PASSED")

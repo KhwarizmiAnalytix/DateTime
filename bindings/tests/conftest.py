@@ -6,17 +6,42 @@
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
+import os
 import re
 import subprocess
 import sys
+import sysconfig
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
-kdt = pytest.importorskip("khwarizmi.datetime")
-
 REPO = Path(__file__).resolve().parents[2]
+
+
+def _use_newest_build() -> None:
+    """Without an installed package or PYTHONPATH, use the newest build tree of this repo.
+
+    `python Scripts/setup.py config.build.bindings...` leaves the package in
+    <build dir>/xsigma_bind/python; this finds it so that `pytest bindings/tests` just runs.
+    """
+    if importlib.util.find_spec("khwarizmi") is not None:
+        return
+    suffix = sysconfig.get_config_var("EXT_SUFFIX") or ".pyd"
+    found = [
+        m
+        for m in REPO.glob(
+            f"build*/xsigma_bind/python/khwarizmi/datetime/_datetime*{suffix}"
+        )
+    ]
+    if found:
+        newest = max(found, key=lambda m: m.stat().st_mtime)
+        sys.path.insert(0, str(newest.parents[2]))
+
+
+_use_newest_build()
+kdt = pytest.importorskip("khwarizmi.datetime")
 STRATA = REPO / "Testing" / "Reference" / "strata" / "fixtures"
 
 
@@ -61,8 +86,12 @@ def register() -> Iterator[Callable[[str, object], object]]:
 def run_python(code: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
     """For code that may hang or end the process."""
     prelude = "import datetime as dt, khwarizmi.datetime as kdt\n"
+    # The child imports the same package as this process, wherever it was found.
+    root = str(Path(kdt.__file__).resolve().parents[2])
+    path = os.pathsep.join(filter(None, [root, os.environ.get("PYTHONPATH")]))
     return subprocess.run(
         [sys.executable, "-c", prelude + code],
+        env={**os.environ, "PYTHONPATH": path},
         capture_output=True,
         text=True,
         timeout=timeout,

@@ -10,6 +10,22 @@
 # packaged wheel is built by bindings/CMakeLists.txt instead (pip install
 # ./bindings).
 
+# The default languages include Java. Without a JDK 21 or later (javac and jar; set
+# JAVA_HOME) it is skipped with a warning, so that the Python and Excel bindings still
+# build. A list given explicitly (-DDATETIME_BINDINGS_LANGUAGES=...) is taken as written
+# and fails if Java is missing.
+if("java" IN_LIST DATETIME_BINDINGS_LANGUAGES AND DATETIME_BINDINGS_LANGUAGES STREQUAL
+                                                  "python;java;excel")
+  find_package(Java 21 QUIET COMPONENTS Development)
+  if(NOT Java_FOUND)
+    message(
+      WARNING
+      "DATETIME_ENABLE_BINDINGS: no JDK 21 or later was found, so the Java binding is "
+      "skipped. Set JAVA_HOME to a JDK (javac and jar) to build it."
+    )
+    list(REMOVE_ITEM DATETIME_BINDINGS_LANGUAGES java)
+  endif()
+endif()
 # Only the Python module needs Python's libraries: a 32-bit Excel add-in is built with
 # -DDATETIME_BINDINGS_LANGUAGES=excel and whatever Python is installed.
 set(_bindings_python Interpreter)
