@@ -117,7 +117,7 @@ public:
      * field outside 00:00:00-23:59:59 is rejected.
      *
      * @param ref_date Supplies the century for the two-digit "MonYY" form.
-     * @throws std::runtime_error on malformed input.
+     * @throws std::invalid_argument on malformed input.
      */
     DATETIME_NODISCARD DATETIME_API static date from_string(std::string_view str);
     DATETIME_NODISCARD DATETIME_API static date from_string(
@@ -266,7 +266,7 @@ public:
      *
      * An invalid date is propagated.
      *
-     * @throws std::runtime_error if the tenor is empty or in business days, or the
+     * @throws std::invalid_argument if the tenor is empty or in business days, or the
      *         result is outside std::chrono's year range [-32767, 32767].
      */
     DATETIME_NODISCARD DATETIME_API date operator+(const tenor& t) const;

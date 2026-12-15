@@ -28,7 +28,7 @@ the marker is removed.
 | 2 | Fixed: an error in a Python calendar's `has_weekends()` or `has_holidays()`, or leaving one out, ended the process | DateTime (C++ `noexcept`) | Now an ordinary Python error |
 | 3 | `is_business_day(None)` is `True` | DateTime | Silent wrong result |
 | 4 | Each calendar registration keeps 74 bytes for ever | XsigmaBind | Slow growth in a service |
-| 5 | Bad arguments raise `RuntimeError` quoting C++ source, not `ValueError` | DateTime (`DATETIME_CHECK`) | Hard to handle |
+| 5 | Fixed: bad arguments raised `RuntimeError` quoting C++ source | DateTime (`DATETIME_CHECK`) | Now `ValueError`; `DATETIME_CHECK_VALUE` / `DATETIME_THROW_VALUE` throw `std::invalid_argument` |
 | 6 | A result outside years 1-9999 raises a `TypeError` about the return type | XsigmaBind | Misleading message |
 | 7 | `context.reference_periods.append(...)` does nothing | XsigmaBind | Silent wrong input |
 | 8 | No pickle or copy, useful `repr`, or value equality; abstract classes can be created | XsigmaBind | No multiprocessing, Dask or Spark |
@@ -59,6 +59,14 @@ A trial annotation of the remaining headers (FpML aside) found three things it c
 | `std::variant<date, tenor, relative_date_offset>` | start and end of a schedule | accept any of the three, as pybind11 already can |
 | `std::chrono::weekday` | roll-to-weekday conventions | a `Weekday` enum |
 | `create() const&` and `create() &&` | schedule builder | bind the first; today the generated code does not compile |
+
+Python pickling and copying: `CalendarSingle`, `CalendarSequence`, `CalendarUnion`,
+`DayCountFraction` (a `BUS/252` copy equals the original) and text-built conventions are
+picklable. A script's own subclass of `Calendar` or `BusinessDayConvention` is pickled by
+class and attributes, and refused with `pickle.PicklingError` when its class needs
+constructor arguments. A convention built from text names its calendars, so it can only be
+unpickled where they are registered. A read-only list property such as `CalendarSingle.dates`
+raises `TypeError` on any change instead of silently changing a copy.
 
 Also for Python: keyword arguments for plain structs (`PaymentDates(term=True)`), `repr`,
 equality and pickle (fault 8), type stubs (`.pyi`), and `__version__`.

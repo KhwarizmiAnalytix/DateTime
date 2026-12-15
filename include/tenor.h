@@ -3,7 +3,9 @@
 
 #ifndef DATETIME_TENOR_H
 #define DATETIME_TENOR_H
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -79,7 +81,7 @@ public:
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
      * @return The parsed tenor; empty for "" or "INVALID".
-     * @throws std::runtime_error if the number or unit is invalid
+     * @throws std::invalid_argument if the number or unit is invalid
      *
      * @note Supports various formats including "1d", "2w", "3m", "1y"
      *       (case insensitive). Numbers can be multi-digit.
@@ -90,7 +92,7 @@ public:
      * @brief Constructs a tenor from a string representation; same as from_string().
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
-     * @throws std::runtime_error if the number or unit is invalid
+     * @throws std::invalid_argument if the number or unit is invalid
      */
     DATETIME_API tenor(std::string_view t);
 
@@ -173,7 +175,10 @@ public:
      */
     DATETIME_NODISCARD DATETIME_FUNCTION_CONSTEXPR int compare(const tenor& rhs) const
     {
-        return n_ - rhs.n_;
+        // Widened so extreme values saturate instead of overflowing int.
+        const auto difference = static_cast<long long>(n_) - rhs.n_;
+        return static_cast<int>(std::clamp<long long>(
+            difference, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
     }
 
     /**

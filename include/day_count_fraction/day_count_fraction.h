@@ -4,6 +4,7 @@
 #ifndef DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 #define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 
+#include <cstddef>
 #include <string_view>
 
 #include "common/datetime_export.h"
@@ -53,7 +54,18 @@ public:
 
     DATETIME_PROPERTY day_count_fraction_enum type() const noexcept { return type_; }
 
-    DATETIME_HIDE const ptr_const<calendar>& holiday_list() const { return calendar_; };
+    /// Canonical name of the convention, such as "ACT/360"; from_string() reads it back.
+    DATETIME_NODISCARD DATETIME_API std::string_view to_string() const;
+
+    /// Equal when the convention is the same and, for BUS/252, so is the calendar: calendars
+    /// defined by this library (single, sequence, union) compare by content, any other by identity.
+    DATETIME_NODISCARD DATETIME_API bool operator==(const day_count_fraction& rhs) const noexcept;
+
+    /// Consistent with operator==.
+    DATETIME_NODISCARD DATETIME_API std::size_t hash() const noexcept;
+
+    /// Calendar of BUS/252; none (None in Python) for every other convention.
+    DATETIME_PROPERTY const ptr_const<calendar>& holiday_list() const { return calendar_; }
 
 private:
     DATETIME_API void validate() const;

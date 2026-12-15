@@ -71,7 +71,7 @@ public:
      * @param base_date The base date (year and month are preserved)
      * @return The date of the nth occurrence of the target weekday in the same month
      *
-     * @throws std::runtime_error if the nth occurrence doesn't exist in the month
+     * @throws std::invalid_argument if the nth occurrence doesn't exist in the month
      *         (e.g., requesting the 5th Monday of a month with only 4 Mondays)
      *
      * Examples:

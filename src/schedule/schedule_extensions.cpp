@@ -33,7 +33,8 @@ std::size_t assigned_payment(const calculation_period& period)
 {
     if (!period.payment_index_)
     {
-        ::datetime::detail::raise_error<std::logic_error>("Calculation period has no assigned payment");
+        ::datetime::detail::raise_error<std::logic_error>(
+            "Calculation period has no assigned payment");
     }
     return *period.payment_index_;
 }
@@ -181,7 +182,8 @@ public:
                 }
                 else
                 {
-                    ::datetime::detail::raise_error<std::invalid_argument>("Relative tenor requires anchor_date_");
+                    ::datetime::detail::raise_error<std::invalid_argument>(
+                        "Relative tenor requires anchor_date_");
                 }
                 relative_date_offset offset;
                 offset.offset_ = std::get<tenor>(value);
@@ -270,7 +272,7 @@ double year_fraction(const schedule_parameters& parameters,
     if (counter.type() == day_count_fraction_enum::ACT_ACT_ICMA &&
         context.reference_periods_.empty())
     {
-        DATETIME_CHECK_VALUE(!(!parameters.calculation_period_frequency_),
+        DATETIME_CHECK_VALUE(parameters.calculation_period_frequency_,
             "ICMA requires a periodic frequency or explicit nominal coupon context");
         if (!period.is_stub_)
         {
@@ -329,7 +331,8 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
 {
     if (!parameters.payments_)
     {
-        ::datetime::detail::raise_error<std::logic_error>("Payment grouping requires payment terms");
+        ::datetime::detail::raise_error<std::logic_error>(
+            "Payment grouping requires payment terms");
     }
     const auto& payment = *parameters.payments_;
     DATETIME_CHECK_VALUE(
@@ -352,7 +355,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
         return result;
     }
     DATETIME_CHECK_VALUE(
-        !(!parameters.calculation_period_frequency_), "Term accrual cannot have periodic payments");
+        parameters.calculation_period_frequency_, "Term accrual cannot have periodic payments");
     const auto accrual = frequency(*parameters.calculation_period_frequency_);
     const auto pay     = frequency(*payment.payment_frequency_);
     DATETIME_CHECK_VALUE(pay.first == accrual.first && pay.second % accrual.second == 0,
@@ -417,7 +420,7 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
     DATETIME_CHECK_VALUE(
         !reset.term_ || (!reset.reset_frequency_ && reset.explicit_reset_dates_.empty()),
         "Term resets cannot specify periodic resets");
-    DATETIME_CHECK_VALUE(!(reset.initial_fixing_date_ && reset.initial_fixing_dates_),
+    DATETIME_CHECK_VALUE(!reset.initial_fixing_date_ || !reset.initial_fixing_dates_,
         "Choose a resolved initial fixing or an initial fixing rule");
     DATETIME_CHECK_VALUE(reset.rate_cut_off_days_offset_ <= 0,
         "Rate cut-off must be a negative business-day offset");
@@ -711,7 +714,7 @@ void finish_observations(const schedule_parameters& parameters,
                     fixing = observation.fixing_date_;
                 }
             }
-            DATETIME_CHECK_VALUE(!(!fixing), "No observation is available at the rate cut-off");
+            DATETIME_CHECK_VALUE(fixing, "No observation is available at the rate cut-off");
             for (auto& observation : period.reset_periods_)
             {
                 if (observation.reset_date_ >= cutoff)
@@ -880,7 +883,7 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
     DATETIME_CHECK_VALUE(parameters.payments_.has_value(), "Compounding requires payments");
     const auto step = parameters.compounding_frequency_ ? parameters.compounding_frequency_
                                                         : parameters.calculation_period_frequency_;
-    DATETIME_CHECK_VALUE(!(!step), "Compounding requires a frequency");
+    DATETIME_CHECK_VALUE(step, "Compounding requires a frequency");
     (void)frequency(*step);
     auto compounding_parameters                          = parameters;
     compounding_parameters.calculation_period_frequency_ = step;

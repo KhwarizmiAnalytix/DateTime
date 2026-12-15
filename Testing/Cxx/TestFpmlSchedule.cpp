@@ -8,6 +8,7 @@
 #include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "fixture_path.h"
 
 #include "tinyxml2.h"
 #include <gtest/gtest.h>
@@ -105,12 +106,7 @@ dt::pay_relative_to_enum relative_to(const element& value)
 
 std::string read_fixture(const char* name)
 {
-#ifdef DATETIME_FPML_FIXTURE_DIR
-    const auto directory = std::filesystem::path(DATETIME_FPML_FIXTURE_DIR);
-#else
-    // Bazel places the declared data files under the workspace's runfiles root.
-    const auto directory = std::filesystem::path("Testing/Reference/fpml");
-#endif
+    const auto    directory = dt::test_support::fpml_fixture_directory();
     std::ifstream input(directory / name);
     if (!input)
     {

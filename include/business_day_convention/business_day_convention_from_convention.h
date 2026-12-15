@@ -46,7 +46,7 @@ public:
      * For IMMAUD/IMMCAD this is the currency calendar; when omitted it is resolved
      * from AUSY or CATO + CAMO, respectively.
      *
-     * @throws std::runtime_error if requires_calendar(convention) and @p holidays is null.
+     * @throws std::invalid_argument if requires_calendar(convention) and @p holidays is null.
      */
     DATETIME_API business_day_convention_from_convention(
         business_day_convention_enum convention = business_day_convention_enum::UNADJUSTED,

@@ -23,10 +23,21 @@ double year_fraction =
 
 The constructor requires a calendar for `BUS_252`.
 
+Two day counts are equal when the convention is the same and, for `BUS_252`, the calendar
+is. `calendar_single`, `calendar_sequence` and `calendar_union` compare by content (weekend
+rule and holidays, member by member and in order), so a copy of a calendar, such as an
+unpickled one, gives an equal day count with the same `hash()`. A calendar written in a
+script (a subclass of `calendar`) compares by identity, because its behaviour cannot be read.
+
 `fraction(start, end)` is antisymmetric for the implemented conventions:
 reversed dates generally produce the negative of the forward result. Equal
-dates produce zero except for `B_1_1`, which returns `1.0 / 1.0` for equal
-or forward dates.
+dates produce zero except for the fixed-ratio conventions `B_1_1`, `B_1_2` and
+`B_1_4`, which return their ratio (`1`, `1/2`, `1/4`), and `B_30G_360`, whose
+day-31 roll can make an equal date on the 31st return `1/360`.
+
+The overload that takes a `day_count_context` returns the same value as the
+two-date overload whenever the context is empty, including for equal and
+reversed dates. A test covers this for a sample of conventions.
 
 ## Enum rules
 
@@ -55,10 +66,10 @@ or forward dates.
 | `B_30E_360` | `30E/360` | 30E/360 Eurobond Basis. Both day 31 endpoints become 30. |
 | `ISMA` | `ACT/ACT.ICMA` | Implemented as 30E/360 Eurobond Basis in the standalone two-date API. It does not perform coupon-schedule ICMA semantics. |
 | `B_30E_360_ISDA` | `30E/360.ISDA` | 30E/360 ISDA. Treat the last day of February as 30 for both endpoints, and treat day 31 as 30. |
-| `B_30G_360` | `30E+/360` | 30E+/360. Day 31 at the start becomes 30. Day 31 at the end becomes day 1 of the next month. February endpoints remain unchanged. |
-| `B_1_1` | `1/1` | Forward or equal dates return `1.0`; reversed dates return `-1.0`. |
-| `B_1_2` | `1/2` | Always return `1.0 / 2.0 = 0.5`, regardless of the date direction. |
-| `B_1_4` | `1/4` | Always return `1.0 / 4.0 = 0.25`, regardless of the date direction. |
+| `B_30G_360` | `30E+/360` | 30E+/360. Day 31 at the start becomes 30. Day 31 at the end becomes day 1 of the next month. February endpoints remain unchanged. Equal dates on the 31st therefore return `1/360`, as in the Strata reference, in both `fraction()` overloads. |
+| `B_1_1` | `1/1` | Forward or equal dates return `1.0`; reversed dates return `-1.0`, in both overloads. |
+| `B_1_2` | `1/2` | Same rule as `1/1`: forward or equal dates return `0.5`; reversed dates return `-0.5`, in both overloads. |
+| `B_1_4` | `1/4` | Same rule as `1/1`: forward or equal dates return `0.25`; reversed dates return `-0.25`, in both overloads. |
 | `INVALID` | None | Invalid sentinel; constructing or converting it is rejected. |
 
 ## 30/360 endpoint rules
@@ -242,3 +253,11 @@ aliases in the table below.
 String parsing is case-sensitive. Unknown strings and `INVALID` throw
 `std::invalid_argument`. `to_string(enum)` returns the canonical or stable
 custom name and throws for `INVALID` or an unknown enum value.
+
+## Errors
+
+Input the caller supplied is rejected with `std::invalid_argument` (Python
+`ValueError`): invalid dates, an invalid or unsupported convention, a missing
+calendar for `BUS_252`, `ACT/ACT.ICMA` without a coupon context, and a
+malformed `day_count_context`. `std::runtime_error` is reserved for internal
+faults such as an enum value that no switch handles.

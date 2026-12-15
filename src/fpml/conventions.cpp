@@ -193,7 +193,7 @@ public:
     {
         if (amount_.unit() == tenor_unit_enum::BUSINESS_DAY)
         {
-            DATETIME_CHECK_VALUE(!(!holidays_), "Business offset needs calendars");
+            DATETIME_CHECK_VALUE(holidays_, "Business offset needs calendars");
             return holidays_->add_business_days(input, amount_.n());
         }
         const auto n = std::int64_t(amount_.n());
@@ -201,13 +201,13 @@ public:
         {
             const auto months = n * (amount_.unit() == tenor_unit_enum::YEAR ? 12 : 1);
             const auto target = std::int64_t(input.year()) * 12 + input.month() - 1 + months;
-            DATETIME_CHECK_VALUE(!(target < -32767LL * 12 || target > 32767LL * 12 + 11),
+            DATETIME_CHECK_VALUE(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
                 "Date offset exceeds supported range");
             return input.add_months(static_cast<int>(months));
         }
         const auto days = n * (amount_.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        DATETIME_CHECK_VALUE(!(days < (date(-32767, 1, 1) - input).count() ||
-                                 days > (date(32767, 12, 31) - input).count()),
+        DATETIME_CHECK_VALUE(days >= (date(-32767, 1, 1) - input).count() &&
+                                 days <= (date(32767, 12, 31) - input).count(),
             "Date offset exceeds supported range");
         return input + date::days{days};
     }
@@ -302,8 +302,8 @@ date_offset read_date_offset(std::string_view xml)
     DATETIME_CHECK_VALUE(
         multiplier && !result.period_.empty(), "FpML offset requires periodMultiplier and period");
     const auto amount = detail::offset_tenor(result);
-    DATETIME_CHECK_VALUE(!(amount.unit() == tenor_unit_enum::BUSINESS_DAY &&
-                             (amount.n() > max_business_days || amount.n() < -max_business_days)),
+    DATETIME_CHECK_VALUE(amount.unit() != tenor_unit_enum::BUSINESS_DAY ||
+                             (amount.n() <= max_business_days && amount.n() >= -max_business_days),
         "Business-day offset exceeds configured work limit");
     return result;
 }
@@ -361,7 +361,7 @@ ptr_const<business_day_convention> to_business_day_convention(
     auto days = adjustments.business_centers_.empty()
                     ? nullptr
                     : detail::business_centers_calendar(adjustments.business_centers_, calendars);
-    DATETIME_CHECK_VALUE(!(!days && convention != business_day_convention_enum::UNADJUSTED),
+    DATETIME_CHECK_VALUE(days || convention == business_day_convention_enum::UNADJUSTED,
         "Adjusted dates require explicit calendars");
     return util::make_ptr_const<business_day_convention_from_convention>(
         convention, std::move(days));
@@ -422,7 +422,7 @@ ptr_const<calendar> business_centers_calendar(const std::vector<std::string>& co
     for (const auto& code : codes)
     {
         const auto found = calendars.find(code);
-        DATETIME_CHECK_VALUE(!(found == calendars.end() || !found->second),
+        DATETIME_CHECK_VALUE(found != calendars.end() && found->second,
             "No holiday calendar supplied for FpML business center {}",
             code);
         days.push_back(found->second);
@@ -462,7 +462,7 @@ int integer(const xmlNode* node)
     }
     int result              = 0;
     const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), result);
-    DATETIME_CHECK_VALUE(!(error != std::errc{} || end != input.data() + input.size()),
+    DATETIME_CHECK_VALUE(error == std::errc{} && end == input.data() + input.size(),
         "FpML integer exceeds supported range");
     return result;
 }
@@ -471,10 +471,10 @@ date date_value(const xmlNode* node)
 {
     const auto input = content(node);
     // DateTime represents civil dates, not XML Schema dates with timezones or BCE years.
-    DATETIME_CHECK_VALUE(!(input.size() != 10 || input[4] != '-' || input[7] != '-'),
+    DATETIME_CHECK_VALUE(input.size() == 10 && input[4] == '-' && input[7] == '-',
         "Schedule requires an ISO civil date without a timezone");
     const auto result = date::from_string(input);
-    DATETIME_CHECK_VALUE(!(!result.ymd().ok()), "Invalid FpML civil date");
+    DATETIME_CHECK_VALUE(result.ymd().ok(), "Invalid FpML civil date");
     return result;
 }
 }  // namespace datetime::fpml::detail

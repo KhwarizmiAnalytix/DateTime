@@ -548,7 +548,7 @@ TEST(BDCFactory, ModifiedFollowingBiMonthly)
         EXPECT_THROW((void)dt::business_day_convention::from_string(name), std::invalid_argument);
     }
     EXPECT_TRUE(bdc::requires_calendar(rule::MODIFIED_FOLLOWING_BI_MONTHLY));
-    EXPECT_THROW(bdc(rule::MODIFIED_FOLLOWING_BI_MONTHLY, nullptr), std::runtime_error);
+    EXPECT_THROW(bdc(rule::MODIFIED_FOLLOWING_BI_MONTHLY, nullptr), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_Internal_ModifiedPreceding()
@@ -1204,4 +1204,26 @@ TEST(BDCFactory, InvalidFactoryInputs)
         SCOPED_TRACE("Error_UnknownParameterisedType");
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Error_UnknownParameterisedType());
     }
+}
+
+// from_string() keeps its text, so a convention can be written out and read back.
+TEST(BDCFactory, ToStringIsTheTextFromStringWasGiven)
+{
+    const auto weekdays = dt::util::make_ptr_const<dt::calendar_single>(
+        dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY));
+    dt::calendar_registry::register_calendar("BDC_TEXT_TEST", weekdays);
+    const std::string text   = "MODFOLLOWING,BDC_TEXT_TEST";
+    const auto        parsed = dt::business_day_convention::from_string(text);
+    EXPECT_EQ(parsed->to_string(), text);
+    const auto again = dt::business_day_convention::from_string(parsed->to_string());
+    EXPECT_EQ(again->adjust(dt::date(2026, 8, 1)), parsed->adjust(dt::date(2026, 8, 1)));
+    EXPECT_EQ(dt::business_day_convention::from_string("(15) & (LAST_FRIDAY)")->to_string(),
+        "(15) & (LAST_FRIDAY)");
+    dt::calendar_registry::unregister_calendar("BDC_TEXT_TEST");
+
+    // A convention made by a constructor has no text.
+    EXPECT_TRUE(
+        dt::business_day_convention_from_convention(dt::business_day_convention_enum::UNADJUSTED)
+            .to_string()
+            .empty());
 }

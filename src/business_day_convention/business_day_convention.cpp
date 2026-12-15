@@ -57,7 +57,7 @@ date business_day_convention::roll(const date& d, const tenor& t) const
     // Handle business day tenors - requires calendar for business day calculations
     if (t.unit() == tenor_unit_enum::BUSINESS_DAY)
     {
-        DATETIME_CHECK(holidays_ != nullptr,
+        DATETIME_CHECK_VALUE(holidays_ != nullptr,
             "Calendar is required for business day tenor calculations but was not provided");
 
         return holidays_->add_business_days(d, t.n());
@@ -146,7 +146,7 @@ Parsed parse_call(std::string_view sv)
     // The call must end at its closing parenthesis: "(15)junk" is not "(15)".
     const auto rparen = sv.rfind(')');
     DATETIME_CHECK_VALUE(
-        !(rparen == std::string_view::npos || rparen < lparen) && rparen + 1 == sv.size(),
+        rparen != std::string_view::npos && rparen >= lparen && rparen + 1 == sv.size(),
         "business_day_convention::from_string: unmatched '(' or text after ')' in '{}'",
         sv);
 
@@ -159,9 +159,8 @@ Parsed parse_call(std::string_view sv)
     {
         const auto comma = inner.find(',');
         const auto arg   = trim(inner.substr(0, comma));
-        DATETIME_CHECK_VALUE(!arg.empty(),
-            "business_day_convention::from_string: empty argument in '{}'",
-            sv);
+        DATETIME_CHECK_VALUE(
+            !arg.empty(), "business_day_convention::from_string: empty argument in '{}'", sv);
         result.args_.push_back(std::string(arg));
         if (comma == std::string_view::npos)
         {
@@ -265,8 +264,7 @@ struct PrefixedWeekday
 PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
 {
     const std::string up = to_upper(trim(sv));
-    DATETIME_CHECK_VALUE(
-        !(up.empty()), "business_day_convention::from_string: empty weekday string");
+    DATETIME_CHECK_VALUE(!up.empty(), "business_day_convention::from_string: empty weekday string");
 
     static constexpr std::pair<std::string_view, mode> prefixes[] = {
         {"LAST_", mode::LAST}, {"NEXT_", mode::NEXT}, {"PREVIOUS_", mode::PREVIOUS}};
@@ -322,7 +320,7 @@ std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view s
 }  // namespace
 
 //-----------------------------------------------------------------------------
-ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
+static ptr_const<business_day_convention> parse_text(std::string_view str)
 {
     // "A & B & C" → business_day_convention_sequence, applied left to right.
     const auto parts = split_union(trim(str));
@@ -339,7 +337,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         seq.reserve(parts.size());
         for (const auto& part : parts)
         {
-            seq.push_back(from_string(part));
+            seq.push_back(parse_text(part));
         }
         return util::make_ptr_const<business_day_convention_sequence>(std::move(seq));
     }
@@ -387,7 +385,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     }
 
     const Parsed p = parse_call(convention_str);
-    DATETIME_CHECK_VALUE(!(!calendar_names.empty() && (p.type_.empty() || !p.args_.empty())),
+    DATETIME_CHECK_VALUE(calendar_names.empty() || (!p.type_.empty() && p.args_.empty()),
         "business_day_convention::from_string: a calendar name only applies to a bare "
         "convention name, not '{}'",
         convention_str);
@@ -433,8 +431,9 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
                 return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
                     *n, parse_weekday(p.args_[1]));
             }
-            ::datetime::detail::raise_error<std::invalid_argument>("business_day_convention::from_string: two-arg (...) "
-                                        "expects integer as first argument");
+            ::datetime::detail::raise_error<std::invalid_argument>(
+                "business_day_convention::from_string: two-arg (...) "
+                "expects integer as first argument");
         }
         ::datetime::detail::raise_error<std::invalid_argument>(
             "business_day_convention::from_string: bare (...) expects 1 or 2 arguments");
@@ -442,7 +441,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
 
     // --- Bare names (FpML or internal) → from_convention --------------------
 
-    DATETIME_CHECK_VALUE(!(!p.args_.empty()),
+    DATETIME_CHECK_VALUE(p.args_.empty(),
         "business_day_convention::from_string: unknown parameterized type '{}'",
         p.type_);
 
@@ -499,11 +498,11 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         }
     }
     DATETIME_CHECK_VALUE(
-        !(!convention), "business_day_convention::from_string: unknown convention '{}'", p.type_);
+        convention, "business_day_convention::from_string: unknown convention '{}'", p.type_);
 
     const bool needs_calendar =
         business_day_convention_from_convention::requires_calendar(*convention);
-    DATETIME_CHECK_VALUE(!(!needs_calendar && !calendar_names.empty()),
+    DATETIME_CHECK_VALUE(needs_calendar || calendar_names.empty(),
         "business_day_convention::from_string: '{}' does not take a calendar",
         p.type_);
     DATETIME_CHECK_VALUE(!needs_calendar || !calendar_names.empty(),
@@ -518,6 +517,21 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
 
     return util::make_ptr_const<business_day_convention_from_convention>(
         *convention, make_calendar(calendar_names));
+}
+
+//-----------------------------------------------------------------------------
+ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
+{
+    auto result = parse_text(str);
+    // Kept so that the object can be written out and read back (to_string()).
+    result->source_text_ = std::string(str);
+    return result;
+}
+
+//-----------------------------------------------------------------------------
+const std::string& business_day_convention::to_string() const noexcept
+{
+    return source_text_;
 }
 
 }  // namespace datetime

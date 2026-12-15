@@ -14,7 +14,10 @@ if(NOT DATETIME_ENABLE_FPML)
        "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlConventions.cpp"
   )
 endif()
-add_executable(DateTimeCxxTests ${test_sources} ../serialization_round_trip.cpp)
+add_executable(
+  DateTimeCxxTests ${test_sources} ../fixture_path.cpp
+                   ../serialization_round_trip.cpp
+)
 target_include_directories(
   DateTimeCxxTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )

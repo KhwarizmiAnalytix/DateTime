@@ -30,10 +30,10 @@ std::mutex& calendar_mutex()
 
 ptr_const<calendar> find_registered(const std::string& name)
 {
-    DATETIME_CHECK(!name.empty(), "Calendar name is empty");
+    DATETIME_CHECK_VALUE(!name.empty(), "Calendar name is empty");
     std::lock_guard<std::mutex> lock(calendar_mutex());
     auto                        found = named_calendars().find(name);
-    DATETIME_CHECK(found != named_calendars().end(), "Unregistered calendar: {}", name);
+    DATETIME_CHECK_VALUE(found != named_calendars().end(), "Unregistered calendar: {}", name);
     return found->second;
 }
 }  // namespace
@@ -42,10 +42,10 @@ ptr_const<calendar> find_registered(const std::string& name)
 void calendar_registry::register_calendar(const std::string& name, ptr_const<calendar> value)
 {
     // ',' separates a convention from its calendars; '+' and '~' combine calendars.
-    DATETIME_CHECK(!name.empty() && name.find_first_of(",+~") == std::string::npos,
+    DATETIME_CHECK_VALUE(!name.empty() && name.find_first_of(",+~") == std::string::npos,
         "Invalid calendar name '{}'",
         name);
-    DATETIME_CHECK(value != nullptr, "Calendar '{}' is null", name);
+    DATETIME_CHECK_VALUE(value != nullptr, "Calendar '{}' is null", name);
     // Declared before the lock, so a replaced calendar is destroyed after it is released:
     // its destructor may call back into the registry (a calendar written in a script).
     ptr_const<calendar>         replaced;
@@ -54,7 +54,7 @@ void calendar_registry::register_calendar(const std::string& name, ptr_const<cal
     const auto                  found = slot.find(name);
     if (found != slot.end())
     {
-        replaced = std::move(found->second);
+        replaced      = std::move(found->second);
         found->second = std::move(value);
     }
     else

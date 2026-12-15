@@ -9,6 +9,7 @@
 #include "date.h"
 #include "tenor.h"
 
+#include <string>
 #include <string_view>
 
 namespace datetime
@@ -152,6 +153,15 @@ public:
      */
     DATETIME_API virtual ~business_day_convention();
 
+    /**
+     * @brief The text that from_string() built this convention from; empty for any other.
+     *
+     * from_string(to_string()) rebuilds the convention, provided the calendars it names
+     * are registered. A convention made from its constructors has no text, because a
+     * calendar object has no name.
+     */
+    DATETIME_NODISCARD DATETIME_API const std::string& to_string() const noexcept;
+
 protected:
     /**
      * @brief Protected constructor for derived classes.
@@ -171,6 +181,9 @@ protected:
      * It is used by the roll() method when dealing with business day tenors.
      */
     ptr_const<calendar> holidays_;
+
+private:
+    mutable std::string source_text_;  ///< Set by from_string() on the object it returns.
 };
 
 }  // namespace datetime

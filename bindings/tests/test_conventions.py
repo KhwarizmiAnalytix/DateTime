@@ -160,17 +160,19 @@ def test_roll(register) -> None:  # type: ignore[no-untyped-def]
     ],
 )
 def test_text_that_is_not_a_convention(text: str) -> None:
-    with pytest.raises((ValueError, RuntimeError)):
+    with pytest.raises(ValueError):
         parse(text).adjust(D(2026, 1, 1))
 
 
-@pytest.mark.parametrize("tenor", ["3Q", "M", "1.5M", "99999999999M", "1M ", "x"])
+@pytest.mark.parametrize(
+    "tenor", ["3Q", "M", "1.5M", "99999999999M", "1M ", "x", "+-3M"]
+)
 def test_text_that_is_not_a_tenor(tenor: str) -> None:
-    with pytest.raises((ValueError, RuntimeError), match="[Tt]enor"):
+    with pytest.raises(ValueError, match="[Tt]enor"):
         parse("NONE").roll(D(2026, 1, 1), tenor)
 
 
 def test_month_without_a_fifth_friday() -> None:
     assert parse("(5,FRIDAY)").adjust(D(2026, 1, 1)) == D(2026, 1, 30)
-    with pytest.raises(RuntimeError, match="does not exist"):
+    with pytest.raises(ValueError, match="does not exist"):
         parse("(5,FRIDAY)").adjust(D(2026, 2, 1))

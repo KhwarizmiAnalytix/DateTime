@@ -47,7 +47,7 @@ inline const xmlNode* path(const xmlNode* node, std::string_view expression)
 inline const xmlNode* required(const xmlNode* node, std::string_view expression)
 {
     const auto* result = path(node, expression);
-    DATETIME_CHECK_VALUE(!(!result), "Missing FpML field: {}", expression);
+    DATETIME_CHECK_VALUE(result, "Missing FpML field: {}", expression);
     return result;
 }
 inline std::string content(const xmlNode* node)

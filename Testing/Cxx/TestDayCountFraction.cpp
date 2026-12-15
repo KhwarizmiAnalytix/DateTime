@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "calendar/calendar.h"
+#include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
 #include "common/datetime_macros.h"
 #include "date.h"
 #include "datetimeTest.h"
@@ -1100,6 +1102,46 @@ static void grouped_case_DayCountConvention_B1_4ExactValues()
     EXPECT_DOUBLE_EQ(q.fraction(date(2023, 1, 1), date(2023, 4, 1)), 0.25);
     EXPECT_DOUBLE_EQ(q.fraction(date(2024, 1, 1), date(2025, 1, 1)), 0.25);
     EXPECT_DOUBLE_EQ(q.fraction(date(2023, 6, 15), date(2023, 6, 15)), 0.25);
+
+    // Same rule as 1/1: reversed periods return the negated ratio.
+    EXPECT_DOUBLE_EQ(q.fraction(date(2023, 4, 1), date(2023, 1, 1)), -0.25);
+    const day_count_fraction h(day_count_fraction_enum::B_1_2);
+    EXPECT_DOUBLE_EQ(h.fraction(date(2023, 6, 1), date(2023, 1, 1)), -0.5);
+}
+
+// With an empty context both fraction() overloads must agree, including the
+// same-date and reversed cases.
+TEST(DayCountConvention, OverloadsAgreeWithEmptyContext)
+{
+    const day_count_fraction_enum kinds[]   = {day_count_fraction_enum::B_1_1,
+          day_count_fraction_enum::B_1_2,
+          day_count_fraction_enum::B_1_4,
+          day_count_fraction_enum::B_30G_360,
+          day_count_fraction_enum::B_30E_360,
+          day_count_fraction_enum::B_30_360,
+          day_count_fraction_enum::ACT_360,
+          day_count_fraction_enum::ACT_365,
+          day_count_fraction_enum::ACT_ACT};
+    const std::pair<date, date>   periods[] = {{date(2023, 1, 31), date(2023, 1, 31)},
+          {date(2023, 1, 15), date(2023, 1, 15)},
+          {date(2023, 1, 1), date(2023, 7, 1)},
+          {date(2023, 7, 1), date(2023, 1, 1)},
+          {date(2024, 1, 31), date(2024, 3, 31)}};
+    const day_count_context       context;
+
+    for (const auto kind : kinds)
+    {
+        const day_count_fraction dcf(kind);
+        for (const auto& [from, to] : periods)
+        {
+            EXPECT_NEAR(dcf.fraction(from, to, context), dcf.fraction(from, to), 1e-12)
+                << "convention " << static_cast<int>(kind);
+        }
+    }
+
+    // 30E+/360 same-date on the 31st keeps the Strata value in both overloads.
+    const day_count_fraction plus(day_count_fraction_enum::B_30G_360);
+    EXPECT_NEAR(plus.fraction(date(2023, 1, 31), date(2023, 1, 31), context), 1.0 / 360.0, 1e-12);
 }
 
 // Related cases share scenario-level test results; each helper keeps fatal failures local.
@@ -1246,4 +1288,56 @@ TEST(DayCountFraction, BuiltFromItsName)
     EXPECT_ANY_THROW(static_cast<void>(day_count_fraction::from_string("BUS/252")));
     EXPECT_THROW(
         static_cast<void>(day_count_fraction::from_string("act/360")), std::invalid_argument);
+}
+
+// Equality, hash and name: what the Python bindings show as ==, hash() and repr().
+TEST(DayCountConvention, EqualityHashAndName)
+{
+    const day_count_fraction a(day_count_fraction_enum::ACT_360);
+    const day_count_fraction b = day_count_fraction::from_string("ACT/360");
+    const day_count_fraction c(day_count_fraction_enum::ACT_365);
+    EXPECT_TRUE(a == b);
+    EXPECT_FALSE(a == c);
+    EXPECT_EQ(a.hash(), b.hash());
+    EXPECT_EQ(a.to_string(), "ACT/360");
+    EXPECT_EQ(day_count_fraction::from_string(c.to_string()), c);
+
+    // BUS/252 is equal when its calendar has the same content, not only the same object:
+    // a copy (an unpickled one, say) equals the original.
+    const auto weekdays =
+        util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY));
+    const auto copy =
+        util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY));
+    const auto sunday =
+        util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SUNDAY));
+    const auto christmas = util::make_ptr_const<calendar_single>(
+        calendar_single(weekend_enum::SATURDAY_SUNDAY, {date(2026, 12, 25)}));
+    const day_count_fraction bus(day_count_fraction_enum::BUS_252, weekdays);
+    const day_count_fraction bus_copy(day_count_fraction_enum::BUS_252, copy);
+    EXPECT_TRUE(bus == day_count_fraction(day_count_fraction_enum::BUS_252, weekdays));
+    EXPECT_TRUE(bus == bus_copy);
+    EXPECT_EQ(bus.hash(), bus_copy.hash());
+    EXPECT_FALSE(bus == day_count_fraction(day_count_fraction_enum::BUS_252, sunday));
+    EXPECT_FALSE(bus == day_count_fraction(day_count_fraction_enum::BUS_252, christmas));
+    EXPECT_FALSE(bus == a);
+
+    // Combined calendars compare member by member, in order.
+    const auto sequence = [&](std::vector<ptr_const<calendar>> members)
+    {
+        return day_count_fraction(day_count_fraction_enum::BUS_252,
+            util::make_ptr_const<calendar_sequence>(std::move(members)));
+    };
+    const auto combined = [&](std::vector<ptr_const<calendar>> members)
+    {
+        return day_count_fraction(day_count_fraction_enum::BUS_252,
+            util::make_ptr_const<calendar_union>(std::move(members)));
+    };
+    EXPECT_TRUE(sequence({weekdays, christmas}) == sequence({copy, christmas}));
+    EXPECT_EQ(sequence({weekdays, christmas}).hash(), sequence({copy, christmas}).hash());
+    EXPECT_FALSE(sequence({weekdays, christmas}) == sequence({christmas, weekdays}));
+    EXPECT_FALSE(sequence({weekdays, christmas}) == sequence({weekdays}));
+    EXPECT_TRUE(combined({weekdays, christmas}) == combined({copy, christmas}));
+    EXPECT_FALSE(combined({weekdays, christmas}) == sequence({weekdays, christmas}));
+    EXPECT_EQ(bus.holiday_list(), weekdays);
+    EXPECT_EQ(a.holiday_list(), nullptr);
 }

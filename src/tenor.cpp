@@ -7,6 +7,8 @@
 #include <algorithm>  // For std::transform
 #include <array>
 #include <charconv>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -106,6 +108,21 @@ static const known_tenors_map_t& KNOWN_TENORS()
     return map;
 }
 
+namespace
+{
+/// int multiplication that reports overflow as a caller error instead of wrapping.
+int checked_mul(int lhs, int rhs, std::string_view what)
+{
+    const auto product = static_cast<std::int64_t>(lhs) * rhs;
+    DATETIME_CHECK_VALUE(
+        product >= std::numeric_limits<int>::min() && product <= std::numeric_limits<int>::max(),
+        "tenor: {} overflows int for {}",
+        what,
+        lhs);
+    return static_cast<int>(product);
+}
+}  // namespace
+
 // Implementation of member functions
 
 //-----------------------------------------------------------------------------
@@ -115,7 +132,7 @@ tenor::tenor(int n, frequency_enum freq) : n_(n)
     if (it != FREQUENCY_TO_TENOR().end())
     {
         unit_ = (tenor_unit_enum)it->second.first;
-        n_ *= it->second.second;
+        n_    = checked_mul(n_, it->second.second, "frequency multiplier");
     }
     else
     {
@@ -132,7 +149,7 @@ std::optional<int> tenor::months() const
     case tenor_unit_enum::MONTH:
         return n_;
     case tenor_unit_enum::YEAR:
-        return n_ * MONTHS_PER_YEAR;
+        return checked_mul(n_, MONTHS_PER_YEAR, "months in years");
     case tenor_unit_enum::DAY:
     case tenor_unit_enum::WEEK:
     case tenor_unit_enum::BUSINESS_DAY:
@@ -149,7 +166,7 @@ std::optional<int> tenor::days(bool strict) const
     case tenor_unit_enum::DAY:
         return n_;
     case tenor_unit_enum::WEEK:
-        return DAYS_PER_WEEK * n_;
+        return checked_mul(n_, DAYS_PER_WEEK, "days in weeks");
     case tenor_unit_enum::BUSINESS_DAY:
     case tenor_unit_enum::MONTH:
     case tenor_unit_enum::YEAR:
@@ -163,22 +180,23 @@ std::optional<int> tenor::days(bool strict) const
         }
         break;
     default:
-        DATETIME_THROW("error");
+        DATETIME_THROW("tenor::days: unsupported tenor unit ", static_cast<int>(unit_));
     }
 
     switch (unit_)
     {
     case tenor_unit_enum::BUSINESS_DAY:
-        return (n_ * 7) / 5;
+        return checked_mul(n_, 7, "business days") / 5;
     case tenor_unit_enum::MONTH:
     {
         auto m = months();
-        return m.has_value() ? std::optional<int>(*m * 30) : std::nullopt;
+        return m.has_value() ? std::optional<int>(checked_mul(*m, 30, "days in months"))
+                             : std::nullopt;
     }
     case tenor_unit_enum::YEAR:
-        return n_ * 365;
+        return checked_mul(n_, 365, "days in years");
     default:
-        DATETIME_THROW("error");
+        DATETIME_THROW("tenor::days: unsupported tenor unit ", static_cast<int>(unit_));
     }
 }
 
@@ -237,12 +255,13 @@ tenor tenor::from_string(std::string_view t)
         {
             digits.remove_prefix(1);
             // from_chars accepts a '-' of its own: "+-3M" would be read as -3M.
-            DATETIME_CHECK(digits.empty() || digits.front() != '-', "Invalid tenor number '{}'", t);
+            DATETIME_CHECK_VALUE(
+                digits.empty() || digits.front() != '-', "Invalid tenor number '{}'", t);
         }
         const char* const last = digits.data() + digits.size();
         const auto [ptr, ec]   = std::from_chars(
             digits.data(), last, out.n_);  // NOLINT(bugprone-suspicious-stringview-data-usage)
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             ec == std::errc{} && ptr == last && !digits.empty(), "Invalid tenor number '{}'", t);
     }
     switch (unit)
@@ -268,7 +287,7 @@ tenor tenor::from_string(std::string_view t)
         out.unit_ = tenor_unit_enum::YEAR;
         break;
     default:
-        DATETIME_THROW("Invalid tenor unit '", unit, "'. Valid units are: D, W, M, Y, B");
+        DATETIME_THROW_VALUE("Invalid tenor unit '", unit, "'. Valid units are: D, W, M, Y, B");
     }
     return out;
 }

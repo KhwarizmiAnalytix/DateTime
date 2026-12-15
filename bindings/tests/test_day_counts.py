@@ -35,8 +35,10 @@ def test_every_day_count_is_tested() -> None:
 def test_fixed_ratios() -> None:
     for start, end in random_periods(50):
         for a, b in ((start, end), (end, start)):
-            assert rule(T.B_1_2).fraction(a, b) == 0.5
-            assert rule(T.B_1_4).fraction(a, b) == 0.25
+            # Same rule as 1/1: the fixed ratio, negated for a reversed period.
+            sign = 1.0 if a <= b else -1.0
+            assert rule(T.B_1_2).fraction(a, b) == 0.5 * sign
+            assert rule(T.B_1_4).fraction(a, b) == 0.25 * sign
             assert rule(T.ACT_3656).fraction(a, b) == pytest.approx(
                 (b - a).days / 365.6
             )
@@ -142,8 +144,8 @@ def test_invalid_contexts() -> None:
 
 
 def test_invalid_rules() -> None:
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         kdt.DayCountFraction(T.INVALID)
-    with pytest.raises(RuntimeError, match="calendar must be provided"):
+    with pytest.raises(ValueError, match="calendar must be provided"):
         kdt.DayCountFraction(T.BUS_252)
     assert kdt.DayCountFraction().type is T.ACT_365

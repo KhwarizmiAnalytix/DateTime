@@ -487,6 +487,11 @@ template <typename... Args>
 #define DATETIME_THROW(...)                                                                        \
     ::datetime::detail::raise_error<::std::runtime_error>(::datetime::detail::make_msg(__VA_ARGS__))
 
+// DATETIME_THROW_VALUE — as DATETIME_THROW, but throws std::invalid_argument.
+//                        For input the caller supplied (Python: ValueError).
+#define DATETIME_THROW_VALUE(...)                                                                  \
+    ::datetime::detail::raise_error<::std::invalid_argument>(::datetime::detail::make_msg(__VA_ARGS__))
+
 // ============================================================================
 // Preserve the existing stream-style arguments and Logging's lazy filtering.
 // ============================================================================

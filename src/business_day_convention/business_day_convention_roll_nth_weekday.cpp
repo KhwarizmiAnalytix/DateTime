@@ -27,7 +27,7 @@ date business_day_convention_roll_nth_weekday::adjust(const date& base_date) con
 
     const date nth = base_date.nth_weekday(n_, weekday_);
 
-    DATETIME_CHECK(!nth.invalid(),
+    DATETIME_CHECK_VALUE(!nth.invalid(),
         "The {}th {} does not exist in month {} of year {}",
         n_,
         static_cast<int>(weekday_.iso_encoding()),

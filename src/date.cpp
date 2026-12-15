@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <optional>
 #include <regex>
@@ -470,7 +471,7 @@ std::string format_date(const date& d, std::string_view format)
 //-----------------------------------------------------------------------------
 date date::operator+(const tenor& t) const
 {
-    DATETIME_CHECK(!t.empty(), "Tenor is empty or invalid");
+    DATETIME_CHECK_VALUE(!t.empty(), "Tenor is empty or invalid");
     if (invalid())
     {
         return *this;
@@ -487,25 +488,28 @@ date date::operator+(const tenor& t) const
         const auto from   = ymd();
         const auto target = std::int64_t{12} * static_cast<int>(from.year()) +
                             static_cast<unsigned>(from.month()) - 1 + months;
-        DATETIME_CHECK(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
+        DATETIME_CHECK_VALUE(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
             "date + tenor: result is outside the supported year range");
         const auto to = from.year() / from.month() + std::chrono::months{static_cast<int>(months)};
         return on_day(sys_days{to / std::min(from.day(), (to / std::chrono::last).day())});
     }
 
-    DATETIME_CHECK(t.unit() == tenor_unit_enum::DAY || t.unit() == tenor_unit_enum::WEEK,
+    DATETIME_CHECK_VALUE(t.unit() == tenor_unit_enum::DAY || t.unit() == tenor_unit_enum::WEEK,
         "date + tenor: unsupported tenor unit {}",
         static_cast<int>(t.unit()));
     const auto count  = n * (t.unit() == tenor_unit_enum::WEEK ? date_constant::DAYS_PER_WEEK : 1);
     const auto target = days_.time_since_epoch().count() + count;
-    DATETIME_CHECK(target >= date(-32767, 1, 1).days_.time_since_epoch().count() &&
-                       target <= date(32767, 12, 31).days_.time_since_epoch().count(),
+    DATETIME_CHECK_VALUE(target >= date(-32767, 1, 1).days_.time_since_epoch().count() &&
+                             target <= date(32767, 12, 31).days_.time_since_epoch().count(),
         "date + tenor: result is outside the supported year range");
     return *this + days{static_cast<int>(count)};
 }
 
 date date::operator-(const tenor& t) const
 {
+    // -INT_MIN is not an int.
+    DATETIME_CHECK_VALUE(t.n() != std::numeric_limits<int>::min(),
+        "date - tenor: tenor number is outside the supported range");
     return *this + (-t);
 }
 
@@ -518,7 +522,7 @@ date date::from_string(std::string_view str)
 //-----------------------------------------------------------------------------
 date date::from_string(std::string_view str, const date& ref_date)
 {
-    DATETIME_CHECK(!str.empty(), "Date string cannot be empty");
+    DATETIME_CHECK_VALUE(!str.empty(), "Date string cannot be empty");
 
     // ISO 8601: YYYY-MM-DD, optionally followed by a time that is stored:
     // 'T' or ' ', HH:MM[:SS[.fff…]], then an optional 'Z' or ±HH:MM offset.
@@ -526,8 +530,8 @@ date date::from_string(std::string_view str, const date& ref_date)
     // the date is rejected, so "2026-11-21garbage" throws.
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
-        DATETIME_CHECK(two_digit_int(str, 0) >= 0 && two_digit_int(str, 2) >= 0 &&
-                           two_digit_int(str, 5) >= 0 && two_digit_int(str, 8) >= 0,
+        DATETIME_CHECK_VALUE(two_digit_int(str, 0) >= 0 && two_digit_int(str, 2) >= 0 &&
+                                 two_digit_int(str, 5) >= 0 && two_digit_int(str, 8) >= 0,
             "Invalid ISO date: {}",
             str);
         if (str.size() > 10)
@@ -535,7 +539,8 @@ date date::from_string(std::string_view str, const date& ref_date)
             static const std::regex time_suffix(
                 R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)");
             const std::string suffix(str.substr(10));
-            DATETIME_CHECK(std::regex_match(suffix, time_suffix), "Invalid ISO date-time: {}", str);
+            DATETIME_CHECK_VALUE(
+                std::regex_match(suffix, time_suffix), "Invalid ISO date-time: {}", str);
         }
         if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
         {
@@ -551,9 +556,9 @@ date date::from_string(std::string_view str, const date& ref_date)
                 {
                     second = two_digit_int(clock, 6);
                 }
-                DATETIME_CHECK(hour >= 0 && hour < date_constant::HOURS_PER_DAY && minute >= 0 &&
-                                   minute < date_constant::MINUTES_PER_HOUR && second >= 0 &&
-                                   second < date_constant::SECONDS_PER_MINUTE,
+                DATETIME_CHECK_VALUE(hour >= 0 && hour < date_constant::HOURS_PER_DAY &&
+                                         minute >= 0 && minute < date_constant::MINUTES_PER_HOUR &&
+                                         second >= 0 && second < date_constant::SECONDS_PER_MINUTE,
                     "Invalid ISO date-time: {}",
                     str);
             }
@@ -564,13 +569,13 @@ date date::from_string(std::string_view str, const date& ref_date)
                 minute,
                 second};
         }
-        DATETIME_THROW("Invalid ISO date: ", str.substr(0, 10));
+        DATETIME_THROW_VALUE("Invalid ISO date: ", str.substr(0, 10));
     }
 
     // DDMonYYYY — e.g. "01Jan2024"
     if (str.size() == 9)
     {
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             two_digit_int(str, 0) >= 0 && two_digit_int(str, 5) >= 0 && two_digit_int(str, 7) >= 0,
             "Invalid DDMonYYYY date: {}",
             str);
@@ -578,38 +583,39 @@ date date::from_string(std::string_view str, const date& ref_date)
         {
             return date{*ymd};
         }
-        DATETIME_THROW("Invalid DDMonYYYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid DDMonYYYY date: ", str);
     }
 
     // MonYYYY — e.g. "Jan2024"; first of the month
     if (str.size() == 7)
     {
-        DATETIME_CHECK(two_digit_int(str, 3) >= 0 && two_digit_int(str, 5) >= 0,
+        DATETIME_CHECK_VALUE(two_digit_int(str, 3) >= 0 && two_digit_int(str, 5) >= 0,
             "Invalid MonYYYY date: {}",
             str);
         if (auto ymd = try_chrono_parse("01" + std::string(str), "%d%b%Y"))
         {
             return date{*ymd};
         }
-        DATETIME_THROW("Invalid MonYYYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid MonYYYY date: ", str);
     }
 
     // MonYY — e.g. "Jan24"; century supplied by ref_date
     if (str.size() == 5)
     {
-        DATETIME_CHECK(!ref_date.invalid(), "Reference date required for 2-digit year format");
+        DATETIME_CHECK_VALUE(
+            !ref_date.invalid(), "Reference date required for 2-digit year format");
         const int two_digit = two_digit_int(str, 3);
-        DATETIME_CHECK(two_digit >= 0, "Invalid 2-digit year in MonYY date: {}", str);
+        DATETIME_CHECK_VALUE(two_digit >= 0, "Invalid 2-digit year in MonYY date: {}", str);
         const int         year = 100 * (ref_date.year() / 100) + two_digit;
         const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
         if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
         {
             return date{*ymd};
         }
-        DATETIME_THROW("Invalid MonYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid MonYY date: ", str);
     }
 
-    DATETIME_THROW("Unrecognized date format: ", str);
+    DATETIME_THROW_VALUE("Unrecognized date format: ", str);
 }
 
 //-----------------------------------------------------------------------------

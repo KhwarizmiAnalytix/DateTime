@@ -48,10 +48,10 @@ calendar_sequence::calendar_sequence(std::vector<ptr_const<calendar>> calendars)
 //-----------------------------------------------------------------------------
 void calendar_sequence::validate() const
 {
-    DATETIME_CHECK(!calendars_.empty(), "calendar_sequence needs at least one calendar");
+    DATETIME_CHECK_VALUE(!calendars_.empty(), "calendar_sequence needs at least one calendar");
     for (const auto& cal : calendars_)
     {
-        DATETIME_CHECK(cal != nullptr, "calendar_sequence: calendar is null");
+        DATETIME_CHECK_VALUE(cal != nullptr, "calendar_sequence: calendar is null");
     }
 }
 

@@ -19,8 +19,7 @@ business_day_convention_shift::business_day_convention_shift(int days, ptr_const
 
 void business_day_convention_shift::validate() const
 {
-    DATETIME_CHECK_VALUE(
-        !(holidays_ == nullptr), "business_day_convention_shift requires a calendar");
+    DATETIME_CHECK_VALUE(holidays_ != nullptr, "business_day_convention_shift requires a calendar");
 }
 
 business_day_convention_shift::~business_day_convention_shift() = default;

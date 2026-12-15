@@ -10,6 +10,7 @@ import datetime as dt
 import enum
 import gc
 import json
+import copy as copy_module
 import pickle
 import re
 import weakref
@@ -224,7 +225,7 @@ def test_mixed_date_inputs_and_tenor_strings() -> None:
     assert imm.roll(46381.5, "3m") == D(2027, 3, 17)
     with pytest.raises(TypeError):
         imm.roll("2026-12-25", 3)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         imm.roll("2026-12-25", "3Q")
 
 
@@ -409,8 +410,12 @@ def test_errors_from_python_code() -> None:
         kdt.CalendarSequence([Broken()]).is_business_day(D(2026, 1, 1))
     with pytest.raises(ValueError, match="not a date"):
         kdt.CalendarSequence([Broken()]).next_business_day(D(2026, 1, 1))
+
+    class Unfinished(kdt.BusinessDayConvention):
+        pass
+
     with pytest.raises(RuntimeError, match="pure virtual"):
-        kdt.BusinessDayConvention().adjust(D(2026, 1, 1))
+        Unfinished().adjust(D(2026, 1, 1))
 
     class NoInit(Weekdays):
         def __init__(self) -> None:
@@ -497,16 +502,8 @@ def test_clean_exit(setup: str) -> None:
     assert (proc.returncode, proc.stderr) == (0, "")
 
 
-# ------------------------------------------------------------------ known faults
-# Each test says what should happen. When one is fixed its test starts to pass, which fails
-# the suite (strict) until the marker is removed.
-def known_fault(reason: str):  # type: ignore[no-untyped-def]
-    return pytest.mark.xfail(reason=reason, strict=True)
-
-
-@known_fault(
-    "XsigmaBind's registry wrapper never forgets a registration (74 bytes each)"
-)
+# ------------------------------------------------------------------ former faults
+# Each of these was a known fault (see docs/python-bindings-plan.md) and is fixed.
 def test_registry_does_not_grow() -> None:
     before = len(kdt._REGISTERED)
     for _ in range(10):
@@ -515,10 +512,16 @@ def test_registry_does_not_grow() -> None:
     assert len(kdt._REGISTERED) == before
 
 
-@known_fault("the abstract classes can be instantiated")
 def test_abstract_classes() -> None:
-    with pytest.raises(TypeError):
-        kdt.Calendar()
+    for abstract in (kdt.Calendar, kdt.BusinessDayConvention):
+        with pytest.raises(TypeError, match="abstract"):
+            abstract()
+
+    # A subclass may be built: the script implements the virtual methods.
+    class Weekdays(kdt.Calendar):
+        pass
+
+    assert isinstance(Weekdays(), kdt.Calendar)
 
 
 def test_is_business_day_without_a_date() -> None:
@@ -526,44 +529,222 @@ def test_is_business_day_without_a_date() -> None:
         kdt.CalendarSingle().is_business_day(None)
 
 
-@known_fault("arguments checked with DATETIME_CHECK raise RuntimeError")
 def test_bad_arguments_are_value_errors() -> None:
     with pytest.raises(ValueError):
         kdt.CalendarRegistry.from_string("NOT_REGISTERED")
 
 
-@known_fault("a result after 9999 raises a TypeError about the return type")
 def test_result_outside_the_range_of_date() -> None:
-    with pytest.raises((OverflowError, ValueError)):
+    with pytest.raises(OverflowError, match="10000-01-0"):
         kdt.CalendarSingle().add_business_days(D.max, 1)
 
 
-@known_fault("the list is a copy, so append() changes nothing")
 def test_append_to_reference_periods() -> None:
     context = kdt.DayCountContext()
     context.reference_periods.append((D(2026, 1, 1), D(2026, 7, 1)))
     assert context.reference_periods == [(D(2026, 1, 1), D(2026, 7, 1))]
 
+    periods = context.reference_periods
+    periods.extend([(D(2026, 7, 1), D(2027, 1, 1))])
+    periods[0] = (D(2025, 12, 1), D(2026, 7, 1))
+    assert len(context.reference_periods) == 2
+    assert periods == context.reference_periods
+    assert context.reference_periods[0] == (D(2025, 12, 1), D(2026, 7, 1))
+    context.reference_periods.clear()
+    assert context.reference_periods == []
 
-@known_fault("no pickle support, so no multiprocessing, copy or Spark/Dask")
-@pytest.mark.parametrize(
-    "make",
-    [
-        lambda: kdt.CalendarSingle(),
-        lambda: kdt.DayCountFraction(),
-        lambda: kdt.DayCountContext(),
-        lambda: kdt.BusinessDayConvention.from_string("EOM"),
-    ],
-)
-def test_pickle(make) -> None:  # type: ignore[no-untyped-def]
-    pickle.loads(pickle.dumps(make()))
+    # A change the setter rejects is not kept.
+    context.reference_periods.append((D(2026, 1, 1), D(2026, 7, 1)))
+    with pytest.raises((ValueError, TypeError)):
+        context.reference_periods.append("not a period")
+    assert context.reference_periods == [(D(2026, 1, 1), D(2026, 7, 1))]
+    copy = pickle.loads(pickle.dumps(context.reference_periods))
+    assert copy == context.reference_periods and type(copy) is list
 
 
-@known_fault("equality is identity")
+def roundtrip(value):  # type: ignore[no-untyped-def]
+    return pickle.loads(pickle.dumps(value))
+
+
+def test_pickle_calendar_single() -> None:
+    holidays = [D(2026, 12, 25), D(2027, 1, 1)]
+    calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, holidays)
+    for copy in (roundtrip(calendar), copy_module.deepcopy(calendar)):
+        assert copy is not calendar
+        assert copy.weekend_type == kdt.Weekend.SATURDAY_SUNDAY
+        assert copy.dates == holidays
+        for day in (D(2026, 12, 24), D(2026, 12, 25), D(2026, 12, 26), D(2027, 1, 1)):
+            assert copy.is_business_day(day) == calendar.is_business_day(day)
+
+
+def test_pickle_day_count_fraction() -> None:
+    T = kdt.DayCountFractionType
+    assert roundtrip(kdt.DayCountFraction()) == kdt.DayCountFraction()
+    assert roundtrip(kdt.DayCountFraction(T.ACT_360)).type is T.ACT_360
+
+    # BUS/252 carries its calendar, so the copy counts the same business days.
+    calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)])
+    rule = kdt.DayCountFraction(T.BUS_252, calendar)
+    copy = roundtrip(rule)
+    assert copy.fraction(D(2026, 12, 1), D(2027, 1, 4)) == rule.fraction(
+        D(2026, 12, 1), D(2027, 1, 4)
+    )
+    # The calendar is compared by content, so the copy equals the original and hashes alike.
+    assert copy == rule and hash(copy) == hash(rule)
+    assert copy.holiday_list is not calendar
+    other = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 24)])
+    assert kdt.DayCountFraction(T.BUS_252, other) != rule
+    assert kdt.DayCountFraction(T.BUS_252, kdt.CalendarSequence([calendar])) != rule
+
+
+def test_pickle_day_count_context() -> None:
+    context = kdt.DayCountContext()
+    context.coupons_per_year = 2.0
+    context.maturity_date = D(2031, 6, 30)
+    context.reference_periods = [(D(2026, 1, 1), D(2026, 7, 1))]
+    copy = roundtrip(context)
+    assert copy.coupons_per_year == 2.0
+    assert copy.maturity_date == D(2031, 6, 30)
+    assert copy.coupon_end_date is None
+    assert copy.reference_periods == [(D(2026, 1, 1), D(2026, 7, 1))]
+
+
+def test_pickle_convention_from_text() -> None:
+    convention = kdt.BusinessDayConvention.from_string("EOM")
+    copy = roundtrip(convention)
+    assert copy.adjust(D(2026, 2, 10)) == convention.adjust(D(2026, 2, 10))
+
+    # Calendars are named in the text, so the reader needs them registered.
+    kdt.CalendarRegistry.register_calendar(
+        "PICKLED", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY)
+    )
+    try:
+        text = "MODFOLLOWING,PICKLED"
+        copy = roundtrip(kdt.BusinessDayConvention(text))
+        assert copy.adjust(D(2026, 8, 1)) == D(2026, 8, 3)
+    finally:
+        kdt.CalendarRegistry.unregister_calendar("PICKLED")
+
+
+class Identity(kdt.BusinessDayConvention):
+    """A convention written in Python: it has no text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tag = "none"
+
+    def adjust(self, date):  # type: ignore[no-untyped-def]
+        return date
+
+
+class NeedsAnArgument(kdt.BusinessDayConvention):
+    def __init__(self, days: int) -> None:
+        super().__init__()
+        self.days = days
+
+    def adjust(self, date):  # type: ignore[no-untyped-def]
+        return date + ONE * self.days
+
+
+def test_pickle_script_subclass() -> None:
+    # A class written in Python is rebuilt by calling it, then restoring its attributes.
+    mine = Identity()
+    mine.tag = "kept"
+    for copy in (roundtrip(mine), copy_module.deepcopy(mine)):
+        assert type(copy) is Identity and copy is not mine
+        assert copy.tag == "kept"
+        assert copy.adjust(D(2026, 2, 10)) == D(2026, 2, 10)
+
+    # Calendars written in Python too, alone and inside a combination.
+    for calendar in (Weekdays(), kdt.CalendarSequence([Weekdays()])):
+        copy = roundtrip(calendar)
+        assert copy is not calendar and type(copy) is type(calendar)
+        assert not copy.is_business_day(D(2026, 1, 3))
+    assert (
+        type(roundtrip(kdt.CalendarSequence([Weekdays()])).calendars()[0]) is Weekdays
+    )
+
+
+def test_pickle_without_a_way_back_says_so() -> None:
+    # Its class cannot be called without arguments, so it is refused when pickled,
+    # not when read.
+    with pytest.raises(pickle.PicklingError, match="without arguments"):
+        pickle.dumps(NeedsAnArgument(2))
+
+    # A local class is not importable, which pickle reports itself.
+    class Local(kdt.BusinessDayConvention):
+        def adjust(self, date):  # type: ignore[no-untyped-def]
+            return date
+
+    with pytest.raises((pickle.PicklingError, AttributeError), match="local"):
+        pickle.dumps(Local())
+
+
+def test_pickle_combined_calendars() -> None:
+    holiday = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)])
+    plain = kdt.CalendarSingle(kdt.Weekend.SUNDAY)
+    for combine in (kdt.CalendarSequence, kdt.CalendarUnion):
+        original = combine([holiday, plain])
+        for copy in (roundtrip(original), copy_module.deepcopy(original)):
+            assert type(copy) is combine and copy is not original
+            assert [c.weekend_type for c in copy.calendars()] == [
+                kdt.Weekend.SATURDAY_SUNDAY,
+                kdt.Weekend.SUNDAY,
+            ]
+            for day in (
+                D(2026, 12, 24),
+                D(2026, 12, 25),
+                D(2026, 12, 26),
+                D(2026, 12, 27),
+            ):
+                assert copy.is_business_day(day) == original.is_business_day(day)
+
+    # Nested, and as the calendar of a BUS/252 rule.
+    nested = kdt.CalendarUnion([kdt.CalendarSequence([holiday, plain]), plain])
+    copy = roundtrip(nested)
+    assert type(copy.calendars()[0]) is kdt.CalendarSequence
+    rule = kdt.DayCountFraction(kdt.DayCountFractionType.BUS_252, nested)
+    assert roundtrip(rule) == rule
+
+
+def test_read_only_lists_refuse_changes() -> None:
+    holidays = [D(2026, 12, 25), D(2027, 1, 1)]
+    calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, holidays)
+    # The list is a copy of what C++ holds and there is no setter: a change would be kept
+    # nowhere, so it is refused rather than silently lost.
+    for change in (
+        lambda: calendar.dates.append(D(2027, 5, 1)),
+        lambda: calendar.dates.extend([D(2027, 5, 1)]),
+        lambda: calendar.dates.insert(0, D(2027, 5, 1)),
+        lambda: calendar.dates.remove(D(2026, 12, 25)),
+        lambda: calendar.dates.pop(),
+        lambda: calendar.dates.clear(),
+        lambda: calendar.dates.sort(),
+        lambda: calendar.dates.reverse(),
+        lambda: calendar.dates.__setitem__(0, D(2027, 5, 1)),
+        lambda: calendar.dates.__delitem__(0),
+    ):
+        with pytest.raises(TypeError, match="CalendarSingle.dates is read-only"):
+            change()
+    with pytest.raises(AttributeError):
+        calendar.dates = holidays  # type: ignore[misc]
+    assert calendar.dates == holidays
+    # Reading is unaffected: it is still a list, and copies are ordinary lists.
+    assert isinstance(calendar.dates, list)
+    assert sorted(calendar.dates, reverse=True) == holidays[::-1]
+    assert type(roundtrip(calendar.dates)) is list
+    assert type(copy_module.copy(calendar.dates)) is list
+
+
 def test_equal_rules_are_equal() -> None:
+    T = kdt.DayCountFractionType
     assert kdt.DayCountFraction() == kdt.DayCountFraction()
+    assert kdt.DayCountFraction(T.ACT_360) == kdt.DayCountFraction("ACT/360")
+    assert kdt.DayCountFraction(T.ACT_360) != kdt.DayCountFraction(T.ACT_365)
+    assert len({kdt.DayCountFraction("ACT/360"), kdt.DayCountFraction(T.ACT_360)}) == 1
 
 
-@known_fault("the default repr says nothing about the object")
 def test_repr() -> None:
-    assert "ACT_360" in repr(kdt.DayCountFraction(kdt.DayCountFractionType.ACT_360))
+    rule = kdt.DayCountFraction(kdt.DayCountFractionType.ACT_360)
+    assert repr(rule) == "<DayCountFraction ACT/360>"
+    assert str(rule) == "ACT/360"

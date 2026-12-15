@@ -6,11 +6,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <stdexcept>
+#include <vector>
 
 // for DATETIME_SERIAL...
 #include "calendar/calendar.h"  // for calendar
-#include "date.h"               // for date
+#include "calendar/calendar_sequence.h"
+#include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
+#include "common/hash.h"
+#include "date.h"  // for date
 
 namespace datetime
 {
@@ -24,6 +30,90 @@ enum class dcc_30_360_type : int
     US_EOM        = 3,  // 30U/360: February rule, then the 30/360 ISDA rules
     EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
 };
+
+// Calendars the library defines compare by content, so a copy (an unpickled one, say)
+// equals the original. Any other calendar, such as one written in a script, compares by
+// identity: its behaviour cannot be read.
+bool same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rhs);
+
+template <class combined> bool same_members(const combined& lhs, const combined& rhs)
+{
+    const auto& a = lhs.calendars();
+    const auto& b = rhs.calendars();
+    return a.size() == b.size() &&
+           std::equal(a.begin(),
+               a.end(),
+               b.begin(),
+               [](const ptr_const<calendar>& x, const ptr_const<calendar>& y)
+               { return same_calendar(x, y); });
+}
+
+bool same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rhs)
+{
+    if (lhs == rhs)
+    {
+        return true;
+    }
+    if (lhs == nullptr || rhs == nullptr)
+    {
+        return false;
+    }
+    if (const auto* a = dynamic_cast<const calendar_single*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_single*>(rhs.get());
+        return b != nullptr && a->weekend_type() == b->weekend_type() && a->dates() == b->dates();
+    }
+    if (const auto* a = dynamic_cast<const calendar_sequence*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_sequence*>(rhs.get());
+        return b != nullptr && same_members(*a, *b);
+    }
+    if (const auto* a = dynamic_cast<const calendar_union*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_union*>(rhs.get());
+        return b != nullptr && same_members(*a, *b);
+    }
+    return false;
+}
+
+// Consistent with same_calendar: equal calendars hash alike.
+std::size_t hash_calendar(const calendar* value) noexcept
+{
+    if (value == nullptr)
+    {
+        return 0;
+    }
+    std::size_t seed = 0;
+    if (const auto* single = dynamic_cast<const calendar_single*>(value))
+    {
+        hash_combine(seed, static_cast<int>(single->weekend_type()));
+        for (const auto& holiday : single->dates())
+        {
+            hash_combine(seed, holiday);
+        }
+        return seed;
+    }
+    const std::vector<ptr_const<calendar>>* members = nullptr;
+    if (const auto* sequence = dynamic_cast<const calendar_sequence*>(value))
+    {
+        hash_combine(seed, 1);
+        members = &sequence->calendars();
+    }
+    else if (const auto* combined = dynamic_cast<const calendar_union*>(value))
+    {
+        hash_combine(seed, 2);
+        members = &combined->calendars();
+    }
+    if (members == nullptr)
+    {
+        return std::hash<const void*>()(value);
+    }
+    for (const auto& member : *members)
+    {
+        hash_combine(seed, hash_calendar(member.get()));
+    }
+    return seed;
+}
 
 // ymd().ok() alone is true for the invalid sentinel.
 bool is_valid(const date& value) noexcept
@@ -212,7 +302,7 @@ void day_count_fraction::validate() const
 {
     if (type_ == day_count_fraction_enum::BUS_252)
     {
-        DATETIME_CHECK(
+        DATETIME_CHECK_VALUE(
             calendar_ != nullptr, "A calendar must be provided for the BUS/252 day count fraction");
     }
 }
@@ -276,7 +366,8 @@ void day_count_fraction::initialize()
         denominator_ = 4.0;
         break;
     default:
-        DATETIME_THROW("error");
+        DATETIME_THROW_VALUE(
+            "day_count_fraction: unsupported convention ", static_cast<int>(type_));
     }
 }
 
@@ -422,19 +513,20 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
 
     case day_count_fraction_enum::B_1_2:
     case day_count_fraction_enum::B_1_4:
-        return 1.0;
+        // Same rule as 1/1: a fixed ratio, negated for a reversed period.
+        return before_calendar_day(end_date, start_date) ? -1.0 : 1.0;
 
     default:
-        DATETIME_THROW("error");
+        DATETIME_THROW("day_count_fraction: unsupported convention ", static_cast<int>(type_));
     }
 }
 
 double day_count_fraction::fraction(const date& start_date, const date& end_date) const
 {
-    DATETIME_CHECK_VALUE(!(type_ == day_count_fraction_enum::ACT_ACT_ICMA),
+    DATETIME_CHECK_VALUE(type_ != day_count_fraction_enum::ACT_ACT_ICMA,
         "ACT/ACT ICMA requires coupon schedule context");
     DATETIME_CHECK_VALUE(
-        !(!is_valid(start_date) || !is_valid(end_date)), "Day-count fractions require valid dates");
+        is_valid(start_date) && is_valid(end_date), "Day-count fractions require valid dates");
     const auto days = days_between_dates(start_date, end_date);
 
     if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT ||
@@ -455,21 +547,32 @@ double day_count_fraction::fraction(
         return -fraction(end, start, context);
     }
     DATETIME_CHECK_VALUE(
-        !(!is_valid(start) || !is_valid(end)), "Day-count context requires valid accrual dates");
-    DATETIME_CHECK_VALUE(
-        !(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ < 0.0 ||
-            (context.maturity_date_ && !is_valid(*context.maturity_date_)) ||
-            (context.coupon_end_date_ && !is_valid(*context.coupon_end_date_))),
+        is_valid(start) && is_valid(end), "Day-count context requires valid accrual dates");
+    DATETIME_CHECK_VALUE(std::isfinite(context.coupons_per_year_) &&
+                             context.coupons_per_year_ >= 0.0 &&
+                             (!context.maturity_date_ || is_valid(*context.maturity_date_)) &&
+                             (!context.coupon_end_date_ || is_valid(*context.coupon_end_date_)),
         "Day-count context contains invalid coupon terms");
     if (same_calendar_day(start, end))
     {
-        return type_ == day_count_fraction_enum::B_1_1 ? 1.0 : 0.0;
+        switch (type_)
+        {
+        case day_count_fraction_enum::B_1_1:
+        case day_count_fraction_enum::B_1_2:
+        case day_count_fraction_enum::B_1_4:
+        case day_count_fraction_enum::B_30G_360:
+            // Fixed-ratio conventions return their ratio; 30E+/360 keeps its
+            // day-31 roll (1/360), as the no-context overload and Strata do.
+            return fraction(start, end);
+        default:
+            return 0.0;
+        }
     }
     if (type_ == day_count_fraction_enum::ACT_ACT_ICMA)
     {
-        DATETIME_CHECK_VALUE(
-            !(!std::isfinite(context.coupons_per_year_) || context.coupons_per_year_ <= 0.0 ||
-                context.reference_periods_.empty()),
+        DATETIME_CHECK_VALUE(std::isfinite(context.coupons_per_year_) &&
+                                 context.coupons_per_year_ > 0.0 &&
+                                 !context.reference_periods_.empty(),
             "ICMA requires a positive coupon frequency and nominal periods");
         double              result  = 0.0;
         auto                covered = start;
@@ -477,16 +580,16 @@ double day_count_fraction::fraction(
         for (const auto& [reference_start, reference_end] : context.reference_periods_)
         {
             DATETIME_CHECK_VALUE(
-                !(!is_valid(reference_start) || !is_valid(reference_end) ||
-                    !before_calendar_day(reference_start, reference_end) ||
-                    (previous_end && !same_calendar_day(reference_start, *previous_end))),
+                is_valid(reference_start) && is_valid(reference_end) &&
+                    before_calendar_day(reference_start, reference_end) &&
+                    (!previous_end || same_calendar_day(reference_start, *previous_end)),
                 "ICMA nominal periods must be ordered and contiguous");
             previous_end    = reference_end;
             const auto left = before_calendar_day(start, reference_start) ? reference_start : start;
             const auto right = before_calendar_day(end, reference_end) ? end : reference_end;
             if (before_calendar_day(left, right))
             {
-                DATETIME_CHECK_VALUE(!(!same_calendar_day(left, covered)),
+                DATETIME_CHECK_VALUE(same_calendar_day(left, covered),
                     "ICMA nominal periods do not cover the accrual");
                 result += static_cast<double>((right - left).count()) /
                           (static_cast<double>((reference_end - reference_start).count()) *
@@ -495,7 +598,7 @@ double day_count_fraction::fraction(
             }
         }
         DATETIME_CHECK_VALUE(
-            !(!same_calendar_day(covered, end)), "ICMA nominal periods do not cover the accrual");
+            same_calendar_day(covered, end), "ICMA nominal periods do not cover the accrual");
         return result;
     }
     if (type_ == day_count_fraction_enum::ACT_365L && context.coupons_per_year_ > 0.0)
@@ -521,6 +624,24 @@ double day_count_fraction::fraction(
                360.0;
     }
     return fraction(start, end);
+}
+
+//-----------------------------------------------------------------------------
+std::string_view day_count_fraction::to_string() const
+{
+    return ::datetime::to_string(type_);
+}
+
+//-----------------------------------------------------------------------------
+bool day_count_fraction::operator==(const day_count_fraction& rhs) const noexcept
+{
+    return type_ == rhs.type_ && same_calendar(calendar_, rhs.calendar_);
+}
+
+//-----------------------------------------------------------------------------
+std::size_t day_count_fraction::hash() const noexcept
+{
+    return std::hash<int>()(static_cast<int>(type_)) * 31U + hash_calendar(calendar_.get());
 }
 
 //-----------------------------------------------------------------------------

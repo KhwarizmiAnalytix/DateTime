@@ -176,8 +176,8 @@ def test_registry(register) -> None:  # type: ignore[no-untyped-def]
     ],
 )
 def test_invalid_arguments(call) -> None:  # type: ignore[no-untyped-def]
-    # Most are a RuntimeError today: see test_bad_arguments_are_value_errors. A None where an
+    # Bad values are a ValueError (see test_bad_arguments_are_value_errors). A None where an
     # object is required is a TypeError, raised before C++ is called.
-    with pytest.raises((ValueError, RuntimeError, TypeError)):
+    with pytest.raises((ValueError, TypeError)):
         call()
     assert not kdt.CalendarRegistry.is_registered("A")

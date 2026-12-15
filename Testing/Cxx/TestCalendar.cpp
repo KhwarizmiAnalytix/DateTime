@@ -512,3 +512,22 @@ TEST(Calendar, AddBusinessDaysAndCountMatchDayByDayReference)
     }
     EXPECT_EQ(mismatches, 0);
 }
+
+// The state a calendar is built from can be read back (the Python bindings pickle with it).
+TEST(Calendar, SingleCalendarExposesItsWeekendAndHolidays)
+{
+    const calendar_single calendar(weekend_enum::FRIDAY_SATURDAY,
+        {::datetime::date(2026, 12, 25),
+            ::datetime::date(2026, 1, 1),
+            ::datetime::date(2026, 1, 1)});
+    EXPECT_EQ(calendar.weekend_type(), weekend_enum::FRIDAY_SATURDAY);
+    const std::vector<::datetime::date> expected = {
+        ::datetime::date(2026, 1, 1), ::datetime::date(2026, 12, 25)};
+    EXPECT_EQ(calendar.dates(), expected);  // sorted, without the duplicate
+
+    const calendar_single rebuilt(calendar.weekend_type(), calendar.dates());
+    for (auto day = ::datetime::date(2026, 12, 20); day < ::datetime::date(2027, 1, 5); day += 1)
+    {
+        EXPECT_EQ(rebuilt.is_business_day(day), calendar.is_business_day(day));
+    }
+}

@@ -28,10 +28,12 @@
 #include <iterator>
 #include <limits>
 #include <locale>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -122,13 +124,13 @@ TEST(InputContracts, ConventionConstructorsThrowTheDocumentedType)
         std::invalid_argument);
     EXPECT_THROW((void)dt::business_day_convention::from_string("(32)"), std::invalid_argument);
 
-    // Documented as runtime_error: a missing calendar, and a month without a fifth Monday.
+    // Documented as invalid_argument: a missing calendar, and a month without a fifth Monday.
     EXPECT_THROW(dt::business_day_convention_from_convention(
                      dt::business_day_convention_enum::FOLLOWING, nullptr),
-        std::runtime_error);
+        std::invalid_argument);
     EXPECT_THROW(
         (void)dt::business_day_convention_roll_nth_weekday(5, monday).adjust(dt::date(2023, 2, 1)),
-        std::runtime_error);
+        std::invalid_argument);
 }
 
 TEST(InputContracts, DayCountContextThrowsInvalidArgument)
@@ -297,7 +299,7 @@ TEST(InputContracts, TenorParsingIsTheSameInEveryBuildType)
     EXPECT_TRUE(dt::tenor("INVALID").empty());
     for (const auto* text : {"3x", "5", "m", "+", "3oopsM", "99999999999d", "2147483648d"})
     {
-        EXPECT_THROW((void)dt::tenor::from_string(text), std::runtime_error) << text;
+        EXPECT_THROW((void)dt::tenor::from_string(text), std::invalid_argument) << text;
     }
     using unit = dt::tenor_unit_enum;
     EXPECT_EQ(dt::tenor("0d"), dt::tenor(0, unit::DAY));
@@ -326,21 +328,161 @@ TEST(InputContracts, DatePlusTenorIsTheSameInEveryBuildType)
     EXPECT_TRUE((dt::date{} + dt::tenor("3m")).invalid());
     EXPECT_TRUE((dt::date{} - dt::tenor("3d")).invalid());
 
-    EXPECT_THROW((void)(day + dt::tenor{}), std::runtime_error);
-    EXPECT_THROW((void)(day + dt::tenor(1, unit::BUSINESS_DAY)), std::runtime_error);
+    EXPECT_THROW((void)(day + dt::tenor{}), std::invalid_argument);
+    EXPECT_THROW((void)(day + dt::tenor(1, unit::BUSINESS_DAY)), std::invalid_argument);
     constexpr int huge = std::numeric_limits<int>::max();
     for (const auto u : {unit::DAY, unit::WEEK, unit::MONTH, unit::YEAR})
     {
-        EXPECT_THROW((void)(day + dt::tenor(huge, u)), std::runtime_error);
-        EXPECT_THROW((void)(day + dt::tenor(-huge, u)), std::runtime_error);
+        EXPECT_THROW((void)(day + dt::tenor(huge, u)), std::invalid_argument);
+        EXPECT_THROW((void)(day + dt::tenor(-huge, u)), std::invalid_argument);
     }
     const dt::date last(32767, 12, 31);
     const dt::date first(-32767, 1, 1);
     EXPECT_EQ(dt::date(32767, 12, 30) + dt::tenor("1d"), last);
-    EXPECT_THROW((void)(last + dt::tenor("1d")), std::runtime_error);
-    EXPECT_THROW((void)(last + dt::tenor("1m")), std::runtime_error);
-    EXPECT_THROW((void)(first - dt::tenor("1d")), std::runtime_error);
-    EXPECT_THROW((void)(first - dt::tenor("1m")), std::runtime_error);
+    EXPECT_THROW((void)(last + dt::tenor("1d")), std::invalid_argument);
+    EXPECT_THROW((void)(last + dt::tenor("1m")), std::invalid_argument);
+    EXPECT_THROW((void)(first - dt::tenor("1d")), std::invalid_argument);
+    EXPECT_THROW((void)(first - dt::tenor("1m")), std::invalid_argument);
+}
+
+TEST(InputContracts, TenorArithmeticReportsOverflowInsteadOfWrapping)
+{
+    using unit         = dt::tenor_unit_enum;
+    constexpr int huge = std::numeric_limits<int>::max();
+    EXPECT_THROW((void)dt::tenor(huge, unit::YEAR).months(), std::invalid_argument);
+    EXPECT_THROW((void)dt::tenor(huge, unit::WEEK).days(true), std::invalid_argument);
+    EXPECT_THROW((void)dt::tenor(huge, unit::YEAR).days(false), std::invalid_argument);
+    EXPECT_THROW((void)dt::tenor(huge, unit::MONTH).days(false), std::invalid_argument);
+    EXPECT_THROW((void)dt::tenor(huge, unit::BUSINESS_DAY).days(false), std::invalid_argument);
+    EXPECT_THROW((void)dt::tenor(huge, dt::frequency_enum::SEMIANNUAL), std::invalid_argument);
+    EXPECT_EQ(dt::tenor(2, unit::YEAR).months(), 24);
+    EXPECT_EQ(dt::tenor(3, unit::WEEK).days(true), 21);
+
+    // -INT_MIN is not an int, so subtracting such a tenor is rejected, not undefined.
+    constexpr int lowest = std::numeric_limits<int>::min();
+    EXPECT_THROW(
+        (void)(dt::date(2024, 1, 1) - dt::tenor(lowest, unit::DAY)), std::invalid_argument);
+
+    // compare() saturates instead of overflowing.
+    EXPECT_EQ(dt::tenor(huge, unit::DAY).compare(dt::tenor(-huge, unit::DAY)), huge);
+    EXPECT_EQ(dt::tenor(-huge, unit::DAY).compare(dt::tenor(huge, unit::DAY)), lowest);
+    EXPECT_EQ(dt::tenor(5, unit::DAY).compare(dt::tenor(3, unit::DAY)), 2);
+}
+
+TEST(InputContracts, SignedTenorNumbersAreRejectedWithInvalidArgument)
+{
+    for (const auto* text : {"+-3M", "+-3m", "-+3M", "++3M", "--3M", "+", "-"})
+    {
+        EXPECT_THROW((void)dt::tenor::from_string(text), std::invalid_argument) << text;
+    }
+    EXPECT_EQ(dt::tenor("-3M"), dt::tenor(-3, dt::tenor_unit_enum::MONTH));
+    EXPECT_EQ(dt::tenor("+3M"), dt::tenor(3, dt::tenor_unit_enum::MONTH));
+}
+
+//-----------------------------------------------------------------------------
+// Parser fuzzing: deterministic, so a failure reproduces. A parser may accept or
+// reject an input, but a rejection must always be std::invalid_argument.
+//-----------------------------------------------------------------------------
+namespace
+{
+std::string random_text(std::mt19937& rng, std::string_view alphabet, std::size_t max_length)
+{
+    std::uniform_int_distribution<std::size_t> length(0, max_length);
+    std::uniform_int_distribution<std::size_t> pick(0, alphabet.size() - 1);
+    std::string                                text(length(rng), ' ');
+    for (auto& c : text)
+    {
+        c = alphabet[pick(rng)];
+    }
+    return text;
+}
+}  // namespace
+
+TEST(InputContracts, DateParserOnlyEverThrowsInvalidArgument)
+{
+    std::mt19937 rng(20261215);
+    const auto   ref = dt::date(2026, 1, 1);
+    // Digits, separators, month names' letters and the characters the formats use.
+    constexpr std::string_view alphabet = "0123456789-: TZ.+JanFebMrpyulgSOctNovD/";
+    for (int i = 0; i < 20000; ++i)
+    {
+        const auto text = random_text(rng, alphabet, 40);
+        try
+        {
+            (void)dt::date::from_string(text, ref);
+        }
+        catch (const std::invalid_argument&)
+        {
+        }
+        catch (const std::exception& error)
+        {
+            ADD_FAILURE() << "date::from_string(\"" << text << "\") threw " << error.what();
+        }
+    }
+
+    // Mutate valid inputs: every one-character change either parses or is rejected cleanly.
+    for (const std::string seed :
+        {"2024-02-29", "2024-02-29T10:30:15Z", "01Jan2024", "Jan2024", "Jan24"})
+    {
+        for (std::size_t pos = 0; pos < seed.size(); ++pos)
+        {
+            for (const char c : std::string_view("0189-:TZ aZ/"))
+            {
+                auto text = seed;
+                text[pos] = c;
+                try
+                {
+                    (void)dt::date::from_string(text, ref);
+                }
+                catch (const std::invalid_argument&)
+                {
+                }
+                catch (const std::exception& error)
+                {
+                    ADD_FAILURE() << "date::from_string(\"" << text << "\") threw " << error.what();
+                }
+            }
+        }
+    }
+}
+
+TEST(InputContracts, DateStringRoundTripsAcrossTheSupportedRange)
+{
+    std::mt19937                       rng(7);
+    std::uniform_int_distribution<int> year(1, 9999);
+    std::uniform_int_distribution<int> month(1, 12);
+    std::uniform_int_distribution<int> day(1, 28);
+    for (int i = 0; i < 5000; ++i)
+    {
+        const dt::date value(year(rng), month(rng), day(rng));
+        EXPECT_EQ(dt::date::from_string(value.to_string()), value) << value.to_string();
+    }
+}
+
+TEST(InputContracts, TenorParserOnlyEverThrowsInvalidArgument)
+{
+    std::mt19937               rng(20261216);
+    constexpr std::string_view alphabet = "0123456789+-dDwWmMyYbBxX ";
+    for (int i = 0; i < 20000; ++i)
+    {
+        const auto text = random_text(rng, alphabet, 14);
+        try
+        {
+            const auto value = dt::tenor::from_string(text);
+            if (!value.empty())
+            {
+                // Anything accepted must survive a print and re-parse.
+                EXPECT_EQ(dt::tenor::from_string(value.to_string()), value) << text;
+            }
+        }
+        catch (const std::invalid_argument&)
+        {
+        }
+        catch (const std::exception& error)
+        {
+            ADD_FAILURE() << "tenor::from_string(\"" << text << "\") threw " << error.what();
+        }
+    }
 }
 
 TEST(InputContracts, AnchoredWeekdayMayFallInThePreviousMonthInEveryBuildType)
@@ -515,13 +657,13 @@ TEST(InputContracts, BusinessDayQueryRejectsAnInvalidDate)
     EXPECT_THROW((void)none_cal.is_business_day(dt::date{}), std::invalid_argument);
     const auto single = weekends({dt::date(2024, 12, 25)});
     EXPECT_THROW((void)single->is_business_day(dt::date{}), std::invalid_argument);
-    EXPECT_THROW((void)combined(single, weekends())->is_business_day(dt::date{}),
-        std::invalid_argument);
+    EXPECT_THROW(
+        (void)combined(single, weekends())->is_business_day(dt::date{}), std::invalid_argument);
 }
 
 TEST(InputContracts, RollRejectsAnUnparsedTenorButKeepsAnExplicitZero)
 {
-    const auto imm = dt::business_day_convention::from_string("IMM");
+    const auto     imm = dt::business_day_convention::from_string("IMM");
     const dt::date d(2026, 12, 25);
     EXPECT_THROW((void)imm->roll(d, dt::tenor("")), std::invalid_argument);
     EXPECT_THROW((void)imm->roll(d, dt::tenor("INVALID")), std::invalid_argument);
@@ -562,8 +704,16 @@ TEST(InputContracts, ReplacingARegisteredCalendarDestroysTheOldOneOutsideTheLock
 
 TEST(InputContracts, ConventionStringsAreValidatedWhole)
 {
-    for (const char* bad : {"(15)junk", "(15,)", "(,15)", "()", "(15", "FOLLOWING()", "(6,MON)", "(7,MON)",
-             "(0,MON)", "(15))"})
+    for (const char* bad : {"(15)junk",
+             "(15,)",
+             "(,15)",
+             "()",
+             "(15",
+             "FOLLOWING()",
+             "(6,MON)",
+             "(7,MON)",
+             "(0,MON)",
+             "(15))"})
     {
         EXPECT_THROW((void)dt::business_day_convention::from_string(bad), std::invalid_argument)
             << bad;

@@ -146,6 +146,12 @@ public:
     /// True if the calendar has at least one holiday.
     DATETIME_API bool has_holidays() const noexcept override;
 
+    /// The weekend the calendar was built with.
+    DATETIME_PROPERTY weekend_enum weekend_type() const noexcept { return weekend_type_; }
+
+    /// The holidays, sorted and without duplicates.
+    DATETIME_PROPERTY const std::vector<date>& dates() const noexcept { return dates_; }
+
     DATETIME_NODISCARD DATETIME_HIDE static inline constexpr int next_weekend_days(
         std::chrono::weekday day, bool forward_search) noexcept
     {

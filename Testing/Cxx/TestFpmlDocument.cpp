@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "calendar/calendar_single.h"
+#include "fixture_path.h"
 #include "fpml/document.h"
 #include "schedule/schedule.h"
 
@@ -19,11 +20,7 @@ namespace
 namespace dt = datetime;
 std::string fixture()
 {
-#ifdef DATETIME_FPML_FIXTURE_DIR
-    const auto path = std::filesystem::path(DATETIME_FPML_FIXTURE_DIR);
-#else
-    const auto path = std::filesystem::path("Testing/Reference/fpml");
-#endif
+    const auto    path = dt::test_support::fpml_fixture_directory();
     std::ifstream input(path / "ird-ex30-fpml-5-13.xml");
     if (!input)
     {
@@ -220,13 +217,9 @@ TEST(FpmlDocument, ConcurrentValidationUsesIndependentContexts)
 
 TEST(FpmlDocument, OfficialNegativeCorpusReportsTheNamedActiveRule)
 {
-#ifdef DATETIME_FPML_FIXTURE_DIR
-    const auto directory = std::filesystem::path(DATETIME_FPML_FIXTURE_DIR) / "validation";
-#else
-    const auto directory = std::filesystem::path("Testing/Reference/fpml/validation");
-#endif
-    auto       config = options();
-    const auto days   = config.calendars_.at("GBLO");
+    const auto directory = dt::test_support::fpml_fixture_directory() / "validation";
+    auto       config    = options();
+    const auto days      = config.calendars_.at("GBLO");
     for (const auto* code :
         {"FRPA", "JPTO", "AUSY", "CATO", "CAMO", "EUTA", "DEFR", "CHZU", "DKCO", "HKHK"})
     {
