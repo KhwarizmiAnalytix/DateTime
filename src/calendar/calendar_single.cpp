@@ -151,7 +151,7 @@ bool calendar_single::is_weekend(const date& date) const
                day == std::chrono::Saturday || day == std::chrono::Sunday;
     default:
         DATETIME_THROW(
-            "calendar_single: unsupported weekend enum value ", static_cast<int>(weekend_type_));
+            "calendar_single: unsupported weekend enum value {}", static_cast<int>(weekend_type_));
     }
 }
 
@@ -309,7 +309,7 @@ void calendar_single::initialize()
         break;
     default:
         DATETIME_THROW_VALUE(
-            "calendar_single: unsupported weekend enum value ", static_cast<int>(weekend_type_));
+            "calendar_single: unsupported weekend enum value {}", static_cast<int>(weekend_type_));
     }
 
     number_of_weekend_days_ = 7 - number_of_business_days_per_week_;

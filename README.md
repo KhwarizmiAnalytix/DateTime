@@ -41,9 +41,14 @@ sibling `../Logging` checkout with its Git submodules initialized. Set
 `-DKHWARIZMI_LOGGING_SOURCE_DIR=<checkout>` to select a source tree explicitly,
 or `-DKHWARIZMI_ENABLE_LOGGING=OFF` to use the standalone implementation.
 An enabled installation requires the Logging package on the consumer's
-`CMAKE_PREFIX_PATH`. In throw mode, callers can still catch the documented
-standard exceptions and recover the original `logging::exception` with
-`std::rethrow_if_nested`. Logging's `LOG_FATAL` mode terminates on failure.
+`CMAKE_PREFIX_PATH`.
+
+Failures throw `std::invalid_argument` for a rejected value,
+`std::out_of_range`, `std::logic_error` or `std::runtime_error`, with or
+without Logging. With Logging, DateTime's error, check and log macros are
+Logging's own: the thrown object is also a `logging::exception`, whose
+`category()` and `backtrace()` give more detail, and Logging's `LOG_FATAL` mode
+terminates instead of throwing.
 
 Bazel uses the sibling checkout's `//:Logging` target when available. Use
 `--repo_env=KHWARIZMI_LOGGING_SOURCE_DIR=<checkout>` for another checkout or

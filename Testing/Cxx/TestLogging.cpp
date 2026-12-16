@@ -6,41 +6,76 @@
 #include <gtest/gtest.h>
 
 #include <exception>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 
-TEST(DateTimeLogging, PreservesPublicExceptionAndUsesConfiguredBackend)
+namespace
 {
-    std::exception_ptr captured;
+// The message; with Logging, what() goes on with the source location and backtrace.
+template <typename Throw> std::string message_of(Throw&& thrower)
+{
+    try
+    {
+        thrower();
+    }
+    catch (const std::exception& error)
+    {
+        const std::string_view what = error.what();
+        return std::string(what.substr(0, what.find('\n')));
+    }
+    ADD_FAILURE() << "Expected a throw";
+    return {};
+}
+}  // namespace
+
+TEST(DateTimeLogging, ThrowsTheStandardExceptionsInEveryBuild)
+{
+    EXPECT_THROW(DATETIME_THROW("x"), std::runtime_error);
+    EXPECT_THROW(DATETIME_CHECK(false), std::runtime_error);
+    EXPECT_THROW(DATETIME_THROW_VALUE("x"), std::invalid_argument);
+    EXPECT_THROW(DATETIME_CHECK_VALUE(false, "x"), std::invalid_argument);
+    EXPECT_THROW(DATETIME_THROW_INDEX("x"), std::out_of_range);
+    EXPECT_THROW(DATETIME_THROW_LOGIC("x"), std::logic_error);
+    EXPECT_NO_THROW(DATETIME_CHECK(2 > 1, "unused"));
+    EXPECT_NO_THROW(DATETIME_CHECK_VALUE(2 > 1, "unused"));
+}
+
+TEST(DateTimeLogging, MessagesAreFormatStrings)
+{
+    EXPECT_EQ(message_of([] { DATETIME_THROW("unit {} of {}", 3, "D"); }), "unit 3 of D");
+    EXPECT_EQ(message_of([] { DATETIME_THROW_VALUE("bad value {}", 42); }), "bad value 42");
+    EXPECT_EQ(message_of([] { DATETIME_CHECK_VALUE(1 > 2, "bad value {}", 42); }), "bad value 42");
+    EXPECT_EQ(message_of([] { DATETIME_CHECK(1 > 2); }), "Check failed: 1 > 2");
+    EXPECT_EQ(
+        message_of([] { DATETIME_CHECK(1 > 2, "got {}", 1); }), "Check failed: 1 > 2 - got 1");
+}
+
+#if defined(DATETIME_HAS_LOGGING)
+TEST(DateTimeLogging, ErrorsAreAlsoLoggingExceptions)
+{
     try
     {
         DATETIME_CHECK_VALUE(false, "bad value {}", 42);
         FAIL() << "Expected validation to fail";
     }
-    catch (const std::invalid_argument& error)
+    catch (const logging::exception& error)
     {
-        EXPECT_NE(std::string(error.what()).find("bad value 42"), std::string::npos);
-        captured = std::current_exception();
+        EXPECT_EQ(error.category(), logging::exception_category::VALUE_ERROR);
+        EXPECT_EQ(error.msg(), "bad value 42");
     }
-
-    // Language bindings capture exceptions and translate them after the catch.
-    ASSERT_TRUE(captured);
     try
     {
-        std::rethrow_exception(captured);
+        DATETIME_THROW_INDEX("index {}", 3);
+        FAIL() << "Expected an index error";
     }
-    catch (const std::invalid_argument& copy)
+    catch (const logging::exception& error)
     {
-        EXPECT_NE(std::string(copy.what()).find("bad value 42"), std::string::npos);
-#if defined(DATETIME_HAS_LOGGING)
-        EXPECT_THROW(std::rethrow_if_nested(copy), logging::exception);
-#else
-        EXPECT_NO_THROW(std::rethrow_if_nested(copy));
-#endif
+        EXPECT_EQ(error.category(), logging::exception_category::INDEX_ERROR);
     }
 }
 
-#if defined(DATETIME_HAS_LOGGING)
-TEST(DateTimeLogging, ForwardsStreamArgumentsToLogging)
+TEST(DateTimeLogging, LogsThroughLogging)
 {
     std::string received;
     logging::logger::add_callback("datetime-test",
@@ -50,7 +85,7 @@ TEST(DateTimeLogging, ForwardsStreamArgumentsToLogging)
         },
         &received,
         logging::logger_verbosity_enum::VERBOSITY_INFO);
-    DATETIME_LOG_WARNING("value {", 42, "}");
+    DATETIME_LOG_WARNING("value {{{}}}", 42);
     logging::logger::flush();
     logging::logger::remove_callback("datetime-test");
     EXPECT_NE(received.find("value {42}"), std::string::npos);

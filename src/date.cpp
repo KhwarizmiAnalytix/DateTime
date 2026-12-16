@@ -569,7 +569,7 @@ date date::from_string(std::string_view str, const date& ref_date)
                 minute,
                 second};
         }
-        DATETIME_THROW_VALUE("Invalid ISO date: ", str.substr(0, 10));
+        DATETIME_THROW_VALUE("Invalid ISO date: {}", str.substr(0, 10));
     }
 
     // DDMonYYYY — e.g. "01Jan2024"
@@ -583,7 +583,7 @@ date date::from_string(std::string_view str, const date& ref_date)
         {
             return date{*ymd};
         }
-        DATETIME_THROW_VALUE("Invalid DDMonYYYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid DDMonYYYY date: {}", str);
     }
 
     // MonYYYY — e.g. "Jan2024"; first of the month
@@ -596,7 +596,7 @@ date date::from_string(std::string_view str, const date& ref_date)
         {
             return date{*ymd};
         }
-        DATETIME_THROW_VALUE("Invalid MonYYYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid MonYYYY date: {}", str);
     }
 
     // MonYY — e.g. "Jan24"; century supplied by ref_date
@@ -612,10 +612,10 @@ date date::from_string(std::string_view str, const date& ref_date)
         {
             return date{*ymd};
         }
-        DATETIME_THROW_VALUE("Invalid MonYY date: ", str);
+        DATETIME_THROW_VALUE("Invalid MonYY date: {}", str);
     }
 
-    DATETIME_THROW_VALUE("Unrecognized date format: ", str);
+    DATETIME_THROW_VALUE("Unrecognized date format: {}", str);
 }
 
 //-----------------------------------------------------------------------------

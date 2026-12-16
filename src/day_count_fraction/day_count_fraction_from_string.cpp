@@ -103,9 +103,8 @@ day_count_fraction_enum from_string(std::string_view str)
         return found->value_;
     }
 
-    ::datetime::detail::raise_error<std::invalid_argument>(
-        "day_count_fraction_enum::from_string: unknown day count fraction '" + std::string(str) +
-        "'");
+    DATETIME_THROW_VALUE(
+        "day_count_fraction_enum::from_string: unknown day count fraction '{}'", str);
 }
 
 std::string_view to_string(day_count_fraction_enum e)
@@ -145,11 +144,11 @@ std::string_view to_string(day_count_fraction_enum e)
     case day_count_fraction_enum::ACT_3656:   return "ACT/365.6";
     case day_count_fraction_enum::ACT_1230D:  return "ACT/1230D";
     case day_count_fraction_enum::INVALID:
-        ::datetime::detail::raise_error<std::invalid_argument>("day_count_fraction_enum::to_string: INVALID");
+        DATETIME_THROW_VALUE("day_count_fraction_enum::to_string: INVALID");
     }
     // clang-format on
-    ::datetime::detail::raise_error<std::invalid_argument>("day_count_fraction_enum::to_string: unrecognised value " +
-                                std::to_string(static_cast<int>(e)));
+    DATETIME_THROW_VALUE(
+        "day_count_fraction_enum::to_string: unrecognised value {}", static_cast<int>(e));
 }
 
 }  // namespace datetime

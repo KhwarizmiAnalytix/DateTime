@@ -51,7 +51,8 @@ DATETIMETEST(Util, Datetime)
     catch (const std::runtime_error& error)
     {
         check_failed = true;
-        EXPECT_TRUE(std::string_view(error.what()).ends_with("Formatted value 42"));
+        EXPECT_NE(
+            std::string_view(error.what()).find("Formatted value 42"), std::string_view::npos);
     }
     EXPECT_TRUE(check_failed);
 

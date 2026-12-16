@@ -58,11 +58,11 @@ date calendar_dates::relative_date(const date& reference_date, int index) const
     const auto position = static_cast<std::int64_t>(reference - dates_.begin()) + index;
     if (position < 0 || position >= static_cast<std::int64_t>(dates_.size()))
     {
-        detail::raise_error<std::out_of_range>(
-            std::format("Relative date index {} out of range from {} in a calendar of {} dates",
-                index,
-                day.to_string(),
-                dates_.size()));
+        DATETIME_THROW_INDEX(
+            "Relative date index {} out of range from {} in a calendar of {} dates",
+            index,
+            day.to_string(),
+            dates_.size());
     }
     return dates_[static_cast<std::size_t>(position)];
 }

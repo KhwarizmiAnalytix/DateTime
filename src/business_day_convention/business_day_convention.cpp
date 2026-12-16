@@ -122,8 +122,7 @@ std::chrono::weekday parse_weekday(std::string_view sv)
             return std::chrono::weekday{i};
         }
     }
-    ::datetime::detail::raise_error<std::invalid_argument>(
-        "business_day_convention::from_string: unknown weekday '" + std::string(sv) + "'");
+    DATETIME_THROW_VALUE("business_day_convention::from_string: unknown weekday '{}'", sv);
 }
 
 // Splits "TYPE(arg1,arg2,...)" into {type_="TYPE", args_=["arg1","arg2",...]}.
@@ -431,11 +430,10 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
                 return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
                     *n, parse_weekday(p.args_[1]));
             }
-            ::datetime::detail::raise_error<std::invalid_argument>(
-                "business_day_convention::from_string: two-arg (...) "
-                "expects integer as first argument");
+            DATETIME_THROW_VALUE("business_day_convention::from_string: two-arg (...) "
+                                 "expects integer as first argument");
         }
-        ::datetime::detail::raise_error<std::invalid_argument>(
+        DATETIME_THROW_VALUE(
             "business_day_convention::from_string: bare (...) expects 1 or 2 arguments");
     }
 

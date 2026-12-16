@@ -33,8 +33,7 @@ std::size_t assigned_payment(const calculation_period& period)
 {
     if (!period.payment_index_)
     {
-        ::datetime::detail::raise_error<std::logic_error>(
-            "Calculation period has no assigned payment");
+        DATETIME_THROW_LOGIC("Calculation period has no assigned payment");
     }
     return *period.payment_index_;
 }
@@ -53,7 +52,7 @@ std::pair<bool, std::int64_t> frequency(const tenor& value)
     case tenor_unit_enum::DAY:
         return {false, value.n()};
     default:
-        ::datetime::detail::raise_error<std::invalid_argument>("Frequency must use D, W, M or Y");
+        DATETIME_THROW_VALUE("Frequency must use D, W, M or Y");
     }
 }
 
@@ -182,8 +181,7 @@ public:
                 }
                 else
                 {
-                    ::datetime::detail::raise_error<std::invalid_argument>(
-                        "Relative tenor requires anchor_date_");
+                    DATETIME_THROW_VALUE("Relative tenor requires anchor_date_");
                 }
                 relative_date_offset offset;
                 offset.offset_ = std::get<tenor>(value);
@@ -331,8 +329,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
 {
     if (!parameters.payments_)
     {
-        ::datetime::detail::raise_error<std::logic_error>(
-            "Payment grouping requires payment terms");
+        DATETIME_THROW_LOGIC("Payment grouping requires payment terms");
     }
     const auto& payment = *parameters.payments_;
     DATETIME_CHECK_VALUE(

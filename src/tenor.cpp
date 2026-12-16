@@ -180,7 +180,7 @@ std::optional<int> tenor::days(bool strict) const
         }
         break;
     default:
-        DATETIME_THROW("tenor::days: unsupported tenor unit ", static_cast<int>(unit_));
+        DATETIME_THROW("tenor::days: unsupported tenor unit {}", static_cast<int>(unit_));
     }
 
     switch (unit_)
@@ -196,7 +196,7 @@ std::optional<int> tenor::days(bool strict) const
     case tenor_unit_enum::YEAR:
         return checked_mul(n_, 365, "days in years");
     default:
-        DATETIME_THROW("tenor::days: unsupported tenor unit ", static_cast<int>(unit_));
+        DATETIME_THROW("tenor::days: unsupported tenor unit {}", static_cast<int>(unit_));
     }
 }
 
@@ -287,7 +287,7 @@ tenor tenor::from_string(std::string_view t)
         out.unit_ = tenor_unit_enum::YEAR;
         break;
     default:
-        DATETIME_THROW_VALUE("Invalid tenor unit '", unit, "'. Valid units are: D, W, M, Y, B");
+        DATETIME_THROW_VALUE("Invalid tenor unit '{}'. Valid units are: D, W, M, Y, B", unit);
     }
     return out;
 }

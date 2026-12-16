@@ -30,7 +30,7 @@ bool boolean(const xmlNode* node)
     {
         return false;
     }
-    ::datetime::detail::raise_error<std::invalid_argument>("Invalid FpML boolean");
+    DATETIME_THROW_VALUE("Invalid FpML boolean");
 }
 std::optional<tenor> frequency(const xmlNode* node)
 {
@@ -66,7 +66,7 @@ pay_relative_to_enum relative_to(std::string_view input)
     {
         return pay_relative_to_enum::LAST_PRICING_DATE;
     }
-    ::datetime::detail::raise_error<std::invalid_argument>("Unsupported FpML date basis");
+    DATETIME_THROW_VALUE("Unsupported FpML date basis");
 }
 
 // FpML RollConventionEnum FRN, TBILL or SFE. FRN and TBILL need their resolved

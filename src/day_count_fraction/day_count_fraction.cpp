@@ -367,7 +367,7 @@ void day_count_fraction::initialize()
         break;
     default:
         DATETIME_THROW_VALUE(
-            "day_count_fraction: unsupported convention ", static_cast<int>(type_));
+            "day_count_fraction: unsupported convention {}", static_cast<int>(type_));
     }
 }
 
@@ -517,7 +517,7 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
         return before_calendar_day(end_date, start_date) ? -1.0 : 1.0;
 
     default:
-        DATETIME_THROW("day_count_fraction: unsupported convention ", static_cast<int>(type_));
+        DATETIME_THROW("day_count_fraction: unsupported convention {}", static_cast<int>(type_));
     }
 }
 
