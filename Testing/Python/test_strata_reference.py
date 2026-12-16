@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 
 import pytest
-from conftest import day, kdt, strata_rows
+
+from .conftest import day, kdt, strata_rows
 
 DAY_COUNTS = strata_rows("day_counts.inc", "STRATA_DCF")
 BUSINESS_DAYS = strata_rows("business_days.inc", "STRATA_BDC")
@@ -33,8 +35,10 @@ def test_day_count(convention: str, strata_calendars: dict[str, object]) -> None
 
 @pytest.mark.parametrize("convention", sorted({r[0] for r in BUSINESS_DAYS}))
 def test_business_day_convention(
-    convention: str, strata_calendars: dict[str, object], register
-) -> None:  # type: ignore[no-untyped-def]
+    convention: str,
+    strata_calendars: dict[str, object],
+    register: Callable[[str, object], object],
+) -> None:
     rules = {}
     for name, calendar in strata_calendars.items():
         register(name, calendar)

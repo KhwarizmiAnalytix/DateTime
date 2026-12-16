@@ -3,21 +3,24 @@
 
 """Target selection shared by the CMake and Bazel setup commands."""
 
+import argparse
 import os
 import re
 import sys
+from pathlib import Path
+from typing import Optional
 
 
-def add_bits(parser):
+def add_bits(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--bits",
         type=int,
         choices=(32, 64),
-        help="Windows target width (32 for x86, 64 for x64). Omit for the usual toolchain.",
+        help="Windows target width (32 for x86, 64 for x64). Defaults to toolchain.",
     )
 
 
-def bazel_flags(bits):
+def bazel_flags(bits: Optional[int]) -> list[str]:
     if bits is None:
         return []
     if sys.platform != "win32":
@@ -33,13 +36,13 @@ def bazel_flags(bits):
     return flags + ["--platforms=//bazel:windows_x64"]
 
 
-def build_directory(root, bits, default):
+def build_directory(root: Path, bits: Optional[int], default: str) -> Path:
     if bits is None:
         return root / default
     return root / ("build-x86" if bits == 32 else "build-x64")
 
 
-def cmake_flags(bits, generator, compiler):
+def cmake_flags(bits: Optional[int], generator: str, compiler: str) -> list[str]:
     if bits is None:
         return []
     if sys.platform != "win32":
@@ -60,7 +63,9 @@ def cmake_flags(bits, generator, compiler):
     ]
 
 
-def check_target(build, bits, generator, compiler):
+def check_target(
+    build: Path, bits: Optional[int], generator: str, compiler: str
+) -> None:
     """Do not silently reuse a build configured for the other target."""
     if bits is None:
         return

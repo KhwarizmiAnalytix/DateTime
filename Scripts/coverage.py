@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
@@ -22,13 +21,15 @@ def main() -> None:
         parser.error(
             "No LLVM profiles found; configure with --coverage=ON and run test first"
         )
-    tools = {}
+    tools: dict[str, str] = {}
     for tool in ["llvm-profdata", "llvm-cov"]:
-        tools[tool] = shutil.which(tool)
-        if not tools[tool]:
+        executable = shutil.which(tool)
+        if executable is None:
             parser.error(
                 tool + " is required; use the version matching your Clang compiler"
             )
+            return
+        tools[tool] = executable
     report = build / "coverage_report"
     report.mkdir(exist_ok=True)
     merged = report / "datetime.profdata"

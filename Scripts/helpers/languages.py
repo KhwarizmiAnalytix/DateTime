@@ -3,10 +3,13 @@
 
 """Language selection shared by setup, its dry run, and Bazel generation."""
 
+import argparse
+from typing import Collection, Sequence
+
 LANGUAGES = ("cxx", "python", "java", "csharp", "excel")
 
 
-def add_languages(parser, *, bazel=False):
+def add_languages(parser: argparse.ArgumentParser, *, bazel: bool = False) -> None:
     group = parser.add_argument_group("Languages (combine flags to select several)")
     suffix = "binding sources" if bazel else "binding and its tests"
     for name in LANGUAGES:
@@ -23,7 +26,7 @@ def add_languages(parser, *, bazel=False):
         )
 
 
-def selected_bindings(languages):
+def selected_bindings(languages: Sequence[str]) -> list[str]:
     if "csharp" in languages:
         raise ValueError(
             "--csharp requires a C# backend, not yet available in XsigmaBind"
@@ -31,7 +34,9 @@ def selected_bindings(languages):
     return [name for name in LANGUAGES if name != "cxx" and name in languages]
 
 
-def configure_languages(args, actions):
+def configure_languages(
+    args: argparse.Namespace, actions: Collection[str]
+) -> list[str]:
     """Resolve language flags before converting named options to cache entries."""
     if not args.languages:
         return []
@@ -50,7 +55,7 @@ def configure_languages(args, actions):
     return flags
 
 
-def build_targets(languages, actions):
+def build_targets(languages: Sequence[str], actions: Collection[str]) -> list[str]:
     """Filter a build of an already configured, possibly multi-language tree."""
     if not languages or "config" in actions:
         return []
@@ -65,7 +70,7 @@ def build_targets(languages, actions):
     return targets
 
 
-def test_labels(languages):
+def test_labels(languages: Sequence[str]) -> list[str]:
     if not languages:
         return []
     # Native tests already carry the Unit label, including in older build trees.

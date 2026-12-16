@@ -28,12 +28,10 @@ endif()
 option(DATETIME_ENABLE_TESTING "Build DateTime tests"
        ${datetime_testing_default}
 )
-option(DATETIME_ENABLE_CXX_TESTS "Include native C++ tests when testing is enabled" ON)
+option(DATETIME_ENABLE_CXX_TESTS "Include native C++ tests" ON)
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
-option(
-  DATETIME_ENABLE_BINDINGS
-  "Generate language bindings with XsigmaBind (see Cmake/DateTimeBindings.cmake)"
-  OFF
+option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XsigmaBind"
+       OFF
 )
 set(DATETIME_BINDINGS_LANGUAGES "python;java;excel"
     CACHE STRING

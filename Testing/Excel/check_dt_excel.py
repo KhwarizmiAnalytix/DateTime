@@ -5,45 +5,52 @@
 
     python check_dt_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
 
-For example, after `python Scripts/setup.py config.build.bindings.release.ninja.clang-cl`:
+For example, after `python Scripts/setup.py
+config.build.bindings.release.ninja.clang-cl`:
     python check_dt_excel.py <build>/xsigma_bind/excel/datetime.xll <build>/bin
-The mock host is Testing/Python/e2e/mock_excel.py of the XSigmaBind checkout: the folder named by
-XSIGMA_BIND_MOCK_EXCEL_DIR (ctest sets it), else that of the checkout next to this repository.
+The mock host is Testing/Python/e2e/mock_excel.py of the XSigmaBind checkout: the
+folder named by XSIGMA_BIND_MOCK_EXCEL_DIR (ctest sets it), else that of the
+checkout next to this repository.
 `python Scripts/setup.py config.build.bindings.test` runs this as the test
 DateTime.bindings.excel.check_dt_excel.
 """
 
 import datetime as dt
+import importlib
 import os
 import sys
 from pathlib import Path
 
+mock_root = Path(__file__).resolve().parents[3] / "XSigmaBind"
 sys.path.insert(
     0,
     os.environ.get("XSIGMA_BIND_MOCK_EXCEL_DIR")
-    or str(Path(__file__).resolve().parents[3] / "XSigmaBind" / "Testing" / "Python" / "e2e"),
+    or str(mock_root / "Testing" / "Python" / "e2e"),
 )
-os.add_dll_directory(str(Path(sys.argv[2]).resolve()))
-from mock_excel import CellError, Excel  # noqa: E402
+add_directory = getattr(os, "add_dll_directory", None)
+if add_directory is None:
+    raise SystemExit("Excel add-in checks require Windows")
+dll_directory = add_directory(str(Path(sys.argv[2]).resolve()))
+mock_excel = importlib.import_module("mock_excel")
 
-xl = Excel(sys.argv[1])
+xl = mock_excel.Excel(sys.argv[1])
 call = xl.call
 n = 0
 
 
-def ok(cond, what):
+def ok(cond: object, what: str) -> None:
     global n
     n += 1
     assert cond, what
     print("ok  ", what)
 
 
-def day(y, m, d):
+def day(y: int, m: int, d: int) -> int:
     return (dt.date(y, m, d) - dt.date(1899, 12, 30)).days
 
 
-def is_error(v):
-    return isinstance(v, CellError)
+def is_error(v: object) -> bool:
+    return isinstance(v, mock_excel.CellError)
 
 
 xmas, newyear = day(2026, 12, 25), day(2027, 1, 1)

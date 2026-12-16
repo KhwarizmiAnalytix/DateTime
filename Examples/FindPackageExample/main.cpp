@@ -15,6 +15,7 @@
 #endif
 
 int main()
+try
 {
 #ifdef DATETIME_EXAMPLE_FPML
     const datetime::fpml::document xml(
@@ -77,4 +78,9 @@ int main()
     }
     std::cout << "DateTime: " << from << " to " << to << '\n';
     return 0;
+}
+catch (const std::exception& error)
+{
+    std::cerr << error.what() << '\n';
+    return 1;
 }

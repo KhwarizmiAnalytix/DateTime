@@ -14,6 +14,10 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .bazel import BazelBuild
 
 from .languages import selected_bindings
 
@@ -30,14 +34,17 @@ def require_xsigma_bind() -> None:
         )
 
 
-def compile_flags(graph):
+def compile_flags(graph: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Include directories and defines of this repository's compile actions."""
     labels = {target["id"]: target["label"] for target in graph.get("targets", [])}
-    includes, defines = {}, {}  # ordered sets
+    includes: dict[str, None] = {}
+    defines: dict[str, None] = {}
     for action in graph.get("actions", []):
         if not labels.get(action.get("targetId"), "").startswith("//"):
             continue
-        pending = None  # set that takes the next argument: `-I dir`
+        pending: Optional[dict[str, None]] = (
+            None  # set that takes the next argument: `-I dir`
+        )
         for argument in action.get("arguments", []):
             if pending is not None:
                 pending[argument] = None
@@ -54,22 +61,22 @@ def compile_flags(graph):
     return list(includes), list(defines)
 
 
-def load_config(repository):
-    try:
+def load_config(repository: Path) -> dict[str, Any]:
+    if sys.version_info >= (3, 11):
         import tomllib
-    except ImportError:  # Python 3.10
+    else:
         import tomli as tomllib
     with (repository / CONFIG).open("rb") as stream:
         return tomllib.load(stream)
 
 
-def xsigma_bind(*arguments) -> None:
+def xsigma_bind(*arguments: object) -> None:
     command = [sys.executable, "-m", "xsigma_bind", *map(str, arguments)]
     print("Running:", subprocess.list2cmdline(command), flush=True)
     subprocess.run(command, check=True)
 
 
-def generate(build) -> None:
+def generate(build: "BazelBuild") -> None:
     """Generate the bindings of the library that `build` (a BazelBuild) builds."""
     config = load_config(build.root)
     name = config["library"]["target"]
@@ -93,7 +100,7 @@ def generate(build) -> None:
     output_base = Path(build.info("output_base"))
     execution_root = Path(build.info("execution_root"))
 
-    def resolve(path):
+    def resolve(path: str) -> Path:
         parts = Path(path).parts
         if parts[:1] == ("external",):
             return output_base / path
@@ -124,9 +131,9 @@ def generate(build) -> None:
         + "".join(f"-D{define}\n" for define in defines),
         encoding="utf-8",
     )
-    models = {}
+    models: dict[str, Path] = {}
 
-    def model(package):
+    def model(package: str) -> Path:
         """api.json of `package`, after those of the packages it imports."""
         if package in models:
             return models[package]
@@ -139,7 +146,7 @@ def generate(build) -> None:
         imports = []
         for dependency in settings.get("dependencies", {}):
             imports += ["--import", model(dependency)]
-        api = output / library["target"] / "api.json"
+        api: Path = output / library["target"] / "api.json"
         api.parent.mkdir(parents=True, exist_ok=True)
         include_dirs = []
         for directory in library["include"]:
@@ -172,8 +179,8 @@ def generate(build) -> None:
     for language in languages:
         arguments = ["generate", "--model", api, "--lang", language]
         arguments += ["--out", api.parent / directories[language]]
-        for dependency in config.get("dependencies", {}):
-            arguments += ["--import", models[dependency]]
+        for package_name in config.get("dependencies", {}):
+            arguments += ["--import", models[package_name]]
         if extensions.is_dir():
             arguments += ["--extensions", extensions]
         xsigma_bind(*arguments)

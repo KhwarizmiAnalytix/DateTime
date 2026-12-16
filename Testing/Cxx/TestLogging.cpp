@@ -27,6 +27,31 @@ template <typename Throw> std::string message_of(Throw&& thrower)
     ADD_FAILURE() << "Expected a throw";
     return {};
 }
+
+void throw_unit()
+{
+    DATETIME_THROW("unit {} of {}", 3, "D");
+}
+
+void throw_bad_value()
+{
+    DATETIME_THROW_VALUE("bad value {}", 42);
+}
+
+void check_bad_value()
+{
+    DATETIME_CHECK_VALUE(1 > 2, "bad value {}", 42);
+}
+
+void check_without_message()
+{
+    DATETIME_CHECK(1 > 2);
+}
+
+void check_with_message()
+{
+    DATETIME_CHECK(1 > 2, "got {}", 1);
+}
 }  // namespace
 
 TEST(DateTimeLogging, ThrowsTheStandardExceptionsInEveryBuild)
@@ -43,12 +68,11 @@ TEST(DateTimeLogging, ThrowsTheStandardExceptionsInEveryBuild)
 
 TEST(DateTimeLogging, MessagesAreFormatStrings)
 {
-    EXPECT_EQ(message_of([] { DATETIME_THROW("unit {} of {}", 3, "D"); }), "unit 3 of D");
-    EXPECT_EQ(message_of([] { DATETIME_THROW_VALUE("bad value {}", 42); }), "bad value 42");
-    EXPECT_EQ(message_of([] { DATETIME_CHECK_VALUE(1 > 2, "bad value {}", 42); }), "bad value 42");
-    EXPECT_EQ(message_of([] { DATETIME_CHECK(1 > 2); }), "Check failed: 1 > 2");
-    EXPECT_EQ(
-        message_of([] { DATETIME_CHECK(1 > 2, "got {}", 1); }), "Check failed: 1 > 2 - got 1");
+    EXPECT_EQ(message_of(throw_unit), "unit 3 of D");
+    EXPECT_EQ(message_of(throw_bad_value), "bad value 42");
+    EXPECT_EQ(message_of(check_bad_value), "bad value 42");
+    EXPECT_EQ(message_of(check_without_message), "Check failed: 1 > 2");
+    EXPECT_EQ(message_of(check_with_message), "Check failed: 1 > 2 - got 1");
 }
 
 #if defined(DATETIME_HAS_LOGGING)
@@ -78,11 +102,10 @@ TEST(DateTimeLogging, ErrorsAreAlsoLoggingExceptions)
 TEST(DateTimeLogging, LogsThroughLogging)
 {
     std::string received;
-    logging::logger::add_callback("datetime-test",
+    logging::logger::add_callback(
+        "datetime-test",
         [](void* data, const logging::logger::Message& event)
-        {
-            *static_cast<std::string*>(data) = event.message;
-        },
+        { *static_cast<std::string*>(data) = event.message; },
         &received,
         logging::logger_verbosity_enum::VERBOSITY_INFO);
     DATETIME_LOG_WARNING("value {{{}}}", 42);

@@ -509,8 +509,6 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
         return (double)(calendar_->number_of_business_days(start_date, end_date));
 
     case day_count_fraction_enum::B_1_1:
-        return before_calendar_day(end_date, start_date) ? -1.0 : 1.0;
-
     case day_count_fraction_enum::B_1_2:
     case day_count_fraction_enum::B_1_4:
         // Same rule as 1/1: a fixed ratio, negated for a reversed period.

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#include "day_count_fraction/day_count_fraction_enum.h"
 #include "common/datetime_macros.h"
+#include "day_count_fraction/day_count_fraction_enum.h"
 
 #include <algorithm>
 #include <iterator>

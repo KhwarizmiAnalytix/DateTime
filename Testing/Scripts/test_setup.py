@@ -8,15 +8,18 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def load(name):
+def load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, ROOT / "Scripts" / (name + ".py")
     )
+    if spec is None or spec.loader is None:
+        raise ImportError(name)
     module = importlib.util.module_from_spec(spec)
     with mock.patch.object(sys, "path", [str(ROOT / "Scripts"), *sys.path]):
         spec.loader.exec_module(module)
@@ -24,8 +27,10 @@ def load(name):
 
 
 class SetupTests(unittest.TestCase):
+    """Exercise build arguments, cache validation and subprocess failures."""
+
     @mock.patch.object(sys, "platform", "win32")
-    def test_windows_target_width(self):
+    def test_windows_target_width(self) -> None:
         cmake = load("setup")
         bazel = load("setup_bazel")
         from helpers.bazel import BazelBuild
@@ -60,7 +65,7 @@ class SetupTests(unittest.TestCase):
                         bits == "32",
                     )
 
-    def test_reject_wrong_width_cache(self):
+    def test_reject_wrong_width_cache(self) -> None:
         load("setup")
         from helpers.architecture import check_target
 
@@ -73,7 +78,7 @@ class SetupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "build-dir"):
                 check_target(build, 64, "Visual Studio 18 2026", "msvc")
 
-    def test_bits_are_opt_in(self):
+    def test_bits_are_opt_in(self) -> None:
         for name in ("setup", "setup_bazel"):
             module = load(name)
             command = next(module.commands(module.parser().parse_args(["build"])))

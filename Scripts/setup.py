@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
@@ -21,6 +20,7 @@ Usage:
 """
 
 import glob
+import importlib
 import importlib.util
 import os
 import platform
@@ -30,21 +30,8 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
-
-try:
-    import colorama
-    from colorama import Fore, Style
-
-    colorama.init()
-except ImportError:  # Windows CLI smoke and some CI jobs skip pip install
-
-    class Fore:  # pylint: disable=too-few-public-methods
-        BLUE = CYAN = GREEN = YELLOW = RED = WHITE = ""
-
-    class Style:  # pylint: disable=too-few-public-methods
-        RESET_ALL = ""
-
+from types import SimpleNamespace
+from typing import Any, Optional
 
 import helpers.build as build_helper
 import helpers.cli as cli_helper
@@ -59,6 +46,22 @@ _planning_main = _planning_helper.main
 
 __all__ = ["DateTimeFlags", "DateTimeConfiguration", "commands", "parser", "main"]
 
+
+def _load_colors() -> tuple[Any, Any]:
+    """Return colorama's Fore and Style, or blank stand-ins when it is absent."""
+    try:
+        colorama = importlib.import_module("colorama")
+    except ImportError:  # Windows CLI smoke and some CI jobs skip pip install
+        blank = SimpleNamespace(
+            BLUE="", CYAN="", GREEN="", YELLOW="", RED="", WHITE="", RESET_ALL=""
+        )
+        return blank, blank
+    colorama.init()
+    return colorama.Fore, colorama.Style
+
+
+Fore, Style = _load_colors()
+
 DEBUG_FLAG = False
 
 
@@ -72,7 +75,7 @@ class ErrorLogger:
             self.log_dir
             / f"datetime_build_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
         )
-        self.errors = []
+        self.errors: list[dict[str, Any]] = []
 
     def log_error(
         self,
@@ -115,7 +118,7 @@ class SummaryReporter:
     """Generate and display summary reports for various analysis tools."""
 
     def __init__(self) -> None:
-        self.reports = {}
+        self.reports: dict[str, dict[str, Any]] = {}
 
     def add_cppcheck_report(self, log_file: str, exit_code: int) -> None:
         if not os.path.exists(log_file):
@@ -266,7 +269,7 @@ class SummaryReporter:
             self._display_tool_summary(tool, report)
         print_status("=" * 80, "INFO")
 
-    def _display_tool_summary(self, tool: str, report: dict) -> None:
+    def _display_tool_summary(self, tool: str, report: dict[str, Any]) -> None:
         tool_name = tool.upper()
         if report["status"] == "not_run":
             print_status(f"{tool_name}: Not executed", "INFO")
@@ -308,20 +311,24 @@ class SummaryReporter:
             print_status(f"Covered Lines:  {covered_lines}", "INFO")
             print_status(
                 f"Coverage:       {coverage_percent:.2f}%",
-                "SUCCESS"
-                if coverage_percent >= 95.0
-                else "WARNING"
-                if coverage_percent >= 80.0
-                else "ERROR",
+                (
+                    "SUCCESS"
+                    if coverage_percent >= 95.0
+                    else "WARNING"
+                    if coverage_percent >= 80.0
+                    else "ERROR"
+                ),
             )
             if report.get("total_functions", 0) > 0:
                 print_status(
-                    f"Function Coverage: {report.get('function_coverage_percent', 0.0):.2f}%",
+                    "Function Coverage: "
+                    f"{report.get('function_coverage_percent', 0.0):.2f}%",
                     "INFO",
                 )
             if report.get("total_regions", 0) > 0:
                 print_status(
-                    f"Region Coverage:   {report.get('region_coverage_percent', 0.0):.2f}%",
+                    "Region Coverage:   "
+                    f"{report.get('region_coverage_percent', 0.0):.2f}%",
                     "INFO",
                 )
             report_file = report.get("report_file", "")
@@ -395,7 +402,8 @@ def check_xcode_availability() -> bool:
         )
         if "command line tools instance" in stderr_output:
             print_status(
-                "Xcode Command Line Tools found, but full Xcode is required for Xcode generator",
+                "Xcode Command Line Tools found, but full "
+                "Xcode is required for Xcode generator",
                 "WARNING",
             )
         else:
@@ -420,7 +428,7 @@ def print_status(message: str, status: str = "INFO", end: str = "\n") -> None:
     print(f"{color}[{status}]{Style.RESET_ALL} {message}", end=end)
 
 
-def debug_print(message) -> None:
+def debug_print(message: str) -> None:
     if DEBUG_FLAG:
         print(message)
 
@@ -431,7 +439,7 @@ class DateTimeFlags:
     OFF = "OFF"
     ON = "ON"
 
-    def __init__(self, arg_list) -> None:
+    def __init__(self, arg_list: list[str]) -> None:
         self.requested_build_type = next(
             (
                 cli_helper.canonical_build_type(arg)
@@ -479,7 +487,8 @@ class DateTimeFlags:
             "build shared (default) or static libraries",
             "build the DateTime test suite (DATETIME_ENABLE_TESTING; default ON)",
             "build DateTime example programs",
-            "generate the language bindings with XsigmaBind (DATETIME_ENABLE_BINDINGS; default OFF)",
+            "generate the language bindings with XsigmaBind "
+            "(DATETIME_ENABLE_BINDINGS; default OFF)",
             "enable GoogleTest for DateTime (default ON; token disables it)",
             "enable Google Benchmark for DateTime (default ON; token disables it)",
             "force Itanium ABI demangling on (default: auto-detected by CMake)",
@@ -497,7 +506,8 @@ class DateTimeFlags:
             "sanitizer type: address, undefined, thread, memory, leak",
             "enable check-only spell checking",
             "execute the test suite under Valgrind",
-            "linker: --linker.default, --linker.mold, --linker.lld, --linker.gold, --linker.lld-link",
+            "linker: --linker.default, --linker.mold, "
+            "--linker.lld, --linker.gold, --linker.lld-link",
             "enable code coverage instrumentation",
             "C++ standard: cxx17, cxx20, cxx23",
             "LTO mode: off | thin | full | ipo | auto (bare 'lto' = auto)",
@@ -566,7 +576,7 @@ class DateTimeFlags:
             key: value for key, value in self.__name.items() if key in self.__key
         }
 
-    def __fill_option_flags(self, arg_list) -> None:
+    def __fill_option_flags(self, arg_list: list[str]) -> None:
         debug_print("Fill option flags")
         self.__set_default_flags()
         self.__process_arg_list(arg_list)
@@ -576,7 +586,8 @@ class DateTimeFlags:
         self.__value = dict.fromkeys(self.__key, self.OFF)
         self.__value.update(
             {
-                "static": self.ON,  # BUILD_SHARED_LIBS default is ON, so static=ON means "shared"
+                # BUILD_SHARED_LIBS default is ON, so static=ON means "shared"
+                "static": self.ON,
                 "test": self.ON,  # DATETIME_ENABLE_TESTING default ON
                 "gtest": self.ON,  # DATETIME_ENABLE_GTEST default ON
                 "benchmark": self.ON,  # DATETIME_ENABLE_BENCHMARK default ON
@@ -592,7 +603,7 @@ class DateTimeFlags:
             }
         )
 
-    def __process_arg_list(self, arg_list) -> None:
+    def __process_arg_list(self, arg_list: list[str]) -> None:
         sanitizer_list = ["address", "undefined", "thread", "memory", "leak"]
         cxx_std_list = ["cxx17", "cxx20", "cxx23"]
         cache_type_list = ["none", "ccache", "sccache", "buildcache"]
@@ -635,7 +646,8 @@ class DateTimeFlags:
                     print_status(f"LTO mode: {lto_mode}", "INFO")
                 else:
                     print_status(
-                        f"Unknown LTO mode '{lto_mode}'. Valid options: {', '.join(lto_modes)}",
+                        f"Unknown LTO mode '{lto_mode}'. "
+                        f"Valid options: {', '.join(lto_modes)}",
                         "ERROR",
                     )
                     sys.exit(1)
@@ -650,7 +662,8 @@ class DateTimeFlags:
                         name for name in linker_list if name != "default"
                     )
                     print_status(
-                        f"Unknown linker '{linker_value}'. Valid options: {valid_linkers}",
+                        f"Unknown linker '{linker_value}'. "
+                        f"Valid options: {valid_linkers}",
                         "ERROR",
                     )
                     sys.exit(1)
@@ -663,7 +676,7 @@ class DateTimeFlags:
                 self.__value["cxxstd"] = std_version
                 print_status(f"Setting C++ standard to C++{std_version}", "INFO")
             elif re.match(r"^c\+\+(\d+)$", arg.lower()):
-                std_version = re.match(r"^c\+\+(\d+)$", arg.lower()).group(1)
+                std_version = arg[3:]
                 self.__value["cxxstd"] = std_version
                 print_status(f"Setting C++ standard to C++{std_version}", "INFO")
             elif arg in self.__key:
@@ -674,7 +687,8 @@ class DateTimeFlags:
                     self.__value["lto"] = "auto"
                     self.builder_suffix += "_lto_auto"
                 else:
-                    # CMake default OFF (or auto-detected): providing the token turns it ON.
+                    # CMake default OFF (or auto-detected): providing the token turns
+                    # it ON.
                     self.__value[arg] = self.ON
 
                 if arg not in ("test", "build", "benchmark"):
@@ -695,7 +709,8 @@ class DateTimeFlags:
             and self.__value.get("test") != self.ON
         ):
             print_status(
-                "Coverage enabled but testing is disabled - enabling tests automatically.",
+                "Coverage enabled but testing is "
+                "disabled - enabling tests automatically.",
                 "WARNING",
             )
             self.__value["test"] = self.ON
@@ -705,25 +720,29 @@ class DateTimeFlags:
             and importlib.util.find_spec("coverage_tool") is None
         ):
             print_status(
-                "coverage-tool is not installed. Install with: pip install coverage-tool",
+                "coverage-tool is not installed. "
+                "Install with: pip install coverage-tool",
                 "ERROR",
             )
             sys.exit(1)
 
         if self.__value.get("spell") == self.ON:
             print_status(
-                "SPELL CHECKING ENABLED: Automatic spelling corrections will be applied during build!",
+                "SPELL CHECKING ENABLED: Automatic spelling "
+                "corrections will be applied during build!",
                 "WARNING",
             )
             print_status(
-                "Ensure you have committed your changes before building with this option.",
+                "Ensure you have committed your changes "
+                "before building with this option.",
                 "WARNING",
             )
 
         backend = self.__value.get("backend", "")
         if backend and backend not in ["NATIVE", "LOGURU", "GLOG", "SPDLOG"]:
             print_status(
-                f"Invalid logging backend '{backend}'. Valid options: native, loguru, glog, spdlog",
+                f"Invalid logging backend '{backend}'. "
+                "Valid options: native, loguru, glog, spdlog",
                 "ERROR",
             )
             sys.exit(1)
@@ -732,17 +751,20 @@ class DateTimeFlags:
             cxxstd = self.__value.get("cxxstd") or "20"
             if int(cxxstd) < 20:
                 print_status(
-                    f"stdformat requires C++20 or newer (got cxx{cxxstd}); DATETIME_FORMAT_USE_STD will fail to configure.",
+                    f"stdformat requires C++20 or newer (got cxx{cxxstd}); "
+                    "DATETIME_FORMAT_USE_STD will fail to configure.",
                     "ERROR",
                 )
                 sys.exit(1)
 
     @staticmethod
-    def find_case_insensitive(element, lst):
+    def find_case_insensitive(element: str, lst: list[str]) -> Optional[str]:
         element_lower = element.lower()
         return next((item for item in lst if element_lower == item.lower()), None)
 
-    def create_cmake_flags(self, cmake_cmd_flags, build_enum, system):
+    def create_cmake_flags(
+        self, cmake_cmd_flags: list[str], build_enum: str, system: str
+    ) -> str:
         debug_print("Create cmake flags")
         del (
             system
@@ -774,16 +796,16 @@ class DateTimeFlags:
         for key, description in zip(self.__key, self.__description):
             print(f"{key:<20}{description}")
 
-    def is_coverage(self):
+    def is_coverage(self) -> bool:
         return self.__value["coverage"] == self.ON
 
-    def is_valgrind(self):
+    def is_valgrind(self) -> bool:
         return self.__value.get("valgrind") == self.ON
 
-    def is_cppcheck(self):
+    def is_cppcheck(self) -> bool:
         return self.__value["cppcheck"] == self.ON
 
-    def get_sanitizer_type(self):
+    def get_sanitizer_type(self) -> Optional[str]:
         if self.__value.get("sanitizer") == self.ON:
             return self.__value.get("sanitizer_enum")
         return None
@@ -792,7 +814,7 @@ class DateTimeFlags:
 class DateTimeConfiguration:
     """Drives config/build/test/coverage for DateTime from parsed dotted-token args."""
 
-    def __init__(self, args_list) -> None:
+    def __init__(self, args_list: list[str]) -> None:
         self.source_path = Path(__file__).resolve().parents[1]
         self.extra_cmake_args: list[str] = []
         missing_deps = check_dependencies()
@@ -841,11 +863,11 @@ class DateTimeConfiguration:
         self.__compiler_user_specified = False
         print(f"================= {self.__value['system']} platform =================")
 
-    def __fill_compilation_flags(self, args_list) -> None:
+    def __fill_compilation_flags(self, args_list: list[str]) -> None:
         for arg in args_list:
             self.__process_arg(arg)
 
-    def __process_arg(self, arg) -> None:
+    def __process_arg(self, arg: str) -> None:
         if arg == "ninja":
             self.__set_ninja_flags()
         elif arg == "xcode":
@@ -889,20 +911,20 @@ class DateTimeConfiguration:
                 print_status("Xcode generator is only available on macOS", "WARNING")
             self.__set_ninja_flags()
 
-    def __is_clang_compiler(self, arg):
+    def __is_clang_compiler(self, arg: str) -> bool:
         return "clang" in arg and arg not in ["clang-cl", "clangtidy"]
 
-    def __set_clang_compiler(self, arg) -> None:
+    def __set_clang_compiler(self, arg: str) -> None:
         self.__value["cmake_c_compiler"] = f"-DCMAKE_C_COMPILER={arg}"
         self.__value["cmake_cxx_compiler"] = (
             f"-DCMAKE_CXX_COMPILER={arg.replace('clang', 'clang++')}"
         )
         self.__compiler_user_specified = True
 
-    def __is_gcc_compiler(self, arg):
+    def __is_gcc_compiler(self, arg: str) -> bool:
         return ("gcc" in arg or "g++" in arg) and arg not in ["cppcheck"]
 
-    def __set_gcc_compiler(self, arg) -> None:
+    def __set_gcc_compiler(self, arg: str) -> None:
         if "g++" in arg:
             self.__value["cmake_cxx_compiler"] = f"-DCMAKE_CXX_COMPILER={arg}"
             self.__value["cmake_c_compiler"] = (
@@ -915,13 +937,13 @@ class DateTimeConfiguration:
             )
         self.__compiler_user_specified = True
 
-    def __is_visual_studio(self, arg):
+    def __is_visual_studio(self, arg: str) -> bool:
         return (
             arg in ["vs17", "vs19", "vs22", "vs26"]
             and self.__value["system"] == "Windows"
         )
 
-    def __set_visual_studio(self, arg) -> None:
+    def __set_visual_studio(self, arg: str) -> None:
         vs_versions = {
             "vs17": ("Visual Studio 15 2017 Win64", "build_vs17"),
             "vs19": ("Visual Studio 16 2019", "build_vs19"),
@@ -941,12 +963,12 @@ class DateTimeConfiguration:
         self.__value["arg_cmake_verbose"] = "--loglevel=VERBOSE"
         self.__value["verbosity"] = "-VV"
 
-    def config(self, source_path, build_path) -> Optional[int]:
+    def config(self, source_path: str, build_path: str) -> Optional[int]:
         if self.__value["config"] != "config":
             return 0
         print_status("Configuring build...", "INFO")
         try:
-            cmake_flags = []
+            cmake_flags: list[str] = []
             self.__value["build_enum"] = self.__datetime_flags.create_cmake_flags(
                 cmake_flags, self.__value["build_enum"], self.__value["system"]
             )
@@ -979,6 +1001,7 @@ class DateTimeConfiguration:
             self.error_logger.log_error("cmake", str(e), "Configuring the build system")
             print_status(f"Configuration failed: {e}", "ERROR")
             sys.exit(1)
+        return 0
 
     def build(self) -> Optional[int]:
         if self.__value["build"] != "build":
@@ -1000,8 +1023,9 @@ class DateTimeConfiguration:
             self.error_logger.log_error("build", str(e), "Building the project")
             print_status(f"Build failed: {e}", "ERROR")
             sys.exit(1)
+        return 0
 
-    def cppcheck(self, source_path, build_path):
+    def cppcheck(self, source_path: str, build_path: str) -> int:
         if self.__value["build"] != "build" or not self.__datetime_flags.is_cppcheck():
             return 0
         print_status("Starting static code analysis with cppcheck...", "INFO")
@@ -1038,7 +1062,7 @@ class DateTimeConfiguration:
             print_status(f"Unexpected error during cppcheck execution: {e}", "ERROR")
             return 1
 
-    def test(self, source_path, build_path):
+    def test(self, source_path: str, build_path: str) -> int:
         if self.__value["test"] != "test":
             return 0
         if self.__datetime_flags.is_valgrind():
@@ -1057,7 +1081,7 @@ class DateTimeConfiguration:
             source_path=source_path,
         )
 
-    def coverage(self, source_path, build_path) -> int:
+    def coverage(self, source_path: str, build_path: str) -> int:
         if self.__value["build"] != "build" or not self.__datetime_flags.is_coverage():
             return 0
         print_status(
@@ -1067,7 +1091,8 @@ class DateTimeConfiguration:
             from coverage_tool import get_coverage
         except ImportError:
             print_status(
-                "coverage-tool is not installed. Install with: pip install coverage-tool",
+                "coverage-tool is not installed. "
+                "Install with: pip install coverage-tool",
                 "ERROR",
             )
             return 1
@@ -1090,14 +1115,14 @@ class DateTimeConfiguration:
     def __shell_flag(self) -> bool:
         return False
 
-    def move_to_build_folder(self):
+    def move_to_build_folder(self) -> str:
         build_folder = self.source_path / self.__value["build_folder"]
         build_folder.mkdir(parents=True, exist_ok=True)
         os.chdir(build_folder)
         return str(build_folder)
 
 
-def parse_args(args):
+def parse_args(args: list[str]) -> list[str]:
     """Parse command line arguments, handling dotted-flag notation first."""
     processed_args = []
     for arg in args:
@@ -1108,7 +1133,8 @@ def parse_args(args):
                 processed_args.extend(["sanitizer", sanitizer_type])
             else:
                 print_status(
-                    f"Invalid sanitizer type: {sanitizer_type}. Valid options: {', '.join(valid_sanitizers)}",
+                    f"Invalid sanitizer type: {sanitizer_type}. "
+                    f"Valid options: {', '.join(valid_sanitizers)}",
                     "ERROR",
                 )
                 sys.exit(1)
@@ -1119,7 +1145,8 @@ def parse_args(args):
                 processed_args.append(f"lto.{lto_mode}")
             else:
                 print_status(
-                    f"Invalid LTO mode '{lto_mode}'. Valid options: {', '.join(valid_lto_modes)}",
+                    f"Invalid LTO mode '{lto_mode}'. Valid "
+                    f"options: {', '.join(valid_lto_modes)}",
                     "ERROR",
                 )
                 sys.exit(1)
@@ -1130,7 +1157,8 @@ def parse_args(args):
                 processed_args.append(backend_value)
             else:
                 print_status(
-                    f"Invalid logging backend: {backend_value}. Valid options: {', '.join(valid_backends)}",
+                    f"Invalid logging backend: {backend_value}. "
+                    f"Valid options: {', '.join(valid_backends)}",
                     "ERROR",
                 )
                 sys.exit(1)
@@ -1139,7 +1167,8 @@ def parse_args(args):
         elif re.search(r"[/\\]", arg) and re.search(
             r"[Cc]lang|[Gg][Cc][Cc]|[Gg]\+\+", arg
         ):
-            # Compiler path argument (e.g. C:/msys64/mingw64/bin/clang.exe) — pass through verbatim.
+            # Compiler path argument (e.g. C:/msys64/mingw64/bin/clang.exe) — pass
+            # through verbatim.
             processed_args.append(arg)
         else:
             for part in re.split(r"\.|\ ", arg.lower()):
@@ -1147,7 +1176,7 @@ def parse_args(args):
     return ["bindings" if arg == "binding" else arg for arg in processed_args]
 
 
-def main(argv=None):
+def main(argv: Optional[list[str]] = None) -> Optional[int]:
     """Parse CLI args and drive config/build/test/coverage, or print --help."""
     arguments = sys.argv[1:] if argv is None else list(argv)
     if "--dry-run" in arguments:
@@ -1192,7 +1221,7 @@ def main(argv=None):
         print("  --sanitizer.address | .undefined | .thread | .memory | .leak")
         print("\nAvailable options:")
         DateTimeFlags([]).helper()
-        return
+        return None
 
     try:
         arg_list = parse_args(setup_arguments)
@@ -1247,7 +1276,8 @@ def main(argv=None):
             compilation_calc.summary_reporter.display_summary()
             if compilation_calc.error_logger.has_errors():
                 print_status(
-                    f"Error log available at: {compilation_calc.error_logger.get_log_file_path()}",
+                    "Error log available at: "
+                    f"{compilation_calc.error_logger.get_log_file_path()}",
                     "INFO",
                 )
 
@@ -1263,6 +1293,8 @@ def main(argv=None):
         if DEBUG_FLAG:
             raise
         sys.exit(1)
+
+    return None
 
 
 if __name__ == "__main__":

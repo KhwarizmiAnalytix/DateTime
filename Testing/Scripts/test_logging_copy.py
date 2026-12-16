@@ -18,6 +18,8 @@ SCRIPTS = ROOT / "Scripts"
 SPEC = importlib.util.spec_from_file_location(
     "datetime_copied_setup", SCRIPTS / "setup.py"
 )
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(str(SCRIPTS / "setup.py"))
 setup = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", [str(SCRIPTS), *sys.path]):
     SPEC.loader.exec_module(setup)
@@ -30,11 +32,12 @@ class CopiedSetupTests(unittest.TestCase):
             flags = setup.DateTimeFlags(
                 setup.parse_args(
                     [
-                        "config.build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto"
+                        "config.build.test.clangtidy.iwyu.cppcheck.coverage."
+                        "ICECC.SCCACHE.lto"
                     ]
                 )
             )
-            command = []
+            command: list[str] = []
             mode = flags.create_cmake_flags(command, "Release", "Darwin")
         self.assertEqual(mode, "Debug")
         self.assertIn("-DDATETIME_CACHE_BACKEND=sccache", command)

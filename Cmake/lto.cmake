@@ -40,8 +40,7 @@ function(datetime_target_apply_lto target)
   if(mode STREQUAL "thin")
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR MSVC)
       message(
-        FATAL_ERROR
-          "ThinLTO requires Clang with its GNU-style driver; use DATETIME_LTO_MODE=ipo for this compiler"
+        FATAL_ERROR "Use GNU-style Clang for ThinLTO or DATETIME_LTO_MODE=ipo"
       )
     endif()
     set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

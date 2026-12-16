@@ -12,9 +12,13 @@ import sys
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .bazel import BazelBuild
 
 
-def required_tool(*names):
+def required_tool(*names: str) -> str:
     for name in names:
         tool = shutil.which(name)
         if tool:
@@ -24,7 +28,7 @@ def required_tool(*names):
     raise RuntimeError("Required tool not found: " + " or ".join(names))
 
 
-def analysis_arguments(arguments):
+def analysis_arguments(arguments: list[str]) -> list[str]:
     """Remove compiler outputs/instrumentation; retain the selected ABI and includes."""
     result = []
     skip = False
@@ -46,7 +50,9 @@ def analysis_arguments(arguments):
     return result
 
 
-def compilation_database(graph, execution_root, compiler):
+def compilation_database(
+    graph: dict[str, Any], execution_root: Path, compiler: str
+) -> list[dict[str, Any]]:
     """Keep only first-party library sources, as in the CMake analysis targets."""
     entries = {}
     for action in graph.get("actions", []):
@@ -73,7 +79,7 @@ def compilation_database(graph, execution_root, compiler):
     return [entries[name] for name in sorted(entries)]
 
 
-def system_include_arguments(output):
+def system_include_arguments(output: str) -> list[str]:
     """Clang's verbose preprocessor search list, including framework roots."""
     result = []
     active = False
@@ -97,15 +103,18 @@ def system_include_arguments(output):
 
 
 class BazelFeatures:
-    def __init__(self, build) -> None:
+    """Configure compiler wrappers and analyze the first-party Bazel action graph."""
+
+    def __init__(self, build: "BazelBuild") -> None:
         self.build = build
         self.features = build.settings["features"]
         self.directory = (
             build.options.analysis_dir or build.root / "build-bazel-analysis"
         ).resolve()
-        self.tools = {}
+        self.tools: dict[str, str] = {}
 
     def configure(self) -> None:
+        """Resolve requested tools and configure Bazel compiler and analysis flags."""
         from .bazel import compiler_pair
 
         for feature, names in {
@@ -118,6 +127,8 @@ class BazelFeatures:
             if feature in self.features:
                 self.tools[feature] = required_tool(*names)
         pair = compiler_pair(self.build.settings["compiler"])
+        if pair is None:
+            raise ValueError("Bazel analysis requires an explicit compiler")
         self.compiler = required_tool(pair[1])
         if (
             self.features & {"clangtidy", "iwyu"}
@@ -146,7 +157,8 @@ class BazelFeatures:
                     )
             if "icecc" in self.tools and "sccache" in self.tools:
                 print(
-                    "ICECC takes precedence over SCCACHE; verify SCCACHE separately without ICECC",
+                    "ICECC takes precedence over SCCACHE; "
+                    "verify SCCACHE separately without ICECC",
                     flush=True,
                 )
             # Use the real compiler during toolchain detection/linking. Launchers
@@ -164,7 +176,8 @@ class BazelFeatures:
                     "import os, sys\n"
                     "args = sys.argv[1:]\n"
                     "source = args[args.index('-c') + 1] if '-c' in args else ''\n"
-                    "compile_source = source.startswith('src/') or source.startswith('Testing/') or source.startswith('Examples/')\n"
+                    "compile_source = source.startswith('src/') or "
+                    "source.startswith('Testing/') or source.startswith('Examples/')\n"
                     "command = "
                     + repr([launcher, compiler])
                     + " if compile_source else "
@@ -185,6 +198,9 @@ class BazelFeatures:
             print("Compiler launcher:", launcher, flush=True)
 
     def analyze(self) -> None:
+        """
+        Run requested analysis tools on the compilation database and collect reports.
+        """
         if not self.features & {"clangtidy", "iwyu", "cppcheck"}:
             return
         build = self.build
@@ -216,7 +232,7 @@ class BazelFeatures:
             (self.directory / "compiler-includes.log").write_text(probe.stderr)
             iwyu_includes = system_include_arguments(probe.stderr)
 
-        def analyze_entry(task):
+        def analyze_entry(task: tuple[str, dict[str, Any]]) -> tuple[int, Path]:
             feature, entry = task
             arguments = entry["arguments"][1:]
             if feature == "clangtidy":

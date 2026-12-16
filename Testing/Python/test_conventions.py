@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import calendar as pycalendar
 import datetime as dt
+from collections.abc import Callable
 
 import pytest
-from conftest import kdt
+
+from .conftest import kdt
 
 D = dt.date
 ONE = dt.timedelta(1)
@@ -39,7 +41,7 @@ def first(d: dt.date, weekday: int, direction: int = 1) -> dt.date:
     return d
 
 
-RULES = {
+RULES: dict[str, Callable[[dt.date], dt.date]] = {
     "NONE": lambda d: d,
     "NotApplicable": lambda d: d,
     "UNADJUSTED": lambda d: d,
@@ -84,7 +86,7 @@ def test_immnzd_when_the_ninth_is_a_wednesday() -> None:
     assert parse("IMMNZD").adjust(D(2026, 9, 1)) == D(2026, 9, 16)
 
 
-def test_rules_with_a_calendar(register) -> None:  # type: ignore[no-untyped-def]
+def test_rules_with_a_calendar(register: Callable[[str, object], object]) -> None:
     holiday = D(2026, 8, 31)  # a Monday, the last day of its month
     register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [holiday]))
     for text, given, expected in (
@@ -106,7 +108,9 @@ def test_rules_with_a_calendar(register) -> None:  # type: ignore[no-untyped-def
         assert parse(text).adjust(given) == expected, text
 
 
-def test_imm_rules_with_registered_centres(register) -> None:  # type: ignore[no-untyped-def]
+def test_imm_rules_with_registered_centres(
+    register: Callable[[str, object], object],
+) -> None:
     """IMMAUD and IMMCAD read AUSY, GBLO, CATO and CAMO, or use a plain weekend."""
     assert parse("IMMAUD").adjust(D(2026, 12, 1)) == D(2026, 12, 10)
     assert parse("IMMCAD").adjust(D(2026, 12, 1)) == D(2026, 12, 14)
@@ -121,7 +125,7 @@ def test_imm_rules_with_registered_centres(register) -> None:  # type: ignore[no
     assert parse("IMMCAD").adjust(D(2026, 12, 1)) == D(2026, 12, 11)
 
 
-def test_roll(register) -> None:  # type: ignore[no-untyped-def]
+def test_roll(register: Callable[[str, object], object]) -> None:
     register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
     following = parse("FOLLOWING,X")
     saturday, friday = D(2026, 1, 31), D(2026, 1, 30)

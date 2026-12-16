@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
@@ -11,11 +10,12 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def run(command, **kwargs) -> None:
+def run(command: Sequence[object], **kwargs: Any) -> None:
     print("Running:", subprocess.list2cmdline(list(map(str, command))), flush=True)
     subprocess.run(list(map(str, command)), check=True, **kwargs)
 

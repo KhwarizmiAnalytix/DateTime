@@ -17,7 +17,11 @@ Testing/Cxx/TestDayCountFraction.cpp; none is read back from the add-in.
 import datetime as dt
 import zipfile
 from pathlib import Path
+from typing import Iterable, Sequence, Union
 from xml.sax.saxutils import escape
+
+Value = Union[str, int, float, dt.date]
+SetupRow = Union[tuple[str, Value], tuple[str, str, Value, Value]]
 
 OUTPUT = Path(__file__).resolve().parent / "spreadsheets"
 ERROR = "error"  # expected value of a formula that must give #VALUE!
@@ -27,11 +31,11 @@ FIRST_ROW = 4  # first test row of the "Tests" sheet
 PLAIN, BOLD, DATE = 0, 1, 2
 
 
-def serial(day):
+def serial(day: dt.date) -> int:
     return (day - dt.date(1899, 12, 30)).days
 
 
-def cell(reference, value, style=PLAIN):
+def cell(reference: str, value: Value, style: int = PLAIN) -> str:
     """One cell. A str starting with "=" is a formula; a date is shown as a date."""
     if isinstance(value, dt.date):
         value, style = serial(value), DATE
@@ -47,32 +51,34 @@ def cell(reference, value, style=PLAIN):
 
 
 class Workbook:
-    def __init__(self, title):
-        self.title = title
-        self.setup_rows = []  # (label, value)
-        self.tests = []  # (case, formula, expected)
+    """Build paired setup and assertion sheets for the Excel add-in."""
 
-    def setup(self, label, value):
+    def __init__(self, title: str) -> None:
+        self.title = title
+        self.setup_rows: list[SetupRow] = []
+        self.tests: list[tuple[str, str, Value]] = []
+
+    def setup(self, label: str, value: Value) -> str:
         """Puts a value or formula on "Setup" and returns the reference to it."""
         self.setup_rows.append((label, value))
         return f"Setup!$B${len(self.setup_rows) + 1}"
 
-    def column(self, label, values):
+    def column(self, label: str, values: Iterable[Value]) -> str:
         """Puts values below each other on "Setup" and returns the range."""
         references = [self.setup(f"{label} {i + 1}", v) for i, v in enumerate(values)]
         return f"{references[0]}:{references[-1].split('!')[1]}"
 
-    def table(self, label, rows):
+    def table(self, label: str, rows: Iterable[tuple[Value, Value]]) -> str:
         """Puts a two-column table on "Setup" (columns C and D)."""
         start = len(self.setup_rows) + 2
         for i, (first, second) in enumerate(rows):
             self.setup_rows.append((f"{label} {i + 1}", "", first, second))
         return f"Setup!$C${start}:$D${len(self.setup_rows) + 1}"
 
-    def test(self, case, formula, expected):
+    def test(self, case: str, formula: str, expected: Value) -> None:
         self.tests.append((case, formula, expected))
 
-    def tests_sheet(self):
+    def tests_sheet(self) -> str:
         last = FIRST_ROW + len(self.tests) - 1
         results = f"E{FIRST_ROW}:E{last}"
         rows = [
@@ -120,7 +126,7 @@ class Workbook:
         )
         return sheet(rows, (46, 70, 24, 14, 8), colours)
 
-    def setup_sheet(self):
+    def setup_sheet(self) -> str:
         rows = [[cell("A1", "Name", BOLD), cell("B1", "Value", BOLD)]]
         for i, (label, *values) in enumerate(self.setup_rows):
             r = i + 2
@@ -130,7 +136,7 @@ class Workbook:
             )
         return sheet(rows, (28, 44, 14, 14))
 
-    def save(self, name):
+    def save(self, name: str) -> None:
         OUTPUT.mkdir(exist_ok=True)
         parts = {
             "[Content_Types].xml": CONTENT_TYPES,
@@ -151,7 +157,7 @@ class Workbook:
         print(f"{path.name}: {len(self.tests)} tests")
 
 
-def sheet(rows, widths, extra=""):
+def sheet(rows: Iterable[Iterable[str]], widths: Sequence[int], extra: str = "") -> str:
     columns = "".join(
         f'<col min="{i}" max="{i}" width="{w}" customWidth="1"/>'
         for i, w in enumerate(widths, 1)
@@ -178,8 +184,10 @@ CONTENT_TYPES = (
     '<Default Extension="xml" ContentType="application/xml"/>'
     f'<Override PartName="/xl/workbook.xml" ContentType="{TYPE}.sheet.main+xml"/>'
     f'<Override PartName="/xl/styles.xml" ContentType="{TYPE}.styles+xml"/>'
-    f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{TYPE}.worksheet+xml"/>'
-    f'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="{TYPE}.worksheet+xml"/>'
+    f'<Override PartName="/xl/worksheets/sheet1.xml" '
+    f'ContentType="{TYPE}.worksheet+xml"/>'
+    f'<Override PartName="/xl/worksheets/sheet2.xml" '
+    f'ContentType="{TYPE}.worksheet+xml"/>'
     "</Types>"
 )
 ROOT_RELS = (
@@ -202,7 +210,7 @@ WORKBOOK_RELS = (
 )
 
 
-def fill(colour):
+def fill(colour: str) -> str:
     return (
         f'<dxf><fill><patternFill><bgColor rgb="{colour}"/></patternFill></fill></dxf>'
     )
@@ -232,16 +240,19 @@ D = dt.date
 HOLIDAYS = [D(2026, 12, 25), D(2027, 1, 1)]
 
 
-def business_days(start, end, holidays=HOLIDAYS):
+def business_days(
+    start: dt.date, end: dt.date, holidays: Sequence[dt.date] = HOLIDAYS
+) -> int:
     """Weekdays that are no holiday in [start, end)."""
     days = (start + dt.timedelta(i) for i in range((end - start).days))
     return sum(d.weekday() < 5 and d not in holidays for d in days)
 
 
-def day_counts():
+def day_counts() -> Workbook:
+    """Build the day-count workbook from independently calculated examples."""
     book = Workbook("day_count_fraction")
 
-    def rule(name, *more):
+    def rule(name: str, *more: str) -> str:
         arguments = ",".join([f'"{name}"', *more])
         return book.setup(name, f"=DT.DAY_COUNT_FRACTION.NEW({arguments})")
 
@@ -371,7 +382,7 @@ def day_counts():
 
 
 # ------------------------------------------------------------------------- calendars
-def calendars():
+def calendars() -> Workbook:
     book = Workbook("calendars")
     holidays = book.column("holiday", HOLIDAYS)
     cal = book.setup(

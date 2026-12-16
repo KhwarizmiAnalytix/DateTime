@@ -8,16 +8,18 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 import random
+from typing import Any
 
 import pytest
-from conftest import kdt, strata_rows
+
+from .conftest import kdt, strata_rows
 
 T = kdt.DayCountFractionType
 D = dt.date
 NOT_IN_STRATA = {"ACT_29", "ACT_3656", "B_1_2", "B_1_4", "ACT_ACT_ICMA", "INVALID"}
 
 
-def rule(type_):  # type: ignore[no-untyped-def]
+def rule(type_: object) -> Any:
     return kdt.DayCountFraction(type_, kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
 
 
@@ -45,7 +47,10 @@ def test_fixed_ratios() -> None:
 
 
 def test_actual_29() -> None:
-    """Over 366 when 29 February of the start year, else of the end year, is in the period."""
+    """
+    Over 366 when 29 February of the start year, else of the end year, is in the
+    period.
+    """
 
     def expected(start: dt.date, end: dt.date) -> float:
         leap = next(
@@ -78,7 +83,7 @@ def test_actual_29() -> None:
     ],
     ids=lambda t: t.name,
 )
-def test_reversed_period_is_the_negative(type_) -> None:  # type: ignore[no-untyped-def]
+def test_reversed_period_is_the_negative(type_: object) -> None:
     r = rule(type_)
     assert r.type is type_
     for start, end in random_periods(100):
@@ -86,7 +91,7 @@ def test_reversed_period_is_the_negative(type_) -> None:  # type: ignore[no-unty
         assert r.fraction(start, start) == 0.0
 
 
-def coupons(*dates: dt.date, per_year: float):  # type: ignore[no-untyped-def]
+def coupons(*dates: dt.date, per_year: float) -> Any:
     context = kdt.DayCountContext()
     context.reference_periods = list(itertools.pairwise(dates))
     context.coupons_per_year = per_year
@@ -98,7 +103,8 @@ def test_icma() -> None:
     half_years = coupons(D(2025, 7, 15), D(2026, 1, 15), D(2026, 7, 15), per_year=2)
     assert icma.fraction(D(2026, 1, 15), D(2026, 7, 15), half_years) == 0.5
     assert icma.fraction(D(2025, 7, 15), D(2026, 7, 15), half_years) == 1.0
-    # ISDA "EMU and market conventions" memorandum (1998), short first calculation period.
+    # ISDA "EMU and market conventions" memorandum (1998), short first calculation
+    # period.
     memo = coupons(D(1998, 7, 1), D(1999, 7, 1), D(2000, 7, 1), per_year=1)
     assert icma.fraction(D(1999, 2, 1), D(1999, 7, 1), memo) == 150 / 365
     assert icma.fraction(D(1999, 7, 1), D(2000, 7, 1), memo) == 1.0

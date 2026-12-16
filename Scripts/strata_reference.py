@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""Generate or verify offline C++ correctness fixtures using the real Strata JVM library."""
+"""
+Generate or verify offline C++ correctness fixtures using the real Strata JVM library.
+"""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ FILES = (
 
 
 def main() -> int:
+    """Generate Strata reference fixtures or compare them with the checked-in files."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="Regenerate and fail on fixture drift"
@@ -51,7 +53,7 @@ def main() -> int:
     args = parser.parse_args()
     maven = shutil.which(args.maven)
     if maven is None:
-        parser.error(f"Maven not found: {args.maven}; install Maven or supply --maven")
+        return parser.error(f"Maven not found: {args.maven}. Supply --maven.")
     env = os.environ.copy()
     if args.java_home:
         env["JAVA_HOME"] = str(args.java_home.resolve())

@@ -16,22 +16,26 @@
 #include <limits>
 #include <vector>
 
-namespace
+namespace datetime::strata
 {
-using datetime::business_day_convention_enum;
-using datetime::day_count_fraction_enum;
-
-datetime::date unpack_date(int packed)
-{
-    return datetime::date(packed / 10000, packed / 100 % 100, packed % 100);
-}
-
 enum class calendar_id : int
 {
 #define STRATA_CALENDAR(name, weekend, ...) name,
 #include "../Reference/strata/fixtures/calendars.inc"
 #undef STRATA_CALENDAR
 };
+}  // namespace datetime::strata
+
+namespace
+{
+using datetime::business_day_convention_enum;
+using datetime::day_count_fraction_enum;
+using datetime::strata::calendar_id;
+
+datetime::date unpack_date(int packed)
+{
+    return datetime::date(packed / 10000, packed / 100 % 100, packed % 100);
+}
 
 datetime::ptr_const<datetime::calendar> make_calendar(
     datetime::weekend_enum weekend, std::initializer_list<int> holidays)

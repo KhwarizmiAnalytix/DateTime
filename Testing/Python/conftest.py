@@ -21,10 +21,12 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _use_newest_build() -> None:
-    """Without an installed package or PYTHONPATH, use the newest build tree of this repo.
+    """Without an installed package or PYTHONPATH, use the newest build tree of
+    this repo.
 
     `python Scripts/setup.py config.build.bindings...` leaves the package in
-    <build dir>/xsigma_bind/python; this finds it so that `pytest Testing/Python` just runs.
+    <build dir>/xsigma_bind/python; this finds it so that `pytest Testing/Python`
+    just runs.
     """
     if importlib.util.find_spec("khwarizmi") is not None:
         return
@@ -54,7 +56,9 @@ def day(packed: str) -> dt.date:
 
 
 def strata_rows(file: str, macro: str) -> list[list[str]]:
-    """Arguments of every ``macro(...)`` line of a file generated from OpenGamma Strata."""
+    """
+    Arguments of every ``macro(...)`` line of a file generated from OpenGamma Strata.
+    """
     text = (STRATA / file).read_text(encoding="utf-8")
     return [
         [a.strip() for a in m.split(",")]
@@ -74,7 +78,9 @@ def strata_calendars() -> dict[str, object]:
 
 @pytest.fixture
 def register() -> Iterator[Callable[[str, object], object]]:
-    """Register calendars for one test only: the registry is shared by the whole process."""
+    """
+    Register calendars for one test only: the registry is shared by the whole process.
+    """
     names: list[str] = []
 
     def add(name: str, calendar: object) -> object:
@@ -91,6 +97,7 @@ def run_python(code: str, timeout: float = 60) -> subprocess.CompletedProcess[st
     """For code that may hang or end the process."""
     prelude = "import datetime as dt, khwarizmi.datetime as kdt\n"
     # The child imports the same package as this process, wherever it was found.
+    assert kdt.__file__ is not None
     root = str(Path(kdt.__file__).resolve().parents[2])
     path = os.pathsep.join(filter(None, [root, os.environ.get("PYTHONPATH")]))
     return subprocess.run(

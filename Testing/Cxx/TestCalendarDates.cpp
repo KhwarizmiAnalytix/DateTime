@@ -119,12 +119,12 @@ TEST(CalendarDates, RejectsInvalidEventDates)
 TEST(CalendarDates, EveryReferenceAndTargetInEverySubsetOfAShortWindow)
 {
     const date start(2026, 12, 29);
-    for (int mask = 1; mask < 128; ++mask)
+    for (unsigned mask = 1U; mask < 128; ++mask)
     {
         std::vector<date> dates;
         for (int i = 0; i < 7; ++i)
         {
-            if ((mask & (1 << i)) != 0)
+            if ((mask & (1U << static_cast<unsigned>(i))) != 0)
             {
                 dates.push_back(start + i);
             }

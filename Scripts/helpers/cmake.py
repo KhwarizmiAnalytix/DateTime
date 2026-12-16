@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
@@ -8,6 +7,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
+from typing import Iterator, Optional
 
 from .architecture import add_bits, build_directory, cmake_flags
 from .datetime_cli import (
@@ -24,14 +24,15 @@ from .languages import add_languages, build_targets, configure_languages, test_l
 from .options import BOOLEAN_OPTIONS
 
 
-def parser():
+def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     result.add_argument(
         "action",
         nargs="?",
         default="config.build.test",
         help=(
-            "Dot-separated actions and feature tokens, e.g. config.build.test.clangtidy.iwyu.lto"
+            "Dot-separated actions and feature tokens, "
+            "e.g. config.build.test.clangtidy.iwyu.lto"
         ),
     )
     result.add_argument("--source-dir", type=Path, default=ROOT)
@@ -73,7 +74,8 @@ def parser():
     return result
 
 
-def commands(args):
+def commands(args: argparse.Namespace) -> Iterator[list[str]]:
+    """Yield CMake and test commands in the requested execution order."""
     args.build_dir = args.build_dir or build_directory(ROOT, args.bits, "build")
     language_flags = configure_languages(args, args.action.lower().split("."))
     args, actions, features = normalize(args, "cmake")
@@ -202,7 +204,7 @@ def commands(args):
             yield command
 
 
-def _cppcheck_command(source_dir, build_dir):
+def _cppcheck_command(source_dir: Path, build_dir: Path) -> list[str]:
     return [
         "cppcheck",
         "--enable=warning,performance,portability",
@@ -215,13 +217,13 @@ def _cppcheck_command(source_dir, build_dir):
     ]
 
 
-def main(argv=None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     cli = parser()
     args = cli.parse_args(argv)
     try:
         planned = list(commands(args))
     except ValueError as error:
-        cli.error(str(error))
+        return cli.error(str(error))
     try:
         _, actions, _ = normalize(args, "cmake")
         if not args.dry_run:
@@ -231,7 +233,8 @@ def main(argv=None) -> int:
                 preserve_build(args.build_dir, args.source_dir)
             if "config" in actions:
                 check_cache(args.source_dir, args.build_dir)
-        # cleanbuild was handled in-process so planning and dry runs stay side-effect free.
+        # cleanbuild was handled in-process so planning and dry runs stay side-effect
+        # free.
         planned = [
             command
             for command in planned
@@ -243,5 +246,5 @@ def main(argv=None) -> int:
         ]
         run_commands(planned, args.dry_run)
     except ValueError as error:
-        cli.error(str(error))
+        return cli.error(str(error))
     return 0

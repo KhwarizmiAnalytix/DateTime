@@ -9,8 +9,7 @@ function(datetime_target_apply_sanitizer target)
   endif()
   if(MSVC OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     message(
-      FATAL_ERROR
-        "DATETIME_ENABLE_SANITIZER currently requires GCC or Clang's GNU-style driver"
+      FATAL_ERROR "DATETIME_ENABLE_SANITIZER requires GCC or GNU-style Clang"
     )
   endif()
   target_compile_options(

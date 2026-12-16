@@ -544,7 +544,8 @@ TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
     const dt::schedule value(p);
     ASSERT_EQ(value.periods()[0].reset_periods_.size(), 2);
     EXPECT_EQ(value.periods()[0].reset_periods_[1].reset_date_, dt::date(2024, 1, 16));
-    EXPECT_THROW((void)dt::business_day_convention_from_convention(rule::FRN), std::invalid_argument);
+    EXPECT_THROW(
+        (void)dt::business_day_convention_from_convention(rule::FRN), std::invalid_argument);
     dt::calendar_registry::register_calendar("FPML513", calendar());
     EXPECT_EQ(
         dt::business_day_convention::from_string("NEAREST,FPML513")->adjust(dt::date(2024, 1, 6)),

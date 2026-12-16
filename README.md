@@ -312,7 +312,12 @@ returns the next event after a reference date in the list.
 ## Language bindings
 
 `bindings` (or `binding`) in either setup script triggers XsigmaBind, which must be installed
-in the Python that runs the script (`pip install -e "<XSigmaBind>[build]"`). On Windows, set
+in the Python that runs the script (`pip install -e "<XSigmaBind>[build]"`).
+Binding tests require `xsigma_add_binding_tests`, available in XsigmaBind
+revision `c674a5473d1c290838e954857d5c78507c8720ae`. Older releases can report
+the same version without providing this command. Use `python -m xsigma_bind cmake-dir`
+to check the package location and pass it as `-DXsigmaBind_DIR=<path>` when
+reusing a build directory configured with an older package. On Windows, set
 `XSIGMA_BIND_LIBCLANG` to LLVM's `libclang.dll`.
 
 Bindings are off by default. When on, they cover Python, Java and the Excel add-in; compiling
@@ -539,9 +544,10 @@ C++ linting and the additional Python, spelling, and suppression checks can
 report existing findings. Running `python3 Scripts/lint.py --all-files` enables
 all configured checks and requires a compilation database for clang-tidy.
 
-`Testing/Integration/` and `Testing/LegacyPython/` retain external Market/PDE and
-parent Python-binding tests. They require those dependencies and are separate
-from the standalone unit suite.
+`Testing/LegacyPython/` retains tests for the parent Python bindings. They
+require those dependencies and are separate from the standalone unit suite.
+The former Market/PDE integration tests and `TestStandalone.cpp` are available
+in Git history at `9955a69`. They require the parent project's headers.
 
 BDC, DCF, vanilla and FX-reset schedule correctness fixtures can be regenerated
 using a pinned OpenGamma Strata reference. The C++ tests run offline;

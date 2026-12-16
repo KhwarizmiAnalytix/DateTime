@@ -8,13 +8,14 @@ import copy
 import shlex
 import subprocess
 from pathlib import Path
+from typing import Iterable, Mapping, Optional
 
 from .options import BOOLEAN_OPTIONS
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def boolean(value) -> str:
+def boolean(value: str) -> str:
     value = value.lower()
     if value in {"on", "true", "1", "yes"}:
         return "ON"
@@ -23,14 +24,16 @@ def boolean(value) -> str:
     raise argparse.ArgumentTypeError("expected on or off")
 
 
-def build_type(value):
+def build_type(value: str) -> str:
     return {
         name.lower(): name
         for name in ("Debug", "Release", "RelWithDebInfo", "MinSizeRel")
     }.get(value.lower(), value)
 
 
-def normalize(args, backend):
+def normalize(
+    args: argparse.Namespace, backend: str
+) -> tuple[argparse.Namespace, list[str], set[str]]:
     """Named options override dotted shortcuts, as in Logging's setup helpers."""
     args = copy.copy(args)
     actions = []
@@ -111,7 +114,7 @@ def normalize(args, backend):
     return args, actions, features
 
 
-def lint_command(initialize=False):
+def lint_command(initialize: bool = False) -> list[str]:
     import sys
 
     return [sys.executable, str(ROOT / "Scripts/lint.py")] + (
@@ -119,14 +122,18 @@ def lint_command(initialize=False):
     )
 
 
-def run_commands(planned, dry_run=False, environment=None) -> None:
+def run_commands(
+    planned: Iterable[list[str]],
+    dry_run: bool = False,
+    environment: Optional[Mapping[str, str]] = None,
+) -> None:
     for command in planned:
         print("Running:", shlex.join(command), flush=True)
         if not dry_run:
             subprocess.run(command, cwd=ROOT, env=environment, check=True)
 
 
-def check_cache(source, build) -> None:
+def check_cache(source: Path, build: Path) -> None:
     """Reject moved caches before invoking CMake; preserve all existing files."""
     cache = build.resolve() / "CMakeCache.txt"
     if not cache.is_file():
@@ -143,12 +150,13 @@ def check_cache(source, build) -> None:
     if any(key in values and values[key] != value for key, value in expected.items()):
         raise ValueError(
             f"CMake cache in {build.resolve()} belongs to another checkout location. "
-            "Use --build-dir with a fresh directory, or run cleanbuild.config.build.test "
+            "Use --build-dir with a fresh directory, "
+            "or run cleanbuild.config.build.test "
             "to preserve the old build in a timestamped backup and configure again."
         )
 
 
-def preserve_build(build, source) -> None:
+def preserve_build(build: Path, source: Path) -> None:
     """Move only a recognized, disjoint CMake build tree; never remove source."""
     from datetime import datetime
 

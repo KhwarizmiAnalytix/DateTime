@@ -21,8 +21,9 @@
 #define END_TEST() return
 #if defined(DATETIME_HAS_LOGGING)
 #define DATETIME_LOG(level, ...) DATETIME_LOG_##level(__VA_ARGS__)
-#define DATETIME_LOGF(level, ...) \
-    ::logging::logger::log_f(::logging::logger_verbosity_enum::VERBOSITY_##level, __FILE__, __LINE__, __VA_ARGS__)
+#define DATETIME_LOGF(level, ...)                                                                  \
+    ::logging::logger::log_f(                                                                      \
+        ::logging::logger_verbosity_enum::VERBOSITY_##level, __FILE__, __LINE__, __VA_ARGS__)
 #else
 #define DATETIME_LOGF(level, fmt, ...) ((void)0)
 #define DATETIME_LOG(level, ...) ((void)0)

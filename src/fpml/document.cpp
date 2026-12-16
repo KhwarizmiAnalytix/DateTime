@@ -288,7 +288,9 @@ std::unique_ptr<xmlDoc, doc_deleter> parse_xml(std::string_view xml, std::size_t
         static_cast<int>(xml.size()),
         "document.xml",
         nullptr,
-        XML_PARSE_NONET | XML_PARSE_NO_XXE | XML_PARSE_BIG_LINES));
+        static_cast<int>(static_cast<unsigned>(XML_PARSE_NONET) |
+                         static_cast<unsigned>(XML_PARSE_NO_XXE) |
+                         static_cast<unsigned>(XML_PARSE_BIG_LINES))));
     DATETIME_CHECK_VALUE(doc && errors.empty() && !sink.dropped_,
         "Malformed FpML XML: {}",
         errors.empty() ? "parse failed" : errors.front().message_);

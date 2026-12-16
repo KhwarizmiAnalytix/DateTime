@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
@@ -8,12 +7,13 @@ import argparse
 import os
 import shutil
 from pathlib import Path
+from typing import Iterator, Optional
 
 from .architecture import add_bits, bazel_flags
 from .datetime_cli import lint_command, normalize, run_commands
 
 
-def parser():
+def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     result.add_argument("action", nargs="?", default="config.build.test")
     result.add_argument(
@@ -47,7 +47,9 @@ def parser():
     return result
 
 
-def commands(args, executable="bazel"):
+def commands(
+    args: argparse.Namespace, executable: str = "bazel"
+) -> Iterator[list[str]]:
     args, actions, _ = normalize(args, "bazel")
     if "install" in actions and not args.install_prefix:
         raise ValueError("install requires --install-prefix")
@@ -106,14 +108,14 @@ def commands(args, executable="bazel"):
             yield startup + [action] + options + extra + (args.target or ["//..."])
 
 
-def main(argv=None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     cli = parser()
     args = cli.parse_args(argv)
     executable = shutil.which("bazelisk") or shutil.which("bazel")
     try:
         args, actions, _ = normalize(args, "bazel")
     except ValueError as error:
-        cli.error(str(error))
+        return cli.error(str(error))
     if (
         not executable
         and not args.dry_run
@@ -123,7 +125,7 @@ def main(argv=None) -> int:
     try:
         planned = list(commands(args, executable or "bazel"))
     except ValueError as error:
-        cli.error(str(error))
+        return cli.error(str(error))
     args, _, _ = normalize(args, "bazel")
     environment = dict(os.environ)
     if args.compiler != "default":

@@ -13,7 +13,7 @@ namespace datetime
 /// Mixes the hash of @p value into @p seed (boost::hash_combine recipe).
 template <class T> constexpr void hash_combine(std::size_t& seed, const T& value) noexcept
 {
-    seed ^= std::hash<T>{}(value) + 0x9e3779b9u + (seed << 6) + (seed >> 2);
+    seed ^= std::hash<T>{}(value) + 0x9e3779b9u + (seed << 6U) + (seed >> 2U);
 }
 
 /// Hash of a pair, combining both members.

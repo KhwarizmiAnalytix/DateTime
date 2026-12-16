@@ -73,8 +73,7 @@ public:
      */
     DATETIME_ONLY("excel")
     DATETIME_EXCEL("DT.YEARFRAC")
-    double year_fraction(
-        const date& start, const date& end, const day_count_context& context) const
+    double year_fraction(const date& start, const date& end, const day_count_context& context) const
     {
         return fraction(start, end, context);
     }

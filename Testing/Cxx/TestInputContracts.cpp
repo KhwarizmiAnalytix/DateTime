@@ -25,9 +25,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <exception>
 #include <iterator>
 #include <limits>
 #include <locale>
+#include <memory>
 #include <random>
 #include <set>
 #include <sstream>
@@ -385,6 +387,15 @@ TEST(InputContracts, SignedTenorNumbersAreRejectedWithInvalidArgument)
 //-----------------------------------------------------------------------------
 namespace
 {
+// Keep the original corpus by default. A shuffled GoogleTest run also
+// exercises a different corpus, reproducible with its reported seed.
+std::mt19937 parser_generator(std::mt19937::result_type seed)
+{
+    const auto run_seed =
+        static_cast<std::mt19937::result_type>(::testing::UnitTest::GetInstance()->random_seed());
+    return std::mt19937(seed ^ run_seed);
+}
+
 std::string random_text(std::mt19937& rng, std::string_view alphabet, std::size_t max_length)
 {
     std::uniform_int_distribution<std::size_t> length(0, max_length);
@@ -400,8 +411,8 @@ std::string random_text(std::mt19937& rng, std::string_view alphabet, std::size_
 
 TEST(InputContracts, DateParserOnlyEverThrowsInvalidArgument)
 {
-    std::mt19937 rng(20261215);
-    const auto   ref = dt::date(2026, 1, 1);
+    auto       rng = parser_generator(20261215);
+    const auto ref = dt::date(2026, 1, 1);
     // Digits, separators, month names' letters and the characters the formats use.
     constexpr std::string_view alphabet = "0123456789-: TZ.+JanFebMrpyulgSOctNovD/";
     for (int i = 0; i < 20000; ++i)
@@ -413,6 +424,7 @@ TEST(InputContracts, DateParserOnlyEverThrowsInvalidArgument)
         }
         catch (const std::invalid_argument&)
         {
+            continue;
         }
         catch (const std::exception& error)
         {
@@ -436,6 +448,7 @@ TEST(InputContracts, DateParserOnlyEverThrowsInvalidArgument)
                 }
                 catch (const std::invalid_argument&)
                 {
+                    continue;
                 }
                 catch (const std::exception& error)
                 {
@@ -448,7 +461,7 @@ TEST(InputContracts, DateParserOnlyEverThrowsInvalidArgument)
 
 TEST(InputContracts, DateStringRoundTripsAcrossTheSupportedRange)
 {
-    std::mt19937                       rng(7);
+    auto                               rng = parser_generator(7);
     std::uniform_int_distribution<int> year(1, 9999);
     std::uniform_int_distribution<int> month(1, 12);
     std::uniform_int_distribution<int> day(1, 28);
@@ -461,7 +474,7 @@ TEST(InputContracts, DateStringRoundTripsAcrossTheSupportedRange)
 
 TEST(InputContracts, TenorParserOnlyEverThrowsInvalidArgument)
 {
-    std::mt19937               rng(20261216);
+    auto                       rng      = parser_generator(20261216);
     constexpr std::string_view alphabet = "0123456789+-dDwWmMyYbBxX ";
     for (int i = 0; i < 20000; ++i)
     {
@@ -477,6 +490,7 @@ TEST(InputContracts, TenorParserOnlyEverThrowsInvalidArgument)
         }
         catch (const std::invalid_argument&)
         {
+            continue;
         }
         catch (const std::exception& error)
         {
@@ -680,7 +694,23 @@ namespace
 class reentrant_calendar final : public dt::calendar
 {
 public:
-    ~reentrant_calendar() override { (void)dt::calendar_registry::is_registered("REENTRANT"); }
+    explicit reentrant_calendar(std::shared_ptr<std::exception_ptr> failure)
+        : failure_(std::move(failure))
+    {
+    }
+
+    ~reentrant_calendar() override
+    {
+        try
+        {
+            (void)dt::calendar_registry::is_registered("REENTRANT");
+        }
+        catch (...)
+        {
+            *failure_ = std::current_exception();
+        }
+    }
+
     dt::date add_business_days(const dt::date& from, int) const override { return from; }
     bool     is_business_day(const dt::date&) const override { return true; }
     dt::date next_business_day(const dt::date& d) const override { return d; }
@@ -689,14 +719,19 @@ public:
     bool     is_weekend(const dt::date&) const override { return false; }
     bool     has_weekends() const noexcept override { return false; }
     bool     has_holidays() const noexcept override { return false; }
+
+private:
+    std::shared_ptr<std::exception_ptr> failure_;
 };
 }  // namespace
 
 TEST(InputContracts, ReplacingARegisteredCalendarDestroysTheOldOneOutsideTheLock)
 {
+    const auto failure = std::make_shared<std::exception_ptr>();
     dt::calendar_registry::register_calendar(
-        "REENTRANT", dt::util::make_ptr_const<reentrant_calendar>());
+        "REENTRANT", dt::util::make_ptr_const<reentrant_calendar>(failure));
     EXPECT_NO_THROW(dt::calendar_registry::register_calendar("REENTRANT", weekends()));
+    EXPECT_FALSE(*failure);
     EXPECT_TRUE(dt::calendar_registry::is_registered("REENTRANT"));
     dt::calendar_registry::unregister_calendar("REENTRANT");
     EXPECT_FALSE(dt::calendar_registry::is_registered("REENTRANT"));

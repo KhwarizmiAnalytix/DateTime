@@ -109,7 +109,7 @@ dt::date day(const char* text)
 // the 15th tell one center from several.
 std::map<std::string, dt::ptr_const<dt::calendar>> centers()
 {
-    const auto make = [](std::vector<dt::date> holidays)
+    const auto make = [](const std::vector<dt::date>& holidays)
     {
         return dt::util::make_ptr_const<dt::calendar_single>(
             dt::weekend_enum::SATURDAY_SUNDAY, holidays);

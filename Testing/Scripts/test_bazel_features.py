@@ -22,6 +22,8 @@ with mock.patch.object(sys, "path", [str(ROOT / "Scripts"), *sys.path]):
 
 
 class BazelFeatureTests(unittest.TestCase):
+    """Check Bazel tool selection, compiler launchers and coverage reports."""
+
     def test_full_dotted_command_preserves_all_requested_features(self) -> None:
         options, settings, actions = bazel.parse_arguments(
             ["build.test.clangtidy.iwyu.cppcheck.coverage.ICECC.SCCACHE.lto.config"]
@@ -86,9 +88,7 @@ class BazelFeatureTests(unittest.TestCase):
             target = Path(directory) / "clang"
             target.touch()
             driver.symlink_to(target)
-            with mock.patch.object(
-                bazel_features.shutil, "which", return_value=str(driver)
-            ):
+            with mock.patch.object(shutil, "which", return_value=str(driver)):
                 self.assertEqual(bazel_features.required_tool("clang++"), str(driver))
 
     def test_system_include_paths_come_from_the_compiler_search_list(self) -> None:
@@ -111,8 +111,8 @@ class BazelFeatureTests(unittest.TestCase):
 
     def test_iwyu_dependency_headers_take_precedence_over_sdk_headers(self) -> None:
         compiler = shutil.which("clang++") or shutil.which("g++")
-        if not compiler:
-            self.skipTest("A C++ compiler is required to verify header search order")
+        if compiler is None:
+            raise unittest.SkipTest("A C++ compiler is required for header search")
         with tempfile.TemporaryDirectory(prefix="bazel includes ") as directory:
             root = Path(directory)
             sdk = root / "SDK With Spaces"
@@ -135,7 +135,8 @@ class BazelFeatureTests(unittest.TestCase):
                 for include in includes:
                     arguments += ["-isystem", str(include)]
                 actions.append({"mnemonic": "CppCompile", "arguments": arguments})
-            build = SimpleNamespace(
+            build = mock.Mock(
+                spec=bazel.BazelBuild,
                 root=root,
                 settings={"features": {"iwyu"}},
                 targets=["//..."],
@@ -177,7 +178,8 @@ class BazelFeatureTests(unittest.TestCase):
                 path = root / name
                 path.write_text(launcher if name in {"icecc", "sccache"} else compiler)
                 path.chmod(0o755)
-            build = SimpleNamespace(
+            build = mock.Mock(
+                spec=bazel.BazelBuild,
                 root=root,
                 flags=[],
                 settings={"compiler": "clang", "features": {"icecc", "sccache", "lto"}},
@@ -228,7 +230,7 @@ class BazelFeatureTests(unittest.TestCase):
             )
 
     def test_missing_tools_fail_before_running_a_build(self) -> None:
-        with mock.patch.object(bazel_features.shutil, "which", return_value=None):
+        with mock.patch.object(shutil, "which", return_value=None):
             with self.assertRaisesRegex(RuntimeError, "Required tool not found"):
                 bazel_features.required_tool("clang-tidy")
 
@@ -240,7 +242,8 @@ class BazelFeatureTests(unittest.TestCase):
             output = root / "bazel-out"
             coverage_dir = output / "_coverage"
             coverage_dir.mkdir(parents=True)
-            build = SimpleNamespace(
+            build = mock.Mock(
+                spec=bazel.BazelBuild,
                 root=root,
                 settings={"compiler": "clang", "test_output": "errors"},
                 flags=[],
@@ -248,7 +251,7 @@ class BazelFeatureTests(unittest.TestCase):
                 llvm_tool=mock.Mock(return_value="/usr/bin/llvm-profdata"),
             )
 
-            def run(action, _extra) -> None:
+            def run(action: str, _extra: list[str]) -> None:
                 self.assertEqual(action, "coverage")
                 (coverage_dir / "_coverage_report.dat").write_text(
                     "SF:Testing/Cxx/Test.cpp\nDA:1,1\nend_of_record\n"
@@ -256,10 +259,8 @@ class BazelFeatureTests(unittest.TestCase):
 
             build.run = mock.Mock(side_effect=run)
             with (
-                mock.patch.object(
-                    bazel.shutil, "which", return_value="/usr/bin/genhtml"
-                ),
-                mock.patch.object(bazel.subprocess, "run") as subprocess_run,
+                mock.patch.object(shutil, "which", return_value="/usr/bin/genhtml"),
+                mock.patch.object(subprocess, "run") as subprocess_run,
             ):
                 bazel.BazelBuild.coverage(build)
 

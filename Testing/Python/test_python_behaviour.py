@@ -1,48 +1,83 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""What Python adds: conversions, Python subclasses, lifetimes, threads, errors, exit."""
+"""
+What Python adds: conversions, Python subclasses, lifetimes, threads, errors, exit.
+"""
 
 from __future__ import annotations
 
 import concurrent.futures
+import copy as copy_module
 import datetime as dt
 import enum
 import gc
 import json
-import copy as copy_module
 import pickle
 import re
 import weakref
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TYPE_CHECKING
 
 import pytest
-from conftest import kdt, REPO, run_python
+
+from .conftest import kdt, REPO, run_python
+
+# pytest.importorskip loads the native module dynamically. Describe the
+# inherited operations used by the Python subclasses in this test.
+if TYPE_CHECKING:
+
+    class Calendar:
+        def number_of_business_days_in_year(self, year: int) -> int:
+            raise NotImplementedError
+
+        def has_weekends(self) -> bool:
+            raise NotImplementedError
+
+        def has_holidays(self) -> bool:
+            raise NotImplementedError
+
+    class BusinessDayConvention:
+        def __init__(self, calendar: object = None) -> None:
+            raise NotImplementedError
+
+        def adjust(self, base_date: dt.date) -> dt.date:
+            raise NotImplementedError
+
+        def roll(self, base_date: dt.date, tenor: str) -> dt.date:
+            raise NotImplementedError
+
+else:
+    Calendar = kdt.Calendar
+    BusinessDayConvention = kdt.BusinessDayConvention
 
 D = dt.date
 ONE = dt.timedelta(1)
 
 
-class Weekdays(kdt.Calendar):
+class Weekdays(Calendar):
     """A complete calendar written in Python."""
 
-    def is_weekend(self, date):  # type: ignore[no-untyped-def]
+    def is_weekend(self, date: dt.date) -> bool:
         return date.weekday() >= 5
 
-    def is_business_day(self, date):  # type: ignore[no-untyped-def]
+    def is_business_day(self, date: dt.date) -> bool:
         return not self.is_weekend(date)
 
-    def next_business_day(self, date):  # type: ignore[no-untyped-def]
+    def next_business_day(self, date: dt.date) -> dt.date:
         while not self.is_business_day(date):
             date += ONE
         return date
 
-    def previous_business_day(self, date):  # type: ignore[no-untyped-def]
+    def previous_business_day(self, date: dt.date) -> dt.date:
         while not self.is_business_day(date):
             date -= ONE
         return date
 
-    def add_business_days(self, from_, number_of_business_days):  # type: ignore[no-untyped-def]
+    def add_business_days(
+        self, from_: dt.date, number_of_business_days: int
+    ) -> dt.date:
         step = ONE if number_of_business_days > 0 else -ONE
         for _ in range(abs(number_of_business_days)):
             from_ += step
@@ -50,7 +85,7 @@ class Weekdays(kdt.Calendar):
                 from_ += step
         return from_
 
-    def number_of_business_days(self, from_date, to_date):  # type: ignore[no-untyped-def]
+    def number_of_business_days(self, from_date: dt.date, to_date: dt.date) -> int:
         return sum(
             self.is_business_day(from_date + ONE * i)
             for i in range((to_date - from_date).days)
@@ -65,6 +100,7 @@ class Weekdays(kdt.Calendar):
 
 # ------------------------------------------------------------------ the API itself
 def test_everything_in_the_model_is_there() -> None:
+    assert kdt.__file__ is not None
     # Next to the module in a wheel, higher up in a build tree.
     path = next(
         p / "api.json" for p in Path(kdt.__file__).parents if (p / "api.json").is_file()
@@ -150,12 +186,14 @@ def test_calendar_dates_empty_invalid_and_excel_serials() -> None:
 )
 def test_enums_match_the_headers(name: str, header: str, cpp: str) -> None:
     text = (REPO / "include" / header).read_text(encoding="utf-8")
+    match = re.search(
+        rf"enum class [^;{{]*\b{cpp} : int\s*\{{(.*?)\}};", text, re.DOTALL
+    )
+    assert match is not None, cpp
     body = re.sub(
         r"//[^\n]*|/\*.*?\*/",
         "",
-        re.search(  # type: ignore[union-attr]
-            rf"enum class [^;{{]*\b{cpp} : int\s*\{{(.*?)\}};", text, re.DOTALL
-        ).group(1),
+        match.group(1),
         flags=re.DOTALL,
     )
     expected = {n: int(v) for n, v in re.findall(r"(\w+)\s*=\s*(-?\d+)", body)}
@@ -180,7 +218,7 @@ def test_dates() -> None:
         dt.datetime(2026, 1, 15),
         dt.datetime(2026, 1, 15, 15, 30, tzinfo=dt.timezone.utc),
         dt.time(1),
-    ):  # noqa: UP017 - Python 3.10
+    ):
         with pytest.raises(TypeError):
             cal.is_business_day(bad)
     # The whole range of datetime.date, and dates before 1970.
@@ -230,7 +268,7 @@ def test_mixed_date_inputs_and_tenor_strings() -> None:
         imm.roll("2026-12-25", "3Q")
 
 
-def test_excel_dates(register) -> None:  # type: ignore[no-untyped-def]
+def test_excel_dates(register: Callable[[str, object], object]) -> None:
     """A number is the date that Excel shows for it."""
     cal = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [46381.0])  # 2026-12-25
     christmas = D(2026, 12, 25)
@@ -267,7 +305,8 @@ def test_excel_dates(register) -> None:  # type: ignore[no-untyped-def]
         float("inf"),
         10**400,
     ):
-        with pytest.raises((ValueError, OverflowError)):
+        expected_errors: tuple[type[Exception], ...] = (ValueError, OverflowError)
+        with pytest.raises(expected_errors):
             plain.next_business_day(bad)
 
 
@@ -305,7 +344,8 @@ def test_day_count_without_a_date() -> None:
         """
 for t in kdt.DayCountFractionType:
     if t.name not in ('INVALID', 'ACT_ACT_ICMA'):
-        for dates in ((None, dt.date(2026, 1, 1)), (dt.date(2026, 1, 1), None), (None, None)):
+        start = dt.date(2026, 1, 1)
+        for dates in ((None, start), (start, None), (None, None)):
             for args in (dates, (*dates, kdt.DayCountContext())):
                 try: kdt.DayCountFraction(t, kdt.CalendarSingle()).fraction(*args)
                 except ValueError: continue
@@ -345,7 +385,7 @@ def test_day_count_from_its_name() -> None:
             kdt.DayCountFraction(bad)
 
 
-def test_convention_from_text(register) -> None:  # type: ignore[no-untyped-def]
+def test_convention_from_text(register: Callable[[str, object], object]) -> None:
     register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
     saturday = D(2026, 1, 31)
     for text in (
@@ -368,8 +408,9 @@ def test_convention_from_text(register) -> None:  # type: ignore[no-untyped-def]
 
 
 # ------------------------------------------------------------------ Python subclasses
-def test_python_calendar_used_by_cpp(register) -> None:  # type: ignore[no-untyped-def]
-    mine = register("MINE", Weekdays())
+def test_python_calendar_used_by_cpp(register: Callable[[str, object], object]) -> None:
+    mine = Weekdays()
+    register("MINE", mine)
     same = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY)
     sequence = kdt.CalendarSequence([mine, kdt.CalendarSingle()])
     following = kdt.BusinessDayConvention.from_string("FOLLOWING,MINE")
@@ -388,8 +429,8 @@ def test_python_calendar_used_by_cpp(register) -> None:  # type: ignore[no-untyp
 
 
 def test_python_convention() -> None:
-    class DayAfter(kdt.BusinessDayConvention):
-        def adjust(self, base_date):  # type: ignore[no-untyped-def]
+    class DayAfter(BusinessDayConvention):
+        def adjust(self, base_date: dt.date) -> dt.date:
             return base_date + ONE
 
     convention = DayAfter(kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
@@ -401,10 +442,11 @@ def test_python_convention() -> None:
 
 def test_errors_from_python_code() -> None:
     class Broken(Weekdays):
-        def is_business_day(self, date):  # type: ignore[no-untyped-def]
+        def is_business_day(self, date: dt.date) -> bool:
             raise KeyError("boom")
 
-        def next_business_day(self, date):  # type: ignore[no-untyped-def]
+        def next_business_day(self, date: dt.date) -> Any:
+            # Deliberately violate the callback contract at the native boundary.
             return "not a date"
 
     with pytest.raises(KeyError, match="boom"):
@@ -412,7 +454,7 @@ def test_errors_from_python_code() -> None:
     with pytest.raises(ValueError, match="not a date"):
         kdt.CalendarSequence([Broken()]).next_business_day(D(2026, 1, 1))
 
-    class Unfinished(kdt.BusinessDayConvention):
+    class Unfinished(BusinessDayConvention):
         pass
 
     with pytest.raises(RuntimeError, match="pure virtual"):
@@ -427,9 +469,9 @@ def test_errors_from_python_code() -> None:
 
 
 @pytest.mark.parametrize("combine", [kdt.CalendarSequence, kdt.CalendarUnion])
-def test_errors_from_has_weekends_and_has_holidays(combine) -> None:  # type: ignore[no-untyped-def]
+def test_errors_from_has_weekends_and_has_holidays(combine: type) -> None:
     # C++ used to declare both noexcept, so any error ended the process.
-    class Broken(kdt.Calendar):
+    class Broken(Calendar):
         def has_weekends(self) -> bool:
             raise KeyError("boom")
 
@@ -440,7 +482,7 @@ def test_errors_from_has_weekends_and_has_holidays(combine) -> None:  # type: ig
 
         has_holidays = has_weekends
 
-    class Unfinished(kdt.Calendar):
+    class Unfinished(Calendar):
         pass
 
     for method in ("has_weekends", "has_holidays"):
@@ -450,7 +492,8 @@ def test_errors_from_has_weekends_and_has_holidays(combine) -> None:  # type: ig
             getattr(combine([Unfinished()]), method)()
 
 
-# ------------------------------------------------------------------ lifetimes, threads, exit
+# ------------------------------------------------------------------ lifetimes,
+# threads, exit
 def test_cpp_keeps_a_python_calendar_alive() -> None:
     calendar = Weekdays()
     alive = weakref.ref(calendar)
@@ -464,7 +507,9 @@ def test_cpp_keeps_a_python_calendar_alive() -> None:
     assert alive() is None
 
 
-def test_objects_made_from_temporaries(register) -> None:  # type: ignore[no-untyped-def]
+def test_objects_made_from_temporaries(
+    register: Callable[[str, object], object],
+) -> None:
     register("TEMP", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
     convention = kdt.BusinessDayConvention.from_string("FOLLOWING,TEMP")
     kdt.CalendarRegistry.unregister_calendar("TEMP")
@@ -472,7 +517,7 @@ def test_objects_made_from_temporaries(register) -> None:  # type: ignore[no-unt
     assert convention.adjust(D(2026, 1, 3)) == D(2026, 1, 5)
 
 
-def test_threads(register) -> None:  # type: ignore[no-untyped-def]
+def test_threads(register: Callable[[str, object], object]) -> None:
     register("MINE", Weekdays())
     act = kdt.DayCountFraction(kdt.DayCountFractionType.ACT_ACT)
 
@@ -494,7 +539,8 @@ def test_threads(register) -> None:  # type: ignore[no-untyped-def]
     "setup",
     [
         "kdt.CalendarRegistry.register_calendar('C', kdt.CalendarSingle())",
-        "class C(kdt.Calendar): pass\nkdt.CalendarRegistry.register_calendar('PY', C())",
+        "class C(kdt.Calendar): "
+        "pass\nkdt.CalendarRegistry.register_calendar('PY', C())",
         "class C(kdt.Calendar): pass\nkeep = kdt.CalendarSequence([C()])",
     ],
 )
@@ -519,7 +565,7 @@ def test_abstract_classes() -> None:
             abstract()
 
     # A subclass may be built: the script implements the virtual methods.
-    class Weekdays(kdt.Calendar):
+    class Weekdays(Calendar):
         pass
 
     assert isinstance(Weekdays(), kdt.Calendar)
@@ -556,14 +602,15 @@ def test_append_to_reference_periods() -> None:
 
     # A change the setter rejects is not kept.
     context.reference_periods.append((D(2026, 1, 1), D(2026, 7, 1)))
-    with pytest.raises((ValueError, TypeError)):
+    expected_errors: tuple[type[Exception], ...] = (ValueError, TypeError)
+    with pytest.raises(expected_errors):
         context.reference_periods.append("not a period")
     assert context.reference_periods == [(D(2026, 1, 1), D(2026, 7, 1))]
     copy = pickle.loads(pickle.dumps(context.reference_periods))
     assert copy == context.reference_periods and type(copy) is list
 
 
-def roundtrip(value):  # type: ignore[no-untyped-def]
+def roundtrip(value: object) -> Any:
     return pickle.loads(pickle.dumps(value))
 
 
@@ -590,7 +637,8 @@ def test_pickle_day_count_fraction() -> None:
     assert copy.fraction(D(2026, 12, 1), D(2027, 1, 4)) == rule.fraction(
         D(2026, 12, 1), D(2027, 1, 4)
     )
-    # The calendar is compared by content, so the copy equals the original and hashes alike.
+    # The calendar is compared by content, so the copy equals the original and hashes
+    # alike.
     assert copy == rule and hash(copy) == hash(rule)
     assert copy.holiday_list is not calendar
     other = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 24)])
@@ -627,24 +675,24 @@ def test_pickle_convention_from_text() -> None:
         kdt.CalendarRegistry.unregister_calendar("PICKLED")
 
 
-class Identity(kdt.BusinessDayConvention):
+class Identity(BusinessDayConvention):
     """A convention written in Python: it has no text."""
 
     def __init__(self) -> None:
         super().__init__()
         self.tag = "none"
 
-    def adjust(self, date):  # type: ignore[no-untyped-def]
-        return date
+    def adjust(self, base_date: dt.date) -> dt.date:
+        return base_date
 
 
-class NeedsAnArgument(kdt.BusinessDayConvention):
+class NeedsAnArgument(BusinessDayConvention):
     def __init__(self, days: int) -> None:
         super().__init__()
         self.days = days
 
-    def adjust(self, date):  # type: ignore[no-untyped-def]
-        return date + ONE * self.days
+    def adjust(self, base_date: dt.date) -> dt.date:
+        return base_date + ONE * self.days
 
 
 def test_pickle_script_subclass() -> None:
@@ -673,11 +721,15 @@ def test_pickle_without_a_way_back_says_so() -> None:
         pickle.dumps(NeedsAnArgument(2))
 
     # A local class is not importable, which pickle reports itself.
-    class Local(kdt.BusinessDayConvention):
-        def adjust(self, date):  # type: ignore[no-untyped-def]
-            return date
+    class Local(BusinessDayConvention):
+        def adjust(self, base_date: dt.date) -> dt.date:
+            return base_date
 
-    with pytest.raises((pickle.PicklingError, AttributeError), match="local"):
+    expected_errors: tuple[type[Exception], ...] = (
+        pickle.PicklingError,
+        AttributeError,
+    )
+    with pytest.raises(expected_errors, match="local"):
         pickle.dumps(Local())
 
 
@@ -711,9 +763,10 @@ def test_pickle_combined_calendars() -> None:
 def test_read_only_lists_refuse_changes() -> None:
     holidays = [D(2026, 12, 25), D(2027, 1, 1)]
     calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, holidays)
-    # The list is a copy of what C++ holds and there is no setter: a change would be kept
+    # The list is a copy of what C++ holds and there is no setter: a change would be
+    # kept
     # nowhere, so it is refused rather than silently lost.
-    for change in (
+    changes: tuple[Callable[[], object], ...] = (
         lambda: calendar.dates.append(D(2027, 5, 1)),
         lambda: calendar.dates.extend([D(2027, 5, 1)]),
         lambda: calendar.dates.insert(0, D(2027, 5, 1)),
@@ -724,11 +777,12 @@ def test_read_only_lists_refuse_changes() -> None:
         lambda: calendar.dates.reverse(),
         lambda: calendar.dates.__setitem__(0, D(2027, 5, 1)),
         lambda: calendar.dates.__delitem__(0),
-    ):
+    )
+    for change in changes:
         with pytest.raises(TypeError, match="CalendarSingle.dates is read-only"):
             change()
     with pytest.raises(AttributeError):
-        calendar.dates = holidays  # type: ignore[misc]
+        calendar.dates = holidays
     assert calendar.dates == holidays
     # Reading is unaffected: it is still a list, and copies are ordinary lists.
     assert isinstance(calendar.dates, list)

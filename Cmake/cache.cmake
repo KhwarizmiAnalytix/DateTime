@@ -20,8 +20,7 @@ function(datetime_target_apply_cache target)
                                  "^(auto|none)$"
     )
       message(
-        WARNING
-          "Icecc takes precedence over ${DATETIME_CACHE_BACKEND}; verify caching in a separate build without ICECC"
+        WARNING "Disable Icecc to verify ${DATETIME_CACHE_BACKEND} caching"
       )
     endif()
     find_program(DATETIME_ICECC_EXECUTABLE NAMES icecc REQUIRED)

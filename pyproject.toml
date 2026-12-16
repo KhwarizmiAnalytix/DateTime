@@ -4,6 +4,10 @@ version = "1.0.0"
 description = "Standalone C++ date and time library"
 license = "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial"
 
+[project.optional-dependencies]
+bindings = ["tomli>=2; python_version < '3.11'"]
+test = ["pytest>=7"]
+
 [tool.lint-tool]
 import-allowlist = ["helpers", "clang_format", "colorama", "psutil", "coverage_tool"]
 

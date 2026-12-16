@@ -7,7 +7,6 @@ datetime_setup_test_xml()
 file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp"
 )
-list(REMOVE_ITEM test_sources "${CMAKE_CURRENT_SOURCE_DIR}/TestStandalone.cpp")
 if(NOT DATETIME_ENABLE_FPML)
   list(REMOVE_ITEM test_sources
        "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlDocument.cpp"
@@ -56,13 +55,16 @@ if(NOT MSVC)
 endif()
 set_target_properties(DateTimeBindingAnnotations PROPERTIES CXX_EXTENSIONS OFF)
 
-# On Windows the test process needs Logging and the other runtime DLLs beside it.
+# On Windows the test process needs Logging and the other runtime DLLs beside
+# it.
 if(WIN32 AND BUILD_SHARED_LIBS AND NOT CMAKE_VERSION VERSION_LESS 3.21)
   add_custom_command(
-    TARGET DateTimeCxxTests POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_RUNTIME_DLLS:DateTimeCxxTests>
-            $<TARGET_FILE_DIR:DateTimeCxxTests>
+    TARGET DateTimeCxxTests
+    POST_BUILD
+    COMMAND
+      ${CMAKE_COMMAND} -E copy_if_different
+      $<TARGET_RUNTIME_DLLS:DateTimeCxxTests>
+      $<TARGET_FILE_DIR:DateTimeCxxTests>
     COMMAND_EXPAND_LISTS
   )
 endif()

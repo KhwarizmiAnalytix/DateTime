@@ -32,16 +32,16 @@ TEST(CalendarGenerator, USFD2026)
         fixed 12-25
     )");
     const std::vector<date>  expected{{2026, 1, 1},
-        {2026, 1, 19},
-        {2026, 2, 16},
-        {2026, 5, 25},
-        {2026, 6, 19},
-        {2026, 7, 4},
-        {2026, 9, 7},
-        {2026, 10, 12},
-        {2026, 11, 11},
-        {2026, 11, 26},
-        {2026, 12, 25}};
+         {2026, 1, 19},
+         {2026, 2, 16},
+         {2026, 5, 25},
+         {2026, 6, 19},
+         {2026, 7, 4},
+         {2026, 9, 7},
+         {2026, 10, 12},
+         {2026, 11, 11},
+         {2026, 11, 26},
+         {2026, 12, 25}};
     const auto               holidays = usfd.generate(2026, 2026);
     EXPECT_EQ(holidays, expected);
 
@@ -66,7 +66,7 @@ TEST(CalendarGenerator, ExpandsMixedRulesIntoCalendarSingle)
         exclude 2023-05-29
     )");
     const std::vector<date>  expected{
-        {2023, 1, 2}, {2023, 1, 16}, {2023, 4, 7}, {2023, 4, 10}, {2023, 6, 19}, {2023, 11, 23}};
+         {2023, 1, 2}, {2023, 1, 16}, {2023, 4, 7}, {2023, 4, 10}, {2023, 6, 19}, {2023, 11, 23}};
     const auto holidays = generator.generate(2023, 2023);
     EXPECT_EQ(holidays, expected);
     const calendar_single calendar(weekend_enum::SATURDAY_SUNDAY, holidays);

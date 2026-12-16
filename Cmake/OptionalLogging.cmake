@@ -20,7 +20,9 @@ function(khwarizmi_find_logging)
     if(TARGET Logging::Logging)
       return()
     endif()
-    get_filename_component(source "${CMAKE_CURRENT_SOURCE_DIR}/../Logging" ABSOLUTE)
+    get_filename_component(
+      source "${CMAKE_CURRENT_SOURCE_DIR}/../Logging" ABSOLUTE
+    )
     if(NOT EXISTS "${source}/CMakeLists.txt")
       return()
     endif()
@@ -32,6 +34,8 @@ function(khwarizmi_find_logging)
       endif()
     endforeach()
   endif()
-  add_subdirectory("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Logging"
-                   "${CMAKE_CURRENT_BINARY_DIR}/_deps/logging-build")
+  add_subdirectory(
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Logging"
+    "${CMAKE_CURRENT_BINARY_DIR}/_deps/logging-build"
+  )
 endfunction()

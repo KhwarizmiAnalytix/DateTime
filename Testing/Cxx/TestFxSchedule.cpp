@@ -167,7 +167,7 @@ TEST(StrataReference, FxResetSchedules)
                           int                       lag,
                           bool                      business_days,
                           bool                      known,
-                          int                       flags,
+                          unsigned                  flags,
                           bool                      pay_at_start,
                           bool                      fx)
     {
@@ -188,7 +188,7 @@ TEST(StrataReference, FxResetSchedules)
         }
         else
         {
-            p.payments_->payment_frequency_ = dt::tenor(std::string(payment));
+            p.payments_->payment_frequency_ = dt::tenor(payment);
         }
         p.payments_->pay_relative_to_ =
             pay_at_start ? dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
@@ -212,9 +212,9 @@ TEST(StrataReference, FxResetSchedules)
             p.fx_resets_->initial_notional_known_ = known;
         }
         p.principal_exchanges_.emplace();
-        p.principal_exchanges_->initial_exchange_      = (flags & 1) != 0;
-        p.principal_exchanges_->intermediate_exchange_ = (flags & 2) != 0;
-        p.principal_exchanges_->final_exchange_        = (flags & 4) != 0;
+        p.principal_exchanges_->initial_exchange_      = (flags & 1U) != 0;
+        p.principal_exchanges_->intermediate_exchange_ = (flags & 2U) != 0;
+        p.principal_exchanges_->final_exchange_        = (flags & 4U) != 0;
         value.emplace(p);
         checked_accruals = checked_payments = checked_exchanges = 0;
         ++checked_cases;

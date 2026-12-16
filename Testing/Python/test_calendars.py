@@ -8,9 +8,13 @@ from __future__ import annotations
 import calendar as pycalendar
 import datetime as dt
 import random
+from collections.abc import Callable, Iterable
+from enum import Enum
+from typing import Any
 
 import pytest
-from conftest import kdt
+
+from .conftest import kdt
 
 ONE = dt.timedelta(1)
 DAY_NAMES = [d.upper() for d in pycalendar.day_name]
@@ -41,7 +45,7 @@ class Simple:
         return sum(self.is_business_day(a + ONE * i) for i in range((b - a).days))
 
 
-def weekend_days(weekend) -> set[int]:  # type: ignore[no-untyped-def]
+def weekend_days(weekend: Enum) -> set[int]:
     return (
         set()
         if weekend.name == "NONE"
@@ -49,7 +53,7 @@ def weekend_days(weekend) -> set[int]:  # type: ignore[no-untyped-def]
     )
 
 
-def check(actual, expected, rng: random.Random, n: int = 60) -> None:  # type: ignore[no-untyped-def]
+def check(actual: Any, expected: Simple, rng: random.Random, n: int = 60) -> None:
     for _ in range(n):
         d = dt.date(2023, 12, 1) + ONE * rng.randrange(500)
         other = d + ONE * rng.randrange(-90, 90)
@@ -74,7 +78,7 @@ def some_holidays(rng: random.Random) -> set[dt.date]:
 
 
 @pytest.mark.parametrize("weekend", list(kdt.Weekend), ids=lambda w: w.name)
-def test_single(weekend) -> None:  # type: ignore[no-untyped-def]
+def test_single(weekend: Enum) -> None:
     rng = random.Random(weekend.name)
     days = weekend_days(weekend)
     holidays = some_holidays(rng)
@@ -92,7 +96,7 @@ def test_single(weekend) -> None:  # type: ignore[no-untyped-def]
 @pytest.mark.parametrize(
     ("cls", "business"), [(kdt.CalendarSequence, all), (kdt.CalendarUnion, any)]
 )
-def test_combined(cls, business) -> None:  # type: ignore[no-untyped-def]
+def test_combined(cls: type, business: Callable[[Iterable[bool]], bool]) -> None:
     """A business day in every calendar of a sequence, in any calendar of a union."""
     rng = random.Random(cls.__name__)
     parts = [
@@ -101,10 +105,12 @@ def test_combined(cls, business) -> None:  # type: ignore[no-untyped-def]
         (kdt.Weekend.SUNDAY, set()),
     ]
     simple = [Simple(weekend_days(w), h) for w, h in parts]
-    expected = Simple(set(), set())
-    expected.is_business_day = lambda d: business(  # type: ignore[method-assign]
-        s.is_business_day(d) for s in simple
-    )
+
+    class Combined(Simple):
+        def is_business_day(self, d: dt.date) -> bool:
+            return business(part.is_business_day(d) for part in simple)
+
+    expected = Combined(set(), set())
     singles = [kdt.CalendarSingle(w, list(h)) for w, h in parts]
     combined = cls(singles)
     check(combined, expected, rng)
@@ -144,7 +150,7 @@ def test_years() -> None:
     )
 
 
-def test_registry(register) -> None:  # type: ignore[no-untyped-def]
+def test_registry(register: Callable[[str, object], object]) -> None:
     registry = kdt.CalendarRegistry
     saturday, sunday = dt.date(2026, 1, 3), dt.date(2026, 1, 4)
     a = register("A", kdt.CalendarSingle(kdt.Weekend.SATURDAY))
@@ -185,9 +191,11 @@ def test_registry(register) -> None:  # type: ignore[no-untyped-def]
         lambda: kdt.CalendarSingle().number_of_business_days(None, dt.date(2026, 1, 1)),
     ],
 )
-def test_invalid_arguments(call) -> None:  # type: ignore[no-untyped-def]
-    # Bad values are a ValueError (see test_bad_arguments_are_value_errors). A None where an
+def test_invalid_arguments(call: Callable[[], object]) -> None:
+    # Bad values are a ValueError (see test_bad_arguments_are_value_errors). A None
+    # where an
     # object is required is a TypeError, raised before C++ is called.
-    with pytest.raises((ValueError, TypeError)):
+    expected_errors: tuple[type[Exception], ...] = (ValueError, TypeError)
+    with pytest.raises(expected_errors):
         call()
     assert not kdt.CalendarRegistry.is_registered("A")
