@@ -231,6 +231,120 @@ class SetupTests(unittest.TestCase):
         for token in ("binding", "bindings"):
             self.assertEqual(parse_arguments([token])[2], {"bindings"})
 
+    def test_language_selection_matches_dry_run_and_execution(self) -> None:
+        module = load("setup")
+        for flags, bindings, cxx, label in [
+            (["--python"], "python", "OFF", "^python$"),
+            (["--java"], "java", "OFF", "^java$"),
+            (["--excel"], "excel", "OFF", "^excel$"),
+            (["--cxx"], "", "ON", "^Unit$"),
+            (
+                ["--java", "--cxx", "--python", "--java"],
+                "python;java",
+                "ON",
+                "^(Unit|python|java)$",
+            ),
+        ]:
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as build:
+                args = ["config.build.bindings.test", "--build-dir", build, *flags]
+                planned = list(module.commands(module.parser().parse_args(args)))
+                with mock.patch.object(module.cli_helper, "_run") as run:
+                    status = module.cli_helper.dispatch(
+                        args,
+                        ROOT,
+                        module.DateTimeFlags,
+                        module.DateTimeConfiguration,
+                        module.parse_args,
+                    )
+                self.assertEqual(status, 0)
+                for config, _, test in (
+                    planned,
+                    [c.args[0] for c in run.call_args_list],
+                ):
+                    self.assertIn("-DDATETIME_ENABLE_CXX_TESTS=" + cxx, config)
+                    self.assertIn("-DDATETIME_ENABLE_TESTING=ON", config)
+                    self.assertIn(
+                        "-DDATETIME_ENABLE_BINDINGS=" + ("ON" if bindings else "OFF"),
+                        config,
+                    )
+                    self.assertEqual(
+                        [
+                            d
+                            for d in config
+                            if d.startswith("-DDATETIME_BINDINGS_LANGUAGES=")
+                        ],
+                        ["-DDATETIME_BINDINGS_LANGUAGES=" + bindings]
+                        if bindings
+                        else [],
+                    )
+                    self.assertEqual(test[-2:], ["-L", label])
+
+    def test_existing_build_language_filters_preserve_test_options(self) -> None:
+        module = load("setup")
+        args = module.parser().parse_args(
+            [
+                "build.test",
+                "--excel",
+                "--java",
+                "--test-filter=bindings",
+                "--test-label=bindings",
+            ]
+        )
+        build, test = module.commands(args)
+        self.assertEqual(
+            build[-3:], ["--target", "DateTime_java_tests", "DateTime_excel"]
+        )
+        self.assertEqual(
+            test[-6:], ["-R", "bindings", "-L", "bindings", "-L", "^(java|excel)$"]
+        )
+        unfiltered = list(module.commands(module.parser().parse_args(["test"])))[0]
+        self.assertNotIn("-L", unfiltered)
+
+    def test_unsupported_or_inconsistent_language_requests_fail_early(self) -> None:
+        module = load("setup")
+        for flags in [
+            ["--csharp"],
+            ["--python", "--bindings=OFF"],
+            ["--java", "--testing=OFF"],
+        ]:
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                list(
+                    module.commands(
+                        module.parser().parse_args(["config.build.test", *flags])
+                    )
+                )
+
+    def test_bazel_languages_select_generation_and_keep_native_tests_separate(
+        self,
+    ) -> None:
+        load("setup_bazel")
+        from helpers.bazel import parse_arguments
+        from helpers.bazel_bindings import generate
+
+        self.assertEqual(
+            parse_arguments(["build.bindings.test", "--cxx"])[2], {"build", "test"}
+        )
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            parse_arguments(["test", "--python"])
+        with tempfile.TemporaryDirectory() as out:
+            build = mock.Mock(root=ROOT, settings={"standard": "20"})
+            build.options = parse_arguments(
+                ["bindings", "--java", "--bindings-dir", out]
+            )[0]
+            build.run.return_value.stdout = "{}"
+            build.info.return_value = out
+            with (
+                mock.patch(
+                    "helpers.bazel_bindings.compile_flags",
+                    return_value=(["include"], []),
+                ),
+                mock.patch("helpers.bazel_bindings.xsigma_bind") as generate_command,
+            ):
+                generate(build)
+            parse, java, capi = generate_command.call_args_list
+            self.assertIn("--languages=java", parse.args)
+            self.assertEqual([call.args[4] for call in (java, capi)], ["java", "capi"])
+
     def test_binding_flags_come_from_this_repository_only(self) -> None:
         load("setup_bazel")
         from helpers.bazel_bindings import compile_flags

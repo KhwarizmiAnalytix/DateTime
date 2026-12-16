@@ -47,10 +47,37 @@ public:
      * @throws std::invalid_argument if either date is invalid, or for ACT/ACT ICMA,
      *         which needs the coupon schedule.
      */
-    DATETIME_EXCEL("DT.YEARFRAC")
     DATETIME_API double fraction(const date& start, const date& end) const;
+
+    /**
+     * @brief Year fraction from @p start to @p end; negative when @p end is earlier.
+     *
+     * @param context Coupon terms of the accrual; required by ACT/ACT ICMA.
+     * @throws std::invalid_argument if a date or a coupon term is invalid.
+     */
     DATETIME_API double fraction(
         const date& start, const date& end, const day_count_context& context) const;
+
+    // Excel also offers both overloads of fraction() as DT.YEARFRAC. A method has one Excel
+    // name, so these forward; without them only DT.DAY_COUNT_FRACTION.FRACTION exists.
+
+    /// Year fraction from start to end; negative when end is earlier.
+    DATETIME_ONLY("excel")
+    DATETIME_EXCEL("DT.YEARFRAC")
+    double year_fraction(const date& start, const date& end) const { return fraction(start, end); }
+
+    /**
+     * @brief Year fraction from @p start to @p end; negative when @p end is earlier.
+     *
+     * @param context Coupon terms of the accrual; required by ACT/ACT ICMA.
+     */
+    DATETIME_ONLY("excel")
+    DATETIME_EXCEL("DT.YEARFRAC")
+    double year_fraction(
+        const date& start, const date& end, const day_count_context& context) const
+    {
+        return fraction(start, end, context);
+    }
 
     DATETIME_PROPERTY day_count_fraction_enum type() const noexcept { return type_; }
 

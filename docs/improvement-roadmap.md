@@ -51,7 +51,7 @@ The day branch in [roll](../src/business_day_convention/business_day_convention.
 bypasses the checked [date plus tenor](../src/date.cpp) path.
 
 1. Add failing tests to [TestInputContracts.cpp](../Testing/Cxx/TestInputContracts.cpp)
-   and [test_conventions.py](../bindings/tests/test_conventions.py). Include
+   and [test_conventions.py](../Testing/Python/test_conventions.py). Include
    both signs, the largest representable result and the first step outside it.
 2. Route calendar-day rolls through the checked date-plus-tenor implementation.
    Preserve the existing semantics of `0D` and nonzero calendar-day rolls.
@@ -312,8 +312,8 @@ Start these jobs with release 1 and extend their fixtures as capabilities land.
 | Day counts | Compare both overloads for 27 applicable conventions over every day of 2024–2027 with offsets −4, 0 and +4. Expect 118,341 agreements. Test ICMA separately with valid and invalid context. |
 | Independent reference checks | Retain the Strata fixtures. Pin equal-date 30E+/360 on the 31st at 1/360 and reversed 1/2 and 1/4 at their signed results. Agreement between overloads alone cannot detect a shared bug. |
 | Python | Run the full binding suite against the built module and installed wheel. Include subclass, serialization, registry, aliasing and fresh-process tests. |
-| Excel | Run `bindings/tests/excel/check_dt_excel.py` against the generated XLL. Use matching x86 and x64 hosts. Check mixed ranges, diagnostics, handles and return values. Keep a separate real-Excel smoke test. |
-| Java | Compile and run `bindings/tests/java/DateTimeJavaCheck.java` against the artifact from the same job. Keep the independent day counts, combined calendars, BUS/252 equality, exception mapping and callback tests. |
+| Excel | Run `Testing/Excel/check_dt_excel.py` against the generated XLL. Use matching x86 and x64 hosts. Check mixed ranges, diagnostics, handles and return values. Keep a separate real-Excel smoke test. |
+| Java | Compile and run `Testing/Java/DateTimeJavaCheck.java` against the artifact from the same job. Keep the independent day counts, combined calendars, BUS/252 equality, exception mapping and callback tests. |
 | XSigmaBind | Run pytest, strict mypy, Ruff, golden comparisons and compiled fixtures. Run Java with JDK 21 or later on a suitable runner and report skips by platform. |
 | FpML and consumers | Verify BUS/252 with and without business centres, FRN month-end preservation, SFE, TBILL calendar requirements and unsupported rules. Run Market and Instruments with pinned revisions. |
 

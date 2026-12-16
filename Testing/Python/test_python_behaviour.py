@@ -78,6 +78,7 @@ def test_everything_in_the_model_is_there() -> None:
         "BusinessDayConvention",
         "Calendar",
         "CalendarDates",
+        "CalendarGenerator",
         "CalendarRegistry",
         "CalendarSequence",
         "CalendarSingle",

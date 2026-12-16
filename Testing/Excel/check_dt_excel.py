@@ -7,7 +7,10 @@
 
 For example, after `python Scripts/setup.py config.build.bindings.release.ninja.clang-cl`:
     python check_dt_excel.py <build>/xsigma_bind/excel/datetime.xll <build>/bin
-The mock host is tests/e2e/mock_excel.py of the XSigmaBind checkout next to this repository.
+The mock host is Testing/Python/e2e/mock_excel.py of the XSigmaBind checkout: the folder named by
+XSIGMA_BIND_MOCK_EXCEL_DIR (ctest sets it), else that of the checkout next to this repository.
+`python Scripts/setup.py config.build.bindings.test` runs this as the test
+DateTime.bindings.excel.check_dt_excel.
 """
 
 import datetime as dt
@@ -16,7 +19,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(
-    0, str(Path(__file__).resolve().parents[4] / "XSigmaBind" / "tests" / "e2e")
+    0,
+    os.environ.get("XSIGMA_BIND_MOCK_EXCEL_DIR")
+    or str(Path(__file__).resolve().parents[3] / "XSigmaBind" / "Testing" / "Python" / "e2e"),
 )
 os.add_dll_directory(str(Path(sys.argv[2]).resolve()))
 from mock_excel import CellError, Excel  # noqa: E402
@@ -112,6 +117,10 @@ ok(call("DT.CALENDAR_UNION.IS_BUSINESS_DAY", uni, sat) is True, "union: Saturday
 act = call("DT.DAY_COUNT_FRACTION.NEW", "ACT_360", cell=(2, 1))
 yf = call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1))
 ok(abs(yf - 181 / 360) < 1e-12, f"ACT/360 YEARFRAC {yf}")
+ok(
+    call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1), None) == yf,
+    "blank context matches omitted context",
+)
 cal2 = call(
     "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
 )

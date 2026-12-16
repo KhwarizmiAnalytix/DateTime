@@ -197,6 +197,57 @@ convention factory combines them with `+` (a business day in every calendar,
 `add_business_days`, and half-open business-day counts in
 `[from_date, to_date)`.
 
+#### Generate holiday dates from a script
+
+`calendar_generator` parses a script once. Call `generate(start_year, end_year)`
+for sorted, unique dates in those calendar years, including both endpoints.
+The following example defines a custom calendar.
+
+```cpp
+#include "calendar/calendar_generator.h"
+
+namespace dt = datetime;
+const auto weekend = dt::weekend_enum::SATURDAY_SUNDAY;
+const dt::calendar_generator rules(R"(
+    fixed 01-01 following   # New Year
+    nth 3 Mon 1             # Third Monday in January
+    easter -2               # Good Friday
+    easter +1               # Easter Monday
+    last Mon 5              # Last Monday in May
+    fixed 12-25 following
+    fixed 12-26 following
+    exclude 2026-05-25      # Move this year's May closure
+    date 2026-05-29
+)", weekend);
+const auto holidays = rules.generate(2025, 2030);
+const dt::calendar_single calendar(weekend, holidays);
+```
+
+In Python, the same script can come from a file or a multiline string.
+
+```python
+import khwarizmi.datetime as kdt
+
+rules = kdt.CalendarGenerator("fixed 01-01 following\neaster -2\nlast Mon 5")
+holidays = rules.generate(2023, 2023)
+calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, holidays)
+# holidays contains 2023-01-02, 2023-04-07 and 2023-05-29.
+```
+
+Use one rule per line. Keywords and English weekdays are case insensitive.
+Weekdays accept full names or three-letter abbreviations. Months run from
+1 to 12 and `nth` takes an occurrence from 1 to 5. Missing occurrences and
+February 29 in non-leap years are skipped. `easter` uses Gregorian Easter
+Sunday with an optional offset of −365 to 365 calendar days.
+
+Annual rules keep the original date unless you add `following`, `preceding`
+or `nearest`. These move weekend holidays to the next, previous or closest
+free day respectively. Ties go forward. The default weekend is Saturday
+and Sunday. Explicit `date` closures and unshifted holidays take priority,
+then substitutes are assigned in original date order. A substitute is
+included in the year it lands in. `exclude` removes a final date and does
+not change the calendar's weekend rule.
+
 ### Business-day conventions
 
 Use `business_day_convention::from_string` for FpML names and the library's
@@ -271,8 +322,37 @@ An existing build folder keeps its cached list.
 
 ```sh
 python3 Scripts/setup.py config.build.bindings       # generate and compile
+python3 Scripts/setup.py config.build.bindings.test  # ... and test every language
 python3 Scripts/setup_bazel.py bindings              # generate only
 ```
+
+Use `--cxx`, `--python`, `--java` or `--excel` to select which parts to build and
+test. You can combine flags. A binding flag enables bindings automatically.
+`--cxx` alone disables them. XsigmaBind does not yet implement C#, so
+`--csharp` reports an error before the build starts.
+
+```sh
+python Scripts/setup.py config.build.test --python
+python Scripts/setup.py config.build.bindings.test --cxx --java --excel
+python Scripts/setup.py test --java
+python Scripts/setup_bazel.py bindings --python --excel
+```
+
+`config` saves the selection in the build folder. Without `config`, select
+from the languages already configured in that folder. Use `--build-dir`
+to point to an existing build. `--test-filter` and `--test-label` narrow
+the selected tests further. Bazel can generate binding sources and run
+native tests. Use the CMake setup script for binding tests.
+
+With `test`, ctest runs the binding tests with the C++ tests: XsigmaBind's
+`xsigma_add_binding_tests(DateTime)` adds one per test file of each language built.
+`DateTime.bindings.python` runs pytest on `Testing/Python` (needs pytest),
+`DateTime.bindings.java.DateTimeJavaCheck` runs `Testing/Java`, and
+`DateTime.bindings.excel.check_dt_excel` runs the add-in in XsigmaBind's mock Excel host. In a
+static 64-bit Windows build with Excel installed, `DateTime.bindings.excel_app` also runs the
+spreadsheets of `Testing/Excel/spreadsheets` in Excel (`-DXSIGMA_BIND_TEST_EXCEL_APP=OFF` leaves
+it out). `ctest -L bindings` runs these only. Under ctest a Python module that does not import
+fails instead of skipping.
 
 With CMake, the Python module is built in the build tree. Bazel has no rules that compile
 bindings, so `setup_bazel.py` writes `api.json` and the generated sources under
@@ -305,7 +385,7 @@ cmake --build build-debug --target datetimepython
 
 ```powershell
 build-debug\datetimepython.exe script.py
-build-debug\datetimepython.exe -m pytest bindings\tests   # needs pytest
+build-debug\datetimepython.exe -m pytest Testing\Python   # needs pytest
 ```
 
 A script to try, with a breakpoint in `src/day_count_fraction/day_count_fraction.cpp`:

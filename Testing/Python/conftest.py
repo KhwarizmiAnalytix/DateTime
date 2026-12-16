@@ -24,7 +24,7 @@ def _use_newest_build() -> None:
     """Without an installed package or PYTHONPATH, use the newest build tree of this repo.
 
     `python Scripts/setup.py config.build.bindings...` leaves the package in
-    <build dir>/xsigma_bind/python; this finds it so that `pytest bindings/tests` just runs.
+    <build dir>/xsigma_bind/python; this finds it so that `pytest Testing/Python` just runs.
     """
     if importlib.util.find_spec("khwarizmi") is not None:
         return
@@ -41,7 +41,11 @@ def _use_newest_build() -> None:
 
 
 _use_newest_build()
-kdt = pytest.importorskip("khwarizmi.datetime")
+if os.environ.get("XSIGMA_BIND_TESTING"):
+    # Set by ctest: a module that does not import is a failure there, not a skip.
+    kdt = importlib.import_module("khwarizmi.datetime")
+else:
+    kdt = pytest.importorskip("khwarizmi.datetime")
 STRATA = REPO / "Testing" / "Reference" / "strata" / "fixtures"
 
 

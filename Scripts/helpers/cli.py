@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Optional
 
 from .architecture import add_bits, build_directory, check_target, cmake_flags
+from .languages import add_languages, build_targets, configure_languages, test_labels
 from .options import OPTIONS
 
 ACTIONS = {
@@ -103,6 +104,7 @@ def argument_parser(bazel: bool = False) -> argparse.ArgumentParser:
     parser.add_argument("--c-compiler", help="C compiler executable")
     parser.add_argument("--cxx-compiler", help="C++ compiler executable")
     add_bits(parser)
+    add_languages(parser)
     parser.add_argument("--architecture", help="Visual Studio target architecture")
     parser.add_argument("--preload-file", help="Initial project configuration file")
     parser.add_argument(
@@ -556,8 +558,16 @@ def dispatch(
     generator = options.generator or ("Xcode" if "xcode" in tokens else "Ninja")
     if options.bits and generator == "default":
         generator = os.environ.get("CMAKE_GENERATOR", "Ninja")
-    definitions = _explicit_legacy_definitions(tokens, flags_factory) + _definitions(
-        options
+    try:
+        language_flags = configure_languages(options, phases)
+    except ValueError as error:
+        parser.error(str(error))
+    if options.languages:
+        tokens = [token for token in tokens if token != "bindings"]
+    definitions = (
+        _explicit_legacy_definitions(tokens, flags_factory)
+        + _definitions(options)
+        + language_flags
     )
     resolved_type = apply_cmake_args(definitions, overrides, requested_type or "")
     if resolved_type:
@@ -635,8 +645,9 @@ def dispatch(
             ]
             if "cleanbuild" in phases:
                 command.append("--clean-first")
-            if options.target:
-                command.extend(["--target", *options.target])
+            targets = options.target or build_targets(options.languages, phases)
+            if targets:
+                command.extend(["--target", *targets])
             if options.verbose:
                 command.append("--verbose")
             _run(command)
@@ -678,6 +689,7 @@ def dispatch(
                     command.extend(["-R", options.test_filter])
                 if options.test_label:
                     command.extend(["-L", options.test_label])
+                command.extend(test_labels(options.languages))
                 if options.memcheck or "valgrind" in tokens:
                     command.extend(["-T", "memcheck"])
                 if options.verbose:

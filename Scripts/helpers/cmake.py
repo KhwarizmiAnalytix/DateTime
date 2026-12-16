@@ -20,6 +20,7 @@ from .datetime_cli import (
     ROOT,
     run_commands,
 )
+from .languages import add_languages, build_targets, configure_languages, test_labels
 from .options import BOOLEAN_OPTIONS
 
 
@@ -35,6 +36,7 @@ def parser():
     )
     result.add_argument("--source-dir", type=Path, default=ROOT)
     add_bits(result)
+    add_languages(result)
     result.add_argument("--build-dir", type=Path)
     result.add_argument(
         "--build-type",
@@ -62,6 +64,7 @@ def parser():
         "--jobs", "--parallel", type=int, default=min(os.cpu_count() or 2, 8)
     )
     result.add_argument("--test-filter", help="CTest test-name regular expression")
+    result.add_argument("--test-label", help="CTest label regular expression")
     result.add_argument("--target", help="Optional build target")
     result.add_argument(
         "-D", dest="definitions", action="append", default=[], metavar="NAME=VALUE"
@@ -72,6 +75,7 @@ def parser():
 
 def commands(args):
     args.build_dir = args.build_dir or build_directory(ROOT, args.bits, "build")
+    language_flags = configure_languages(args, args.action.lower().split("."))
     args, actions, features = normalize(args, "cmake")
     if args.bits:
         if args.generator == "default":
@@ -145,6 +149,7 @@ def commands(args):
                 )
             if args.prefix_path:
                 command.append("-DCMAKE_PREFIX_PATH=" + args.prefix_path)
+            command += language_flags
             command += ["-D" + value for value in args.definitions]
             yield command
 
@@ -160,6 +165,8 @@ def commands(args):
             ]
             if action == "clean" or args.target:
                 command += ["--target", "clean" if action == "clean" else args.target]
+            elif targets := build_targets(args.languages, actions):
+                command += ["--target", *targets]
             yield command
             if action == "build" and "cppcheck" in features:
                 yield _cppcheck_command(args.source_dir, args.build_dir)
@@ -176,6 +183,9 @@ def commands(args):
             ]
             if args.test_filter:
                 command += ["-R", args.test_filter]
+            if args.test_label:
+                command += ["-L", args.test_label]
+            command += test_labels(args.languages)
             yield command
             if "coverage" in features or args.coverage == "ON":
                 yield [

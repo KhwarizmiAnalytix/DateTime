@@ -114,6 +114,16 @@ def test_combined(cls, business) -> None:  # type: ignore[no-untyped-def]
     assert combined.is_weekend(sunday) is (business is all)
 
 
+def test_calendar_generator() -> None:
+    rules = kdt.CalendarGenerator("fixed 01-01 following\neaster -2\nlast mon 5")
+    dates = rules.generate(2023, 2023)
+    assert dates == [dt.date(2023, 1, 2), dt.date(2023, 4, 7), dt.date(2023, 5, 29)]
+    cal = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, dates)
+    assert cal.next_business_day(dt.date(2023, 1, 1)) == dt.date(2023, 1, 3)
+    with pytest.raises(ValueError, match="line 2"):
+        kdt.CalendarGenerator("easter\nfixed 02-30")
+
+
 def test_unsorted_and_repeated_holidays() -> None:
     d = dt.date(2026, 5, 1)
     cal = kdt.CalendarSingle(kdt.Weekend.NONE, [d + ONE, d, d, d + ONE])

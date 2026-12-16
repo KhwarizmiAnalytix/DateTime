@@ -16,7 +16,7 @@ Done, as decided on 2026-12-12:
 
 ## What testing showed
 
-`bindings/tests` runs every Strata reference case for day counts and business days (14,680)
+`Testing/Python` runs every Strata reference case for day counts and business days (14,680)
 through Python and compares the rest with independent calculations. No wrong date or year
 fraction was found for valid input. The faults are at the edges. Each open one has a strict
 `xfail` test in `test_python_behaviour.py`, which fails the suite once the fault is fixed, until
@@ -105,7 +105,7 @@ Done when the Strata schedule files, including the 43 FX schedules, pass through
    probably because Visual Studio's newer standard library needs a newer Clang. Until then, a
    local install on Windows is not proven.
 2. Add a `bindings` job to DateTime's CI: the local install on Linux, macOS and Windows, then
-   `bindings/tests`.
+   `Testing/Python`.
 3. Only if wheels are shared between machines: set `MACOSX_DEPLOYMENT_TARGET`. A wheel built on
    macOS 27 installs only on 27 or later.
 

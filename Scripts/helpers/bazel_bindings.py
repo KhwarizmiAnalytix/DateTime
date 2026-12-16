@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .languages import selected_bindings
+
 INCLUDE_FLAGS = ("/external:I", "-isystem", "-iquote", "-I", "/I")
 DEFINE_FLAGS = ("-D", "/D")
 CONFIG = Path("bindings") / "xsigma-bind.toml"
@@ -71,7 +73,7 @@ def generate(build) -> None:
     """Generate the bindings of the library that `build` (a BazelBuild) builds."""
     config = load_config(build.root)
     name = config["library"]["target"]
-    languages = config["languages"]
+    languages = selected_bindings(build.options.languages) or config["languages"]
     graph = json.loads(
         build.run(
             "aquery",

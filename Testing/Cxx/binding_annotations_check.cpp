@@ -16,6 +16,7 @@
 #include "business_day_convention/business_day_convention.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_dates.h"
+#include "calendar/calendar_generator.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"

@@ -238,7 +238,7 @@ returns 29 April 2027.
 
 [C++ tests](../Testing/Cxx/TestCalendarDates.cpp) cover boundary indices,
 normalization and all nonempty subsets of a seven-day window. The
-[Python tests](../bindings/tests/test_python_behaviour.py) check the reference dates
+[Python tests](../Testing/Python/test_python_behaviour.py) check the reference dates
 and shifts, date conversions and exceptions.
 
 1. Add the bank registry, schedule loader and version selection. Test

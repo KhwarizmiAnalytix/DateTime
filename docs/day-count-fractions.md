@@ -35,9 +35,10 @@ dates produce zero except for the fixed-ratio conventions `B_1_1`, `B_1_2` and
 `B_1_4`, which return their ratio (`1`, `1/2`, `1/4`), and `B_30G_360`, whose
 day-31 roll can make an equal date on the 31st return `1/360`.
 
-The overload that takes a `day_count_context` returns the same value as the
-two-date overload whenever the context is empty, including for equal and
-reversed dates. A test covers this for a sample of conventions.
+In Python and Java, use `fraction(start, end)` or pass a `DayCountContext`
+as the third argument. Excel's `DT.YEARFRAC` accepts a blank context.
+For ACT/ACT ICMA, supply a context with a positive coupon
+frequency and nominal reference periods covering the accrual.
 
 ## Enum rules
 

@@ -319,8 +319,16 @@ std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view s
 }  // namespace
 
 //-----------------------------------------------------------------------------
-static ptr_const<business_day_convention> parse_text(std::string_view str)
+ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
 {
+    // Every result keeps the text it was built from, so that it can be written out and
+    // read back (to_string()).
+    const auto keep = [str](ptr_const<business_day_convention> result)
+    {
+        result->source_text_ = std::string(str);
+        return result;
+    };
+
     // "A & B & C" → business_day_convention_sequence, applied left to right.
     const auto parts = split_union(trim(str));
     // An empty part ("", "A &", "& A", "A && B") would otherwise be reported
@@ -336,9 +344,9 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
         seq.reserve(parts.size());
         for (const auto& part : parts)
         {
-            seq.push_back(parse_text(part));
+            seq.push_back(from_string(part));
         }
-        return util::make_ptr_const<business_day_convention_sequence>(std::move(seq));
+        return keep(util::make_ptr_const<business_day_convention_sequence>(std::move(seq)));
     }
 
     // "CONVENTION,CALENDAR": the calendar is looked up by registered name.
@@ -377,8 +385,8 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
                     "write '{}',<CALENDAR>",
                     upper,
                     upper);
-                return util::make_ptr_const<business_day_convention_shift>(
-                    days, make_calendar(calendar_names));
+                return keep(util::make_ptr_const<business_day_convention_shift>(
+                    days, make_calendar(calendar_names)));
             }
         }
     }
@@ -407,15 +415,15 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
         {
             if (const auto d = try_parse_int(p.args_[0]))
             {
-                return util::make_ptr_const<business_day_convention_roll_day>(*d, false);
+                return keep(util::make_ptr_const<business_day_convention_roll_day>(*d, false));
             }
             if (const auto rel = try_parse_relational_weekday(p.args_[0]))
             {
-                return util::make_ptr_const<business_day_convention_roll_weekday>(
-                    rel->m_, rel->anchor_, rel->wd_);
+                return keep(util::make_ptr_const<business_day_convention_roll_weekday>(
+                    rel->m_, rel->anchor_, rel->wd_));
             }
             const auto [m, wd] = parse_prefixed_weekday(p.args_[0]);
-            return util::make_ptr_const<business_day_convention_roll_weekday>(m, wd);
+            return keep(util::make_ptr_const<business_day_convention_roll_weekday>(m, wd));
         }
         if (p.args_.size() == 2)
         {
@@ -424,11 +432,11 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
                 const std::string a1 = to_upper(trim(p.args_[1]));
                 if (a1 == "TRUE" || a1 == "1" || a1 == "FALSE" || a1 == "0")
                 {
-                    return util::make_ptr_const<business_day_convention_roll_day>(
-                        *n, a1 == "TRUE" || a1 == "1");
+                    return keep(util::make_ptr_const<business_day_convention_roll_day>(
+                        *n, a1 == "TRUE" || a1 == "1"));
                 }
-                return util::make_ptr_const<business_day_convention_roll_nth_weekday>(
-                    *n, parse_weekday(p.args_[1]));
+                return keep(util::make_ptr_const<business_day_convention_roll_nth_weekday>(
+                    *n, parse_weekday(p.args_[1])));
             }
             DATETIME_THROW_VALUE("business_day_convention::from_string: two-arg (...) "
                                  "expects integer as first argument");
@@ -510,20 +518,11 @@ static ptr_const<business_day_convention> parse_text(std::string_view str)
 
     if (calendar_names.empty())
     {
-        return util::make_ptr_const<business_day_convention_from_convention>(*convention);
+        return keep(util::make_ptr_const<business_day_convention_from_convention>(*convention));
     }
 
-    return util::make_ptr_const<business_day_convention_from_convention>(
-        *convention, make_calendar(calendar_names));
-}
-
-//-----------------------------------------------------------------------------
-ptr_const<business_day_convention> business_day_convention::from_string(std::string_view str)
-{
-    auto result = parse_text(str);
-    // Kept so that the object can be written out and read back (to_string()).
-    result->source_text_ = std::string(str);
-    return result;
+    return keep(util::make_ptr_const<business_day_convention_from_convention>(
+        *convention, make_calendar(calendar_names)));
 }
 
 //-----------------------------------------------------------------------------

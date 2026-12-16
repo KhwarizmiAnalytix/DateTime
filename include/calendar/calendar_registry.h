@@ -19,6 +19,12 @@ namespace datetime
  * read calendars from here. Lookups are thread-safe. Calendars are stored
  * and returned as shared pointers, so a registered calendar_sequence stays a
  * sequence.
+ *
+ * Process-wide also when DateTime is a static library linked into several
+ * modules (Python extensions, Excel add-ins, Java native libraries): they share
+ * the registry of the first copy that used it, so a calendar registered through
+ * one module is found through the others. A copy of another version of this
+ * table, or a system without shared memory, keeps its own.
  */
 class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_registry
 {

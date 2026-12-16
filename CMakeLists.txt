@@ -28,6 +28,7 @@ endif()
 option(DATETIME_ENABLE_TESTING "Build DateTime tests"
        ${datetime_testing_default}
 )
+option(DATETIME_ENABLE_CXX_TESTS "Include native C++ tests when testing is enabled" ON)
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
 option(
   DATETIME_ENABLE_BINDINGS
@@ -193,7 +194,9 @@ if(DATETIME_ENABLE_BINDINGS)
 endif()
 if(DATETIME_ENABLE_TESTING)
   enable_testing()
-  add_subdirectory(Testing/Cxx)
+  if(DATETIME_ENABLE_CXX_TESTS)
+    add_subdirectory(Testing/Cxx)
+  endif()
 endif()
 if(DATETIME_ENABLE_EXAMPLES)
   add_subdirectory(Examples/FindPackageExample)

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from .architecture import add_bits, bazel_flags
+from .languages import add_languages, selected_bindings
 
 BACKENDS = ()
 ACTIONS = {
@@ -60,6 +61,7 @@ def argument_parser():
         "--test-output", choices=("errors", "all", "summary", "streamed")
     )
     add_bits(parser)
+    add_languages(parser, bazel=True)
     parser.add_argument("--batch", action="store_true")
     parser.add_argument(
         "--output-root",
@@ -158,6 +160,26 @@ def parse_arguments(arguments):
         parser.error("--jobs must be positive")
     if "install" in actions and not named.install_prefix:
         parser.error("install requires --install-prefix")
+    if named.languages:
+        try:
+            bindings = selected_bindings(named.languages)
+        except ValueError as error:
+            parser.error(str(error))
+        if bindings:
+            if "cxx" not in named.languages and actions & {"test", "coverage"}:
+                parser.error(
+                    "Bazel only generates binding sources. Run language tests with "
+                    "Scripts/setup.py config.build.test "
+                    + " ".join("--" + b for b in bindings)
+                )
+            if actions & {"config", "build", "bindings"}:
+                actions.add("bindings")
+        else:
+            actions.discard("bindings")
+            if not actions:
+                parser.error(
+                    "--cxx selects native code. Use build or test instead of bindings"
+                )
     if not actions:
         parser.error("specify config, build, test, coverage, bindings, or clean")
     return named, legacy, actions

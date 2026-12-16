@@ -24,7 +24,8 @@ function(datetime_setup_fpml_xml)
   endif()
   if(NOT TARGET LibXml2::LibXml2)
     enable_language(C)
-    if(WIN32 AND (MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
+    # SIMULATE_ID covers clang++, which targets MSVC without setting MSVC.
+    if(WIN32 AND (MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
       # libxml2 compiles a version resource, and rc.exe reads its include path from the
       # INCLUDE variable. A shell that has not run vcvars64.bat leaves it empty, so
       # winver.h is not found: take the path from the Windows SDK that rc.exe is in.
@@ -87,6 +88,8 @@ function(datetime_setup_gtest)
   if(NOT TARGET GTest::gtest_main)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    # No test uses gmock, and with clang++ on Windows its shared gmock_main does not link.
+    set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(
       googletest
       GIT_REPOSITORY https://github.com/google/googletest.git

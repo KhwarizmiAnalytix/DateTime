@@ -109,6 +109,15 @@ def test_icma() -> None:
     assert icma.fraction(D(2026, 7, 15), D(2026, 1, 15), half_years) == -0.5
 
 
+def test_optional_fraction_context() -> None:
+    start, end = D(2026, 1, 1), D(2026, 7, 1)
+    act = kdt.DayCountFraction(T.ACT_360)
+    assert act.fraction(start, end) == 181 / 360
+    assert act.fraction(end, start) == -181 / 360
+    icma = kdt.DayCountFraction(T.ACT_ACT_ICMA)
+    assert icma.fraction(start, end, context=coupons(start, end, per_year=2)) == 0.5
+
+
 def test_context_of_other_day_counts() -> None:
     start, end = D(2024, 1, 31), D(2024, 2, 29)
     context = kdt.DayCountContext()

@@ -46,3 +46,18 @@ repository's actual scripts and CMake/Bazel definitions.
 `Testing/Integration/` and `Testing/LegacyPython/` preserve tests for external
 Market/PDE components and parent-project Python bindings. They are not part of
 the standalone unit suite. Do not claim they passed without those dependencies.
+
+## Test layout
+
+- `Testing/` is the single folder for all tests: no `tests/`, `test/` or `bindings/tests/`
+  anywhere else.
+- One subfolder per kind of test: `Testing/Cxx` (C++), `Testing/Python`, `Testing/Java`,
+  `Testing/Excel`. Support folders stay beside them (`Reference`, `Scripts`, `CMake`, `Integration`).
+- New tests go into the matching subfolder. Tests found elsewhere are moved there, together
+  with every path that names them (CMake, Bazel, pytest, lint, CI, scripts and docs).
+- Binding tests follow the conventions of XsigmaBind's `xsigma_add_binding_tests()`, so that
+  `python Scripts/setup.py config.build.bindings.test` runs them under ctest with the C++
+  tests: `Testing/Python/test_*.py` (pytest), `Testing/Java/<Name>Check.java` (a `main` that
+  throws on a failure), `Testing/Excel/check_*.py` (the mock Excel host; arguments: the add-in
+  and the folder of its DLLs) and `Testing/Excel/spreadsheets/*.xlsx` (the installed Excel).
+  `ctest -L bindings` runs them only.
