@@ -7,6 +7,9 @@ datetime_setup_test_xml()
 file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/Test*.cpp"
 )
+list(APPEND test_sources ../Integration/TestHolidayGeneratorsMarket.cpp
+     ../Integration/TestSchedule.cpp
+)
 if(NOT DATETIME_ENABLE_FPML)
   list(REMOVE_ITEM test_sources
        "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlDocument.cpp"

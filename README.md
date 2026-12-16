@@ -544,10 +544,10 @@ C++ linting and the additional Python, spelling, and suppression checks can
 report existing findings. Running `python3 Scripts/lint.py --all-files` enables
 all configured checks and requires a compilation database for clang-tidy.
 
-`Testing/LegacyPython/` retains tests for the parent Python bindings. They
-require those dependencies and are separate from the standalone unit suite.
-The former Market/PDE integration tests and `TestStandalone.cpp` are available
-in Git history at `9955a69`. They require the parent project's headers.
+The standalone suite includes the calendar and schedule tests in
+`Testing/Integration/`. They use explicit holiday rules and swap conventions.
+The earlier tests for parent-project models and Market data are available at
+`9955a69`. The tests in `Testing/LegacyPython/` still need the parent bindings.
 
 BDC, DCF, vanilla and FX-reset schedule correctness fixtures can be regenerated
 using a pinned OpenGamma Strata reference. The C++ tests run offline;
