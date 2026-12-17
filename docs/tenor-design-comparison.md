@@ -1,5 +1,7 @@
 # DateTime tenor design comparison
 
+For supported inputs and current API examples, see the [tenor reference](tenors.md).
+
 ## Implementation status
 
 The [public header](../include/tenor/market_tenor.h) and [usage examples](../README.md#market-tenors)

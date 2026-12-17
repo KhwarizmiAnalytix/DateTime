@@ -175,6 +175,8 @@ Date results contain only the calendar day in both bindings.
 
 ### Market tenors
 
+See the [tenor reference](docs/tenors.md) for every supported label, futures month code, central bank ID and date rule.
+
 Use [`datetime::tenor`](include/tenor/tenor.h) for D, B, W, M and Y durations. Migrate market
 strings previously passed to `tenor` to [market_tenor](include/tenor/market_tenor.h).
 The mixed parser also accepts durations. It rejects an empty input and
@@ -196,6 +198,7 @@ January through December. A contract month alone cannot determine a product's
 expiry or delivery date. Market codes are case-insensitive.
 
 ```cpp
+#include "business_day_convention/business_day_convention.h"
 #include "tenor/market_tenor.h"
 
 const datetime::market_tenor contract("DEC27");
@@ -210,7 +213,7 @@ const auto none = datetime::business_day_convention::from_string("NONE");
 const auto rolled = none->roll(base, datetime::market_tenor("1IM")); // February 17
 ```
 
-Market tenors are values: they compute no dates. To roll by an IMM offset,
+To roll by an IMM offset,
 pass it to the convention: migrate `rule.roll(base, "1IM")` to
 `rule.roll(base, market_tenor("1IM"))`. Explicit IMM conventions apply their
 own roll to the shifted month. Other conventions adjust the third Wednesday.
