@@ -125,6 +125,17 @@ def test_imm_rules_with_registered_centres(
     assert parse("IMMCAD").adjust(D(2026, 12, 1)) == D(2026, 12, 11)
 
 
+@pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"])
+def test_imm_month_offset_uses_selected_convention(name: str) -> None:
+    rule = parse(name)
+    for day in (1, 20, 31):
+        reference = D(2027, 1, day)
+        for n in (-2, -1, 0, 1, 2):
+            assert rule.roll(reference, kdt.MarketTenor(f"{n}IM")) == rule.roll(
+                reference, f"{n}M"
+            )
+
+
 def test_roll(register: Callable[[str, object], object]) -> None:
     register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
     following = parse("FOLLOWING,X")
@@ -139,9 +150,19 @@ def test_roll(register: Callable[[str, object], object]) -> None:
         (friday, "-1M", D(2025, 12, 30)),
         (D(2024, 2, 29), "1Y", D(2025, 2, 28)),
         (D(2024, 2, 29), "12M", D(2025, 2, 28)),
+        (D(2027, 1, 1), "0IM", D(2027, 1, 20)),
+        (D(2027, 1, 20), "0IM", D(2027, 1, 20)),
+        (D(2027, 1, 31), "0im", D(2027, 1, 20)),
+        (D(2027, 1, 19), "1IM", D(2027, 2, 17)),
+        (D(2027, 1, 20), "1IM", D(2027, 2, 17)),
+        (D(2027, 1, 20), "2im", D(2027, 3, 17)),
+        (D(2027, 1, 20), "+2IM", D(2027, 3, 17)),
+        (D(2027, 1, 20), "-2IM", D(2026, 11, 18)),
+        (D(2027, 1, 21), "-1im", D(2026, 12, 16)),
         (None, "1M", None),
     ):
-        assert following.roll(d, tenor) == expected, (d, tenor)
+        label = kdt.MarketTenor(tenor) if tenor.upper().endswith("IM") else tenor
+        assert following.roll(d, label) == expected, (d, tenor)
 
 
 @pytest.mark.parametrize(

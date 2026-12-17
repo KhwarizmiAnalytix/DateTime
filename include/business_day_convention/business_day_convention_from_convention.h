@@ -139,6 +139,9 @@ public:
      */
     DATETIME_API date roll(const date& d, const tenor& t) const override;
 
+    /// Keeps business_day_convention::roll(date, market_tenor) visible on this type.
+    using business_day_convention::roll;
+
     /**
      * @brief Next date of a chained roll sequence, strictly after @p d.
      *

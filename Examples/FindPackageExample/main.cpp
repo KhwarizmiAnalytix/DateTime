@@ -9,7 +9,7 @@
 #include "date.h"
 #include "schedule/schedule.h"
 #include "schedule/schedule_parameters.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 #ifdef DATETIME_EXAMPLE_FPML
 #include "fpml/document.h"
 #endif

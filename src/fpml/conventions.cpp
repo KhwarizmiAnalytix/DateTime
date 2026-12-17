@@ -226,6 +226,7 @@ business_day_convention_enum business_day_convention_from_fpml(std::string_view 
     return found->value_;
 }
 
+// cppcheck-suppress unusedFunction ; exported API used by tests outside the analysis scope
 std::string_view to_fpml(business_day_convention_enum convention)
 {
     const auto* found = by_value(business_day_codes, convention);
@@ -251,12 +252,14 @@ std::string_view to_fpml(day_count_fraction_enum fraction)
     return found->fpml_;
 }
 
+// cppcheck-suppress unusedFunction ; exported API used by tests outside the analysis scope
 business_day_adjustments read_business_day_adjustments(std::string_view xml)
 {
     const auto doc = parse_section(xml);
     return adjustments_from(xmlDocGetRootElement(doc.get()));
 }
 
+// cppcheck-suppress unusedFunction ; exported API used by tests outside the analysis scope
 date_offset read_date_offset(std::string_view xml)
 {
     const auto  doc = parse_section(xml);
@@ -308,6 +311,7 @@ date_offset read_date_offset(std::string_view xml)
     return result;
 }
 
+// cppcheck-suppress unusedFunction ; exported API used by tests outside the analysis scope
 adjustable_date read_adjustable_date(std::string_view xml)
 {
     const auto      doc = parse_section(xml);
@@ -404,6 +408,7 @@ ptr_const<business_day_convention> to_business_day_convention(
     return to_business_day_convention(value.date_adjustments_, calendars);
 }
 
+// cppcheck-suppress unusedFunction ; exported API used by tests outside the analysis scope
 date to_adjusted_date(
     const adjustable_date& value, const std::map<std::string, ptr_const<calendar>>& calendars)
 {

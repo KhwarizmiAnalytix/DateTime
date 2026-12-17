@@ -11,7 +11,7 @@
 #include "day_count_fraction/day_count_fraction.h"
 #include "day_count_fraction/day_count_fraction_enum.h"
 #include "serialization_round_trip.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 

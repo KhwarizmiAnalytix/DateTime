@@ -7,7 +7,7 @@
 
 #include "common/datetime_macros.h"
 #include "datetimeTest.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 
@@ -22,7 +22,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("1d");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::DAILY);
+        auto t1 = ::datetime::tenor(1, ::datetime::tenor_unit_enum::DAY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -34,7 +34,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("1w");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::WEEKLY);
+        auto t1 = ::datetime::tenor(1, ::datetime::tenor_unit_enum::WEEK);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -46,7 +46,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("2w");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::BIWEEKLY);
+        auto t1 = ::datetime::tenor(2, ::datetime::tenor_unit_enum::WEEK);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -58,7 +58,7 @@ DATETIMETEST(Util, Tenor)
         std::string str("2m");
         std::transform(str.begin(), str.end(), str.begin(), ::toupper);
 
-        auto t1 = ::datetime::tenor(1, ::datetime::frequency_enum::BIMONTHLY);
+        auto t1 = ::datetime::tenor(2, ::datetime::tenor_unit_enum::MONTH);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());

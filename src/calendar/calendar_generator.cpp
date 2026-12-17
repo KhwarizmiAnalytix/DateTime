@@ -55,14 +55,11 @@ std::chrono::weekday weekday(std::string_view token)
 {
     static constexpr std::string_view names[] = {
         "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
-    for (unsigned i = 0; i < std::size(names); ++i)
-    {
-        if (token == names[i] || token == names[i].substr(0, 3))
-        {
-            return std::chrono::weekday{i};
-        }
-    }
-    DATETIME_THROW_VALUE("unknown weekday '{}'", token);
+    const auto* match = std::find_if(std::begin(names),
+        std::end(names),
+        [token](std::string_view name) { return token == name || token == name.substr(0, 3); });
+    DATETIME_CHECK_VALUE(match != std::end(names), "unknown weekday '{}'", token);
+    return std::chrono::weekday{static_cast<unsigned>(match - std::begin(names))};
 }
 
 std::function<date(int)> annual_rule(const std::vector<std::string>& words)
@@ -110,13 +107,10 @@ calendar_generator::calendar_generator(std::string script, weekend_enum weekend_
         std::vector<std::string> words;
         for (std::string word; tokens >> word;)
         {
-            for (char& c : word)
-            {
-                if (c >= 'a' && c <= 'z')
-                {
-                    c = static_cast<char>(c - 'a' + 'A');
-                }
-            }
+            std::transform(word.begin(),
+                word.end(),
+                word.begin(),
+                [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
             words.push_back(std::move(word));
         }
         if (words.empty())

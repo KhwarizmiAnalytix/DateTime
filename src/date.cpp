@@ -5,7 +5,7 @@
 #include "common/date_constant.h"
 #include "common/datetime_macros.h"
 #include "common/hash.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 #include <algorithm>
 #include <cmath>

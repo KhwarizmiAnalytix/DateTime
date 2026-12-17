@@ -37,6 +37,9 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API date relative_date(const date& reference_date, int index) const;
 
+    /// Signed nonzero count, strictly after or before any reference day.
+    DATETIME_NODISCARD DATETIME_API date nth_event(const date& reference_date, int count) const;
+
 private:
     std::vector<date> dates_;  ///< Valid, strictly increasing civil days at midnight.
 };

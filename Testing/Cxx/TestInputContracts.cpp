@@ -19,7 +19,7 @@
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 #include <gtest/gtest.h>
 
@@ -356,7 +356,6 @@ TEST(InputContracts, TenorArithmeticReportsOverflowInsteadOfWrapping)
     EXPECT_THROW((void)dt::tenor(huge, unit::YEAR).days(false), std::invalid_argument);
     EXPECT_THROW((void)dt::tenor(huge, unit::MONTH).days(false), std::invalid_argument);
     EXPECT_THROW((void)dt::tenor(huge, unit::BUSINESS_DAY).days(false), std::invalid_argument);
-    EXPECT_THROW((void)dt::tenor(huge, dt::frequency_enum::SEMIANNUAL), std::invalid_argument);
     EXPECT_EQ(dt::tenor(2, unit::YEAR).months(), 24);
     EXPECT_EQ(dt::tenor(3, unit::WEEK).days(true), 21);
 

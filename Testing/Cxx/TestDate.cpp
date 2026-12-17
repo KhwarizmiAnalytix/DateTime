@@ -17,7 +17,7 @@
 
 #include "date.h"
 #include "datetimeTest.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 namespace dt = ::datetime;
 using namespace std::chrono;

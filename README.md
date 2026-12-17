@@ -173,6 +173,60 @@ In Excel, put `=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")` in A1 and
 use `=DT.BUSINESS_DAY_CONVENTION.ROLL(A1,"2026-12-25","3M")` in another cell.
 Date results contain only the calendar day in both bindings.
 
+### Market tenors
+
+Use [`datetime::tenor`](include/tenor/tenor.h) for D, B, W, M and Y durations. Migrate market
+strings previously passed to `tenor` to [market_tenor](include/tenor/market_tenor.h).
+The mixed parser also accepts durations. It rejects an empty input and
+bare month names such as `OCT`.
+
+| Input | Type and interpretation |
+| --- | --- |
+| `3M`, `-2B` | Duration, formatted as `3m`, `-2b` |
+| `ON`, `TN`, `SN`, `SPOT` | Settlement with a supplied joint calendar and spot lag. Slash aliases such as `O/N` are accepted. |
+| `0IM`, `+1IM`, `-2IM` | Signed IMM month offset. Zero selects the reference month. |
+| `H27`, `MAR27` | March 2027 futures contract month, formatted as `H27` |
+| `DEC27`, `Z27` | December 2027 futures contract month, formatted as `Z27` |
+| `BOCT`, `EOCT` | First or last calendar day of October in a caller-supplied year |
+| `BOCT27`, `EOCT27` | 1 or 31 October 2027, before holiday adjustment |
+| `1ECB`, `-1ECB`, `3CB[2]` | [Policy decisions](docs/central-bank-tenors.md) from a supplied calendar |
+
+Two-digit years cover 2000–2099. Futures codes use `FGHJKMNQUVXZ` for
+January through December. A contract month alone cannot determine a product's
+expiry or delivery date. Market codes are case-insensitive.
+
+```cpp
+#include "tenor/market_tenor.h"
+
+const datetime::market_tenor contract("DEC27");
+const int year = contract.year();   // 2027
+const int month = contract.month(); // 12
+
+const auto first = datetime::market_tenor("BOCT27").month_boundary();
+const auto last = datetime::market_tenor("EOCT").month_boundary(2027);
+const datetime::date base(2027, 1, 31);
+const auto shifted = base + datetime::tenor("1M"); // February 28
+const auto none = datetime::business_day_convention::from_string("NONE");
+const auto rolled = none->roll(base, datetime::market_tenor("1IM")); // February 17
+```
+
+Market tenors are values: they compute no dates. To roll by an IMM offset,
+pass it to the convention: migrate `rule.roll(base, "1IM")` to
+`rule.roll(base, market_tenor("1IM"))`. Explicit IMM conventions apply their
+own roll to the shifted month. Other conventions adjust the third Wednesday.
+The same overload rolls a duration label like `roll(base, tenor)` and rejects
+the other kinds. In Excel it is `DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR`.
+Use `imm_tenor::months()` to pass only the month shift to a schedule offset.
+
+```python
+from datetime import date
+from khwarizmi.datetime import CalendarDates, MarketTenor
+
+decisions = CalendarDates([date(2027, 2, 4), date(2027, 3, 18)])
+next_ecb = MarketTenor("1ECB").meeting_date(date(2027, 2, 4), 2, decisions)
+assert next_ecb == date(2027, 3, 18)
+```
+
 ### Date calendars
 
 Create a single calendar with a weekend rule and optional holiday dates:

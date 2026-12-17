@@ -3,11 +3,17 @@
 
 #include <algorithm>
 #include <cctype>
+#include <limits>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
+
+#include "date.h"
 
 #include "common/datetime_macros.h"
 #include "datetimeTest.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 
@@ -22,7 +28,7 @@ DATETIMETEST(Date, Tenor)
         std::string str("1d");
         std::transform(str.begin(), str.end(), str.begin(), ::tolower);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::DAILY);
+        auto t1 = ::datetime::tenor(1, ::datetime::tenor_unit_enum::DAY);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -34,7 +40,7 @@ DATETIMETEST(Date, Tenor)
         std::string str("1w");
         std::transform(str.begin(), str.end(), str.begin(), ::tolower);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::WEEKLY);
+        auto t1 = ::datetime::tenor(1, ::datetime::tenor_unit_enum::WEEK);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -46,7 +52,7 @@ DATETIMETEST(Date, Tenor)
         std::string str("2w");
         std::transform(str.begin(), str.end(), str.begin(), ::tolower);
 
-        auto t1 = ::datetime::tenor(::datetime::frequency_enum::BIWEEKLY);
+        auto t1 = ::datetime::tenor(2, ::datetime::tenor_unit_enum::WEEK);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -58,7 +64,7 @@ DATETIMETEST(Date, Tenor)
         std::string str("2m");
         std::transform(str.begin(), str.end(), str.begin(), ::tolower);
 
-        auto t1 = ::datetime::tenor(1, ::datetime::frequency_enum::BIMONTHLY);
+        auto t1 = ::datetime::tenor(2, ::datetime::tenor_unit_enum::MONTH);
         auto t2 = ::datetime::tenor(str);
 
         EXPECT_EQ(t1.n(), t2.n());
@@ -292,4 +298,62 @@ TEST(Tenor, FromStringRejectsMalformedNumber)
     EXPECT_EQ(::datetime::tenor("3M").n(), 3);
     EXPECT_EQ(::datetime::tenor("-2Y").n(), -2);
     EXPECT_EQ(::datetime::tenor("+10D").n(), 10);
+}
+
+TEST(Tenor, RejectsMarketLabelsAndRetiredUnits)
+{
+    for (const auto* label :
+        {"ON", "O/N", "TN", "SN", "SPOT", "1IM", "H27", "DEC27", "OCT", "BOCT", "EOCT27", "1ECB"})
+    {
+        EXPECT_THROW((void)tenor::from_string(label), std::invalid_argument) << label;
+    }
+    for (int unit = 5; unit <= 10; ++unit)
+    {
+        EXPECT_THROW((void)tenor(1, static_cast<tenor_unit_enum>(unit)), std::invalid_argument);
+    }
+}
+
+TEST(Tenor, ConversionsOutsideTheirUnit)
+{
+    const tenor invalid = tenor::from_string("INVALID");
+    EXPECT_TRUE(invalid.empty());
+    EXPECT_EQ(invalid.n(), 0);
+    EXPECT_EQ(invalid.to_string(), "INVALID");
+    EXPECT_EQ(tenor().to_string(), "INVALID");
+
+    for (const auto* label : {"10D", "2W", "3B"})
+    {
+        EXPECT_FALSE(tenor(label).months().has_value()) << label;
+    }
+
+    for (const auto* label : {"3B", "2M", "1Y"})
+    {
+        EXPECT_FALSE(tenor(label).days(true).has_value()) << label;
+    }
+    EXPECT_EQ(tenor("5B").days(false), 7);
+    EXPECT_EQ(tenor("2M").days(false), 60);
+    EXPECT_EQ(tenor("1Y").days(false), 365);
+    EXPECT_THROW((void)tenor().days(false), std::runtime_error);
+    EXPECT_THROW((void)tenor("100000000M").days(false), std::invalid_argument);
+}
+
+TEST(Tenor, RejectsFrequencyNames)
+{
+    for (const auto* name : {"ANNUAL",
+             "SEMIANNUAL",
+             "EVERY_FOURTH_MONTH",
+             "QUARTERLY",
+             "BIMONTHLY",
+             "MONTHLY",
+             "FOURWEEKLY",
+             "BIWEEKLY",
+             "WEEKLY",
+             "DAILY",
+             "annual",
+             "semi_annual",
+             "quarterly",
+             "daily"})
+    {
+        EXPECT_THROW((void)tenor::from_string(name), std::invalid_argument) << name;
+    }
 }

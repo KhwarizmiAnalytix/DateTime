@@ -12,7 +12,7 @@
 #include "schedule/principal_exchange_dates.h"
 #include "schedule/relative_date_offset.h"
 #include "schedule/reset_dates.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 #include <cstddef>
 #include <map>

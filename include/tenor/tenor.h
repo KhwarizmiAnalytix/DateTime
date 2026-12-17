@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#ifndef DATETIME_TENOR_H
-#define DATETIME_TENOR_H
+#ifndef DATETIME_TENOR_TENOR_H
+#define DATETIME_TENOR_TENOR_H
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -16,31 +16,9 @@
 
 namespace datetime
 {
-enum class DATETIME_EXPOSE frequency_enum : int
-{
-    INVALID     = -1,
-    ANNUAL      = 1,
-    SEMIANNUAL  = 2,
-    FOURMONTHLY = 3,
-    QUARTERLY   = 4,
-    BIMONTHLY   = 6,
-    MONTHLY     = 12,
-    FOURWEEKLY  = 13,
-    BIWEEKLY    = 14,
-    WEEKLY      = 15,
-    DAILY       = 16
-};
 
-enum class DATETIME_EXPOSE tenor_unit_enum : int
-{
-    INVALID      = -1,
-    DAY          = 0,
-    BUSINESS_DAY = 1,
-    WEEK         = 2,
-    MONTH        = 3,
-    YEAR         = 4
-};
-
+// XsigmaBind needs module-level enums to preserve the existing binding names.
+#ifndef __XSIGMA_WRAP__
 /**
  * @brief Represents a time period or duration with a numeric value and unit.
  *
@@ -52,12 +30,31 @@ enum class DATETIME_EXPOSE tenor_unit_enum : int
  * Tenors are fundamental in financial instruments for specifying maturity
  * periods, payment frequencies, and other time-based parameters.
  *
- * @note Supported units include days (D), weeks (W), months (M), and years (Y).
- *       The class handles both absolute tenors and frequency-based tenors.
+ * @note Supported units include days (D), business days (B), weeks (W), months (M)
+ *       and years (Y). A payment frequency is a tenor too: quarterly is tenor(3, MONTH).
  */
 class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(string) tenor
 {
 public:
+#endif
+    enum class DATETIME_EXPOSE tenor_unit_enum : int
+    {
+        INVALID      = -1,
+        DAY          = 0,
+        BUSINESS_DAY = 1,
+        WEEK         = 2,
+        MONTH        = 3,
+        YEAR         = 4
+    };
+
+#ifndef __XSIGMA_WRAP__
+    // Already inside the owning class in the native API.
+#else
+class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(string) tenor
+{
+public:
+#endif
+
     /**
      * @brief Default constructor creating an empty/invalid tenor.
      *
@@ -70,21 +67,22 @@ public:
      * @brief Constructs a tenor with explicit numeric value and unit.
      *
      * @param n The numeric value (e.g., 3 for "3 months")
-     * @param type The unit type (DAY, WEEK, MONTH, YEAR)
+     * @param type Duration unit or INVALID.
      * @note This constructor is excluded from Python wrapping due to
      *       potential ambiguity with other constructors.
      */
-    tenor(int n, tenor_unit_enum type) : n_(n), unit_(type) {}
+    DATETIME_API tenor(int n, tenor_unit_enum type);
 
     /**
      * @brief Builds a tenor from a string representation.
      *
      * @param t String representation like "3M", "1Y", "2W", "30D"
      * @return The parsed tenor; empty for "" or "INVALID".
-     * @throws std::invalid_argument if the number or unit is invalid
+     * @throws std::invalid_argument if the number or unit is invalid, including
+     *         for a frequency name such as "QUARTERLY" (write "3M").
      *
-     * @note Supports various formats including "1d", "2w", "3m", "1y"
-     *       (case insensitive). Numbers can be multi-digit.
+     * @note Accepts a signed count followed by D, B, W, M or Y, such as "1d",
+     *       "-2w", "+3m" or "1Y" (case insensitive). Numbers can be multi-digit.
      */
     DATETIME_NODISCARD DATETIME_API static tenor from_string(std::string_view t);
 
@@ -95,23 +93,6 @@ public:
      * @throws std::invalid_argument if the number or unit is invalid
      */
     DATETIME_API tenor(std::string_view t);
-
-    /**
-     * @brief Constructs a tenor from a numeric value and frequency enum.
-     *
-     * @param n The multiplier for the frequency
-     * @param freq The frequency type (DAILY, WEEKLY, MONTHLY, etc.)
-     * @note Converts frequency enums to appropriate tenor units and values.
-     */
-    DATETIME_API tenor(int n, frequency_enum freq);
-
-    /**
-     * @brief Constructs a tenor from a frequency enum with multiplier 1.
-     *
-     * @param freq The frequency type (DAILY, WEEKLY, MONTHLY, etc.)
-     * @note Equivalent to tenor(1, freq). Useful for standard frequencies.
-     */
-    explicit tenor(frequency_enum freq) : tenor(1, freq) {}
 
     /**
      * @brief Checks if this tenor is empty or invalid.
@@ -137,6 +118,12 @@ public:
         return (unit_ == tenor_unit_enum::MONTH || unit_ == tenor_unit_enum::YEAR);
     }
 
+    /// A relative duration, excluding settlement labels, IMM offsets and futures.
+    DATETIME_NODISCARD constexpr bool is_duration() const noexcept
+    {
+        return unit_ >= tenor_unit_enum::DAY && unit_ <= tenor_unit_enum::YEAR;
+    }
+
     /**
      * @brief Converts the tenor to months if possible.
      *
@@ -149,8 +136,8 @@ public:
     /**
      * @brief Converts the tenor to days if possible.
      *
-     * @param strict If true, only day-based tenors are converted; if false, approximate conversions
-     * are allowed
+     * @param strict If true, only day-based tenors are converted; if false, approximate
+     * conversions are allowed
      * @return Optional containing the number of days, or nullopt if not convertible
      * @note Approximate conversions use standard assumptions (7 days/week, 30 days/month, 365
      * days/year).
@@ -160,8 +147,7 @@ public:
     /**
      * @brief Gets the numeric component of the tenor.
      *
-     * @return The numeric value (e.g., 3 for "3M")
-     * @note This is a constexpr function for compile-time evaluation.
+     * @return The duration count.
      */
     DATETIME_NODISCARD DATETIME_FUNCTION_CONSTEXPR int n() const { return n_; }
 
@@ -196,7 +182,7 @@ public:
     /**
      * @brief Gets the unit type of the tenor.
      *
-     * @return The tenor_unit_enum value (DAY, WEEK, MONTH, YEAR, or INVALID)
+     * @return The duration unit or INVALID.
      * @note This is a constexpr function for compile-time evaluation.
      */
     DATETIME_NODISCARD DATETIME_FUNCTION_CONSTEXPR tenor_unit_enum unit() const { return unit_; }
@@ -208,12 +194,12 @@ public:
      * @note Useful for representing backward time periods or for arithmetic operations.
      *       For example, -tenor::from_string("3M") represents "3 months ago".
      */
-    DATETIME_NODISCARD tenor operator-() const noexcept { return tenor(-n_, unit_); }
+    DATETIME_NODISCARD DATETIME_API tenor operator-() const;
 
     /**
      * @brief Converts the tenor to its string representation.
      *
-     * @return String representation like "3M", "1Y", "2W", "30D"
+     * @return Lowercase duration or INVALID.
      * @note The output format matches the input format accepted by from_string().
      */
     DATETIME_NODISCARD DATETIME_API std::string to_string() const;
@@ -234,6 +220,10 @@ private:
     int             n_    = 0;                         ///< Numeric component of the tenor
     tenor_unit_enum unit_ = tenor_unit_enum::INVALID;  ///< Unit type of the tenor
 };
+
+#ifndef __XSIGMA_WRAP__
+using tenor_unit_enum = tenor::tenor_unit_enum;
+#endif
 }  // namespace datetime
 
 namespace std
@@ -259,4 +249,4 @@ template <> struct hash<pair<datetime::date, datetime::tenor>>
     }
 };
 }  // namespace std
-#endif  // DATETIME_TENOR_H
+#endif  // DATETIME_TENOR_TENOR_H

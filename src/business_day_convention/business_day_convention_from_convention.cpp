@@ -32,36 +32,6 @@ ptr_const<calendar> business_centre(const std::string& code)
     return util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
 }
 
-// from + step for a roll frequency (D, W, M or Y), range-checked before the
-// arithmetic so that neither the month index nor the day count can overflow.
-date shift_by(const date& from, const tenor& step)
-{
-    const auto count = static_cast<std::int64_t>(step.n());
-    date       target;
-    if (step.is_month_based_interval())
-    {
-        const auto months = count * (step.unit() == tenor_unit_enum::YEAR ? 12 : 1);
-        const auto month_index =
-            static_cast<std::int64_t>(from.year()) * 12 + from.month() - 1 + months;
-        DATETIME_CHECK_VALUE(month_index >= -32767LL * 12 && month_index <= 32767LL * 12 + 11,
-            "Roll advance exceeds the supported year range");
-        target = from.add_months(static_cast<int>(months));
-    }
-    else
-    {
-        DATETIME_CHECK_VALUE(
-            step.unit() == tenor_unit_enum::DAY || step.unit() == tenor_unit_enum::WEEK,
-            "Roll advance step must use D, W, M or Y");
-        const auto days = count * (step.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        DATETIME_CHECK_VALUE(days >= (date(-32767, 1, 1) - from).count() &&
-                                 days <= (date(32767, 12, 31) - from).count(),
-            "Roll advance exceeds the supported date range");
-        target = from + date::days{days};
-    }
-    DATETIME_CHECK_VALUE(target.ymd().ok(), "Roll advance exceeds the supported date range");
-    return target;
-}
-
 bool moves(const date& from, const date& to, bool forward)
 {
     return forward ? to > from : to < from;
@@ -297,7 +267,7 @@ date business_day_convention_from_convention::roll_sequence(
 {
     DATETIME_CHECK_VALUE(d.ymd().ok(), "Roll sequence requires a valid date");
     const bool forward = signed_step.n() > 0;
-    const date target  = shift_by(d, signed_step);
+    const date target  = d + signed_step;
 
     // ISDA 2000 §4.11(iii): once a period date is the last business day of its
     // month, every later one is the last business day of its month. Only month
@@ -313,7 +283,7 @@ date business_day_convention_from_convention::roll_sequence(
     if (!moves(d, result, forward))
     {
         // Strata RollConvention::next/previous fallback for month-pinned rules.
-        result = adjust(shift_by(d, tenor(forward ? 1 : -1, tenor_unit_enum::MONTH)));
+        result = adjust(d + tenor(forward ? 1 : -1, tenor_unit_enum::MONTH));
         DATETIME_CHECK_VALUE(moves(d, result, forward),
             "Roll {} cannot move for business day convention {}",
             forward ? "next" : "previous",

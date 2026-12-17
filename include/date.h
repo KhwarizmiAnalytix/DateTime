@@ -262,7 +262,8 @@ public:
     DATETIME_NODISCARD DATETIME_API days operator-(const date& rhs) const noexcept;
 
     /**
-     * @brief Calendar-day, week, month or year tenor (business-day tenors need a calendar).
+     * @brief Calendar days, weeks, months or years.
+     * Settlement codes and futures contract months are not date offsets.
      *
      * An invalid date is propagated.
      *

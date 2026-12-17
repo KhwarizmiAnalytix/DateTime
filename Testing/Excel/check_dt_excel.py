@@ -153,6 +153,15 @@ ok(
     "BUS/252 differs from ACT/360",
 )
 
+# Market labels
+for row, (label, canonical) in enumerate(
+    [("DEC27", "Z27"), ("BOCT27", "BOCT27"), ("eoct", "EOCT"), ("1ECB", "1ECB")],
+    start=30,
+):
+    value = call("DT.MARKET_TENOR.FROM_STRING", label, cell=(row, 1))
+    ok(call("DT.MARKET_TENOR.TO_STRING", value) == canonical, label)
+
+
 # Registry and text conventions
 call("DT.CALENDAR_REGISTRY.REGISTER_CALENDAR", "XLCHK", cal, cell=(3, 1))
 ok(call("DT.CALENDAR_REGISTRY.IS_REGISTERED", "XLCHK") is True, "calendar registered")

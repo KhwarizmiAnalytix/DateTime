@@ -25,4 +25,5 @@
 #include "day_count_fraction/day_count_context.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "day_count_fraction/day_count_fraction_enum.h"
-#include "tenor.h"
+#include "tenor/market_tenor.h"
+#include "tenor/tenor.h"

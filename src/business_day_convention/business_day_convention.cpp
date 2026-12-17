@@ -15,7 +15,8 @@
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
 #include "date.h"
-#include "tenor.h"
+#include "tenor/market_tenor.h"
+#include "tenor/tenor.h"
 
 #include <algorithm>
 #include <charconv>
@@ -32,6 +33,40 @@ namespace datetime
 
 //-----------------------------------------------------------------------------
 business_day_convention::~business_day_convention() = default;
+
+//-----------------------------------------------------------------------------
+date business_day_convention::roll(const date& d, const market_tenor& t) const
+{
+    switch (t.kind())
+    {
+    case market_tenor_kind::DURATION:
+        return roll(d, t.get<tenor>());
+    case market_tenor_kind::IMM:
+    {
+        DATETIME_CHECK_VALUE(!d.invalid(), "Invalid IMM reference");
+        const tenor months = t.get<imm_tenor>().months();
+        // An explicit IMM convention picks the IMM day of the target month itself.
+        if (const auto* rule = dynamic_cast<const business_day_convention_from_convention*>(this))
+        {
+            switch (rule->convention())
+            {
+            case business_day_convention_enum::IMM:
+            case business_day_convention_enum::IMM_CDS:
+            case business_day_convention_enum::IMMAUD:
+            case business_day_convention_enum::IMMCAD:
+            case business_day_convention_enum::IMMNZD:
+                return roll(d, months);
+            default:
+                break;
+            }
+        }
+        return adjust((d + months).nth_weekday(3, std::chrono::Wednesday));
+    }
+    default:
+        DATETIME_THROW_VALUE(
+            "Cannot roll by market tenor '{}': only durations and IMM offsets roll", t.to_string());
+    }
+}
 
 //-----------------------------------------------------------------------------
 date business_day_convention::roll(const date& d, const tenor& t) const

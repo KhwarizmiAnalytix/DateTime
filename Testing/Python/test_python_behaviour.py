@@ -122,7 +122,8 @@ def test_everything_in_the_model_is_there() -> None:
         "DayCountContext",
         "DayCountFraction",
         "DayCountFractionType",
-        "Frequency",
+        "MarketTenor",
+        "MarketTenorKind",
         "TenorUnit",
         "Weekend",
     }
@@ -180,8 +181,7 @@ def test_calendar_dates_empty_invalid_and_excel_serials() -> None:
             "day_count_fraction_enum",
         ),
         ("Weekend", "calendar/calendar_single.h", "weekend_enum"),
-        ("Frequency", "tenor.h", "frequency_enum"),
-        ("TenorUnit", "tenor.h", "tenor_unit_enum"),
+        ("TenorUnit", "tenor/tenor.h", "tenor_unit_enum"),
     ],
 )
 def test_enums_match_the_headers(name: str, header: str, cpp: str) -> None:

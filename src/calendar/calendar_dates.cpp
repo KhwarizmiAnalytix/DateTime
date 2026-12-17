@@ -66,4 +66,19 @@ date calendar_dates::relative_date(const date& reference_date, int index) const
     }
     return dates_[static_cast<std::size_t>(position)];
 }
+date calendar_dates::nth_event(const date& reference_date, int count) const
+{
+    DATETIME_CHECK_VALUE(
+        !reference_date.invalid() && count != 0, "Invalid event reference or count");
+    const date day(reference_date.to_sys_days());
+    const auto boundary = count > 0 ? std::upper_bound(dates_.begin(), dates_.end(), day)
+                                    : std::lower_bound(dates_.begin(), dates_.end(), day);
+    const auto index =
+        static_cast<std::int64_t>(boundary - dates_.begin()) + count - (count > 0 ? 1 : 0);
+    if (index < 0 || index >= static_cast<std::int64_t>(dates_.size()))
+    {
+        DATETIME_THROW_INDEX("Event {} outside schedule from {}", count, day.to_string());
+    }
+    return dates_[static_cast<std::size_t>(index)];
+}
 }  // namespace datetime

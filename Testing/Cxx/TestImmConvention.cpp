@@ -4,6 +4,7 @@
 // IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD / IMM_CDS).
 // Expected values follow OpenGamma Strata's StandardRollConventions.
 
+#include "tenor/market_tenor.h"
 #include <stdexcept>
 #include <vector>
 
@@ -421,4 +422,16 @@ TEST(ImmConvention, StrictAndInclusiveWeekdayRollsDifferOnlyOnAnchor)
         business_day_convention::from_string("(WEDNESDAY>=8)")->adjust(base));
     EXPECT_EQ(business_day_convention::from_string("(WEDNESDAY<8)")->adjust(base),
         business_day_convention::from_string("(WEDNESDAY<=8)")->adjust(base));
+}
+
+TEST(ImmConvention, SignedImmStepsUseTheSelectedMonthRoll)
+{
+    const date                                    start(2027, 1, 31);
+    const business_day_convention_from_convention rule(bdc::IMMNZD);
+    EXPECT_EQ(rule.next(start, market_tenor("1IM").get<imm_tenor>().months()),
+        rule.next(start, tenor("1M")));
+    EXPECT_EQ(rule.previous(start, market_tenor("1IM").get<imm_tenor>().months()),
+        rule.previous(start, tenor("1M")));
+    EXPECT_EQ(rule.advance(start, market_tenor("-2IM").get<imm_tenor>().months()),
+        rule.advance(start, tenor("-2M")));
 }

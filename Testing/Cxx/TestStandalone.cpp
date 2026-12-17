@@ -4,7 +4,7 @@
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 #include <gtest/gtest.h>
 
@@ -15,10 +15,10 @@ namespace
 {
 namespace dt = datetime;
 
-TEST(Standalone, TenorsFromFrequency)
+TEST(Standalone, TenorsFromCountAndUnit)
 {
-    EXPECT_EQ(dt::tenor(dt::frequency_enum::MONTHLY).n(), 1);
-    EXPECT_EQ(dt::tenor(dt::frequency_enum::BIWEEKLY).to_string(), "2w");
+    EXPECT_EQ(dt::tenor(1, dt::tenor_unit_enum::MONTH).n(), 1);
+    EXPECT_EQ(dt::tenor(2, dt::tenor_unit_enum::WEEK).to_string(), "2w");
 }
 
 TEST(Standalone, DateParsingValidatesInEveryBuildConfiguration)

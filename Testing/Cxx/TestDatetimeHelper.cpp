@@ -8,7 +8,7 @@
 #include "common/datetime_macros.h"
 #include "date.h"
 #include "datetimeTest.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "schedule/schedule.h"
+#include "tenor/market_tenor.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_shift.h"
@@ -71,6 +72,26 @@ TEST(Fpml513Schedule, RelativeDateReferencesResolveForwardChainsAndIndependentCa
     rule.relative_date_adjustments_ =
         dt::util::make_ptr_const<dt::business_day_convention_shift>(1, cal);
     EXPECT_EQ(dt::schedule(adjusted).unadjusted_dates().front(), dt::date(2024, 1, 9));
+}
+
+TEST(Fpml513Schedule, RelativeDatesResolveMonthlyImmButRejectSettlementAndContractLabels)
+{
+    dt::relative_date_offset end;
+    end.reference_ = "effectiveDate";
+    end.offset_    = dt::market_tenor("2IM").get<dt::imm_tenor>().months();
+    auto p         = dt::schedule_parameters::builder()
+                 .with_effective_date(dt::date(2027, 1, 31))
+                 .with_termination_date(end)
+                 .create();
+    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 3, 31));
+    // March 31 rolls to June 20 under IMM_CDS. Rolling to March 17 first would give March 20.
+    end.date_adjustments_ = dt::business_day_convention::from_string("IMM_CDS");
+    p.termination_date_   = end;
+    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 6, 20));
+    for (const auto* label : {"ON", "TN", "SN", "SPOT", "H27"})
+    {
+        EXPECT_THROW((void)dt::tenor(label), std::invalid_argument) << label;
+    }
 }
 
 TEST(Fpml513Schedule, RelativeDateErrorsRejectCyclesMissingReferencesAndOverflow)

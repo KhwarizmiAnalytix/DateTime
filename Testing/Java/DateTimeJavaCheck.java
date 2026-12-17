@@ -24,6 +24,9 @@ public class DateTimeJavaCheck {
     }
 
     public static void main(String[] args) {
+        check(MarketTenor.fromString("DEC27").toString().equals("Z27"), "futures alias");
+        check(MarketTenor.fromString("BOCT27").toString().equals("BOCT27"), "named month");
+        check(thrown(() -> MarketTenor.fromString("OCT")) != null, "reject bare month");
         var holidays = List.of(d(2026, 12, 25), d(2027, 1, 1));
         var cal = new CalendarSingle(Weekend.SATURDAY_SUNDAY, holidays);
         check(cal.weekendType() == Weekend.SATURDAY_SUNDAY, "weekend type round-trips");

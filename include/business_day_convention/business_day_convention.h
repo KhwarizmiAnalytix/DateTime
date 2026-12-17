@@ -7,7 +7,8 @@
 #include "common/datetime_export.h"
 #include "common/datetime_macros.h"
 #include "date.h"
-#include "tenor.h"
+#include "tenor/market_tenor.h"
+#include "tenor/tenor.h"
 
 #include <string>
 #include <string_view>
@@ -60,6 +61,29 @@ public:
      * @return The advanced and adjusted date
      */
     DATETIME_API virtual date roll(const date& d, const tenor& t) const;
+
+    /**
+     * @brief Advances a date by a market tenor, applying the business day convention.
+     *
+     * Market tenors are values only: the convention computes the date.
+     * - DURATION: roll(d, t.as_duration()).
+     * - IMM (`nIM`): an explicit IMM convention (IMM, IMM_CDS, IMMAUD, IMMCAD,
+     *   IMMNZD) is applied to d + n months; any other convention adjusts the
+     *   third Wednesday of the month d + n months.
+     *
+     * Settlement, futures, named-month and policy-meeting tenors need inputs
+     * that a convention does not hold (spot lag, product, year or meeting
+     * schedule), so they are rejected.
+     *
+     * @param d The starting date
+     * @param t The market tenor, such as `market_tenor("3M")` or `market_tenor("2IM")`
+     * @return The advanced and adjusted date
+     * @throws std::invalid_argument for an IMM tenor with an invalid @p d, or for
+     *         a tenor kind other than DURATION or IMM.
+     */
+    // Excel has no overloading: this overload is DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR.
+    DATETIME_EXCEL("DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR")
+    DATETIME_API date roll(const date& d, const market_tenor& t) const;
 
     /**
      * @brief Parses a string description into a business_day_convention.

@@ -14,7 +14,7 @@
 #include "datetimeTest.h"
 #include "schedule/schedule.h"
 #include "schedule_parameters_builder.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 

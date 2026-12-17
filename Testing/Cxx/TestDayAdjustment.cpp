@@ -15,7 +15,7 @@
 #include "date.h"
 #include "datetimeTest.h"
 #include "serialization_round_trip.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 

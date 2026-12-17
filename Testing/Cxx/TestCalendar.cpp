@@ -12,7 +12,7 @@
 #include "date.h"
 #include "datetimeTest.h"
 #include "datetimeTesting.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 using namespace datetime;
 

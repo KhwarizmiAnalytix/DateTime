@@ -6,7 +6,7 @@
 
 #include "business_day_convention/business_day_convention.h"
 #include "calendar/calendar.h"
-#include "tenor.h"
+#include "tenor/tenor.h"
 
 #include <optional>
 #include <string>

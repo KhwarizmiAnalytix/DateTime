@@ -1,8 +1,14 @@
 # Calendar dates and central bank tenors
 
 [`calendar_dates`](../include/calendar/calendar_dates.h) is available in C++,
-Python and Excel. Callers supply the dates. The bank identifiers, meeting
-data registry and tenor strings described below are proposed extensions.
+Python and Excel. Callers supply the dates. The [market tenor parser](../include/tenor/market_tenor.h)
+supports the bank identifiers and signed meeting counts below. The data
+registry and automatic schedule loading remain proposals.
+
+Use `market_tenor("1ECB").meeting_date(reference, 2, decisions)` with a
+caller-supplied ECB calendar. The bank ID must match the label. The underlying
+`nth_event(reference, count)` accepts any valid reference day and counts
+strictly forward or backward. Zero is invalid for that operation.
 
 ## A calendar of explicit dates
 
@@ -81,7 +87,7 @@ named form. For example, `3CB[2]` and `3ecb` both serialize as `3ECB`.
 | 9 | NOB | Norges Bank | `1NOB` or `1CB[9]` |
 | 10 | RIKS | Sveriges Riksbank | `1RIKS` or `1CB[10]` |
 
-These are proposed DateTime identifiers. Keep the numbers stable once
+These are DateTime identifiers. Keep the numbers stable once
 published and never reuse a retired ID. Reject unknown codes, unknown IDs,
 missing counts, zero counts and integer overflow.
 
@@ -142,10 +148,10 @@ dates outside the generic class.
 
 ## Comparison with the current DateTime tenor
 
-| Behaviour | [`datetime::tenor`](../include/tenor.h) | `calendar_dates` |
+| Behaviour | [`datetime::tenor`](../include/tenor/tenor.h) | `calendar_dates` |
 | --- | --- | --- |
 | Stored data | Integer `n_` and unit `unit_` | Sorted, unique calendar days |
-| Input | [Parser](../src/tenor.cpp) accepts frequency aliases and signed counts with a one-letter suffix such as `3M` or `5B` | A sorted list of civil dates |
+| Input | [Parser](../src/tenor/tenor.cpp) accepts only signed counts with a one-letter suffix such as `3M` or `5B` | A sorted list of civil dates |
 | Calculation | [Date arithmetic](../src/date.cpp) supports D, W, M and Y. [Business-day rolls](../src/business_day_convention/business_day_convention.cpp) require a calendar for B. | Find the reference day and shift by the requested number of events |
 | Zero | A zero roll applies the business-day convention | Return the listed reference day |
 | Conversion | `months()` and `days(strict)` support selected conversions | A count of events has no fixed duration |
@@ -153,30 +159,12 @@ dates outside the generic class.
 
 ### Extension plan for tenor strings
 
-Start with the integer API. It leaves the existing `tenor` layout, parser
-and schedule code unchanged. For a future shared string API, introduce a
-parser that returns either an ordinary `tenor` or a bank ID and signed
-meeting count. Delegate ordinary strings to `tenor::from_string`. Resolve
-bank strings against a particular schedule snapshot and valuation date.
-This keeps event selection out of regular payment frequencies.
-
-If direct `date + tenor("3ECB")` syntax becomes a requirement, extending
-`tenor` itself would also require the following changes.
-
-1. Add `tenor_unit_enum::CENTRAL_BANK = 5` without renumbering existing
-   units. Add `bank_`, validate the bank and count together, and rebuild
-   dependent libraries and bindings because the C++ layout changes.
-2. Parse the full bank suffix and serialize it separately. The current
-   formatter indexes a five-element `UNIT_CHARS` array by unit.
-3. Include the bank in equality, hashing and unit compatibility. Preserve
-   it on negation. The existing `compare()` only compares counts. Resolve
-   dates before ordering different banks. Return `std::nullopt` for both
-   day conversion modes and month conversion.
-4. Resolve dates with a pinned schedule version. Keep any holiday
-   adjustment separate. Reject event units in regular frequencies and
-   unsupported offsets. Audit [relative offsets](../src/schedule/schedule_extensions.cpp)
-   and [FpML offsets](../src/fpml/conventions.cpp) because their fallback
-   branches could interpret a new unit as calendar days.
+Use the [dedicated policy meeting type](tenor-design-comparison.md#separate-market-types)
+for a bank ID and signed meeting count. Parse mixed strings through
+`market_tenor::from_string` and resolve meetings against a pinned schedule
+and valuation date. Keep `tenor_unit_enum` limited to duration units and
+the invalid sentinel. Reject `3ECB` in the duration parser and regular
+schedule frequencies. Apply any settlement adjustment separately.
 
 ## Proposed central bank reference data
 
@@ -243,8 +231,8 @@ and shifts, date conversions and exceptions.
 
 1. Add the bank registry, schedule loader and version selection. Test
    cancelled, emergency, duplicate, missing and out-of-range data.
-2. Add bank string selection. Test named and numeric equivalence,
-   negative counts on and between events, and existing tenor behaviour.
+2. Extend the [market tenor tests](../Testing/Cxx/TestMarketTenor.cpp) with
+   vendor examples once their numbering and cutoff rules are confirmed.
 
 Later, reuse the same class for `1IMM` (next quarterly IMM),
 `1MIMM` (next monthly IMM) and `1CDSIMM` (next CDS IMM). Keep these

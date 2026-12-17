@@ -59,43 +59,18 @@ std::pair<bool, std::int64_t> frequency(const tenor& value)
 date add_offset(const date& base, const relative_date_offset& offset)
 {
     DATETIME_CHECK_VALUE(valid(base), "Relative date anchor is invalid");
-    date result;
+    date adjusted;
     if (offset.offset_.unit() == tenor_unit_enum::BUSINESS_DAY)
     {
         DATETIME_CHECK_VALUE(
             offset.calendar_ != nullptr, "Business-day relative dates require a calendar");
-        result = offset.calendar_->add_business_days(base, offset.offset_.n());
+        adjusted = adjust(offset.date_adjustments_,
+            offset.calendar_->add_business_days(base, offset.offset_.n()));
     }
     else
     {
-        const auto unit = offset.offset_.unit();
-        DATETIME_CHECK_VALUE(unit != tenor_unit_enum::INVALID, "Relative date offset is invalid");
-        const auto count = std::int64_t(offset.offset_.n());
-        if (unit == tenor_unit_enum::MONTH || unit == tenor_unit_enum::YEAR)
-        {
-            const auto target = std::int64_t(base.year()) * 12 + base.month() - 1 +
-                                count * (unit == tenor_unit_enum::YEAR ? 12 : 1);
-            DATETIME_CHECK_VALUE(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
-                "Relative date offset exceeds the supported year range");
-        }
-        else
-        {
-            const auto days = count * (unit == tenor_unit_enum::WEEK ? 7 : 1);
-            DATETIME_CHECK_VALUE(days >= (date(-32767, 1, 1) - base).count() &&
-                                     days <= (date(32767, 12, 31) - base).count(),
-                "Relative date offset exceeds the supported date range");
-        }
-        if (unit == tenor_unit_enum::MONTH || unit == tenor_unit_enum::YEAR)
-        {
-            result =
-                base.add_months(static_cast<int>(count * (unit == tenor_unit_enum::YEAR ? 12 : 1)));
-        }
-        else
-        {
-            result = base + date::days{count * (unit == tenor_unit_enum::WEEK ? 7 : 1)};
-        }
+        adjusted = adjust(offset.date_adjustments_, base + offset.offset_);
     }
-    const auto adjusted = adjust(offset.date_adjustments_, result);
     DATETIME_CHECK_VALUE(!offset.adjusted_date_ ||
                              (valid(*offset.adjusted_date_) && *offset.adjusted_date_ == adjusted),
         "Cached relative adjustedDate disagrees with the resolved date");

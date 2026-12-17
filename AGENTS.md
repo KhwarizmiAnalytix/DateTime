@@ -5,6 +5,16 @@ implementations in `src/`, and unit tests in `Testing/Cxx/`. Preserve the
 `datetime` namespace and public API names. Use `DATETIME_API` for exported
 functions and the repository's formatter configuration for C++.
 
+## Markdown deliverables
+
+- For every analysis request and every non-coding question, write the answer
+  to a Markdown (`.md`) file. This includes comparisons, reviews, explanations,
+  recommendations and analysis requested alongside coding work.
+- Use `docs/<descriptive-topic>.md` unless the user specifies another location.
+  Update the existing document for follow-up questions on the same topic.
+- Before finishing, verify that the file contains the substantive answer and
+  link it in the final response. A chat-only answer does not fulfill this rule.
+
 ## C++ enum rule
 
 - Every project-owned C++ enum must explicitly use `int` as its underlying type:
