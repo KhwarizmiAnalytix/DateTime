@@ -73,6 +73,30 @@ int two_digit_int(std::string_view str, std::size_t pos)
     return (hi - '0') * 10 + (lo - '0');
 }
 
+// Parse the fixed-width civil part shared by the two ISO grammars.
+std::chrono::year_month_day iso_day(std::string_view text) noexcept
+{
+    if (text.size() < 10 || text[4] != '-' || text[7] != '-')
+    {
+        return {};
+    }
+    const int century = two_digit_int(text, 0);
+    const int year    = two_digit_int(text, 2);
+    const int month   = two_digit_int(text, 5);
+    const int day     = two_digit_int(text, 8);
+    if (century < 0 || year < 0 || month < 1 || day < 1)
+    {
+        return {};
+    }
+    return std::chrono::year{100 * century + year} / month / day;
+}
+
+void write_pair(char* out, int value) noexcept
+{
+    out[0] = static_cast<char>('0' + value / 10);
+    out[1] = static_cast<char>('0' + value % 10);
+}
+
 // Parse the MonYY part of both ordinary and qualified month labels.
 date parse_month_yy(std::string_view str, int century)
 {
@@ -418,8 +442,11 @@ std::string format_date(const date& d, std::string_view format)
 
     std::string adjusted_format(format.data(), format.size());
     // %M is the month. Between an hour and a second it is the minute, including %H:%M:%S.
-    std::regex time_pattern(R"((%[Hh]):%?[A-Za-z]+:(%[Ss]))");
-    adjusted_format = std::regex_replace(adjusted_format, time_pattern, "$1:%mi:$2");
+    if (format.find(':') != std::string_view::npos)
+    {
+        static const std::regex time_pattern(R"((%[Hh]):%?[A-Za-z]+:(%[Ss]))");
+        adjusted_format = std::regex_replace(adjusted_format, time_pattern, "$1:%mi:$2");
+    }
 
     const int year   = d.year();
     const int month  = d.month();
@@ -555,46 +582,50 @@ date date::from_string(std::string_view str, const date& ref_date)
     // the date is rejected, so "2026-11-21garbage" throws.
     if (str.size() >= 10 && str[4] == '-' && str[7] == '-')
     {
-        DATETIME_CHECK_VALUE(two_digit_int(str, 0) >= 0 && two_digit_int(str, 2) >= 0 &&
-                                 two_digit_int(str, 5) >= 0 && two_digit_int(str, 8) >= 0,
-            "Invalid ISO date: {}",
+        const auto civil = iso_day(str);
+        DATETIME_CHECK_VALUE(civil.ok(), "Invalid ISO date: {}", str.substr(0, 10));
+        if (str.size() == 10)
+        {
+            return date{civil};
+        }
+        const auto time   = str.substr(10);
+        const int  hour   = two_digit_int(time, 1);
+        const int  minute = two_digit_int(time, 4);
+        DATETIME_CHECK_VALUE(time.size() >= 6 && (time[0] == 'T' || time[0] == ' ') &&
+                                 time[3] == ':' && hour >= 0 && hour < 24 && minute >= 0 &&
+                                 minute < 60,
+            "Invalid ISO date-time: {}",
             str);
-        if (str.size() > 10)
+        int  second = 0;
+        auto rest   = time.substr(6);
+        if (rest.starts_with(':'))
         {
-            static const std::regex time_suffix(
-                R"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)");
-            const std::string suffix(str.substr(10));
-            DATETIME_CHECK_VALUE(
-                std::regex_match(suffix, time_suffix), "Invalid ISO date-time: {}", str);
-        }
-        if (auto ymd = try_chrono_parse(str.substr(0, 10), "%Y-%m-%d"))
-        {
-            int hour   = 0;
-            int minute = 0;
-            int second = 0;
-            if (str.size() > 10)
+            second = two_digit_int(rest, 1);
+            DATETIME_CHECK_VALUE(second >= 0 && second < 60, "Invalid ISO date-time: {}", str);
+            rest.remove_prefix(3);
+            if (rest.starts_with('.'))
             {
-                const auto clock = str.substr(11);
-                hour             = two_digit_int(clock, 0);
-                minute           = two_digit_int(clock, 3);
-                if (clock.size() >= 8 && clock[5] == ':')
-                {
-                    second = two_digit_int(clock, 6);
-                }
-                DATETIME_CHECK_VALUE(hour >= 0 && hour < date_constant::HOURS_PER_DAY &&
-                                         minute >= 0 && minute < date_constant::MINUTES_PER_HOUR &&
-                                         second >= 0 && second < date_constant::SECONDS_PER_MINUTE,
-                    "Invalid ISO date-time: {}",
-                    str);
+                rest.remove_prefix(1);
+                const auto digits = rest.find_first_not_of("0123456789");
+                DATETIME_CHECK_VALUE(
+                    !rest.empty() && digits != 0, "Invalid ISO date-time: {}", str);
+                rest.remove_prefix(std::min(digits, rest.size()));
             }
-            return date{static_cast<int>(ymd->year()),
-                static_cast<int>(static_cast<unsigned>(ymd->month())),
-                static_cast<int>(static_cast<unsigned>(ymd->day())),
-                hour,
-                minute,
-                second};
         }
-        DATETIME_THROW_VALUE("Invalid ISO date: {}", str.substr(0, 10));
+        if (!rest.empty() && rest != "Z")
+        {
+            const int hours   = two_digit_int(rest, 1);
+            const int minutes = two_digit_int(rest, rest.size() == 5 ? 3 : 4);
+            DATETIME_CHECK_VALUE((rest.front() == '+' || rest.front() == '-') &&
+                                     (rest.size() == 5 || (rest.size() == 6 && rest[3] == ':')) &&
+                                     hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60,
+                "Invalid ISO date-time: {}",
+                str);
+        }
+        date result{civil};
+        result.seconds_ = hour * date_constant::SECONDS_PER_HOUR +
+                          minute * date_constant::SECONDS_PER_MINUTE + second;
+        return result;
     }
 
     // DDMonYYYY — e.g. "01Jan2024"
@@ -643,64 +674,48 @@ date date::from_string(std::string_view str, const date& ref_date)
 //-----------------------------------------------------------------------------
 std::string date::to_string() const
 {
-    if (seconds_ == 0)
+    const auto civil = ymd();
+    const int  y     = static_cast<int>(civil.year());
+    if (y < 0 || y > 9999)
     {
-        return format_date(*this, "%Y-%m-%d");
+        // Keep the generic formatter's sign and minimum-width rules.
+        return format_date(*this, seconds_ == 0 ? "%Y-%m-%d" : "%Y-%m-%dT%H:%mi:%S");
     }
-    return format_date(*this, "%Y-%m-%dT%H:%mi:%S");
+    std::string result(seconds_ == 0 ? "0000-00-00" : "0000-00-00T00:00:00");
+    char*       out = result.data();
+    write_pair(out, y / 100);
+    write_pair(out + 2, y % 100);
+    write_pair(out + 5, static_cast<unsigned>(civil.month()));
+    write_pair(out + 8, static_cast<unsigned>(civil.day()));
+    if (seconds_ != 0)
+    {
+        write_pair(out + 11, hour());
+        write_pair(out + 14, minute());
+        write_pair(out + 17, second());
+    }
+    return result;
 }
 
 //-----------------------------------------------------------------------------
 bool date::is_date(const std::string& str)
 {
-    const std::regex iso_date_pattern(R"(^\d{4}-\d{2}-\d{2}$)");
-    const std::regex iso_datetime_pattern(R"(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$)");
-    const std::regex iso_datetime_millis_pattern(R"(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$)");
-
-    if (std::regex_match(str, iso_date_pattern) || std::regex_match(str, iso_datetime_pattern) ||
-        std::regex_match(str, iso_datetime_millis_pattern))
+    // Stricter than from_string: seconds required, optional exactly three
+    // fractional digits, no zone or space separator.
+    if ((str.size() != 10 && str.size() != 19 && str.size() != 23) || !iso_day(str).ok())
     {
-        int year;
-        int month;
-        int day;
-        int hour   = 0;
-        int minute = 0;
-        int second = 0;
-        int millis = 0;
-
-        if (sscanf(  // NOLINT(bugprone-unchecked-string-to-number-conversion)
-                str.c_str(),
-                "%4d-%2d-%2dT%2d:%2d:%2d.%3d",
-                &year,
-                &month,
-                &day,
-                &hour,
-                &minute,
-                &second,
-                &millis) >= 3)
-        {
-            if (month < 1 || month > date_constant::MONTHS_PER_YEAR)
-            {
-                return false;
-            }
-
-            if (day < 1 || day > date::days_in_month(year, month))
-            {
-                return false;
-            }
-
-            if ((str.find('T') != std::string::npos) &&
-                ((hour < 0 || hour > 23) || (minute < 0 || minute > 59) ||
-                    (second < 0 || second > 59) || (millis < 0 || millis > 999)))
-            {
-                return false;
-            }
-
-            return true;
-        }
+        return false;
     }
-
-    return false;
+    if (str.size() == 10)
+    {
+        return true;
+    }
+    const int hour   = two_digit_int(str, 11);
+    const int minute = two_digit_int(str, 14);
+    const int second = two_digit_int(str, 17);
+    return str[10] == 'T' && str[13] == ':' && str[16] == ':' && hour >= 0 && hour < 24 &&
+           minute >= 0 && minute < 60 && second >= 0 && second < 60 &&
+           (str.size() == 19 ||
+               (str[19] == '.' && two_digit_int(str, 20) >= 0 && str[22] >= '0' && str[22] <= '9'));
 }
 
 }  // namespace datetime

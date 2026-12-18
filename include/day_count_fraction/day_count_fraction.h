@@ -94,6 +94,8 @@ public:
     DATETIME_PROPERTY const ptr_const<calendar>& holiday_list() const { return calendar_; }
 
 private:
+    static std::size_t hash_calendar(const calendar* value) noexcept;
+
     DATETIME_API void validate() const;
 
     DATETIME_API void initialize();

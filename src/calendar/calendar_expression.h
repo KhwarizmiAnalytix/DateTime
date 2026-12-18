@@ -11,6 +11,16 @@
 namespace datetime::detail
 {
 
+inline std::string_view trim_calendar_name(std::string_view name)
+{
+    const auto first = name.find_first_not_of(" \t");
+    if (first == std::string_view::npos)
+    {
+        return {};
+    }
+    return name.substr(first, name.find_last_not_of(" \t") - first + 1);
+}
+
 /**
  * Splits a calendar expression into its calendar names.
  *
@@ -27,15 +37,6 @@ namespace datetime::detail
 inline std::vector<std::vector<std::string_view>> parse_calendar_expression(
     std::string_view expression)
 {
-    const auto trim = [](std::string_view sv)
-    {
-        const auto first = sv.find_first_not_of(" \t");
-        if (first == std::string_view::npos)
-        {
-            return std::string_view{};
-        }
-        return sv.substr(first, sv.find_last_not_of(" \t") - first + 1);
-    };
     // Splits @p text on @p separator; the last part runs to the end.
     const auto split = [](std::string_view text, char separator)
     {
@@ -58,7 +59,7 @@ inline std::vector<std::vector<std::string_view>> parse_calendar_expression(
         auto names = split(term, '+');
         for (auto& name : names)
         {
-            name = trim(name);
+            name = trim_calendar_name(name);
         }
         terms.push_back(std::move(names));
     }

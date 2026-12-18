@@ -103,6 +103,40 @@ void expect_matches_reference(const dt::calendar& cal, const calendars_t& cals)
 }
 }  // namespace
 
+TEST(CalendarUnion, MatchingWeekendsPreserveLiveMembersAndCivilDays)
+{
+    for (const auto weekend : {dt::weekend_enum::NONE,
+             dt::weekend_enum::SATURDAY_SUNDAY,
+             dt::weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY})
+    {
+        auto a = std::make_shared<dt::calendar_single>(weekend, std::vector{MON_, WED_, SAT_});
+        const calendars_t cals{
+            a, make_cal(weekend, {MON_, THU_, SAT_}), make_cal(weekend, {MON_, TUE_, THU_})};
+        const dt::calendar_sequence seq(cals);
+        const dt::calendar_union    un(cals);
+        const dt::date              from(2023, 7, 17, 17, 0, 1);
+        const dt::date              end(2024, 7, 17, 9, 0, 0);
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            const dt::calendar_single joint(weekend,
+                pass == 0 ? std::vector{MON_, TUE_, WED_, THU_, SAT_}
+                          : std::vector{MON_, TUE_, THU_, FRI_, SAT_});
+            const dt::calendar_single either(
+                weekend, pass == 0 ? std::vector{MON_} : std::vector{THU_});
+            EXPECT_EQ(
+                seq.number_of_business_days(from, end), joint.number_of_business_days(from, end));
+            EXPECT_EQ(
+                un.number_of_business_days(end, from), either.number_of_business_days(end, from));
+            for (int n : {-500, -8, 0, 8, 500})
+            {
+                EXPECT_EQ(seq.add_business_days(from, n), joint.add_business_days(from, n));
+                EXPECT_EQ(un.add_business_days(from, n), either.add_business_days(from, n));
+            }
+            *a = dt::calendar_single(weekend, {THU_, FRI_});
+        }
+    }
+}
+
 TEST(CalendarUnion, MatchesDayByDayReference)
 {
     const calendars_t cals = {

@@ -76,45 +76,6 @@ bool same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rh
     return false;
 }
 
-// Consistent with same_calendar: equal calendars hash alike.
-std::size_t hash_calendar(const calendar* value) noexcept
-{
-    if (value == nullptr)
-    {
-        return 0;
-    }
-    std::size_t seed = 0;
-    if (const auto* single = dynamic_cast<const calendar_single*>(value))
-    {
-        hash_combine(seed, static_cast<int>(single->weekend_type()));
-        for (const auto& holiday : single->dates())
-        {
-            hash_combine(seed, holiday);
-        }
-        return seed;
-    }
-    const std::vector<ptr_const<calendar>>* members = nullptr;
-    if (const auto* sequence = dynamic_cast<const calendar_sequence*>(value))
-    {
-        hash_combine(seed, 1);
-        members = &sequence->calendars();
-    }
-    else if (const auto* combined = dynamic_cast<const calendar_union*>(value))
-    {
-        hash_combine(seed, 2);
-        members = &combined->calendars();
-    }
-    if (members == nullptr)
-    {
-        return std::hash<const void*>()(value);
-    }
-    for (const auto& member : *members)
-    {
-        hash_combine(seed, hash_calendar(member.get()));
-    }
-    return seed;
-}
-
 // ymd().ok() alone is true for the invalid sentinel.
 bool is_valid(const date& value) noexcept
 {
@@ -637,6 +598,56 @@ bool day_count_fraction::operator==(const day_count_fraction& rhs) const noexcep
 }
 
 //-----------------------------------------------------------------------------
+// Consistent with same_calendar: equal calendars hash alike.
+std::size_t day_count_fraction::hash_calendar(const calendar* value) noexcept
+{
+    if (value == nullptr)
+    {
+        return 0;
+    }
+    std::size_t seed = 0;
+    if (const auto* single = dynamic_cast<const calendar_single*>(value))
+    {
+        hash_combine(seed, static_cast<int>(single->weekend_type()));
+        // An empty vector can also be the source of a move.
+        if (single->dates().empty())
+        {
+            return seed;
+        }
+        auto& cached = single->content_hash_.value_;
+        if (const auto hash = cached.load(std::memory_order_relaxed))
+        {
+            return hash;
+        }
+        for (const auto& holiday : single->dates())
+        {
+            hash_combine(seed, holiday);
+        }
+        cached.store(seed, std::memory_order_relaxed);
+        return seed;
+    }
+    const std::vector<ptr_const<calendar>>* members = nullptr;
+    if (const auto* sequence = dynamic_cast<const calendar_sequence*>(value))
+    {
+        hash_combine(seed, 1);
+        members = &sequence->calendars();
+    }
+    else if (const auto* combined = dynamic_cast<const calendar_union*>(value))
+    {
+        hash_combine(seed, 2);
+        members = &combined->calendars();
+    }
+    if (members == nullptr)
+    {
+        return std::hash<const void*>()(value);
+    }
+    for (const auto& member : *members)
+    {
+        hash_combine(seed, hash_calendar(member.get()));
+    }
+    return seed;
+}
+
 std::size_t day_count_fraction::hash() const noexcept
 {
     return std::hash<int>()(static_cast<int>(type_)) * 31U + hash_calendar(calendar_.get());

@@ -311,8 +311,6 @@ void calendar_single::initialize()
         DATETIME_THROW_VALUE(
             "calendar_single: unsupported weekend enum value {}", static_cast<int>(weekend_type_));
     }
-
-    number_of_weekend_days_ = 7 - number_of_business_days_per_week_;
 }
 
 //-----------------------------------------------------------------------------

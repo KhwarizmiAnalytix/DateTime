@@ -226,13 +226,45 @@ double year_fraction(const schedule_parameters& parameters,
         return 0.0;
     }
     const auto& counter = *parameters.day_count_fraction_;
-    const auto  start   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
-                                                                       : period.unadjusted_start_date_;
-    const auto  end     = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
-                                                                       : period.unadjusted_end_date_;
-    day_count_context context = parameters.day_count_context_.value_or(day_count_context{});
-    context.maturity_date_    = context.maturity_date_.value_or(maturity);
-    context.coupon_end_date_  = context.coupon_end_date_.value_or(end);
+    const auto start = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
+                                                                    : period.unadjusted_start_date_;
+    const auto end   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
+                                                                    : period.unadjusted_end_date_;
+    day_count_context context;
+    if (parameters.day_count_context_)
+    {
+        const auto& supplied      = *parameters.day_count_context_;
+        context.coupons_per_year_ = supplied.coupons_per_year_;
+        context.maturity_date_    = supplied.maturity_date_;
+        context.coupon_end_date_  = supplied.coupon_end_date_;
+        const auto& grid          = supplied.reference_periods_;
+        if (counter.type() == day_count_fraction_enum::ACT_ACT_ICMA && !grid.empty())
+        {
+            // The first accrual validates the entire grid, including unused tails.
+            // Later accruals only need the overlapping nominal periods. Compare
+            // civil days just as fraction() does, even for intraday references.
+            auto first = grid.begin();
+            auto last  = grid.end();
+            if (!initial)
+            {
+                first = std::upper_bound(first,
+                    last,
+                    start,
+                    [](const date& d, const auto& ref)
+                    { return d.to_sys_days() < ref.second.to_sys_days(); });
+                last  = std::lower_bound(first,
+                    last,
+                    end,
+                    [](const auto& ref, const date& d)
+                    { return ref.first.to_sys_days() < d.to_sys_days(); });
+                DATETIME_CHECK_VALUE(
+                    first != last, "ICMA nominal periods do not cover the accrual");
+            }
+            context.reference_periods_.assign(first, last);
+        }
+    }
+    context.maturity_date_   = context.maturity_date_.value_or(maturity);
+    context.coupon_end_date_ = context.coupon_end_date_.value_or(end);
     if (context.coupons_per_year_ == 0.0 && parameters.calculation_period_frequency_)
     {
         const auto& frequency_value = *parameters.calculation_period_frequency_;
@@ -569,6 +601,8 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
         }
     }
     std::map<date, date>        known_fixings;
+    date                        previous_reset;
+    date                        previous_fixing;
     std::size_t                 observations      = 0;
     bool                        first_observation = true;
     std::optional<reset_period> term_observation;
@@ -597,12 +631,15 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                 boundaries.insert(boundaries.end(), first, last);
                 boundaries.push_back(end);
             }
+            // Every interior boundary came directly from the observation grid.
+            period.reset_periods_.reserve(boundaries.size() - 1);
             for (std::size_t i = 0; i + 1 < boundaries.size(); ++i)
             {
                 DATETIME_CHECK_VALUE(++observations <= parameters.max_periods_,
                     "Reset schedule exceeds max_periods");
                 date anchor = in_advance ? boundaries[i] : boundaries[i + 1];
-                if (!observation_dates.empty())
+                if (!observation_dates.empty() &&
+                    (in_advance ? i == 0 : i + 2 == boundaries.size()))
                 {
                     if (in_advance)
                     {
@@ -628,10 +665,6 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                 }
                 auto reset_date = adjust(reset.reset_dates_adjustments_, anchor);
                 auto fixing     = adjust(reset.fixing_dates_, reset_date);
-                if (const auto known = known_fixings.find(reset_date); known != known_fixings.end())
-                {
-                    fixing = known->second;
-                }
                 if (first_observation)
                 {
                     if (reset.initial_fixing_date_)
@@ -645,7 +678,22 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                     DATETIME_CHECK_VALUE(valid(fixing), "Initial fixing date is invalid");
                     first_observation = false;
                 }
-                known_fixings.emplace(reset_date, fixing);
+                // Preserve the first fixing (including its override) on duplicate reset dates.
+                if (reset.reset_dates_adjustments_)
+                {
+                    // A custom adjustment may map nonadjacent anchors to the same day.
+                    fixing = known_fixings.try_emplace(reset_date, fixing).first->second;
+                }
+                else if (reset_date == previous_reset)
+                {
+                    fixing = previous_fixing;
+                }
+                else
+                {
+                    // Unadjusted observations are ordered, so duplicates are adjacent.
+                    previous_reset  = reset_date;
+                    previous_fixing = fixing;
+                }
                 period.reset_periods_.push_back(
                     {boundaries[i], boundaries[i + 1], reset_date, fixing});
             }

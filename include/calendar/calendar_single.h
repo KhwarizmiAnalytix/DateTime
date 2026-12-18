@@ -5,6 +5,7 @@
 #define DATETIME_CALENDAR_CALENDAR_SINGLE_H
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -198,10 +199,25 @@ private:
     std::vector<date> dates_{};                           ///< List of holiday/non-business dates
     weekend_enum      weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
 
-    bool use_weekends_{false};  ///< Flag indicating if weekends should be considered
-    int  number_of_business_days_per_week_{
-        7};                         ///< Number of business days per week (depends on weekend_type)
-    int number_of_weekend_days_{0};  ///< Number of weekend days per week
+    bool          use_weekends_{false};  ///< Flag indicating if weekends should be considered
+    unsigned char number_of_business_days_per_week_{
+        7};  ///< Number of business days per week (depends on weekend_type)
+    // A copy has its own cache. Invalidate it on assignment, even if the
+    // holiday vector reuses storage. Concurrent readers may compute the
+    // same value independently and only publish a complete hash.
+    struct hash_cache
+    {
+        hash_cache() = default;
+        hash_cache(const hash_cache&) noexcept {}
+        hash_cache& operator=(const hash_cache&) noexcept
+        {
+            value_.store(0, std::memory_order_relaxed);
+            return *this;
+        }
+        std::atomic<std::size_t> value_{0};
+    };
+    friend class day_count_fraction;
+    mutable hash_cache content_hash_;
 };
 }  // namespace datetime
 

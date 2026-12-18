@@ -128,7 +128,7 @@ const registry_table& registry()
     return *table;
 }
 
-ptr_const<calendar> find_registered(const std::string& name)
+ptr_const<calendar> find_registered(std::string_view name)
 {
     DATETIME_CHECK_VALUE(!name.empty(), "Calendar name is empty");
     ptr_const<calendar> found;
@@ -168,6 +168,26 @@ bool calendar_registry::is_registered(const std::string& name)
 ptr_const<calendar> calendar_registry::from_string(const std::string& registered_names)
 {
     // find_registered rejects an empty name ("", "+GBLO", "GBLO++USNY", "GBLO~").
+    // Resolve common single names and flat combinations without temporary
+    // expression trees. Look up each name anew so replacements remain visible.
+    const std::string_view text      = registered_names;
+    const auto             separator = text.find_first_of("+~");
+    if (separator == std::string_view::npos)
+    {
+        return find_registered(detail::trim_calendar_name(text));
+    }
+    if (text.find_first_of("+~", separator + 1) == std::string_view::npos)
+    {
+        std::vector<ptr_const<calendar>> pair;
+        pair.reserve(2);
+        pair.push_back(find_registered(detail::trim_calendar_name(text.substr(0, separator))));
+        pair.push_back(find_registered(detail::trim_calendar_name(text.substr(separator + 1))));
+        if (text[separator] == '+')
+        {
+            return util::make_ptr_const<calendar_sequence>(std::move(pair));
+        }
+        return util::make_ptr_const<calendar_union>(std::move(pair));
+    }
     const auto terms = detail::parse_calendar_expression(registered_names);
 
     std::vector<ptr_const<calendar>> united;
@@ -178,7 +198,7 @@ ptr_const<calendar> calendar_registry::from_string(const std::string& registered
         sequence.reserve(names.size());
         for (const auto name : names)
         {
-            sequence.push_back(find_registered(std::string(name)));
+            sequence.push_back(find_registered(name));
         }
         united.push_back(sequence.size() == 1
                              ? std::move(sequence.front())

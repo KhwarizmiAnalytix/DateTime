@@ -1291,6 +1291,25 @@ TEST(DayCountFraction, BuiltFromItsName)
 }
 
 // Equality, hash and name: what the Python bindings show as ==, hash() and repr().
+TEST(DayCountConvention, CalendarHashFollowsCopyAndReassignment)
+{
+    auto cal = std::make_shared<calendar_single>(
+        weekend_enum::SATURDAY_SUNDAY, std::vector{date(2026, 1, 1), date(2026, 1, 1, 15, 0, 0)});
+    const day_count_fraction original(day_count_fraction_enum::BUS_252, cal);
+    const auto               before = original.hash();
+    const day_count_fraction copied(
+        day_count_fraction_enum::BUS_252, std::make_shared<calendar_single>(*cal));
+    EXPECT_EQ(before, copied.hash());
+    const calendar_single replacement(weekend_enum::FRIDAY_SATURDAY, {date(2026, 2, 2)});
+    *cal = replacement;
+    const day_count_fraction expected(
+        day_count_fraction_enum::BUS_252, std::make_shared<calendar_single>(replacement));
+    EXPECT_EQ(original.hash(), expected.hash());
+    EXPECT_EQ(copied.hash(), before);
+    *cal = calendar_single(weekend_enum::SATURDAY_SUNDAY, {date(2026, 1, 1)});
+    EXPECT_EQ(original.hash(), before);
+}
+
 TEST(DayCountConvention, EqualityHashAndName)
 {
     const day_count_fraction a(day_count_fraction_enum::ACT_360);

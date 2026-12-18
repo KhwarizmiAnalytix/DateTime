@@ -330,6 +330,46 @@ TEST(Date, ValueAndFormatting)
     }
 }
 
+TEST(Date, FixedWidthIsoGrammarAndRoundTrips)
+{
+    for (const auto& d :
+        {dt::date(1, 1, 2), dt::date(2000, 2, 29, 1, 2, 3), dt::date(9999, 12, 31, 23, 59, 59)})
+    {
+        EXPECT_TRUE(dt::date::is_date(d.to_string()));
+        EXPECT_EQ(dt::date::from_string(d.to_string()), d);
+    }
+    for (int year : {-15, 10000})
+    {
+        const dt::date d(year, 1, 2);
+        EXPECT_EQ(d.to_string(), dt::format_date(d, "%Y-%m-%d"));
+    }
+    EXPECT_TRUE(dt::date::is_date("2024-02-29T23:59:59.009"));
+    for (const auto* text : {"1900-02-29",
+             "2024-13-01",
+             "2024-00-00",
+             "202a-03-30",
+             "2024-02-29T12:34:56.",
+             "2024-02-29T12:34:56.00a",
+             "2024-02-29T12:34:60",
+             "2024-02-29T12:34.123",
+             "2024-02-29T12:34+24:00",
+             "2024-02-29T12:34-2360",
+             "2024-02-29T12:34-01",
+             "2024-02-29T12:34:56.1Zx"})
+    {
+        EXPECT_FALSE(dt::date::is_date(text)) << text;
+        EXPECT_THROW((void)dt::date::from_string(text), std::invalid_argument) << text;
+    }
+    for (const auto* text : {"2024-02-29 01:02",
+             "2024-02-29T01:02:00.123456Z",
+             "2024-02-29T01:02-2359",
+             "2024-02-29T01:02:00+23:59"})
+    {
+        EXPECT_FALSE(dt::date::is_date(text));
+        EXPECT_EQ(dt::date::from_string(text), dt::date(2024, 2, 29, 1, 2, 0));
+    }
+}
+
 TEST(Date, StringParsing)
 {
     {

@@ -513,6 +513,52 @@ TEST(Fpml513Schedule, DayCountContextDistinguishesAnnualLeapDaysAndFebruaryMatur
         0.0);
 }
 
+TEST(Fpml513Schedule, RepeatedResetAnchorsKeepInitialFixing)
+{
+    for (bool advance : {true, false})
+    {
+        auto  p                  = parameters();
+        auto& reset              = p.resets_.emplace();
+        reset.reset_relative_to_ = advance ? dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
+                                           : dt::pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
+        reset.explicit_reset_dates_ = {{2024, 1, 31}, {2024, 8, 1}, {2025, 1, 31}};
+        reset.initial_fixing_date_  = dt::date(2024, 1, 29);
+        const dt::schedule schedule(p);
+        ASSERT_EQ(schedule.periods().size(), 4U);
+        EXPECT_EQ(schedule.periods()[1].fixing_date_, reset.initial_fixing_date_);
+        const auto& split = schedule.periods()[2].reset_periods_;
+        ASSERT_EQ(split.size(), 2U);
+        EXPECT_EQ(split[0].reset_date_, reset.explicit_reset_dates_[advance ? 0 : 1]);
+        EXPECT_EQ(split[1].reset_date_, reset.explicit_reset_dates_[advance ? 1 : 2]);
+        EXPECT_EQ(split[0].fixing_date_, *reset.initial_fixing_date_);
+        EXPECT_EQ(split[1].fixing_date_, split[1].reset_date_);
+    }
+}
+
+TEST(Fpml513Schedule, SuppliedIcmaGridValidatesUnusedTailAndSlicesOverlaps)
+{
+    auto p = parameters();
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    auto& context              = p.day_count_context_.emplace();
+    context.coupons_per_year_  = 2.0;
+    context.reference_periods_ = {{{2023, 12, 1}, {2024, 6, 1, 18, 0, 0}},
+        {{2024, 6, 1}, {2024, 12, 1}},
+        {{2024, 12, 1}, {2025, 6, 1}}};
+    const dt::schedule s(p);
+    ASSERT_EQ(s.periods().size(), 4U);
+    for (const auto& period : s.periods())
+    {
+        EXPECT_DOUBLE_EQ(period.year_fraction_,
+            p.day_count_fraction_->fraction(
+                period.adjusted_start_date_, period.adjusted_end_date_, context));
+    }
+    context.reference_periods_.emplace_back(dt::date(2025, 6, 2), dt::date(2025, 12, 1));
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    context.reference_periods_.resize(2);
+    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+}
+
 TEST(Fpml513Schedule, ExplicitIcmaContextSupportsTermAndRejectsGaps)
 {
     dt::day_count_context context;

@@ -3,6 +3,8 @@
 
 #include "calendar/calendar_union.h"
 
+#include "calendar_combination.h"
+
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -115,22 +117,7 @@ date calendar_union::previous_business_day(const date& date) const
 //-----------------------------------------------------------------------------
 date calendar_union::add_business_days(const date& from, int number_of_business_days) const
 {
-    // Strata HolidayCalendar::shift: each step moves to the next (n > 0) or
-    // previous (n < 0) business day strictly beyond the current date.
-    date current = from;
-    if (from.invalid())
-    {
-        return current;
-    }
-    for (int i = 0; i < number_of_business_days; ++i)
-    {
-        current = next_business_day(current + 1);
-    }
-    for (int i = 0; i > number_of_business_days; --i)
-    {
-        current = previous_business_day(current - 1);
-    }
-    return current;
+    return detail::shift_combined(*this, from, number_of_business_days);
 }
 
 //-----------------------------------------------------------------------------
@@ -142,6 +129,11 @@ int calendar_union::number_of_business_days(const date& from_date, const date& t
     if (from_date.to_sys_days() > to_date.to_sys_days())
     {
         return -number_of_business_days(to_date, from_date);
+    }
+
+    if (detail::common_weekend(*this))
+    {
+        return detail::count_common(*this, from_date, to_date);
     }
 
     int count = 0;
