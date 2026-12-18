@@ -16,10 +16,11 @@ def test_contract_and_named_month() -> None:
     assert contract.kind() == kdt.MarketTenorKind.FUTURE
     assert contract.year() == 2027
     assert contract.month() == 12
-    assert kdt.MarketTenor("BOCT27").month_boundary(2030) == date(2027, 10, 1)
+    assert kdt.MarketTenor("BOCT").month_boundary(2027) == date(2027, 10, 1)
     assert kdt.MarketTenor("EOCT").month_boundary(2027) == date(2027, 10, 31)
-    with pytest.raises(ValueError):
-        kdt.MarketTenor("OCT")
+    for label in ("OCT", "BOCT27", "EOCT27"):
+        with pytest.raises(ValueError):
+            kdt.MarketTenor(label)
 
 
 def test_meeting_date() -> None:

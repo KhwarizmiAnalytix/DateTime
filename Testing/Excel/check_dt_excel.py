@@ -155,7 +155,7 @@ ok(
 
 # Market labels
 for row, (label, canonical) in enumerate(
-    [("DEC27", "Z27"), ("BOCT27", "BOCT27"), ("eoct", "EOCT"), ("1ECB", "1ECB")],
+    [("DEC27", "Z27"), ("BOCT", "BOCT"), ("eoct", "EOCT"), ("1ECB", "1ECB")],
     start=30,
 ):
     value = call("DT.MARKET_TENOR.FROM_STRING", label, cell=(row, 1))

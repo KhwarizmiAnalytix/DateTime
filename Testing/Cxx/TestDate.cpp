@@ -207,6 +207,22 @@ static void grouped_case_Date_ValueTypeAndHash()
     EXPECT_EQ(dt::format_date(dt::date(2024, 3, 9), "%d %b %Y"), "09 Mar 2024");
 }
 
+TEST(Date, ForwardMonthBoundaries)
+{
+    EXPECT_EQ(dt::date::start_fwd("BOCT27"), dt::date(2027, 10, 1));
+    EXPECT_EQ(dt::date::start_fwd("EOCT27"), dt::date(2027, 10, 31));
+    EXPECT_EQ(dt::date::from_string("BOCT27"), dt::date(2027, 10, 1));
+    EXPECT_EQ(dt::date::from_string("EOCT27"), dt::date(2027, 10, 31));
+    EXPECT_EQ(dt::date::from_string("efeb28"), dt::date(2028, 2, 29));
+    EXPECT_THROW((void)dt::date::start_fwd("BOCT"), std::invalid_argument);
+    EXPECT_EQ(dt::date::start_fwd("eFeB00"), dt::date(2000, 2, 29));
+    EXPECT_EQ(dt::date::from_string("BDEC99", dt::date(1980, 1, 1)), dt::date(2099, 12, 1));
+    for (const auto* label : {"EXXX27", "XOCT27", "BOCT+2", "EOCT2X", "BOCT", "EOCT"})
+    {
+        EXPECT_THROW((void)dt::date::from_string(label), std::invalid_argument) << label;
+    }
+}
+
 static void grouped_case_Date_FromStringRejectsTrailingGarbage()
 {
     EXPECT_ANY_THROW((void)dt::date::from_string("2026-11-21garbage"));

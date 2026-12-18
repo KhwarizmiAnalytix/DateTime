@@ -190,8 +190,11 @@ bare month names such as `OCT`.
 | `H27`, `MAR27` | March 2027 futures contract month, formatted as `H27` |
 | `DEC27`, `Z27` | December 2027 futures contract month, formatted as `Z27` |
 | `BOCT`, `EOCT` | First or last calendar day of October in a caller-supplied year |
-| `BOCT27`, `EOCT27` | 1 or 31 October 2027, before holiday adjustment |
 | `1ECB`, `-1ECB`, `3CB[2]` | [Policy decisions](docs/central-bank-tenors.md) from a supplied calendar |
+
+Parse fixed dates with `date::start_fwd` or `date::from_string`. For example,
+`BOCT27` and `EOCT27` yield 1 and 31 October 2027 before holiday adjustment.
+The market tenor parser rejects both fixed dates.
 
 Two-digit years cover 2000–2099. Futures codes use `FGHJKMNQUVXZ` for
 January through December. A contract month alone cannot determine a product's
@@ -205,7 +208,7 @@ const datetime::market_tenor contract("DEC27");
 const int year = contract.year();   // 2027
 const int month = contract.month(); // 12
 
-const auto first = datetime::market_tenor("BOCT27").month_boundary();
+const auto first = datetime::date::start_fwd("BOCT27");
 const auto last = datetime::market_tenor("EOCT").month_boundary(2027);
 const datetime::date base(2027, 1, 31);
 const auto shifted = base + datetime::tenor("1M"); // February 28

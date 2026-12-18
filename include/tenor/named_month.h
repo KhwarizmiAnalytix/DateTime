@@ -6,14 +6,11 @@
 
 #include "date.h"
 #include <chrono>
-#include <optional>
 
 namespace datetime
 {
-/// A named calendar month boundary such as "beginning of March" or "end of Oct 2027".
-///
-/// This is the `NAMED_MONTH` alternative of `market_tenor`. The year is optional: a
-/// label without a year is "floating" and the caller supplies the year at resolution.
+/// A month boundary without a year, such as BOCT or EOCT.
+/// Parse fixed labels such as BOCT27 with date::start_fwd.
 struct named_month
 {
     /// Which boundary of the month the label refers to.
@@ -23,17 +20,13 @@ struct named_month
         END       = 2   ///< Last day of the month.
     };
 
-    std::chrono::month               month_;      ///< Calendar month.
-    month_qualifier                  qualifier_;  ///< Beginning or end of the month.
-    std::optional<std::chrono::year> year_;       ///< Fixed year, or empty for a floating label.
+    std::chrono::month month_;
+    month_qualifier    qualifier_;
 
-    /// Calendar boundary before holiday adjustments.
-    /// @param floating_year Year to use when `year_` is empty; ignored otherwise.
-    /// @throws std::invalid_argument if the month, qualifier or resolved year (1-32767)
-    ///         is invalid, or the label is floating and no year is supplied.
-    DATETIME_API date boundary(std::optional<int> floating_year = std::nullopt) const;
+    /// Resolve the calendar boundary in the supplied year before holiday adjustments.
+    /// @throws std::invalid_argument for an invalid month, qualifier or year outside 1-32767.
+    DATETIME_API date boundary(int year) const;
 
-    /// Equal when month, qualifier and year all match.
     bool operator==(const named_month&) const = default;
 };
 

@@ -11,6 +11,7 @@
 #include "tenor/settlement_tenor.h"
 #include "tenor/tenor.h"
 #include <cstddef>
+#include <optional>
 #include <type_traits>
 #include <variant>
 
@@ -59,8 +60,8 @@ public:
     DATETIME_API date spot_date(const date& trade, const calendar& cal, int spot_lag) const;
     DATETIME_API int  year() const;
     DATETIME_API int  month() const;
-    /// A fixed label ignores the supplied year. Floating labels require it.
-    DATETIME_API date month_boundary(int floating_year = 0) const;
+    /// Resolve a named month such as BOCT in the supplied year.
+    DATETIME_API date month_boundary(int floating_year) const;
     DATETIME_API date meeting_date(
         const date& reference, int schedule_bank, const calendar_dates& decisions) const;
     DATETIME_HIDE std::optional<tenor> as_duration() const

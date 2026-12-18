@@ -73,6 +73,20 @@ int two_digit_int(std::string_view str, std::size_t pos)
     return (hi - '0') * 10 + (lo - '0');
 }
 
+// Parse the MonYY part of both ordinary and qualified month labels.
+date parse_month_yy(std::string_view str, int century)
+{
+    const int two_digit = two_digit_int(str, 3);
+    DATETIME_CHECK_VALUE(two_digit >= 0, "Invalid 2-digit year in MonYY date: {}", str);
+    const int         year = century + two_digit;
+    const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
+    if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
+    {
+        return date{*ymd};
+    }
+    DATETIME_THROW_VALUE("Invalid MonYY date: {}", str);
+}
+
 int last_day_of(const std::chrono::year_month& ym) noexcept
 {
     return static_cast<int>(static_cast<unsigned>((ym / std::chrono::last).day()));
@@ -514,6 +528,17 @@ date date::operator-(const tenor& t) const
 }
 
 //-----------------------------------------------------------------------------
+date date::start_fwd(std::string_view label)
+{
+    DATETIME_CHECK_VALUE(label.size() == 6, "Expected BMMMYY or EMMMYY");
+    const bool beginning = label.front() == 'B' || label.front() == 'b';
+    DATETIME_CHECK_VALUE(
+        beginning || label.front() == 'E' || label.front() == 'e', "Expected BMMMYY or EMMMYY");
+    const date first = parse_month_yy(label.substr(1), 2000);
+    return beginning ? first : first.end_of_month();
+}
+
+//-----------------------------------------------------------------------------
 date date::from_string(std::string_view str)
 {
     return from_string(str, date());
@@ -599,20 +624,17 @@ date date::from_string(std::string_view str, const date& ref_date)
         DATETIME_THROW_VALUE("Invalid MonYYYY date: {}", str);
     }
 
+    if (str.size() == 6)
+    {
+        return start_fwd(str);
+    }
+
     // MonYY — e.g. "Jan24"; century supplied by ref_date
     if (str.size() == 5)
     {
         DATETIME_CHECK_VALUE(
             !ref_date.invalid(), "Reference date required for 2-digit year format");
-        const int two_digit = two_digit_int(str, 3);
-        DATETIME_CHECK_VALUE(two_digit >= 0, "Invalid 2-digit year in MonYY date: {}", str);
-        const int         year = 100 * (ref_date.year() / 100) + two_digit;
-        const std::string full = "01" + std::string(str.substr(0, 3)) + std::to_string(year);
-        if (auto ymd = try_chrono_parse(full, "%d%b%Y"))
-        {
-            return date{*ymd};
-        }
-        DATETIME_THROW_VALUE("Invalid MonYY date: {}", str);
+        return parse_month_yy(str, 100 * (ref_date.year() / 100));
     }
 
     DATETIME_THROW_VALUE("Unrecognized date format: {}", str);

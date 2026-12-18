@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <limits>
 
 namespace datetime
 {
@@ -133,21 +132,11 @@ market_tenor::value_type market_tenor::parse(std::string_view text)
         }
     }
 
-    if ((token.size() == 4 || token.size() == 6) && (token.front() == 'B' || token.front() == 'E'))
+    if (token.size() == 4 && (token.front() == 'B' || token.front() == 'E'))
     {
-        const auto                       m = month_number(token.substr(1, 3));
-        std::optional<std::chrono::year> year;
-        if (token.size() == 6)
-        {
-            DATETIME_CHECK_VALUE(
-                token.substr(4).find_first_not_of("0123456789") == std::string_view::npos,
-                "Invalid named month '{}'",
-                text);
-            year = std::chrono::year(2000 + number(token.substr(4)));
-        }
+        const int m = month_number(token.substr(1));
         return named_month{std::chrono::month(static_cast<unsigned>(m)),
-            token.front() == 'B' ? month_qualifier::BEGINNING : month_qualifier::END,
-            year};
+            token.front() == 'B' ? month_qualifier::BEGINNING : month_qualifier::END};
     }
     if ((token.size() == 3 || token.size() == 5) && token.front() >= 'A' && token.front() <= 'Z' &&
         token.substr(token.size() - 2).find_first_not_of("0123456789") == std::string_view::npos)
@@ -226,9 +215,6 @@ std::size_t market_tenor::hash() const noexcept
         const auto* m = std::get_if<named_month>(&value_);
         hash_combine(seed, static_cast<unsigned>(m->month_));
         hash_combine(seed, static_cast<int>(m->qualifier_));
-        // No valid std::chrono::year is INT_MIN, so a floating label cannot collide.
-        hash_combine(
-            seed, m->year_ ? static_cast<int>(*m->year_) : std::numeric_limits<int>::min());
         break;
     }
     case market_tenor_kind::POLICY_MEETING:
@@ -263,10 +249,6 @@ std::string market_tenor::to_string() const
         const auto  m   = get<named_month>();
         std::string out = m.qualifier_ == month_qualifier::BEGINNING ? "B" : "E";
         out += months[static_cast<unsigned>(m.month_) - 1];
-        if (m.year_)
-        {
-            out += std::to_string(static_cast<int>(*m.year_)).substr(2);
-        }
         return out;
     }
     case market_tenor_kind::POLICY_MEETING:

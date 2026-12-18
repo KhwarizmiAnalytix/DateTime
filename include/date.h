@@ -108,8 +108,11 @@ public:
      */
     DATETIME_API date(int y, int m, int d, int hour, int minute, int second) noexcept;
 
+    /// Resolve BMMMYY or EMMMYY to the first or last calendar day in 2000–2099.
+    DATETIME_NODISCARD DATETIME_API static date start_fwd(std::string_view label);
+
     /**
-     * @brief Builds a date from "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD"
+     * @brief Builds a date from "BMMMYY", "EMMMYY", "MonYY", "MonYYYY", "DDMonYYYY", "YYYY-MM-DD"
      * or an ISO date-time "YYYY-MM-DDTHH:MM[:SS][.fraction]".
      *
      * A trailing Z or ±HH:MM offset is accepted and not applied: the clock is

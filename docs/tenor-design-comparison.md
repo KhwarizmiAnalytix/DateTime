@@ -71,7 +71,7 @@ Business days remain durations whose resolution requires a calendar.
 | `settlement_tenor` | `code_` from a dedicated settlement enum | `ON`, `TN`, `SN`, `SPOT` |
 | `imm_tenor` | Signed `months_` | `-1IM`, `0IM`, `2IM` |
 | `futures_contract` | Validated `year_` and `month_` | `H27`, `Z27`, `DEC27` |
-| `named_month` | `month_`, `qualifier_`, optional `year_` | `BOCT`, `EOCT`, `BOCT27`, `EOCT27` |
+| `named_month` | `month_`, `qualifier_` | `BOCT`, `EOCT` |
 | `policy_meeting` | `bank_` and nonzero signed `count_` | `1ECB`, `-1ECB` |
 
 ### Named month grammar
@@ -79,7 +79,7 @@ Business days remain durations whose resolution requires a calendar.
 | Form | Example | Parsed type | Year |
 | --- | --- | --- | --- |
 | `BMMM` or `EMMM` | `BOCT`, `EOCT` | `named_month`, beginning or end | Floating |
-| `BMMMYY` or `EMMMYY` | `BOCT27`, `EOCT27` | `named_month`, beginning or end | 2027 |
+| `BMMMYY` or `EMMMYY` | `BOCT27`, `EOCT27` | `date` via `date::start_fwd` | 2027 |
 | `MMMYY` | `OCT27` | `futures_contract`, equivalent to `V27` | 2027 |
 
 Apply this grammar to all twelve English month abbreviations. Interpret
@@ -97,13 +97,13 @@ struct named_month
 
     std::chrono::month month_;
     month_qualifier    qualifier_;
-    std::optional<std::chrono::year> year_;
 };
 ```
 
-Include all three fields in equality and hashing. Preserve the year suffix on
-output. Only floating labels use the rollover cutoff. For a fixed label, select
-the stated month and year first, even for a historical quote. `BEGINNING` always selects calendar day 1, including weekends and holidays.
+Use the month and qualifier for equality and hashing. The caller supplies
+the year to `boundary(year)`. Parse fixed labels with `date::start_fwd` or
+`date::from_string`. The market tenor parser rejects them.
+`BEGINNING` always selects calendar day 1, including weekends and holidays.
 Any requested business-day adjustment is a separate operation. For example,
 `BOCT27` selects 1 October 2027 and `BMAY27` selects Saturday 1 May 2027.
 The enum value for `END` is a tag, not a day of the month.
@@ -166,7 +166,7 @@ factories and typed accessors without exposing the variant to bindings.
 | `ON`, `TN`, `SN`, `SPOT` | Settlement code | Trade date, pair calendars and spot convention |
 | `1IM` | Signed IMM offset | Month shift followed by the selected IMM convention |
 | `H27` | Futures contract, March 2027 | Product rule and requested date such as expiry or delivery |
-| `BOCT`, `EOCT`, `BOCT27`, `EOCT27` | Qualified month with optional year | Use day 1 for B and the configured end rule for E |
+| `BOCT`, `EOCT` | Qualified month | Supply the year and use the first or last calendar day |
 | `DEC27`, `Z27` | Futures contract, December 2027 | Product rule and requested date such as expiry or delivery |
 | `1ECB`, `-1ECB`, `3CB[2]` | Stable bank ID and signed nonzero count | Versioned policy schedule and requested event field |
 
@@ -303,8 +303,8 @@ date. Reject an unverified Bloomberg alias until its meaning is established.
 
 - Implement SPOT and ON/TN/SN first. Test T+1 and T+2 spot, a weekend and a
   holiday affecting only one side of the pair. Check both interval endpoints.
-- Implement floating and fixed named months using explicit rules. Test the cutoff
-  day, the following day and December-to-January rollover.
+- Test named months with a supplied year and fixed dates through `date::start_fwd`.
+  Cover leap years and December-to-January rollover.
 - Enable each Bloomberg rule only after reproducing its sample quotes.
   Until then, allow canonical labels to round-trip and report missing rules
   when asked for a date.
@@ -407,7 +407,7 @@ resolve a date only when the instrument conventions are available.
 | Input | Parsed meaning | Date resolution | Parser status |
 | --- | --- | --- | --- |
 | `BOCT`, `EOCT` | Beginning or end of October | Resolve the year, then use day 1 for B or the end rule for E. | Supported |
-| `BOCT27`, `EOCT27` | Beginning or end of October 2027 | Use 1 October for B or the end rule for E. | Supported |
+| `BOCT27`, `EOCT27` | Beginning or end of October 2027 | Use 1 or 31 October. | Supported by `date::start_fwd` |
 | `DEC27` | December 2027 futures contract month, equivalent to `Z27` | Apply the product expiry or delivery rule. | Supported |
 | `H27` | March 2027 futures contract | Apply the product's expiry, last-trading-day or delivery rule according to the date requested. | Supported as a contract month |
 
@@ -429,7 +429,8 @@ label when the required convention is missing.
 - Keep the year absent for `BOCT` and `EOCT` at parse time. For a next-occurrence
   rule, test immediately before and after the October cutoff and specify how
   the cutoff itself is treated. Test holidays in both currency calendars.
-- Round-trip `boct`, `eoct`, `boct27` and `eoct27`. Verify that
+- Round-trip `boct` and `eoct`. Parse `boct27` and `eoct27` as dates and reject
+  them as market tenors. Verify that
   `OCT27` equals `V27`. Reject `BOCT2`, `EOCT2027` and `BEOCT27`. Also reject `OCT2`, `DEC2X` and `H7`. Preserve the existing distinction between
   `M27` (June 2027 futures) and `27M` (a duration of 27 months).
 

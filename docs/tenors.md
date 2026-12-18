@@ -11,12 +11,16 @@ not read the clock, load holidays or select a settlement convention.
 | `SETTLEMENT` | `settlement_tenor` | `ON`, `TN`, `SN`, `SPOT` | Supply trade date, joint calendar and spot lag |
 | `IMM` | `imm_tenor` | `0IM`, `+1IM`, `-2IM` | Roll from a reference date with a convention |
 | `FUTURE` | `futures_contract` | `H27`, `MAR27`, `DEC27`, `Z27` | Read `year()` and `month()` |
-| `NAMED_MONTH` | `named_month` | `BOCT`, `EOCT`, `BOCT27`, `EOCT27` | Call `month_boundary()`, supplying a year for floating labels |
+| `NAMED_MONTH` | `named_month` | `BOCT`, `EOCT` | Supply the year with `month_boundary(2027)` |
 | `POLICY_MEETING` | `policy_meeting` | `1ECB`, `-1ECB`, `3CB[2]` | Supply a reference date, bank ID and decision calendar |
 
 **October examples.** `OCT` is invalid. `OCT27` identifies the October 2027
 futures contract month and formats as `V27`. `BOCT27` and `EOCT27` select
 1 and 31 October 2027. `27M` is a duration of 27 months.
+
+For fixed labels, `date::from_string("BOCT27")` calls `date::start_fwd("BOCT27")`.
+Both use 2000–2099 and leave weekends and holidays unchanged. For example,
+`date::start_fwd("EOCT27")` returns Sunday 31 October 2027.
 
 ## Input and output rules
 
@@ -95,7 +99,7 @@ From 31 January 2027 with the `NONE` convention, `0IM` gives 20 January and
 Every month supports both futures spellings and both boundary prefixes.
 The examples use 2027. Replace `27` with any two digits from `00` to `99`.
 
-| Month | Futures input | Canonical futures code | First day | Last day |
+| Month | Futures input | Canonical futures code | First day via `date` | Last day via `date` |
 | --- | --- | --- | --- | --- |
 | JAN | `JAN27` | `F27` | `BJAN27` | `EJAN27` |
 | FEB | `FEB27` | `G27` | `BFEB27` | `EFEB27` |
@@ -113,9 +117,10 @@ The examples use 2027. Replace `27` with any two digits from `00` to `99`.
 - Futures use one letter or a three-letter month followed by exactly two
   year digits. `M27` means June 2027. A product rule is required to obtain
   an expiry or delivery date from a contract month.
-- Named months always require `B` or `E`. Omit the year for a floating label.
-  `BOCT` requires a year such as `.month_boundary(2027)`. A fixed label
-  such as `BOCT27` ignores a supplied year.
+- A named month contains only a boundary prefix and a month. For example,
+  `market_tenor("BOCT").month_boundary(2027)` gives 1 October 2027.
+  The market tenor parser rejects labels with a boundary prefix and a year.
+  Pass those directly to `date::start_fwd` or `date::from_string` only.
 - `BEGINNING = 1` always means calendar day 1. `END` selects the last calendar
   day, including 29 February in leap years. Apply holiday adjustments
   separately. For example, `BMAY27` gives Saturday 1 May 2027.
@@ -206,7 +211,7 @@ assert next_ecb == date(2027, 3, 18)
 | `1M-2B` | Apply the two operations in the required order |
 | `IM`, `1IMM` | `0IM` for this month or `1IM` for next month |
 | `H7`, `H2027` | `H27` or `MAR27` |
-| `OCT`, `BOCT2027` | `BOCT` or `EOCT` with a supplied year, or `BOCT27` for a fixed start |
+| `OCT`, `BOCT2027` | `BOCT` or `EOCT` with a supplied year, or `date::start_fwd("BOCT27")` for a fixed start |
 | `ECB1`, `0ECB` | `1ECB` for the next decision or `-1ECB` for the previous one |
 
 For executable cases, see the [duration tests](../Testing/Cxx/TestTenor.cpp)

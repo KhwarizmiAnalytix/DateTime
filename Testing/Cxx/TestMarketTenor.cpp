@@ -117,13 +117,18 @@ TEST(MarketTenor, ContractAliases)
 TEST(MarketTenor, NamedMonths)
 {
     static_assert(static_cast<int>(month_qualifier::BEGINNING) == 1);
-    for (const auto* label : {"BOCT", "EOCT", "BOCT27", "EOCT27"})
+    for (const auto* label : {"BOCT", "EOCT"})
     {
         EXPECT_EQ(market_tenor(label).to_string(), label);
     }
-    EXPECT_EQ(market_tenor("bmay27").get<named_month>().boundary(2030), date(2027, 5, 1));
+    EXPECT_EQ(market_tenor("bmay").get<named_month>().boundary(2027), date(2027, 5, 1));
     EXPECT_EQ(market_tenor("efeb").get<named_month>().boundary(2028), date(2028, 2, 29));
-    EXPECT_THROW((void)market_tenor("BOCT").get<named_month>().boundary(), std::invalid_argument);
+    EXPECT_THROW((void)market_tenor("BOCT").month_boundary(0), std::invalid_argument);
+    EXPECT_THROW((void)market_tenor("EOCT").month_boundary(32768), std::invalid_argument);
+    for (const auto* label : {"BOCT27", "EOCT27", "efeb28"})
+    {
+        EXPECT_THROW((void)market_tenor::from_string(label), std::invalid_argument) << label;
+    }
 }
 
 TEST(MarketTenor, PolicyDecisions)
@@ -206,7 +211,7 @@ TEST(MarketTenor, RollDelegatesDurationsAndRejectsOtherKinds)
     {
         EXPECT_EQ(rule.roll(d, market_tenor(label)), rule.roll(d, tenor(label))) << label;
     }
-    for (const auto* label : {"ON", "SPOT", "Z27", "BOCT27", "1ECB"})
+    for (const auto* label : {"ON", "SPOT", "Z27", "BOCT", "1ECB"})
     {
         EXPECT_THROW((void)rule.roll(d, market_tenor(label)), std::invalid_argument) << label;
     }
@@ -214,15 +219,15 @@ TEST(MarketTenor, RollDelegatesDurationsAndRejectsOtherKinds)
 
 TEST(MarketTenor, RoundTripsEveryKind)
 {
-    for (const auto* label : {"3m", "ON", "TN", "SN", "SPOT", "1IM", "Z27", "BOCT27", "2ECB"})
+    for (const auto* label : {"3m", "ON", "TN", "SN", "SPOT", "1IM", "Z27", "BOCT", "2ECB"})
     {
         EXPECT_EQ(market_tenor(label).to_string(), label);
     }
     EXPECT_EQ(market_tenor("o/n").to_string(), "ON");
     EXPECT_EQ(market_tenor("1CB[2]").to_string(), "1ECB");
-    EXPECT_EQ(market_tenor("BOCT27").month_boundary(), date(2027, 10, 1));
+    EXPECT_EQ(market_tenor("BOCT").month_boundary(2027), date(2027, 10, 1));
     EXPECT_EQ(market_tenor("EOCT").month_boundary(2027), date(2027, 10, 31));
-    EXPECT_EQ(market_tenor("boct27").get<named_month>(), market_tenor("BOCT27").get<named_month>());
+    EXPECT_EQ(market_tenor("boct").get<named_month>(), market_tenor("BOCT").get<named_month>());
     EXPECT_EQ(market_tenor("Z27").kind(), market_tenor_kind::FUTURE);
 }
 
@@ -232,7 +237,7 @@ TEST(MarketTenor, HashesFieldsOfEveryKind)
         {"o/n", "ON"},
         {"+1IM", "1im"},
         {"Z27", "DEC27"},
-        {"boct27", "BOCT27"},
+        {"boct", "BOCT"},
         {"eoct", "EOCT"},
         {"3ecb", "3CB[2]"}};
     std::unordered_set<market_tenor>          set;
@@ -244,9 +249,7 @@ TEST(MarketTenor, HashesFieldsOfEveryKind)
             << a;
         set.insert(market_tenor(a));
     }
-    // A floating month and the same month in a fixed year are different values.
-    set.insert(market_tenor("BOCT"));
-    EXPECT_EQ(set.size(), std::size(same) + 1);
+    EXPECT_EQ(set.size(), std::size(same));
     for (const auto& [a, b] : same)
     {
         EXPECT_EQ(set.count(market_tenor(b)), 1U) << b;
