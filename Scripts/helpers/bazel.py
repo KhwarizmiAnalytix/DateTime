@@ -167,7 +167,7 @@ def parse_arguments(
         parser.error("install requires --install-prefix")
     if named.languages:
         try:
-            bindings = selected_bindings(named.languages)
+            bindings = selected_bindings(named.languages, bazel=True)
         except ValueError as error:
             return parser.error(str(error))
         if bindings:

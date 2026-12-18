@@ -80,7 +80,9 @@ def generate(build: "BazelBuild") -> None:
     """Generate the bindings of the library that `build` (a BazelBuild) builds."""
     config = load_config(build.root)
     name = config["library"]["target"]
-    languages = selected_bindings(build.options.languages) or config["languages"]
+    languages = (
+        selected_bindings(build.options.languages, bazel=True) or config["languages"]
+    )
     graph = json.loads(
         build.run(
             "aquery",

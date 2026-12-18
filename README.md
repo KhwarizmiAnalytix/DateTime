@@ -405,8 +405,9 @@ python3 Scripts/setup_bazel.py bindings              # generate only
 
 Use `--cxx`, `--python`, `--java` or `--excel` to select which parts to build and
 test. You can combine flags. A binding flag enables bindings automatically.
-`--cxx` alone disables them. XsigmaBind does not yet implement C#, so
-`--csharp` reports an error before the build starts.
+`--cxx` alone disables them. `--csharp` builds the C# assembly and its checks; it needs a .NET 8 or
+later runtime and a C# compiler (a .NET SDK or Visual Studio), and the default language list leaves
+it out. Bazel does not generate C#, so `setup_bazel.py --csharp` stops with an error.
 
 ```sh
 python Scripts/setup.py config.build.test --python

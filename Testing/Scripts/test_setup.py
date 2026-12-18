@@ -308,7 +308,6 @@ class SetupTests(unittest.TestCase):
     def test_unsupported_or_inconsistent_language_requests_fail_early(self) -> None:
         module = load("setup")
         for flags in [
-            ["--csharp"],
             ["--python", "--bindings=OFF"],
             ["--java", "--testing=OFF"],
         ]:
@@ -318,6 +317,23 @@ class SetupTests(unittest.TestCase):
                         module.parser().parse_args(["config.build.test", *flags])
                     )
                 )
+
+    def test_csharp_is_a_cmake_binding_and_not_a_bazel_one(self) -> None:
+        module = load("setup")
+        configured = module.parser().parse_args(["config.test", "--csharp", "--java"])
+        config = list(module.commands(configured))[0]
+        self.assertIn("-DDATETIME_BINDINGS_LANGUAGES=java;csharp", config)
+        built = module.parser().parse_args(["build.test", "--csharp", "--java"])
+        build, test = module.commands(built)
+        self.assertEqual(
+            build[-3:], ["--target", "DateTime_java_tests", "DateTime_csharp_tests"]
+        )
+        self.assertEqual(test[-2:], ["-L", "^(java|csharp)$"])
+        load("setup_bazel")
+        from helpers.bazel import parse_arguments
+
+        with self.assertRaises(SystemExit):
+            parse_arguments(["build.bindings", "--csharp"])
 
     def test_bazel_languages_select_generation_and_keep_native_tests_separate(
         self,
