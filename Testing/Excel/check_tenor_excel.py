@@ -5,8 +5,11 @@
 
     python check_tenor_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
 
-A tenor is text in a cell (a duration, or the text of a label) or a market tenor handle. It is
-added to a date in two functions only, DT.BUSINESS_DAY_CONVENTION.ROLL and ROLL_MARKET_TENOR.
+A tenor is the text in a cell, whatever its kind: "3M", "ON", "2IM", "Z27", "BJAN", "1ECB". Every
+function that takes a market tenor reads that text, as its argument or as the object it is called
+on, so no cell has to make the tenor first; the object that DT.MARKET_TENOR.FROM_STRING makes is
+accepted in the same places. A tenor is added to a date in DT.BUSINESS_DAY_CONVENTION.ROLL and
+ROLL_MARKET_TENOR (and in NEXT, PREVIOUS and ADVANCE of a convention made from an enum).
 The expected dates come from `datetime` and `calendar`, never from the library.
 `python Scripts/setup.py config.build.bindings.test` runs this as the test
 DateTime.bindings.excel.check_tenor_excel.
@@ -68,7 +71,13 @@ def is_error(v: object) -> bool:
 D = dt.date
 
 
-def label(text: str) -> Any:
+def label(text: str) -> str:
+    """A tenor as it is written in a cell: its text, of any kind."""
+    return text
+
+
+def handle(text: str) -> Any:
+    """The object that DT.MARKET_TENOR.FROM_STRING makes; it works where the text does."""
     return call("DT.MARKET_TENOR.FROM_STRING", text, cell=cell())
 
 
@@ -174,25 +183,31 @@ LABELS = [
     ("1CB[3]", "POLICY_MEETING", "1BOE"),
 ]
 for text, kind, canonical in LABELS:
-    handle = label(text)
+    made = handle(text)
     ok(
-        isinstance(handle, str) and handle.startswith("market_tenor:"),
-        f"{text}: {handle}",
+        isinstance(made, str) and made.startswith("market_tenor:"),
+        f"{text}: {made}",
     )
-    ok(call("DT.MARKET_TENOR.KIND", handle) == kind, f"{text} is {kind}")
-    ok(
-        call("DT.MARKET_TENOR.TO_STRING", handle) == canonical,
-        f"{text} prints as {canonical}",
-    )
-    again = label(canonical)
-    ok(
-        call("DT.MARKET_TENOR.EQUAL_TO", handle, again) is True,
-        f"{canonical} equals {text}",
-    )
-    ok(
-        call("DT.MARKET_TENOR.HASH", handle) == call("DT.MARKET_TENOR.HASH", again),
-        f"{canonical} hashes as {text}",
-    )
+    # the text itself, and the object that it makes, are read the same way
+    for form, how in ((text, "text"), (made, "object")):
+        ok(call("DT.MARKET_TENOR.KIND", form) == kind, f"{text} ({how}) is {kind}")
+        ok(
+            call("DT.MARKET_TENOR.TO_STRING", form) == canonical,
+            f"{text} ({how}) prints as {canonical}",
+        )
+        ok(
+            call("DT.MARKET_TENOR.EQUAL_TO", form, canonical) is True,
+            f"{canonical} equals {text} ({how})",
+        )
+        ok(
+            call("DT.MARKET_TENOR.EQUAL_TO", canonical, form) is True,
+            f"{text} ({how}) equals {canonical}",
+        )
+        ok(
+            call("DT.MARKET_TENOR.HASH", form)
+            == call("DT.MARKET_TENOR.HASH", canonical),
+            f"{canonical} hashes as {text} ({how})",
+        )
 
 for text in [
     "",
@@ -218,10 +233,18 @@ for text in [
     "1CB[99]",
     "ON1",
 ]:
-    bad = label(text)
+    bad = handle(text)
     ok(is_error(bad), f"'{text}' is not a label ({bad})")
     ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' fails")
-ok("'Q'" in (label("3Q"), call("DT.LASTERROR"))[1], "the error names the unit")
+    bad = call("DT.MARKET_TENOR.KIND", label(text))  # read as the object a method is called on
+    ok(is_error(bad), f"'{text}' is not a tenor to read ({bad})")
+    ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' is not read")
+    bad = call("DT.MARKET_TENOR.EQUAL_TO", "3M", label(text))  # and as an argument
+    ok(is_error(bad), f"'{text}' is not a tenor to compare ({bad})")
+call("DT.MARKET_TENOR.KIND", "3Q")
+ok("'Q'" in call("DT.LASTERROR"), "the error names the unit")
+call("DT.MARKET_TENOR.EQUAL_TO", "3M", "3Q")
+ok("'Q'" in call("DT.LASTERROR"), "the error names the unit of an argument")
 
 texts = [
     "3M",
@@ -240,11 +263,14 @@ texts = [
     "1ECB",
     "2ECB",
 ]
-handles = [label(text) for text in texts]
-for i, a in enumerate(handles):
-    for j, b in enumerate(handles):
+forms = [label(text) for text in texts]
+objects = [handle(text) for text in texts]
+for i, a in enumerate(forms):
+    for j, b in enumerate(forms):
         same = call("DT.MARKET_TENOR.EQUAL_TO", a, b)
         ok(same is (i == j), f"{texts[i]} against {texts[j]}")
+        mixed = call("DT.MARKET_TENOR.EQUAL_TO", a, objects[j])
+        ok(mixed is (i == j), f"{texts[i]} against the object of {texts[j]}")
 # (Excel numbers are doubles, so a 64-bit hash loses its low bits here: equal labels hash equally,
 # but different hashes are not compared.)
 ok(
@@ -578,15 +604,23 @@ takers = {
         a in entry["arguments"]
         for a in ("d", "trade", "reference", "base_date", "date")
     )
-    and any(a in entry["arguments"] for a in ("t", "market_tenor"))
+    and any(
+        a in entry["arguments"] for a in ("t", "market_tenor", "frequency", "step")
+    )
 }
-# ROLL and ROLL_MARKET_TENOR add a tenor. The four functions of a market tenor find the date a label
-# names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
+# ROLL and ROLL_MARKET_TENOR add a tenor, and so do NEXT, PREVIOUS and ADVANCE of a convention made
+# from an enum (the roll sequence of ISDA 4.11). The four functions of a market tenor find the date a
+# label names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not
+# add it.
 ok(
     takers
     == {
         "DT.BUSINESS_DAY_CONVENTION.ROLL",
         "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
+        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.ADVANCE",
+        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.NEXT",
+        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.PREVIOUS",
+        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.ROLL",
         "DT.MARKET_TENOR.MEETING_DATE",
         "DT.MARKET_TENOR.SETTLEMENT_END",
         "DT.MARKET_TENOR.SETTLEMENT_START",
@@ -597,7 +631,8 @@ ok(
 for name in xl.functions:
     short = name.rsplit(".", 1)[-1]
     ok(
-        short not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "SUBTRACT"},
+        short not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "SUBTRACT"}
+        or name.startswith("DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION."),
         f"{name} is not tenor arithmetic",
     )
 tenor_functions = sorted(

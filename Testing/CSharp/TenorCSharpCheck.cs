@@ -468,14 +468,17 @@ public static class TenorCSharpCheck
                 bool tenor = parameters.Contains(typeof(MarketTenor)) || (type == typeof(MarketTenor) && !method.IsStatic) || parameters.Contains(typeof(string));
                 if (date && tenor && method.ReturnType == typeof(DateOnly?)) takers.Add(Describe(method));
             }
-        // Roll adds a tenor. The four methods of a market tenor find the date a label names (spot, a
-        // settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
+        // Roll adds a tenor, and so do Next, Previous and Advance of a convention made from an enum
+        // (the roll sequence of ISDA 4.11). The four methods of a market tenor find the date a label
+        // names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
         var expected = new[]
         {
-            "BusinessDayConvention.Roll", "MarketTenor.MeetingDate", "MarketTenor.SettlementEnd",
+            "BusinessDayConvention.Roll", "BusinessDayConventionFromConvention.Advance",
+            "BusinessDayConventionFromConvention.Next", "BusinessDayConventionFromConvention.Previous",
+            "BusinessDayConventionFromConvention.Roll", "MarketTenor.MeetingDate", "MarketTenor.SettlementEnd",
             "MarketTenor.SettlementStart", "MarketTenor.SpotDate",
         };
-        Check(takers.SequenceEqual(expected), "methods taking a date and a tenor: " + string.Join(", ", takers));
+        Check(takers.SetEquals(expected), "methods taking a date and a tenor: " + string.Join(", ", takers));
         var rolls = typeof(BusinessDayConvention).GetMethods().Where(m => m.Name == "Roll").Select(m => m.GetParameters()[1].ParameterType).ToList();
         Check(rolls.Count == 2 && rolls.Contains(typeof(string)) && rolls.Contains(typeof(MarketTenor)), "Roll has the two overloads");
 

@@ -128,6 +128,21 @@ ok(
     call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1), None) == yf,
     "blank context matches omitted context",
 )
+# The text of a day count stands for the day count wherever an object is expected
+ok(
+    call("DT.YEARFRAC", "ACT/360", day(2026, 1, 1), day(2026, 7, 1)) == yf,
+    "the text ACT/360 is a day count",
+)
+bad = call("DT.YEARFRAC", "NOPE/999", day(2026, 1, 1), day(2026, 7, 1))
+ok(
+    is_error(bad) and "NOPE/999" in call("DT.LASTERROR"),
+    "a text that is no day count names itself: " + call("DT.LASTERROR").splitlines()[0],
+)
+bad = call("DT.YEARFRAC", "day_count_fraction:gone-1", day(2026, 1, 1), day(2026, 7, 1))
+ok(
+    is_error(bad) and "no object called" in call("DT.LASTERROR"),
+    "text with a colon is an object name, not a day count",
+)
 cal2 = call(
     "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
 )

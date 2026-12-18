@@ -824,7 +824,7 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
 
 
 def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
-    """Read the signatures pybind11 prints: only roll has a date and a tenor, and returns a date."""
+    """Read the signatures pybind11 prints: which functions have a date and a tenor and return a date."""
     takers: set[str] = set()
     for name in dir(kdt):
         owner = getattr(kdt, name)
@@ -844,11 +844,17 @@ def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
                 )
                 if takes_date and takes_tenor and gives_date and "->" in signature:
                     takers.add(f"{name}.{member}")
-    # roll adds a tenor to a date. The four methods of a market tenor do not add it: they
-    # find the date a label names (spot, a settlement interval, a meeting) from inputs that
-    # a label cannot hold, so they take a date, a calendar or a schedule, and a lag or a bank.
+    # roll adds a tenor to a date, and so do next, previous and advance of a convention made
+    # from an enum (the roll sequence of ISDA 4.11). The four methods of a market tenor do not
+    # add it: they find the date a label names (spot, a settlement interval, a meeting) from
+    # inputs that a label cannot hold, so they take a date, a calendar or a schedule, and a lag
+    # or a bank.
     assert takers == {
         "BusinessDayConvention.roll",
+        "BusinessDayConventionFromConvention.advance",
+        "BusinessDayConventionFromConvention.next",
+        "BusinessDayConventionFromConvention.previous",
+        "BusinessDayConventionFromConvention.roll",
         "MarketTenor.meeting_date",
         "MarketTenor.settlement_end",
         "MarketTenor.settlement_start",

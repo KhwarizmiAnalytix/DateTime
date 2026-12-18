@@ -195,12 +195,22 @@ assert next_ecb == date(2027, 3, 18)
 
 ### Excel
 
+A market tenor is the text of a cell, of any kind: `3M`, `1ECB`, `Z27`, `BJAN`, `ON`, `2IM`.
+Every function that takes a market tenor, or is called on one, accepts that text as it is.
+
 | Cell | Formula | Result |
 | --- | --- | --- |
-| A1 | `=DT.MARKET_TENOR.FROM_STRING("DEC27")` | Contract handle |
-| A2 | `=DT.MARKET_TENOR.TO_STRING(A1)` | `Z27` |
-| A3 | `=DT.MARKET_TENOR.YEAR(A1)` | `2027` |
-| A4 | `=DT.MARKET_TENOR.MONTH(A1)` | `12` |
+| A1 | `=DT.MARKET_TENOR.TO_STRING("DEC27")` | `Z27` |
+| A2 | `=DT.MARKET_TENOR.YEAR("DEC27")` | `2027` |
+| A3 | `=DT.MARKET_TENOR.MONTH("DEC27")` | `12` |
+| A4 | `=DT.MARKET_TENOR.KIND("1ECB")` | `POLICY_MEETING` |
+| A5 | `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("NONE","2027-01-31","1IM")` | 17 February 2027 |
+
+`DT.MARKET_TENOR.FROM_STRING` makes the object once, for many cells to share. A cell that holds
+its handle, such as `market_tenor:k3x9q0-7`, is accepted in the same places, and a text with a
+colon is always read as a handle. The text is parsed each time the formula calculates, and
+bad text names the unit it did not understand: `=DT.MARKET_TENOR.KIND("3Q")` fails with an error
+that names `Q`.
 
 ## Common input errors
 

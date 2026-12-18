@@ -77,6 +77,48 @@ Registered calendars are captured at construction. Unregistered business
 centres fall back to a Saturday/Sunday weekend calendar. Bare factory strings
 continue using these defaults.
 
+## From Python, Java, C# and Excel
+
+Text names every convention (`SFE`, `TBILL,USNY`, `FRN,GBLO`, …), but it can only name a
+calendar, so the calendar has to be registered under that name first. A script that has an enum
+value and a calendar object in hand should not have to register the calendar and build text
+from both. The bindings therefore expose the enum and the class that applies one value to a
+calendar.
+
+| | Enum | Convention | Names of the values |
+| --- | --- | --- | --- |
+| Python | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar=None)` | `UPPER_SNAKE`: `MODIFIED_FOLLOWING`, `SFE`, `TBILL` |
+| Java | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar)` | `UPPER_SNAKE` |
+| C# | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar)` | Pascal case: `ModifiedFollowing`, `Sfe`, `Tbill`, `ImmCds` |
+| Excel | text, or the enum name in any case | `DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.NEW(name, calendar)` | any case |
+
+The calendar is optional where `requires_calendar` is false. A missing calendar for a
+convention that needs one, and the `INVALID` sentinel, are refused when the object is made.
+The object has `adjust`, `roll`, `next`, `previous`, `advance` and `convention()`, and is a
+`BusinessDayConvention`, so it goes wherever a convention made from text does. In Excel the base
+functions (`DT.BUSINESS_DAY_CONVENTION.ADJUST`, `.ROLL_MARKET_TENOR`, `.TO_STRING`) take the
+object, and also take the text of a convention:
+`=DT.BUSINESS_DAY_CONVENTION.ADJUST("FOLLOWING,GBLO", A1)`.
+
+```python
+from datetime import date
+from khwarizmi.datetime import (
+    BusinessDayConventionFromConvention as Convention,
+    BusinessDayConventionType as Type,
+    CalendarSingle, Weekend,
+)
+
+week = CalendarSingle(Weekend.SATURDAY_SUNDAY)
+Convention(Type.SFE).adjust(date(2026, 5, 22))      # second Friday: 2026-05-08
+Convention(Type.TBILL, week).adjust(date(2026, 5, 22))  # Monday of that week: 2026-05-18
+```
+
+Each convention is checked against a separate date calculation, on every day of two years with
+nine holidays, in `Testing/Python/test_business_day_convention.py`,
+`Testing/Java/BusinessDayConventionJavaCheck.java`,
+`Testing/CSharp/BusinessDayConventionCSharpCheck.cs` and
+`Testing/Excel/check_bdc_excel.py`.
+
 ## Strict FpML conversion
 
 `fpml/conventions.h` (target `DateTime::Fpml`) converts between FpML 5.13

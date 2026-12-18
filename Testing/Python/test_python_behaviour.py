@@ -112,6 +112,8 @@ def test_everything_in_the_model_is_there() -> None:
     )  # date, tenor
     assert set(kdt.__all__) == {
         "BusinessDayConvention",
+        "BusinessDayConventionFromConvention",
+        "BusinessDayConventionType",
         "Calendar",
         "CalendarDates",
         "CalendarGenerator",

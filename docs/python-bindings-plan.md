@@ -77,7 +77,7 @@ equality and pickle (fault 8), type stubs (`.pyi`), and `__version__`.
 
 | Part | Work |
 |---|---|
-| Convention types, including `SFE` and `TBILL`, which text cannot name | Annotate |
+| Convention types: an enum value and a calendar object, where text needs the calendar registered under a name | Done: `BusinessDayConventionType` and `BusinessDayConventionFromConvention`, tested in Python, Java, C# and Excel |
 | Day count name of a type: `to_string` | Annotate, with a clearer name, because Python puts it at module level |
 | Date tools: month ends, nth weekday, leap days | Small free functions, because a C++ `date` is a `datetime.date` in Python |
 | Schedules: 11 structs, 4 enums, builder, `schedule` | Annotate, after step 2 |

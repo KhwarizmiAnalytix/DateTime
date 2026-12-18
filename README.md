@@ -169,8 +169,10 @@ imm.roll("2026-12-25", "3M")  # datetime.date(2027, 3, 17)
 imm.roll(46381.5, "3M")       # same IMM date
 ```
 
-In Excel, put `=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")` in A1 and
-use `=DT.BUSINESS_DAY_CONVENTION.ROLL(A1,"2026-12-25","3M")` in another cell.
+In Excel, the text of a convention stands for the convention, so
+`=DT.BUSINESS_DAY_CONVENTION.ROLL("IMM","2026-12-25","3M")` works as it is. To make the
+convention once, put `=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")` in A1 and use
+`=DT.BUSINESS_DAY_CONVENTION.ROLL(A1,"2026-12-25","3M")` in other cells.
 Date results contain only the calendar day in both bindings.
 
 ### Market tenors
@@ -191,6 +193,11 @@ bare month names such as `OCT`.
 | `DEC27`, `Z27` | December 2027 futures contract month, formatted as `Z27` |
 | `BOCT`, `EOCT` | First or last calendar day of October in a caller-supplied year |
 | `1ECB`, `-1ECB`, `3CB[2]` | [Policy decisions](docs/central-bank-tenors.md) from a supplied calendar |
+
+In Python, Java and C# a `tenor` is a string and `MarketTenor` is made from one. In Excel, a cell
+that holds `3M`, `1ECB`, `Z27` or `2IM` is read as a market tenor wherever one is expected, for
+example `=DT.MARKET_TENOR.KIND("1ECB")`. `DT.MARKET_TENOR.FROM_STRING` is only needed to make one
+handle that many cells share.
 
 Parse fixed dates with `date::start_fwd` or `date::from_string`. For example,
 `BOCT27` and `EOCT27` yield 1 and 31 October 2027 before holiday adjustment.
@@ -221,7 +228,8 @@ pass it to the convention: migrate `rule.roll(base, "1IM")` to
 `rule.roll(base, market_tenor("1IM"))`. Explicit IMM conventions apply their
 own roll to the shifted month. Other conventions adjust the third Wednesday.
 The same overload rolls a duration label like `roll(base, tenor)` and rejects
-the other kinds. In Excel it is `DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR`.
+the other kinds. In Excel it is `DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR`, and the market
+tenor is the text of a cell: `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("NONE","2027-01-31","1IM")`.
 Use `imm_tenor::months()` to pass only the month shift to a schedule offset.
 
 ```python
@@ -327,6 +335,10 @@ Special roll conventions include `(15)` for a fixed day of month,
 The enum `datetime::business_day_convention_enum` exposes these conventions
 for C++ configuration. Its names use `UPPER_SNAKE_CASE`; the convention
 factory also accepts case-insensitive FpML and project-specific strings.
+Python, Java, C# and Excel see the enum as `BusinessDayConventionType` and build a convention
+from a value and a calendar object with `BusinessDayConventionFromConvention`, so a calendar needs
+no registered name; see
+[the bindings section](docs/business-day-conventions.md#from-python-java-c-and-excel).
 
 ### Day-count fractions
 

@@ -465,9 +465,12 @@ public class TenorJavaCheck {
                     || parameters.contains(String.class);
                 if (date && tenor && method.getReturnType() == LocalDate.class) takers.add(type.getSimpleName() + "." + method.getName());
             }
-        // roll adds a tenor. The four methods of a market tenor find the date a label names (spot, a
-        // settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
-        var expected = new TreeSet<>(List.of("BusinessDayConvention.roll", "MarketTenor.meetingDate",
+        // roll adds a tenor, and so do next, previous and advance of a convention made from an enum
+        // (the roll sequence of ISDA 4.11). The four methods of a market tenor find the date a label
+        // names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
+        var expected = new TreeSet<>(List.of("BusinessDayConvention.roll", "BusinessDayConventionFromConvention.advance",
+            "BusinessDayConventionFromConvention.next", "BusinessDayConventionFromConvention.previous",
+            "BusinessDayConventionFromConvention.roll", "MarketTenor.meetingDate",
             "MarketTenor.settlementEnd", "MarketTenor.settlementStart", "MarketTenor.spotDate"));
         check(takers.equals(expected), "methods taking a date and a tenor: " + takers);
         int rolls = 0;

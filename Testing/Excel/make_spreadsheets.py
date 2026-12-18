@@ -11,7 +11,7 @@ in an Excel that has the add-in loaded, or run them all with
 XSigmaBind/tools/excel_spreadsheets/run_spreadsheets.ps1 (ctest runs them as
 DateTime.bindings.excel_app in a static 64-bit build).
 Expected values are worked out here, or taken from the reference cases of
-Testing/Cxx/TestDayCountFraction.cpp; none is read back from the add-in.
+Testing/Cxx/TestDayCountFraction.cpp, or from docs/tenors.md; none is read back from the add-in.
 """
 
 import datetime as dt
@@ -124,7 +124,11 @@ class Workbook:
             '<cfRule type="cellIs" dxfId="1" priority="2" operator="equal">'
             '<formula>"FAIL"</formula></cfRule></conditionalFormatting>'
         )
-        return sheet(rows, (46, 70, 24, 14, 8), colours)
+        # Long convention names need room in both the actual and expected columns.
+        text_width = max(
+            (len(x) + 4 for _, _, x in self.tests if isinstance(x, str)), default=0
+        )
+        return sheet(rows, (46, 70, max(24, text_width), max(14, text_width), 8), colours)
 
     def setup_sheet(self) -> str:
         rows = [[cell("A1", "Name", BOLD), cell("B1", "Value", BOLD)]]
@@ -373,9 +377,20 @@ def day_counts() -> Workbook:
     book.test(
         "BUS_252 without a calendar", 'DT.DAY_COUNT_FRACTION.NEW("BUS_252")', ERROR
     )
+    # The text of a day count stands for the day count; a text with a colon is an object name
     book.test(
         "Text where an object is expected",
         f'DT.YEARFRAC("ACT/360",{start},{end})',
+        days / 360,
+    )
+    book.test(
+        "Text that is no day count",
+        f'DT.YEARFRAC("NOPE/999",{start},{end})',
+        ERROR,
+    )
+    book.test(
+        "Text with a colon is an object name",
+        f'DT.YEARFRAC("day_count_fraction:gone-1",{start},{end})',
         ERROR,
     )
     return book
@@ -459,6 +474,302 @@ def calendars() -> Workbook:
     return book
 
 
+# ------------------------------------------------------- business day conventions
+ONE = dt.timedelta(1)
+BDC_HOLIDAYS = [
+    D(2026, 2, 13),
+    D(2026, 5, 15),
+    D(2026, 5, 25),
+    D(2026, 8, 31),
+    D(2026, 12, 25),
+    D(2026, 12, 28),
+    D(2027, 1, 1),
+    D(2027, 3, 26),
+    D(2027, 6, 30),
+]
+
+
+def is_business_day(d: dt.date) -> bool:
+    return d.weekday() < 5 and d not in BDC_HOLIDAYS
+
+
+def step(d: dt.date, direction: int) -> dt.date:
+    d += dt.timedelta(direction)
+    while not is_business_day(d):
+        d += dt.timedelta(direction)
+    return d
+
+
+def following(d: dt.date) -> dt.date:
+    return d if is_business_day(d) else step(d, 1)
+
+
+def preceding(d: dt.date) -> dt.date:
+    return d if is_business_day(d) else step(d, -1)
+
+
+def mod_following(d: dt.date) -> dt.date:
+    r = following(d)
+    return r if r.month == d.month else preceding(d)
+
+
+def mod_preceding(d: dt.date) -> dt.date:
+    r = preceding(d)
+    return r if r.month == d.month else following(d)
+
+
+def bi_monthly(d: dt.date) -> dt.date:
+    r = following(d)
+    return preceding(d) if r.month != d.month or d.day <= 15 < r.day else r
+
+
+def nearest_following(d: dt.date) -> dt.date:
+    if is_business_day(d):
+        return d
+    return following(d) if d.weekday() in (0, 6) else preceding(d)
+
+
+def nearest_preceding(d: dt.date) -> dt.date:
+    k = 0
+    while True:
+        for candidate in (d - k * ONE, d + k * ONE):
+            if is_business_day(candidate):
+                return candidate
+        k += 1
+
+
+def month_start(d: dt.date) -> dt.date:
+    return d.replace(day=1)
+
+
+def month_end(d: dt.date) -> dt.date:
+    return (d.replace(day=28) + 4 * ONE).replace(day=1) - ONE
+
+
+def weekdays_of(d: dt.date, weekday: int) -> list[dt.date]:
+    first = month_start(d)
+    first += ONE * ((weekday - first.weekday()) % 7)
+    days = (first + 7 * k * ONE for k in range(5))
+    return [x for x in days if x.month == d.month]
+
+
+def imm(d: dt.date) -> dt.date:
+    return weekdays_of(d, 2)[2]
+
+
+def sfe(d: dt.date) -> dt.date:
+    return weekdays_of(d, 4)[1]
+
+
+def imm_cds(d: dt.date) -> dt.date:
+    for year in (d.year, d.year + 1):
+        for month in (3, 6, 9, 12):
+            if D(year, month, 20) >= d:
+                return D(year, month, 20)
+    raise AssertionError(d)
+
+
+def tbill(d: dt.date) -> dt.date:
+    monday = d - ONE * d.weekday()
+    return monday if is_business_day(monday) else monday + ONE
+
+
+BDC_RULES = {
+    "UNADJUSTED": lambda d: d,
+    "FOLLOWING": following,
+    "PRECEDING": preceding,
+    "MODIFIED_FOLLOWING": mod_following,
+    "MODIFIED_PRECEDING": mod_preceding,
+    "MODIFIED_FOLLOWING_BI_MONTHLY": bi_monthly,
+    "NEAREST_FOLLOWING": nearest_following,
+    "NEAREST_PRECEDING": nearest_preceding,
+    "LAST_DAY": month_end,
+    "FIRST_DAY": month_start,
+    "LAST_BUSINESS_DAY": lambda d: preceding(month_end(d)),
+    "FIRST_BUSINESS_DAY": lambda d: following(month_start(d)),
+    "IMM": imm,
+    # No GBLO calendar is registered, so two London weekdays before IMM is Monday.
+    "IMMCAD": lambda d: preceding(imm(d) - 2 * ONE),
+    "IMM_CDS": imm_cds,
+    "IMMAUD": lambda d: step(sfe(d), -1),
+    "IMMNZD": lambda d: next(w for w in weekdays_of(d, 2) if w.day > 9),
+    "FRN": mod_following,
+    "SFE": sfe,
+    "TBILL": tbill,
+}
+BDC_NEED_CALENDAR = {
+    "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING",
+    "MODIFIED_FOLLOWING_BI_MONTHLY", "NEAREST_FOLLOWING", "NEAREST_PRECEDING",
+    "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+}  # fmt: skip
+# A Saturday, a holiday Monday, a holiday Friday, a Sunday and a plain Wednesday
+BDC_PROBES = [D(2026, 8, 29), D(2026, 8, 31), D(2026, 5, 15), D(2026, 5, 17), D(2026, 9, 2)]
+
+
+def conventions() -> Workbook:
+    """Every convention of the enum, the text of a convention, and rolling by a tenor."""
+    book = Workbook("business_day_convention")
+    holidays = book.column("holiday", BDC_HOLIDAYS)
+    calendar = book.setup(
+        "calendar", f'=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY",{holidays})'
+    )
+    days: dict[dt.date, str] = {}
+
+    def on(d: dt.date) -> str:
+        if d not in days:
+            days[d] = book.setup(d.isoformat(), d)
+        return days[d]
+
+    new = "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION."
+
+    def convention(name: str) -> str:
+        return book.setup(name, f'={new}NEW("{name}",{calendar})')
+
+    for name, rule in BDC_RULES.items():
+        handle = convention(name)
+        book.test(f"{name}: reads back", f"{new}CONVENTION({handle})", name)
+        book.test(
+            f"{name}: needs a calendar",
+            f'{new}REQUIRES_CALENDAR("{name}")',
+            name in BDC_NEED_CALENDAR,
+        )
+        for d in BDC_PROBES:
+            book.test(
+                f"{name}: {d.isoformat()}", f"{new}ADJUST({handle},{on(d)})", rule(d)
+            )
+
+    # Text names a convention too, with no calendar made first
+    adjust = "DT.BUSINESS_DAY_CONVENTION.ADJUST"
+    for text, rule in (("NONE", BDC_RULES["UNADJUSTED"]), ("EOM", month_end),
+                       ("IMM", imm), ("SFE", BDC_RULES["SFE"]),
+                       ("IMM_CDS", imm_cds), ("FIRST_DAY", month_start)):  # fmt: skip
+        d = D(2026, 8, 29)
+        book.test(f"text {text}", f'{adjust}("{text}",{on(d)})', rule(d))
+    made = book.setup("IMM from text", '=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")')
+    book.test("IMM object from text", f"{adjust}({made},{on(D(2026, 8, 29))})", imm(D(2026, 8, 29)))
+    book.test(
+        "an object made from an enum is a convention",
+        f"{adjust}({convention('FOLLOWING')},{on(D(2026, 8, 29))})",
+        following(D(2026, 8, 29)),
+    )
+
+    # Rolling by a tenor: FRN keeps the last business day, modified following does not
+    frn, mf = convention("FRN"), convention("MODIFIED_FOLLOWING")
+    start, may29, jun30 = D(2026, 4, 30), D(2026, 5, 29), D(2026, 6, 30)
+    for case, formula, expected in (
+        ("FRN 1M", f'{new}ROLL({frn},{on(start)},"1M")', D(2026, 5, 29)),
+        ("FRN 4M", f'{new}ROLL({frn},{on(start)},"4M")', D(2026, 8, 28)),
+        ("FRN -1M", f'{new}ROLL({frn},{on(start)},"-1M")', D(2026, 3, 31)),
+        ("FRN 5D", f'{new}ROLL({frn},{on(start)},"5D")', D(2026, 5, 5)),
+        ("FRN keeps the last business day", f'{new}ROLL({frn},{on(may29)},"1M")', D(2026, 6, 30)),
+        ("modified following does not", f'{new}ROLL({mf},{on(may29)},"1M")', D(2026, 6, 29)),
+        ("NEXT", f'{new}NEXT({frn},{on(start)},"1M")', D(2026, 5, 29)),
+        ("NEXT again", f'{new}NEXT({frn},{on(may29)},"1M")', D(2026, 6, 30)),
+        ("PREVIOUS", f'{new}PREVIOUS({frn},{on(jun30)},"1M")', D(2026, 5, 29)),
+        ("ADVANCE forward", f'{new}ADVANCE({frn},{on(start)},"1M")', D(2026, 5, 29)),
+        ("ADVANCE back", f'{new}ADVANCE({frn},{on(jun30)},"-1M")', D(2026, 5, 29)),
+    ):  # fmt: skip
+        book.test(case, formula, expected)
+
+    # A market tenor is the text of a cell, whatever its kind
+    roll = "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR"
+    jan31 = on(D(2027, 1, 31))
+    for tenor, expected in (("0IM", D(2027, 1, 20)), ("1IM", D(2027, 2, 17)), ("2IM", D(2027, 3, 17))):
+        book.test(f"roll by {tenor}", f'{roll}("NONE",{jan31},"{tenor}")', expected)
+    book.test("roll by 1M, as a market tenor", f'{roll}({frn},{on(start)},"1M")', D(2026, 5, 29))
+    book.test("a policy meeting does not roll", f'{roll}("NONE",{jan31},"1ECB")', ERROR)
+
+    # Exercise references to text cells as both the convention and the tenor.
+    none = book.setup("unadjusted text", "NONE")
+    duration = book.setup("duration text", "3M")
+    market = book.setup("market tenor text", "1IM")
+    book.test(
+        "Roll by a duration from a cell",
+        f"DT.BUSINESS_DAY_CONVENTION.ROLL({none},{jan31},{duration})",
+        D(2027, 4, 30),
+    )
+    book.test(
+        "Roll by a market tenor from a cell",
+        f"{roll}({none},{jan31},{market})",
+        D(2027, 2, 17),
+    )
+    book.test("A market label is not a duration", f"{new}ROLL({frn},{jan31},{market})", ERROR)
+
+    book.test("INVALID is refused", f'{new}NEW("INVALID",{calendar})', ERROR)
+    book.test("a calendar is needed", f'{new}NEW("FOLLOWING")', ERROR)
+    book.test("an unknown name", f'{new}NEW("BOGUS",{calendar})', ERROR)
+    book.test("an unknown text", f'{adjust}("BOGUS",{jan31})', ERROR)
+    book.test("text that is a calendar name only", f'{adjust}("FOLLOWING,NOT_REGISTERED",{jan31})', ERROR)
+    return book
+
+
+# ------------------------------------------------------------------------- tenors
+def tenors() -> Workbook:
+    """A market tenor is the text of a cell: 3M, 1ECB, Z27, BJAN, ON, 2IM."""
+    book = Workbook("tenor")
+    t = "DT.MARKET_TENOR."
+    duration = book.setup("duration text", "3M")
+    policy = book.setup("policy meeting text", "1ECB")
+    invalid = book.setup("invalid tenor text", "3Q")
+    book.test("Duration from a cell", f"{t}KIND({duration})", "DURATION")
+    book.test("Policy meeting from a cell", f"{t}KIND({policy})", "POLICY_MEETING")
+    book.test("Invalid tenor from a cell", f"{t}KIND({invalid})", ERROR)
+    book.test("Canonical duration case", f'EXACT({t}TO_STRING({duration}),"3m")', True)
+    for text, kind in (
+        ("3M", "DURATION"), ("-2B", "DURATION"), ("1Y", "DURATION"), ("2W", "DURATION"),
+        ("ON", "SETTLEMENT"), ("TN", "SETTLEMENT"), ("SN", "SETTLEMENT"), ("SPOT", "SETTLEMENT"),
+        ("0IM", "IMM"), ("+1IM", "IMM"), ("-2IM", "IMM"),
+        ("Z27", "FUTURE"), ("DEC27", "FUTURE"), ("H27", "FUTURE"), ("MAR27", "FUTURE"),
+        ("BJAN", "NAMED_MONTH"), ("EOCT", "NAMED_MONTH"),
+        ("1ECB", "POLICY_MEETING"), ("-1ECB", "POLICY_MEETING"),
+    ):  # fmt: skip
+        book.test(f"kind of {text}", f'{t}KIND("{text}")', kind)
+
+    for text, label in (
+        ("dec27", "Z27"), ("DEC27", "Z27"), ("mar27", "H27"), ("H27", "H27"),
+        ("3M", "3m"), ("-2B", "-2b"), ("1ECB", "1ECB"), ("BOCT", "BOCT"), ("eoct", "EOCT"),
+    ):  # fmt: skip
+        book.test(f"label of {text}", f'{t}TO_STRING("{text}")', label)
+
+    for text, year, month in (("DEC27", 2027, 12), ("H27", 2027, 3), ("mar28", 2028, 3), ("F30", 2030, 1)):
+        book.test(f"year of {text}", f'{t}YEAR("{text}")', year)
+        book.test(f"month of {text}", f'{t}MONTH("{text}")', month)
+
+    made = book.setup("DEC27 object", '=DT.MARKET_TENOR.FROM_STRING("DEC27")')
+    book.test("text equals text", f'{t}EQUAL_TO("DEC27","Z27")', True)
+    book.test("different contracts differ", f'{t}EQUAL_TO("Z27","H27")', False)
+    book.test("object equals its text", f'{t}EQUAL_TO({made},"Z27")', True)
+    book.test("text equals an object", f'{t}EQUAL_TO("dec27",{made})', True)
+    book.test("object kind", f"{t}KIND({made})", "FUTURE")
+    book.test("same text, same hash", f'{t}HASH("DEC27")-{t}HASH("Z27")', 0)
+
+    book.test("start of October", f'{t}MONTH_BOUNDARY("BOCT",2027)', D(2027, 10, 1))
+    book.test("end of October", f'{t}MONTH_BOUNDARY("EOCT",2027)', D(2027, 10, 31))
+    book.test("end of February, leap year", f'{t}MONTH_BOUNDARY("EFEB",2028)', D(2028, 2, 29))
+
+    # Settlement dates and policy meetings need a calendar or the decision dates
+    saturday_sunday = book.setup("calendar", '=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY")')
+    trade = book.setup("trade date", D(2027, 1, 8))
+    book.test("spot", f'{t}SPOT_DATE("SPOT",{trade},{saturday_sunday},2)', D(2027, 1, 12))
+    book.test("S/N starts", f'{t}SETTLEMENT_START("S/N",{trade},{saturday_sunday},2)', D(2027, 1, 12))
+    book.test("S/N ends", f'{t}SETTLEMENT_END("S/N",{trade},{saturday_sunday},2)', D(2027, 1, 13))
+    decisions = book.column("ECB decision", [D(2027, 2, 4), D(2027, 3, 18)])
+    meetings = book.setup("decisions", f"=DT.CALENDAR_DATES.NEW({decisions})")
+    reference = book.setup("reference date", D(2027, 2, 4))
+    book.test("next ECB decision", f'{t}MEETING_DATE("1ECB",{reference},2,{meetings})', D(2027, 3, 18))
+    book.test(
+        "Next ECB decision from a cell",
+        f"{t}MEETING_DATE({policy},{reference},2,{meetings})",
+        D(2027, 3, 18),
+    )
+
+    for text in ("3Q", "OCT", "1.5Y", "3 M", "QUARTERLY", "IM", "H2027", "ECB1"):
+        book.test(f"{text!r} is no tenor", f'{t}KIND("{text}")', ERROR)
+    book.test("text with a colon is an object name", f'{t}KIND("market_tenor:gone-1")', ERROR)
+    book.test("an empty cell is no tenor", f"{t}KIND(Setup!$Z$99)", ERROR)
+    return book
+
+
 if __name__ == "__main__":
-    for workbook in (day_counts(), calendars()):
+    for workbook in (day_counts(), calendars(), conventions(), tenors()):
         workbook.save(f"{workbook.title}.xlsx")
