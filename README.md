@@ -412,7 +412,8 @@ native tests. Use the CMake setup script for binding tests.
 With `test`, ctest runs the binding tests with the C++ tests: XsigmaBind's
 `xsigma_add_binding_tests(DateTime)` adds one per test file of each language built.
 `DateTime.bindings.python` runs pytest on `Testing/Python` (needs pytest),
-`DateTime.bindings.java.DateTimeJavaCheck` runs `Testing/Java`, and
+`DateTime.bindings.java.DateTimeJavaCheck` runs `Testing/Java`,
+`DateTime.bindings.csharp.DateTimeCSharpCheck` runs `Testing/CSharp`, and
 `DateTime.bindings.excel.check_dt_excel` runs the add-in in XsigmaBind's mock Excel host. In a
 static 64-bit Windows build with Excel installed, `DateTime.bindings.excel_app` also runs the
 spreadsheets of `Testing/Excel/spreadsheets` in Excel (`-DXSIGMA_BIND_TEST_EXCEL_APP=OFF` leaves

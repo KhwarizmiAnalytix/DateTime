@@ -84,7 +84,10 @@ set_property(GLOBAL PROPERTY DATETIME_BINDINGS_API_JSON "${DateTime_API_JSON}")
 if(DateTime_JAR)
   set_property(GLOBAL PROPERTY DATETIME_BINDINGS_JAR "${DateTime_JAR}")
 endif()
-# Testing/Python, Testing/Java and Testing/Excel run under ctest with the C++
+if(DateTime_ASSEMBLY)
+  set_property(GLOBAL PROPERTY DATETIME_BINDINGS_ASSEMBLY "${DateTime_ASSEMBLY}")
+endif()
+# Testing/Python, Testing/Java, Testing/CSharp and Testing/Excel run under ctest with the C++
 # tests, for each language built.
 if(DATETIME_ENABLE_TESTING)
   xsigma_add_binding_tests(DateTime)

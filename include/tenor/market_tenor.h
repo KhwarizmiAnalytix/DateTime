@@ -74,7 +74,7 @@ public:
     }
     bool operator==(const market_tenor&) const = default;
     /// Hash of the kind and stored fields; equal values hash equally.
-    DATETIME_HIDE DATETIME_API std::size_t hash() const noexcept;
+    DATETIME_API std::size_t hash() const noexcept;
 
 private:
     // kind() is the variant index: the static_asserts below keep the two in step.

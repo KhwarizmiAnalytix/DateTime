@@ -35,7 +35,7 @@ option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XsigmaBind"
 )
 set(DATETIME_BINDINGS_LANGUAGES "python;java;excel"
     CACHE STRING
-          "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;excel"
+          "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;csharp;excel"
 )
 option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
