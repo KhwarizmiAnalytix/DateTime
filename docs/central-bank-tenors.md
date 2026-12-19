@@ -1,7 +1,8 @@
 # Calendar dates and central bank tenors
 
-[`calendar_dates`](../include/calendar/calendar_dates.h) is available in C++,
-Python and Excel. Callers supply the dates. The [market tenor parser](../include/tenor/market_tenor.h)
+[`calendar_dates`](../include/calendar/calendar_dates.h) is available in C++
+only; the bindings expose `Calendar` alone, and not `market_tenor::meeting_date`. Callers supply
+the dates. The [market tenor parser](../include/tenor/market_tenor.h)
 supports the bank identifiers and signed meeting counts below. The data
 registry and automatic schedule loading remain proposals.
 
@@ -200,34 +201,10 @@ const auto previous = ecb.relative_date(date(2027, 3, 18), -1);  // 2027-02-04
 const auto next = ecb.relative_date(date(2027, 3, 18), 1);       // 2027-04-29
 ```
 
-### Python
-
-```python
-from datetime import date
-from khwarizmi.datetime import CalendarDates
-
-dates = [date(2027, 2, 4), date(2027, 3, 18), date(2027, 4, 29)]
-ecb = CalendarDates(dates)
-ecb.relative_date(date(2027, 3, 18), 1)  # 2027-04-29
-```
-
-### Excel XLL
-
-Put the three dates above in `B1:B3` in ascending order. Enter the first
-formula in `C1`. The second formula starts from the date in `B2` and
-returns 29 April 2027.
-
-```excel
-=DT.CALENDAR_DATES.NEW(B1:B3)
-=DT.CALENDAR_DATES.RELATIVE_DATE(C1,B2,1)
-```
-
 ## Tests and remaining proposals
 
 [C++ tests](../Testing/Cxx/TestCalendarDates.cpp) cover boundary indices,
-normalization and all nonempty subsets of a seven-day window. The
-[Python tests](../Testing/Python/test_python_behaviour.py) check the reference dates
-and shifts, date conversions and exceptions.
+normalization and all nonempty subsets of a seven-day window.
 
 1. Add the bank registry, schedule loader and version selection. Test
    cancelled, emergency, duplicate, missing and out-of-range data.

@@ -15,7 +15,7 @@
 namespace datetime
 {
 /// Parses a holiday script once and expands it into dates for calendar_single.
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_generator
+class DATETIME_VISIBILITY calendar_generator
 {
 public:
     /**

@@ -232,14 +232,13 @@ the other kinds. In Excel it is `DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR`, 
 tenor is the text of a cell: `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("NONE","2027-01-31","1IM")`.
 Use `imm_tenor::months()` to pass only the month shift to a schedule offset.
 
-```python
-from datetime import date
-from khwarizmi.datetime import CalendarDates, MarketTenor
-
-decisions = CalendarDates([date(2027, 2, 4), date(2027, 3, 18)])
-next_ecb = MarketTenor("1ECB").meeting_date(date(2027, 2, 4), 2, decisions)
-assert next_ecb == date(2027, 3, 18)
+```cpp
+const calendar_dates decisions({date(2027, 2, 4), date(2027, 3, 18)});
+const auto next_ecb = market_tenor("1ECB").meeting_date(date(2027, 2, 4), 2, decisions);
+assert(next_ecb == date(2027, 3, 18));
 ```
+
+`meeting_date` and `calendar_dates` are C++ only; the bindings do not expose them.
 
 ### Date calendars
 
@@ -291,15 +290,20 @@ const auto holidays = rules.generate(2025, 2030);
 const dt::calendar_single calendar(weekend, holidays);
 ```
 
-In Python, the same script can come from a file or a multiline string.
+The generator is C++ only. Python, Java, C# and Excel see one calendar class, `Calendar`:
+`Calendar.from_holidays(weekend, holidays)` makes a calendar from a weekend and a list of
+holidays, `register_calendar`, `unregister_calendar` and `is_registered` manage the registry,
+and `Calendar.from_string("GBLO+USNY~JPTO")` combines registered calendars (`+` closes a day
+closed in any of them, `~` only a day closed in all of them).
 
 ```python
+from datetime import date
 import khwarizmi.datetime as kdt
 
-rules = kdt.CalendarGenerator("fixed 01-01 following\neaster -2\nlast Mon 5")
-holidays = rules.generate(2023, 2023)
-calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, holidays)
-# holidays contains 2023-01-02, 2023-04-07 and 2023-05-29.
+holidays = [date(2023, 1, 2), date(2023, 4, 7), date(2023, 5, 29)]
+kdt.Calendar.register_calendar("MINE", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, holidays))
+calendar = kdt.Calendar.from_string("MINE")
+assert not calendar.is_business_day(date(2023, 4, 7))
 ```
 
 Use one rule per line. Keywords and English weekdays are case insensitive.
@@ -335,9 +339,8 @@ Special roll conventions include `(15)` for a fixed day of month,
 The enum `datetime::business_day_convention_enum` exposes these conventions
 for C++ configuration. Its names use `UPPER_SNAKE_CASE`; the convention
 factory also accepts case-insensitive FpML and project-specific strings.
-Python, Java, C# and Excel see the enum as `BusinessDayConventionType` and build a convention
-from a value and a calendar object with `BusinessDayConventionFromConvention`, so a calendar needs
-no registered name; see
+The bindings do not expose the enum: Python, Java, C# and Excel make a convention from its text,
+`BusinessDayConvention("FOLLOWING,GBLO")`, with the calendar registered under its name; see
 [the bindings section](docs/business-day-conventions.md#from-python-java-c-and-excel).
 
 ### Day-count fractions
@@ -366,7 +369,9 @@ Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
 `"Actual365Fixed"`, `"ACT/360"`, `"ACT/ACT.ISDA"`, `"30/360"`,
 `"30E/360"`, and `"BUS/252"`; `to_string` returns the canonical name.
 When a fraction is calendar-based, pass the relevant calendar to the
-constructor. ACT/ACT ICMA aliases are recognized, but they do not supply
+constructor. Python, Java, C# and Excel make a day count from this text only:
+`DayCountFraction("ACT/360")`, `DayCountFraction("BUS/252", calendar)`; the enum constructor is
+C++ only, and `type()` still returns the enum. ACT/ACT ICMA aliases are recognized, but they do not supply
 coupon-schedule semantics in the two-date API. ACT/ACT.ICMA now has a distinct
 ACT_ACT_ICMA basis requiring coupon context; the schedule supplies this context.
 The legacy ISMA basis remains 30E/360 under the name ISMA30E/360.
@@ -473,7 +478,7 @@ A script to try, with a breakpoint in `src/day_count_fraction/day_count_fraction
 import datetime as dt
 import khwarizmi.datetime as kdt
 
-day_count = kdt.DayCountFraction(kdt.DayCountFractionType.ACT_360)
+day_count = kdt.DayCountFraction("ACT/360")
 print(day_count.fraction(dt.date(2026, 1, 15), dt.date(2026, 7, 15)))
 ```
 

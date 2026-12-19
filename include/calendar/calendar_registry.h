@@ -26,7 +26,7 @@ namespace datetime
  * one module is found through the others. A copy of another version of this
  * table, or a system without shared memory, keeps its own.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_registry
+class DATETIME_VISIBILITY calendar_registry
 {
 public:
     calendar_registry() = delete;

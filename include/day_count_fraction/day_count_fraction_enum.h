@@ -15,7 +15,7 @@ namespace datetime
  * @enum day_count_fraction_enum
  * @brief Enumeration of day count fractions.
  */
-enum class DATETIME_EXPOSE day_count_fraction_enum : int
+enum class day_count_fraction_enum : int
 {
     /**< Actual/365 day count fraction. */
     ACT_365 = 0,

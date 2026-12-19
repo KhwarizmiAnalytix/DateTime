@@ -144,14 +144,14 @@ def third_wednesday(year: int, month: int) -> dt.date:
     return first + dt.timedelta((2 - first.weekday()) % 7 + 14)
 
 
-weekends = call("DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", cell=cell())
+weekends = call("DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", cell=cell())
 closed = call(
-    "DT.CALENDAR_SINGLE.NEW",
+    "DT.CALENDAR.FROM_HOLIDAYS",
     "SATURDAY_SUNDAY",
     [[serial(d)] for d in HOLIDAYS],
     cell=cell(),
 )
-call("DT.CALENDAR_REGISTRY.REGISTER_CALENDAR", CALENDAR, closed, cell=cell())
+call("DT.CALENDAR.REGISTER_CALENDAR", CALENDAR, closed, cell=cell())
 
 # ---- labels ----
 
@@ -568,31 +568,6 @@ for index, bank in enumerate(BANKS, start=1):
         call("DT.MARKET_TENOR.TO_STRING", label(f"1CB[{index}]")) == f"1{bank}",
         f"{bank} prints by name",
     )
-meetings = [D(2027, m, d) for m, d in ((1, 28), (3, 18), (4, 29), (6, 10), (7, 22))]
-schedule = call("DT.CALENDAR_DATES.NEW", [[serial(d)] for d in meetings], cell=cell())
-reference = serial(D(2027, 2, 4))
-for text, which in (("1ECB", 1), ("2ECB", 2), ("4ECB", 4), ("-1ECB", 0)):
-    got = call("DT.MARKET_TENOR.MEETING_DATE", label(text), reference, 2, schedule)
-    ok(got == serial(meetings[which]), f"{text} is {meetings[which]}")
-ok(
-    call(
-        "DT.MARKET_TENOR.MEETING_DATE", label("1ECB"), serial(meetings[1]), 2, schedule
-    )
-    == serial(meetings[2]),
-    "a meeting today counts as past",
-)
-ok(
-    is_error(
-        call("DT.MARKET_TENOR.MEETING_DATE", label("1ECB"), reference, 3, schedule)
-    ),
-    "another bank's schedule",
-)
-ok(
-    is_error(
-        call("DT.MARKET_TENOR.MEETING_DATE", label("5ECB"), reference, 2, schedule)
-    ),
-    "a fifth meeting",
-)
 
 # ---- the only way to add a tenor to a date ----
 
@@ -608,20 +583,14 @@ takers = {
         a in entry["arguments"] for a in ("t", "market_tenor", "frequency", "step")
     )
 }
-# ROLL and ROLL_MARKET_TENOR add a tenor, and so do NEXT, PREVIOUS and ADVANCE of a convention made
-# from an enum (the roll sequence of ISDA 4.11). The four functions of a market tenor find the date a
-# label names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not
-# add it.
+# ROLL and ROLL_MARKET_TENOR add a tenor. The three functions of a market tenor find the date a
+# label names (spot, a settlement interval) from inputs a label cannot hold; they do not add it.
+# (MEETING_DATE, which takes a schedule of meetings, stays in C++ with the schedule class.)
 ok(
     takers
     == {
         "DT.BUSINESS_DAY_CONVENTION.ROLL",
         "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
-        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.ADVANCE",
-        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.NEXT",
-        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.PREVIOUS",
-        "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.ROLL",
-        "DT.MARKET_TENOR.MEETING_DATE",
         "DT.MARKET_TENOR.SETTLEMENT_END",
         "DT.MARKET_TENOR.SETTLEMENT_START",
         "DT.MARKET_TENOR.SPOT_DATE",
@@ -631,8 +600,7 @@ ok(
 for name in xl.functions:
     short = name.rsplit(".", 1)[-1]
     ok(
-        short not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "SUBTRACT"}
-        or name.startswith("DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION."),
+        short not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "PREVIOUS", "SUBTRACT"},
         f"{name} is not tenor arithmetic",
     )
 tenor_functions = sorted(
@@ -644,10 +612,10 @@ ok(
     tenor_functions
     == sorted(
         "NEW FROM_STRING TO_STRING KIND SETTLEMENT_START SETTLEMENT_END SPOT_DATE YEAR MONTH "
-        "MONTH_BOUNDARY MEETING_DATE EQUAL_TO HASH".split()
+        "MONTH_BOUNDARY EQUAL_TO HASH".split()
     ),
     f"the market tenor functions: {tenor_functions}",
 )
 
-call("DT.CALENDAR_REGISTRY.UNREGISTER_CALENDAR", CALENDAR)
+call("DT.CALENDAR.UNREGISTER_CALENDAR", CALENDAR)
 print(f"ALL {n} TENOR EXCEL CHECKS PASSED")

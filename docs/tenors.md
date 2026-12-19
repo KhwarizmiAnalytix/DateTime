@@ -180,18 +180,17 @@ int main()
 
 ```python
 from datetime import date
-from khwarizmi.datetime import CalendarDates, CalendarSingle, MarketTenor, Weekend
+from khwarizmi.datetime import Calendar, MarketTenor, Weekend
 
-cal = CalendarSingle(Weekend.SATURDAY_SUNDAY)
+cal = Calendar.from_holidays(Weekend.SATURDAY_SUNDAY)
 trade = date(2027, 1, 8)
 sn = MarketTenor("S/N")
 assert sn.settlement_start(trade, cal, 2) == date(2027, 1, 12)
 assert sn.settlement_end(trade, cal, 2) == date(2027, 1, 13)
-
-decisions = CalendarDates([date(2027, 2, 4), date(2027, 3, 18)])
-next_ecb = MarketTenor("1ECB").meeting_date(date(2027, 2, 4), 2, decisions)
-assert next_ecb == date(2027, 3, 18)
 ```
+
+`meeting_date` takes a `calendar_dates` schedule, which stays in C++, so the bindings do not
+expose it.
 
 ### Excel
 

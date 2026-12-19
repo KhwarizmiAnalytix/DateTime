@@ -14,6 +14,7 @@ import sys
 import sysconfig
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -66,10 +67,54 @@ def strata_rows(file: str, macro: str) -> list[list[str]]:
     ]
 
 
+#: The text of each day count, by the name of its DayCountFractionType: what
+#: DayCountFraction.to_string() gives, and the constructor reads back.
+DAY_COUNT_TEXT = {
+    "ACT_365": "ACT/365.FIXED",
+    "ACT_360": "ACT/360",
+    "ACT_ACT": "ACT/ACT.ISDA",
+    "B_30_360": "30/360",
+    "B_30E_360": "30E/360",
+    "FIXED_360": "Fixed360",
+    "B_30_360_1": "30/360 US",
+    "ACT_29": "Actual29",
+    "ACT_3656": "ACT/365.6",
+    "BUS_252": "BUS/252",
+    "ACT_365_25": "ACT/365.25",
+    "ACT_365_A": "ACT/365A",
+    "NL_365": "NL/365",
+    "ACT_364": "ACT/364",
+    "ISMA": "ISMA30E/360",
+    "B_30G_360": "30E+/360",
+    "ACT_1230D": "ACT/1230D",
+    "B_30U_360": "30U/360 EOM",
+    "B_1_1": "1/1",
+    "B_1_2": "1/2",
+    "B_1_4": "1/4",
+    "ACT_ACT_AFB": "ACT/ACT.AFB",
+    "B_30E_360_ISDA": "30E/360.ISDA",
+    "ACT_365L": "ACT/365L",
+    "B_30U_360_NOEOM": "30U/360",
+    "NL_360": "NL/360",
+    "ACT_ACT_ICMA": "ACT/ACT.ICMA",
+    "ACT_ACT_YEAR": "Act/Act Year",
+}
+
+
+def day_count(name: str, calendar: object = None) -> Any:
+    """The day count named by a DayCountFractionType name, built from its text."""
+    text = DAY_COUNT_TEXT[name]
+    return (
+        kdt.DayCountFraction(text)
+        if calendar is None
+        else kdt.DayCountFraction(text, calendar)
+    )
+
+
 @pytest.fixture(scope="session")
 def strata_calendars() -> dict[str, object]:
     return {
-        name: kdt.CalendarSingle(
+        name: kdt.Calendar.from_holidays(
             getattr(kdt.Weekend, weekend), [day(h) for h in holidays]
         )
         for name, weekend, *holidays in strata_rows("calendars.inc", "STRATA_CALENDAR")
@@ -84,13 +129,13 @@ def register() -> Iterator[Callable[[str, object], object]]:
     names: list[str] = []
 
     def add(name: str, calendar: object) -> object:
-        kdt.CalendarRegistry.register_calendar(name, calendar)
+        kdt.Calendar.register_calendar(name, calendar)
         names.append(name)
         return calendar
 
     yield add
     for name in names:
-        kdt.CalendarRegistry.unregister_calendar(name)
+        kdt.Calendar.unregister_calendar(name)
 
 
 def run_python(code: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:

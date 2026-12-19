@@ -1,7 +1,11 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""Calendars against a day-by-day Python implementation, and the registry."""
+"""Calendars against a day-by-day Python implementation, and the registry.
+
+Scripts see one calendar class: Calendar.from_holidays makes a single calendar, and
+Calendar.from_string (or Calendar(text)) combines registered ones.
+"""
 
 from __future__ import annotations
 
@@ -53,6 +57,9 @@ def weekend_days(weekend: Enum) -> set[int]:
     )
 
 
+EVERY_DAY = kdt.Calendar.from_holidays(kdt.Weekend.NONE)
+
+
 def check(actual: Any, expected: Simple, rng: random.Random, n: int = 60) -> None:
     for _ in range(n):
         d = dt.date(2023, 12, 1) + ONE * rng.randrange(500)
@@ -82,23 +89,25 @@ def test_single(weekend: Enum) -> None:
     rng = random.Random(weekend.name)
     days = weekend_days(weekend)
     holidays = some_holidays(rng)
-    cal = kdt.CalendarSingle(weekend, list(holidays))
+    cal = kdt.Calendar.from_holidays(weekend, list(holidays))
     check(cal, Simple(days, holidays), rng)
-    check(kdt.CalendarSingle(weekend), Simple(days, set()), rng)
+    check(kdt.Calendar.from_holidays(weekend), Simple(days, set()), rng)
     monday = dt.date(2024, 1, 1)
     assert [cal.is_weekend(monday + ONE * i) for i in range(7)] == [
         i in days for i in range(7)
     ]
     assert cal.has_weekends() is bool(days) and cal.has_holidays()
-    assert not kdt.CalendarSingle(weekend).has_holidays()
+    assert not kdt.Calendar.from_holidays(weekend).has_holidays()
 
 
-@pytest.mark.parametrize(
-    ("cls", "business"), [(kdt.CalendarSequence, all), (kdt.CalendarUnion, any)]
-)
-def test_combined(cls: type, business: Callable[[Iterable[bool]], bool]) -> None:
-    """A business day in every calendar of a sequence, in any calendar of a union."""
-    rng = random.Random(cls.__name__)
+@pytest.mark.parametrize(("operator", "business"), [("+", all), ("~", any)])
+def test_combined(
+    operator: str,
+    business: Callable[[Iterable[bool]], bool],
+    register: Callable[[str, object], object],
+) -> None:
+    """A business day in every calendar of a sequence (+), in any calendar of a union (~)."""
+    rng = random.Random(operator)
     parts = [
         (kdt.Weekend.SATURDAY_SUNDAY, some_holidays(rng)),
         (kdt.Weekend.FRIDAY_SATURDAY, some_holidays(rng)),
@@ -111,84 +120,83 @@ def test_combined(cls: type, business: Callable[[Iterable[bool]], bool]) -> None
             return business(part.is_business_day(d) for part in simple)
 
     expected = Combined(set(), set())
-    singles = [kdt.CalendarSingle(w, list(h)) for w, h in parts]
-    combined = cls(singles)
+    for i, (w, h) in enumerate(parts):
+        register(f"P{i}", kdt.Calendar.from_holidays(w, list(h)))
+    combined = kdt.Calendar.from_string(operator.join(f"P{i}" for i in range(3)))
     check(combined, expected, rng)
-    assert combined.calendars() == singles
     assert combined.has_holidays() and combined.has_weekends() is (business is all)
     sunday = dt.date(2024, 1, 7)  # no weekend day of the second calendar
     assert combined.is_weekend(sunday) is (business is all)
 
 
-def test_calendar_generator() -> None:
-    rules = kdt.CalendarGenerator("fixed 01-01 following\neaster -2\nlast mon 5")
-    dates = rules.generate(2023, 2023)
-    assert dates == [dt.date(2023, 1, 2), dt.date(2023, 4, 7), dt.date(2023, 5, 29)]
-    cal = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, dates)
-    assert cal.next_business_day(dt.date(2023, 1, 1)) == dt.date(2023, 1, 3)
-    with pytest.raises(ValueError, match="line 2"):
-        kdt.CalendarGenerator("easter\nfixed 02-30")
-
-
 def test_unsorted_and_repeated_holidays() -> None:
     d = dt.date(2026, 5, 1)
-    cal = kdt.CalendarSingle(kdt.Weekend.NONE, [d + ONE, d, d, d + ONE])
+    cal = kdt.Calendar.from_holidays(kdt.Weekend.NONE, [d + ONE, d, d, d + ONE])
     assert cal.number_of_business_days(d, d + 3 * ONE) == 1
     assert cal.next_business_day(d) == d + 2 * ONE
 
 
 def test_years() -> None:
+    every_day = kdt.Calendar.from_holidays(kdt.Weekend.NONE)
     for year in (1900, 2000, 2023, 2024):
         leap = pycalendar.isleap(year)
-        assert kdt.CalendarSingle.is_leap_year(year) is leap
-        assert kdt.CalendarSingle().number_of_business_days_in_year(year) == 365 + leap
-    assert (
-        kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY).number_of_business_days_in_year(
-            2026
-        )
-        == 261
-    )
+        assert every_day.number_of_business_days_in_year(year) == 365 + leap
+    weekdays = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY)
+    assert weekdays.number_of_business_days_in_year(2026) == 261
 
 
 def test_registry(register: Callable[[str, object], object]) -> None:
-    registry = kdt.CalendarRegistry
+    calendar = kdt.Calendar
     saturday, sunday = dt.date(2026, 1, 3), dt.date(2026, 1, 4)
-    a = register("A", kdt.CalendarSingle(kdt.Weekend.SATURDAY))
-    b = register("B", kdt.CalendarSingle(kdt.Weekend.SUNDAY))
-    assert registry.from_string("A") is a and registry.is_registered("A")
-    both, either = registry.from_string("A + B"), registry.from_string("A~B")
-    assert isinstance(both, kdt.CalendarSequence) and both.calendars() == [a, b]
-    assert isinstance(either, kdt.CalendarUnion) and either.calendars() == [a, b]
+    a = register("A", calendar.from_holidays(kdt.Weekend.SATURDAY))
+    register("B", calendar.from_holidays(kdt.Weekend.SUNDAY))
+    assert calendar.from_string("A") is a and calendar.is_registered("A")
+    # The constructor reads the same text.
+    assert calendar("A") is not None and not calendar("A").is_business_day(saturday)
+    both, either = calendar.from_string("A + B"), calendar("A~B")
     assert not both.is_business_day(saturday) and not both.is_business_day(sunday)
     assert either.is_business_day(saturday) and either.is_business_day(sunday)
     # '+' binds tighter than '~'.
-    nested = registry.from_string("A+B~B")
-    assert isinstance(nested, kdt.CalendarUnion) and nested.is_business_day(saturday)
+    assert calendar.from_string("A+B~B").is_business_day(saturday)
     # A later registration replaces the earlier one, but not where it is in use.
-    c = register("A", kdt.CalendarSingle())
-    assert registry.from_string("A") is c and both.calendars() == [a, b]
-    registry.unregister_calendar("A")
-    registry.unregister_calendar("A")  # nothing to remove is not an error
-    assert not registry.is_registered("A")
-    assert register("Zürich 日本", a) and registry.from_string("Zürich 日本") is a
+    c = register("A", calendar.from_holidays(kdt.Weekend.NONE))
+    assert calendar.from_string("A") is c and not both.is_business_day(saturday)
+    calendar.unregister_calendar("A")
+    calendar.unregister_calendar("A")  # nothing to remove is not an error
+    assert not calendar.is_registered("A")
+    assert register("Zürich 日本", a) and calendar.from_string("Zürich 日本") is a
+
+
+def test_only_the_calendar_class_is_bound() -> None:
+    for hidden in (
+        "CalendarSingle",
+        "CalendarSequence",
+        "CalendarUnion",
+        "CalendarRegistry",
+        "CalendarDates",
+        "CalendarGenerator",
+    ):
+        assert not hasattr(kdt, hidden), hidden
+
+
+def test_calendar_is_abstract() -> None:
+    with pytest.raises(TypeError, match="abstract"):
+        kdt.Calendar()
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: kdt.CalendarSequence([]),
-        lambda: kdt.CalendarUnion([]),
-        lambda: kdt.CalendarSequence([None]),
-        lambda: kdt.CalendarUnion([None]),
-        lambda: kdt.CalendarRegistry.register_calendar("", kdt.CalendarSingle()),
-        lambda: kdt.CalendarRegistry.register_calendar("A,B", kdt.CalendarSingle()),
-        lambda: kdt.CalendarRegistry.register_calendar("A+B", kdt.CalendarSingle()),
-        lambda: kdt.CalendarRegistry.register_calendar("A~B", kdt.CalendarSingle()),
-        lambda: kdt.CalendarRegistry.register_calendar("A", None),
-        lambda: kdt.CalendarRegistry.from_string("NOT_REGISTERED"),
-        lambda: kdt.CalendarRegistry.from_string(""),
-        lambda: kdt.CalendarRegistry.from_string("A+"),
-        lambda: kdt.CalendarSingle().number_of_business_days(None, dt.date(2026, 1, 1)),
+        lambda: kdt.Calendar.register_calendar("", EVERY_DAY),
+        lambda: kdt.Calendar.register_calendar("A,B", EVERY_DAY),
+        lambda: kdt.Calendar.register_calendar("A+B", EVERY_DAY),
+        lambda: kdt.Calendar.register_calendar("A~B", EVERY_DAY),
+        lambda: kdt.Calendar.register_calendar("A", None),
+        lambda: kdt.Calendar.from_string("NOT_REGISTERED"),
+        lambda: kdt.Calendar.from_string(""),
+        lambda: kdt.Calendar.from_string("A+"),
+        lambda: kdt.Calendar("NOT_REGISTERED"),
+        lambda: EVERY_DAY.number_of_business_days(None, dt.date(2026, 1, 1)),
     ],
 )
 def test_invalid_arguments(call: Callable[[], object]) -> None:
@@ -198,4 +206,4 @@ def test_invalid_arguments(call: Callable[[], object]) -> None:
     expected_errors: tuple[type[Exception], ...] = (ValueError, TypeError)
     with pytest.raises(expected_errors):
         call()
-    assert not kdt.CalendarRegistry.is_registered("A")
+    assert not kdt.Calendar.is_registered("A")

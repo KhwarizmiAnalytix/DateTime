@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import pytest
 
-from .conftest import day, kdt, strata_rows
+from .conftest import day, day_count, kdt, strata_rows
 
 DAY_COUNTS = strata_rows("day_counts.inc", "STRATA_DCF")
 BUSINESS_DAYS = strata_rows("business_days.inc", "STRATA_BDC")
@@ -24,9 +24,7 @@ def test_all_rows_are_read() -> None:
 def test_day_count(convention: str, strata_calendars: dict[str, object]) -> None:
     for name, calendar, start, end, expected in DAY_COUNTS:
         if name == convention:
-            rule = kdt.DayCountFraction(
-                getattr(kdt.DayCountFractionType, name), strata_calendars[calendar]
-            )
+            rule = day_count(name, strata_calendars[calendar])
             tolerance = 32 * sys.float_info.epsilon * max(1.0, abs(float(expected)))
             assert rule.fraction(day(start), day(end)) == pytest.approx(
                 float(expected), rel=0, abs=tolerance

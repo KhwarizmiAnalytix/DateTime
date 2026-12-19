@@ -79,38 +79,34 @@ continue using these defaults.
 
 ## From Python, Java, C# and Excel
 
-Text names every convention (`SFE`, `TBILL,USNY`, `FRN,GBLO`, …), but it can only name a
-calendar, so the calendar has to be registered under that name first. A script that has an enum
-value and a calendar object in hand should not have to register the calendar and build text
-from both. The bindings therefore expose the enum and the class that applies one value to a
-calendar.
+The bindings expose one convention class, `BusinessDayConvention`, made from the text above.
+Its constructor reads the text of `from_string`, and the class has `adjust`, `roll` and
+`to_string`. The enum `business_day_convention_enum`, the class that applies one of its values
+(`business_day_convention_from_convention`) and `next`, `previous` and `advance` stay in C++.
 
-| | Enum | Convention | Names of the values |
-| --- | --- | --- | --- |
-| Python | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar=None)` | `UPPER_SNAKE`: `MODIFIED_FOLLOWING`, `SFE`, `TBILL` |
-| Java | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar)` | `UPPER_SNAKE` |
-| C# | `BusinessDayConventionType` | `BusinessDayConventionFromConvention(type, calendar)` | Pascal case: `ModifiedFollowing`, `Sfe`, `Tbill`, `ImmCds` |
-| Excel | text, or the enum name in any case | `DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.NEW(name, calendar)` | any case |
+| | Made by | Adjust and roll |
+| --- | --- | --- |
+| Python | `BusinessDayConvention("FOLLOWING,GBLO")` | `adjust(day)`, `roll(day, "3M")`, `roll(day, MarketTenor("1IM"))` |
+| Java | `new BusinessDayConvention("FOLLOWING,GBLO")` | `adjust`, `roll` |
+| C# | `new BusinessDayConvention("FOLLOWING,GBLO")` | `Adjust`, `Roll` |
+| Excel | `DT.BUSINESS_DAY_CONVENTION.NEW("FOLLOWING,GBLO")`, or the text itself in any cell | `DT.BUSINESS_DAY_CONVENTION.ADJUST`, `.ROLL`, `.ROLL_MARKET_TENOR` |
 
-The calendar is optional where `requires_calendar` is false. A missing calendar for a
-convention that needs one, and the `INVALID` sentinel, are refused when the object is made.
-The object has `adjust`, `roll`, `next`, `previous`, `advance` and `convention()`, and is a
-`BusinessDayConvention`, so it goes wherever a convention made from text does. In Excel the base
-functions (`DT.BUSINESS_DAY_CONVENTION.ADJUST`, `.ROLL_MARKET_TENOR`, `.TO_STRING`) take the
-object, and also take the text of a convention:
+Text names a calendar, so a convention that needs one finds it in the calendar registry.
+`Calendar.from_holidays(weekend, holidays)` makes a calendar and `Calendar.register_calendar(name,
+calendar)` registers it; a script's own `Calendar` subclass can be registered too. Several
+names combine with `+` (a day must be open in every calendar) or `~` (open in any):
+`"MODFOLLOWING,GBLO+USNY"`. The convention keeps its calendar after the name is unregistered.
+In Excel the text stands for the convention wherever one is expected:
 `=DT.BUSINESS_DAY_CONVENTION.ADJUST("FOLLOWING,GBLO", A1)`.
 
 ```python
 from datetime import date
-from khwarizmi.datetime import (
-    BusinessDayConventionFromConvention as Convention,
-    BusinessDayConventionType as Type,
-    CalendarSingle, Weekend,
-)
+from khwarizmi.datetime import BusinessDayConvention, Calendar, Weekend
 
-week = CalendarSingle(Weekend.SATURDAY_SUNDAY)
-Convention(Type.SFE).adjust(date(2026, 5, 22))      # second Friday: 2026-05-08
-Convention(Type.TBILL, week).adjust(date(2026, 5, 22))  # Monday of that week: 2026-05-18
+Calendar.register_calendar("WEEK", Calendar.from_holidays(Weekend.SATURDAY_SUNDAY))
+BusinessDayConvention("SFE").adjust(date(2026, 5, 22))        # second Friday: 2026-05-08
+BusinessDayConvention("TBILL,WEEK").adjust(date(2026, 5, 22))  # Monday of that week: 2026-05-18
+Calendar.unregister_calendar("WEEK")
 ```
 
 Each convention is checked against a separate date calculation, on every day of two years with

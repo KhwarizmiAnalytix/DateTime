@@ -116,7 +116,7 @@ def expected_roll(convention: str, d: dt.date, label: str) -> dt.date:
 
 @pytest.fixture(autouse=True)
 def calendar(register: Register) -> Iterator[None]:
-    register(CALENDAR, kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS))
+    register(CALENDAR, kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS))
     yield
 
 
@@ -535,8 +535,8 @@ def test_imm_offset_holiday_is_adjusted() -> None:
     rule = parse(f"FOLLOWING,{CALENDAR}")
     assert rule.roll(D(2027, 2, 1), kdt.MarketTenor("1IM")) == wednesday
     # the day before a holiday third Wednesday: use a calendar that closes it
-    kdt.CalendarRegistry.register_calendar(
-        "TENOR_IMM", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [wednesday])
+    kdt.Calendar.register_calendar(
+        "TENOR_IMM", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [wednesday])
     )
     try:
         assert parse("FOLLOWING,TENOR_IMM").roll(
@@ -546,7 +546,7 @@ def test_imm_offset_holiday_is_adjusted() -> None:
             D(2027, 2, 1), kdt.MarketTenor("1IM")
         ) == D(2027, 3, 16)
     finally:
-        kdt.CalendarRegistry.unregister_calendar("TENOR_IMM")
+        kdt.Calendar.unregister_calendar("TENOR_IMM")
 
 
 @pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"])
@@ -590,7 +590,7 @@ def test_roll_rejects_the_labels_that_need_other_inputs(text: str) -> None:
 
 @pytest.fixture
 def weekdays() -> object:
-    return kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY)
+    return kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY)
 
 
 def weekday_step(d: dt.date, direction: int = 1) -> dt.date:
@@ -628,7 +628,7 @@ def test_settlement_intervals(lag: int, weekdays: object) -> None:
 
 
 def test_settlement_on_a_calendar_with_holidays() -> None:
-    rule_calendar = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS)
+    rule_calendar = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS)
     thursday = D(2026, 12, 24)
     assert kdt.MarketTenor("SPOT").spot_date(thursday, rule_calendar, 2) == D(
         2026, 12, 30
@@ -670,7 +670,6 @@ def test_the_settlement_methods_check_their_inputs(weekdays: object) -> None:
 
 def test_only_the_right_kind_has_each_accessor(weekdays: object) -> None:
     friday = D(2027, 1, 8)
-    decisions = kdt.CalendarDates([friday])
     others = ["3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB"]
     for text in others:
         label = kdt.MarketTenor(text)
@@ -689,9 +688,6 @@ def test_only_the_right_kind_has_each_accessor(weekdays: object) -> None:
         if label.kind() != Kind.NAMED_MONTH:
             with pytest.raises(ValueError):
                 label.month_boundary(2027)
-        if label.kind() != Kind.POLICY_MEETING:
-            with pytest.raises(ValueError):
-                label.meeting_date(friday, 1, decisions)
 
 
 # ---------------------------------------------------------------------------
@@ -737,48 +733,6 @@ def test_every_bank_name_and_its_index(bank: str) -> None:
     assert kdt.MarketTenor(f"2{bank}").kind() == Kind.POLICY_MEETING
 
 
-def test_meeting_dates() -> None:
-    meetings = [D(2027, m, d) for m, d in ((1, 28), (3, 18), (4, 29), (6, 10), (7, 22))]
-    decisions = kdt.CalendarDates(meetings)
-    ecb = 2
-    reference = D(2027, 2, 4)
-    assert (
-        kdt.MarketTenor("1ECB").meeting_date(reference, ecb, decisions) == meetings[1]
-    )
-    assert (
-        kdt.MarketTenor("2ECB").meeting_date(reference, ecb, decisions) == meetings[2]
-    )
-    assert (
-        kdt.MarketTenor("4ECB").meeting_date(reference, ecb, decisions) == meetings[4]
-    )
-    # a meeting on the reference date is the next one only when counting backwards
-    assert (
-        kdt.MarketTenor("1ECB").meeting_date(meetings[1], ecb, decisions) == meetings[2]
-    )
-    assert (
-        kdt.MarketTenor("-1ECB").meeting_date(reference, ecb, decisions) == meetings[0]
-    )
-    assert (
-        kdt.MarketTenor("-1ECB").meeting_date(meetings[1], ecb, decisions)
-        == meetings[0]
-    )
-
-
-def test_meeting_dates_check_the_bank_and_the_schedule() -> None:
-    meetings = kdt.CalendarDates([D(2027, 3, 18)])
-    with pytest.raises(ValueError):
-        kdt.MarketTenor("1ECB").meeting_date(
-            D(2027, 2, 4), 3, meetings
-        )  # a BOE schedule
-    # a schedule that runs out is an index error, as everywhere else in the bindings
-    with pytest.raises(IndexError, match="outside schedule"):
-        kdt.MarketTenor("1ECB").meeting_date(D(2027, 2, 4), 2, kdt.CalendarDates([]))
-    with pytest.raises(IndexError, match="outside schedule"):
-        kdt.MarketTenor("5ECB").meeting_date(D(2027, 2, 4), 2, meetings)
-    with pytest.raises(IndexError, match="outside schedule"):
-        kdt.MarketTenor("-5ECB").meeting_date(D(2027, 2, 4), 2, meetings)
-
-
 # ---------------------------------------------------------------------------
 # The only way to add a tenor to a date
 # ---------------------------------------------------------------------------
@@ -794,7 +748,6 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
         "from_string",
         "hash",
         "kind",
-        "meeting_date",
         "month",
         "month_boundary",
         "settlement_end",
@@ -844,18 +797,12 @@ def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
                 )
                 if takes_date and takes_tenor and gives_date and "->" in signature:
                     takers.add(f"{name}.{member}")
-    # roll adds a tenor to a date, and so do next, previous and advance of a convention made
-    # from an enum (the roll sequence of ISDA 4.11). The four methods of a market tenor do not
-    # add it: they find the date a label names (spot, a settlement interval, a meeting) from
-    # inputs that a label cannot hold, so they take a date, a calendar or a schedule, and a lag
-    # or a bank.
+    # roll adds a tenor to a date. The three methods of a market tenor do not add it: they
+    # find the date a label names (spot, a settlement interval) from inputs that a label
+    # cannot hold, so they take a date, a calendar and a lag. (meeting_date, which takes a
+    # schedule of meetings, stays in C++ with the schedule class.)
     assert takers == {
         "BusinessDayConvention.roll",
-        "BusinessDayConventionFromConvention.advance",
-        "BusinessDayConventionFromConvention.next",
-        "BusinessDayConventionFromConvention.previous",
-        "BusinessDayConventionFromConvention.roll",
-        "MarketTenor.meeting_date",
         "MarketTenor.settlement_end",
         "MarketTenor.settlement_start",
         "MarketTenor.spot_date",
@@ -869,14 +816,3 @@ def test_roll_has_the_two_overloads() -> None:
     doc = kdt.BusinessDayConvention.roll.__doc__ or ""
     assert "MarketTenor" in doc
     assert doc.count("roll(") >= 2
-
-
-def test_a_convention_written_in_python_can_take_over_roll() -> None:
-    class Weekly(kdt.BusinessDayConvention):  # type: ignore[misc, name-defined]
-        def adjust(self, base_date: dt.date) -> dt.date:
-            return base_date
-
-        def roll(self, base_date: dt.date, tenor: str) -> dt.date:
-            return base_date + dt.timedelta(7 * int(tenor[:-1]))
-
-    assert Weekly().roll(D(2026, 1, 1), "2W") == D(2026, 1, 15)

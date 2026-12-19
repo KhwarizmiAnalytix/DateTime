@@ -20,7 +20,7 @@ class date;
 namespace datetime
 {
 
-class DATETIME_EXPOSE day_count_fraction final
+class day_count_fraction final
 {
 public:
     DATETIME_API day_count_fraction(day_count_fraction_enum type = day_count_fraction_enum::ACT_365,
@@ -62,8 +62,6 @@ public:
     // name, so these forward; without them only DT.DAY_COUNT_FRACTION.FRACTION exists.
 
     /// Year fraction from start to end; negative when end is earlier.
-    DATETIME_ONLY("excel")
-    DATETIME_EXCEL("DT.YEARFRAC")
     double year_fraction(const date& start, const date& end) const { return fraction(start, end); }
 
     /**
@@ -71,14 +69,12 @@ public:
      *
      * @param context Coupon terms of the accrual; required by ACT/ACT ICMA.
      */
-    DATETIME_ONLY("excel")
-    DATETIME_EXCEL("DT.YEARFRAC")
     double year_fraction(const date& start, const date& end, const day_count_context& context) const
     {
         return fraction(start, end, context);
     }
 
-    DATETIME_PROPERTY day_count_fraction_enum type() const noexcept { return type_; }
+    day_count_fraction_enum type() const noexcept { return type_; }
 
     /// Canonical name of the convention, such as "ACT/360"; from_string() reads it back.
     DATETIME_NODISCARD DATETIME_API std::string_view to_string() const;
@@ -91,7 +87,7 @@ public:
     DATETIME_NODISCARD DATETIME_API std::size_t hash() const noexcept;
 
     /// Calendar of BUS/252; none (None in Python) for every other convention.
-    DATETIME_PROPERTY const ptr_const<calendar>& holiday_list() const { return calendar_; }
+    const ptr_const<calendar>& holiday_list() const { return calendar_; }
 
 private:
     static std::size_t hash_calendar(const calendar* value) noexcept;

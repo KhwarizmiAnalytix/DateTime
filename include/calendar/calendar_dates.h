@@ -17,7 +17,7 @@ namespace datetime
  * Examples include policy decisions, auctions and expiries. All listed
  * calendar days count, including weekends and holidays.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_dates
+class DATETIME_VISIBILITY calendar_dates
 {
 public:
     /**

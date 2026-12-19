@@ -18,9 +18,16 @@ public class DateTimeJavaCheck {
         return null;
     }
 
-    /** A convention written in Java: the C++ side calls back into it. */
-    static class NextDay extends BusinessDayConvention {
-        @Override public LocalDate adjust(LocalDate base) { return base.plusDays(1); }
+    /** A calendar written in Java: the C++ side calls back into it. */
+    static class EveryDay extends Calendar {
+        @Override public boolean isBusinessDay(LocalDate day) { return true; }
+        @Override public boolean hasWeekends() { return false; }
+        @Override public boolean hasHolidays() { return false; }
+        @Override public boolean isWeekend(LocalDate day) { return false; }
+        @Override public LocalDate nextBusinessDay(LocalDate day) { return day; }
+        @Override public LocalDate previousBusinessDay(LocalDate day) { return day; }
+        @Override public LocalDate addBusinessDays(LocalDate day, int n) { return day.plusDays(n); }
+        @Override public int numberOfBusinessDays(LocalDate a, LocalDate b) { return (int) (b.toEpochDay() - a.toEpochDay()); }
     }
 
     public static void main(String[] args) {
@@ -29,9 +36,7 @@ public class DateTimeJavaCheck {
         check(thrown(() -> MarketTenor.fromString("BOCT27")) != null, "reject fixed date as tenor");
         check(thrown(() -> MarketTenor.fromString("OCT")) != null, "reject bare month");
         var holidays = List.of(d(2026, 12, 25), d(2027, 1, 1));
-        var cal = new CalendarSingle(Weekend.SATURDAY_SUNDAY, holidays);
-        check(cal.weekendType() == Weekend.SATURDAY_SUNDAY, "weekend type round-trips");
-        check(cal.dates().equals(holidays), "holidays round-trip: " + cal.dates());
+        var cal = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, holidays);
         check(cal.hasHolidays() && cal.hasWeekends(), "has weekends and holidays");
         check(!cal.isBusinessDay(d(2026, 12, 25)), "Christmas is not a business day");
         check(!cal.isBusinessDay(d(2026, 12, 26)), "Saturday is not a business day");
@@ -41,13 +46,13 @@ public class DateTimeJavaCheck {
         check(cal.addBusinessDays(d(2026, 12, 24), 1).equals(d(2026, 12, 28)), "add 1 business day");
         check(cal.addBusinessDays(d(2026, 12, 28), -1).equals(d(2026, 12, 24)), "subtract 1 business day");
 
-        var plain = new CalendarSingle(Weekend.SATURDAY_SUNDAY);
+        var plain = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY);
         // Counts against a day-by-day count in Java, over many windows (the count that once
         // came out 252 instead of 251 in a long run was of this kind).
         var testHolidays = List.of(d(2026, 1, 1), d(2026, 4, 3), d(2026, 4, 6), d(2026, 5, 25), d(2026, 7, 4),
             d(2026, 8, 31), d(2026, 12, 24), d(2026, 12, 25), d(2026, 12, 28), d(2026, 12, 29), d(2026, 12, 30),
             d(2026, 12, 31), d(2027, 1, 1), d(2027, 1, 4), d(2027, 3, 26), d(2027, 3, 27));
-        var withHolidays = new CalendarSingle(Weekend.SATURDAY_SUNDAY, testHolidays);
+        var withHolidays = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, testHolidays);
         int windows = 0, wrong = 0;
         for (var cal2 : List.of(plain, withHolidays)) {
             for (int start = 0; start < 400; start += 7) {
@@ -78,52 +83,62 @@ public class DateTimeJavaCheck {
         System.out.println("info 2026-06-24..2027-06-22 with the test holidays: " + withHolidays.numberOfBusinessDays(d(2026, 6, 24), d(2027, 6, 22)));
         check(cal.numberOfBusinessDays(d(2027, 1, 4), d(2026, 12, 21)) == -cal.numberOfBusinessDays(d(2026, 12, 21), d(2027, 1, 4)), "reversed count is negated");
 
-        // Combined calendars
-        var sunday = new CalendarSingle(Weekend.SUNDAY);
-        var seq = new CalendarSequence(List.of(cal, sunday));
-        var uni = new CalendarUnion(List.of(cal, sunday));
-        check(seq.calendars().size() == 2, "sequence keeps its members");
+        // Registered and combined calendars: Calendar is the only calendar class
+        for (var hidden : List.of("CalendarSingle", "CalendarSequence", "CalendarUnion", "CalendarRegistry",
+                "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention")) {
+            boolean found = true;
+            try { Class.forName("khwarizmi.datetime." + hidden); } catch (ClassNotFoundException e) { found = false; }
+            check(!found, hidden + " is not bound");
+        }
+        Calendar.registerCalendar("JAVACHK", cal);
+        Calendar.registerCalendar("SUNDAYS", Calendar.fromHolidays(Weekend.SUNDAY));
+        check(Calendar.isRegistered("JAVACHK"), "calendar registered");
+        var seq = Calendar.fromString("JAVACHK+SUNDAYS");
+        var uni = Calendar.fromString("JAVACHK~SUNDAYS");
         check(!seq.isBusinessDay(d(2026, 12, 26)) && uni.isBusinessDay(d(2026, 12, 26)), "Saturday: sequence closed, union open");
         check(!uni.isBusinessDay(d(2026, 12, 27)), "Sunday closed in both: union closed");
-
-        // Registry and text conventions
-        CalendarRegistry.registerCalendar("JAVACHK", cal);
-        check(CalendarRegistry.isRegistered("JAVACHK"), "calendar registered");
-        var conv = BusinessDayConvention.fromString("MODFOLLOWING,JAVACHK");
+        var conv = new BusinessDayConvention("MODFOLLOWING,JAVACHK");
         check(conv.adjust(d(2026, 12, 25)).equals(d(2026, 12, 28)), "MODFOLLOWING,JAVACHK moves Christmas to Monday");
         check(conv.toString().equals("MODFOLLOWING,JAVACHK"), "convention text round-trips");
-        check(CalendarRegistry.fromString("JAVACHK+JAVACHK") instanceof CalendarSequence, "registry builds a sequence");
-        CalendarRegistry.unregisterCalendar("JAVACHK");
-        check(!CalendarRegistry.isRegistered("JAVACHK"), "calendar unregistered");
+        check(BusinessDayConvention.fromString("MODFOLLOWING,JAVACHK").adjust(d(2026, 12, 25)).equals(d(2026, 12, 28)),
+            "fromString builds the same convention");
+        Calendar.unregisterCalendar("JAVACHK");
+        Calendar.unregisterCalendar("SUNDAYS");
+        check(!Calendar.isRegistered("JAVACHK"), "calendar unregistered");
 
-        // Day counts, and BUS/252 equality by content (the C++ change)
-        var act = new DayCountFraction(DayCountFractionType.ACT_360);
+        // Day counts, made from their text, and BUS/252 equality by content
+        var act = new DayCountFraction("ACT/360");
         check(Math.abs(act.fraction(d(2026, 1, 1), d(2026, 7, 1)) - 181.0 / 360.0) < 1e-12, "ACT/360 fraction");
         check(act.equals(DayCountFraction.fromString("ACT/360")), "ACT/360 equals its text form");
         check(act.toString().equals("ACT/360"), "name is ACT/360");
-        var copyOfCal = new CalendarSingle(Weekend.SATURDAY_SUNDAY, holidays);
-        var bus = new DayCountFraction(DayCountFractionType.BUS_252, cal);
-        var busCopy = new DayCountFraction(DayCountFractionType.BUS_252, copyOfCal);
+        var copyOfCal = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, holidays);
+        var bus = new DayCountFraction("BUS/252", cal);
+        var busCopy = new DayCountFraction("BUS/252", copyOfCal);
+        check(bus.type() == DayCountFractionType.BUS_252, "the text gives the type");
         check(bus.equals(busCopy) && bus.hashCode() == busCopy.hashCode(), "BUS/252 with a content-equal calendar object is equal, same hash");
-        check(!bus.equals(new DayCountFraction(DayCountFractionType.BUS_252, plain)), "BUS/252 with different holidays is not equal");
+        check(!bus.equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
         check(!bus.equals(act), "BUS/252 differs from ACT/360");
         check(Math.abs(bus.fraction(d(2026, 12, 1), d(2027, 1, 4)) - busCopy.fraction(d(2026, 12, 1), d(2027, 1, 4))) < 1e-15, "both BUS/252 give the same fraction");
 
         // Errors map to Java exceptions
         Throwable bad = thrown(() -> DayCountFraction.fromString("NOPE/999"));
         check(bad != null, "unknown day count name throws: " + bad);
-        bad = thrown(() -> new DayCountFraction(DayCountFractionType.BUS_252));
+        bad = thrown(() -> new DayCountFraction("BUS/252"));
         check(bad != null, "BUS/252 without a calendar throws: " + bad);
-        bad = thrown(() -> BusinessDayConvention.fromString("FOLLOWING,UNREGISTERED_X"));
-        check(bad != null, "unregistered calendar in text throws: " + bad);
+        bad = thrown(() -> new BusinessDayConvention("FOLLOWING,UNREGISTERED_X"));
+        check(bad instanceof IllegalArgumentException, "unregistered calendar in text throws: " + bad);
+        bad = thrown(() -> Calendar.fromString("UNREGISTERED_X"));
+        check(bad instanceof IllegalArgumentException, "unregistered calendar name throws: " + bad);
 
         // The C++ side calls back into Java
-        var mine = new NextDay();
-        check(mine.adjust(d(2026, 2, 10)).equals(d(2026, 2, 11)), "a Java convention runs");
-        var holidayList = cal.dates();
-        Throwable t = thrown(() -> holidayList.add(d(2027, 5, 1)));
-        System.out.println("info dates() list mutation -> " + (t == null ? "allowed (a copy)" : t.getClass().getSimpleName()));
-        check(cal.dates().equals(holidays), "calendar holidays unchanged after touching the returned list");
+        Calendar.registerCalendar("EVERY_DAY", new EveryDay());
+        try {
+            var following = new BusinessDayConvention("FOLLOWING,EVERY_DAY");
+            check(following.adjust(d(2026, 12, 26)).equals(d(2026, 12, 26)), "a Java calendar decides");
+            check(Calendar.fromString("EVERY_DAY+EVERY_DAY").isBusinessDay(d(2026, 12, 26)), "C++ combines Java calendars");
+        } finally {
+            Calendar.unregisterCalendar("EVERY_DAY");
+        }
 
         System.out.println("ALL " + checks + " CHECKS PASSED");
     }

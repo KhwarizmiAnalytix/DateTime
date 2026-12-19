@@ -314,12 +314,12 @@ public class TenorJavaCheck {
                     check(rule.roll(start, label(n + "IM")).equals(rule.roll(start, n + "M")), name + " " + start + " " + n + "IM is " + n + "M");
         }
         var wednesday = thirdWednesday(2027, 3);
-        CalendarRegistry.registerCalendar("TENOR_IMM", new CalendarSingle(Weekend.SATURDAY_SUNDAY, List.of(wednesday)));
+        Calendar.registerCalendar("TENOR_IMM", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(wednesday)));
         try {
             check(convention("FOLLOWING,TENOR_IMM").roll(d(2027, 2, 1), label("1IM")).equals(wednesday.plusDays(1)), "a closed third Wednesday: following");
             check(convention("PRECEDING,TENOR_IMM").roll(d(2027, 2, 1), label("1IM")).equals(wednesday.minusDays(1)), "a closed third Wednesday: preceding");
         } finally {
-            CalendarRegistry.unregisterCalendar("TENOR_IMM");
+            Calendar.unregisterCalendar("TENOR_IMM");
         }
         check(convention("NONE").roll(d(2027, 1, 31), label("0IM")).equals(d(2027, 1, 20)), "0IM is this month's third Wednesday");
         throwsA(IllegalArgumentException.class, () -> convention("NONE").roll(null, label("1IM")), "an IMM offset from no date");
@@ -339,7 +339,7 @@ public class TenorJavaCheck {
     }
 
     static void testSettlement() {
-        var weekdays = new CalendarSingle(Weekend.SATURDAY_SUNDAY);
+        var weekdays = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY);
         for (int lag : new int[] {0, 1, 2, 3, 5})
             for (int i = 0; i < 14; i++) {
                 var trade = d(2027, 1, 4).plusDays(i);
@@ -354,7 +354,7 @@ public class TenorJavaCheck {
                 check(sn.settlementStart(trade, weekdays, days).equals(spot) && sn.settlementEnd(trade, weekdays, days).equals(weekdayStep(spot)), "SN " + trade + " lag " + lag);
                 check(label("SPOT").spotDate(trade, weekdays, days).equals(spot), "SPOT " + trade + " lag " + lag);
             }
-        var closed = new CalendarSingle(Weekend.SATURDAY_SUNDAY, HOLIDAYS);
+        var closed = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, HOLIDAYS);
         var thursday = d(2026, 12, 24);
         check(label("SPOT").spotDate(thursday, closed, 2).equals(d(2026, 12, 30)), "spot over the holidays");
         check(label("SN").settlementStart(thursday, closed, 2).equals(d(2026, 12, 30)), "SN start over the holidays");
@@ -375,7 +375,6 @@ public class TenorJavaCheck {
         throwsA(IllegalArgumentException.class, () -> label("SPOT").spotDate(null, weekdays, 2), "spot with no date");
 
         // each accessor works for its own kind only
-        var decisions = new CalendarDates(List.of(friday));
         for (var text : new String[] {"3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB"}) {
             var l = label(text);
             if (l.kind() != MarketTenorKind.SETTLEMENT) {
@@ -389,8 +388,6 @@ public class TenorJavaCheck {
             }
             if (l.kind() != MarketTenorKind.NAMED_MONTH)
                 throwsA(IllegalArgumentException.class, () -> l.monthBoundary(2027), text + " month boundary");
-            if (l.kind() != MarketTenorKind.POLICY_MEETING)
-                throwsA(IllegalArgumentException.class, () -> l.meetingDate(friday, 1, decisions), text + " meeting date");
         }
     }
 
@@ -407,27 +404,6 @@ public class TenorJavaCheck {
             check(label("1" + banks[i]).equals(label("1CB[" + (i + 1) + "]")), banks[i] + " by index");
             check(label("1CB[" + (i + 1) + "]").toString().equals("1" + banks[i]), banks[i] + " prints by name");
             check(label("2" + banks[i]).kind() == MarketTenorKind.POLICY_MEETING, banks[i] + " is a meeting");
-        }
-        var meetings = List.of(d(2027, 1, 28), d(2027, 3, 18), d(2027, 4, 29), d(2027, 6, 10), d(2027, 7, 22));
-        var schedule = new CalendarDates(meetings);
-        var reference = d(2027, 2, 4);
-        check(label("1ECB").meetingDate(reference, 2, schedule).equals(meetings.get(1)), "next meeting");
-        check(label("2ECB").meetingDate(reference, 2, schedule).equals(meetings.get(2)), "second meeting");
-        check(label("4ECB").meetingDate(reference, 2, schedule).equals(meetings.get(4)), "fourth meeting");
-        check(label("1ECB").meetingDate(meetings.get(1), 2, schedule).equals(meetings.get(2)), "a meeting today counts as past");
-        check(label("-1ECB").meetingDate(reference, 2, schedule).equals(meetings.get(0)), "previous meeting");
-        check(label("-1ECB").meetingDate(meetings.get(1), 2, schedule).equals(meetings.get(0)), "previous of a meeting day");
-        throwsA(IllegalArgumentException.class, () -> label("1ECB").meetingDate(reference, 3, schedule), "another bank's schedule");
-        throwsA(IndexOutOfBoundsException.class, () -> label("1ECB").meetingDate(reference, 2, new CalendarDates(List.of())), "an empty schedule");
-        throwsA(IndexOutOfBoundsException.class, () -> label("5ECB").meetingDate(reference, 2, schedule), "a fifth meeting after the fourth");
-        throwsA(IndexOutOfBoundsException.class, () -> label("-5ECB").meetingDate(reference, 2, schedule), "a fifth meeting before");
-    }
-
-    /** A convention written in Java: the C++ side calls back into it. */
-    static class Weekly extends BusinessDayConvention {
-        @Override public LocalDate adjust(LocalDate base) { return base; }
-        @Override public LocalDate roll(LocalDate day, String tenor) {
-            return day.plusDays(7L * Integer.parseInt(tenor.substring(0, tenor.length() - 1)));
         }
     }
 
@@ -465,12 +441,10 @@ public class TenorJavaCheck {
                     || parameters.contains(String.class);
                 if (date && tenor && method.getReturnType() == LocalDate.class) takers.add(type.getSimpleName() + "." + method.getName());
             }
-        // roll adds a tenor, and so do next, previous and advance of a convention made from an enum
-        // (the roll sequence of ISDA 4.11). The four methods of a market tenor find the date a label
-        // names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
-        var expected = new TreeSet<>(List.of("BusinessDayConvention.roll", "BusinessDayConventionFromConvention.advance",
-            "BusinessDayConventionFromConvention.next", "BusinessDayConventionFromConvention.previous",
-            "BusinessDayConventionFromConvention.roll", "MarketTenor.meetingDate",
+        // roll adds a tenor. The three methods of a market tenor find the date a label names (spot, a
+        // settlement interval) from inputs a label cannot hold; they do not add it. (meetingDate, which
+        // takes a schedule of meetings, stays in C++ with the schedule class.)
+        var expected = new TreeSet<>(List.of("BusinessDayConvention.roll",
             "MarketTenor.settlementEnd", "MarketTenor.settlementStart", "MarketTenor.spotDate"));
         check(takers.equals(expected), "methods taking a date and a tenor: " + takers);
         int rolls = 0;
@@ -487,12 +461,10 @@ public class TenorJavaCheck {
             .equals(List.of("DURATION", "SETTLEMENT", "IMM", "FUTURE", "NAMED_MONTH", "POLICY_MEETING")), "the kinds");
         check(Arrays.stream(TenorUnit.values()).map(Enum::name).sorted().toList()
             .equals(List.of("BUSINESS_DAY", "DAY", "INVALID", "MONTH", "WEEK", "YEAR")), "the units");
-
-        check(new Weekly().roll(d(2026, 1, 1), "2W").equals(d(2026, 1, 15)), "a Java convention takes over roll");
     }
 
     public static void main(String[] args) throws Exception {
-        CalendarRegistry.registerCalendar(CAL, new CalendarSingle(Weekend.SATURDAY_SUNDAY, HOLIDAYS));
+        Calendar.registerCalendar(CAL, Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, HOLIDAYS));
         try {
             testLabels();
             testEqualityAndHash();
@@ -503,7 +475,7 @@ public class TenorJavaCheck {
             testNamedMonthsAndMeetings();
             testRollIsTheOnlyWayToAddATenor();
         } finally {
-            CalendarRegistry.unregisterCalendar(CAL);
+            Calendar.unregisterCalendar(CAL);
         }
         System.out.println("ALL " + checks + " TENOR CHECKS PASSED");
     }

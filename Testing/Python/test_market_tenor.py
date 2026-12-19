@@ -23,14 +23,8 @@ def test_contract_and_named_month() -> None:
             kdt.MarketTenor(label)
 
 
-def test_meeting_date() -> None:
-    days = [date(2027, 2, 4), date(2027, 3, 18)]
-    decisions = kdt.CalendarDates(days)
-    assert kdt.MarketTenor("1ECB").meeting_date(days[0], 2, decisions) == days[1]
-
-
 def test_spot_next() -> None:
-    cal = kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY)
+    cal = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY)
     friday = date(2027, 1, 8)
     spot = kdt.MarketTenor("SPOT").spot_date(friday, cal, 2)
     sn = kdt.MarketTenor("S/N")

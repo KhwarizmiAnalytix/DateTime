@@ -28,7 +28,7 @@ class calendar;
  * specific business rules, such as moving to the next business day, rolling to
  * a specific day of the month, or adjusting based on holiday calendars.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_EXTENSIBLE business_day_convention
+class DATETIME_VISIBILITY business_day_convention
 {
 public:
     /**
@@ -82,7 +82,6 @@ public:
      *         a tenor kind other than DURATION or IMM.
      */
     // Excel has no overloading: this overload is DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR.
-    DATETIME_EXCEL("DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR")
     DATETIME_API date roll(const date& d, const market_tenor& t) const;
 
     /**

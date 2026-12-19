@@ -30,12 +30,12 @@ option(DATETIME_ENABLE_TESTING "Build DateTime tests"
 )
 option(DATETIME_ENABLE_CXX_TESTS "Include native C++ tests" ON)
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
-option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XsigmaBind"
+option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XBind"
        OFF
 )
-set(DATETIME_BINDINGS_LANGUAGES "python;java;excel"
+set(DATETIME_BINDINGS_LANGUAGES ""
     CACHE STRING
-          "Languages of DATETIME_ENABLE_BINDINGS: python;capi;java;csharp;excel"
+          "Languages to build (defaults to bindings/xbind.toml)"
 )
 option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)

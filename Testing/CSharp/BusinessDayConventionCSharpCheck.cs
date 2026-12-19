@@ -5,15 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Khwarizmi.Datetime;
-using Kind = Khwarizmi.Datetime.BusinessDayConventionType;
 
 /// <summary>
-/// Every business day convention named by an enum, through the C# binding: ctest runs it as
-/// DateTime.bindings.csharp.BusinessDayConventionCSharpCheck. BusinessDayConventionType lists the
-/// conventions and BusinessDayConventionFromConvention applies one to a calendar. Text names them as
-/// well, but only with a calendar registered under a name; the enum takes the calendar object itself.
-/// Every expected date comes from System.DateOnly, never from the library, and every day of two years
-/// is adjusted by every convention.
+/// Every business day convention, through the C# binding: ctest runs it as
+/// DateTime.bindings.csharp.BusinessDayConventionCSharpCheck. C# sees one convention class: its
+/// constructor reads the text of from_string ("FOLLOWING,GBLO"), with the calendar registered under
+/// a name, and it offers Adjust and Roll. Every expected date comes from System.DateOnly, never from
+/// the library, and every day of two years is adjusted by every convention.
 /// </summary>
 public static class BusinessDayConventionCSharpCheck
 {
@@ -152,202 +150,176 @@ public static class BusinessDayConventionCSharpCheck
         return d;
     }
 
-    static readonly Dictionary<Kind, Func<DateOnly, DateOnly>> Reference = new()
+    static readonly Dictionary<string, Func<DateOnly, DateOnly>> Reference = new()
     {
-        [Kind.Unadjusted] = d => d,
-        [Kind.Following] = Following,
-        [Kind.Preceding] = Preceding,
-        [Kind.ModifiedFollowing] = ModFollowing,
-        [Kind.ModifiedPreceding] = ModPreceding,
-        [Kind.NearestFollowing] = NearestFollowing,
-        [Kind.NearestPreceding] = NearestPreceding,
-        [Kind.LastDay] = MonthEnd,
-        [Kind.FirstDay] = MonthStart,
-        [Kind.LastBusinessDay] = LastBusinessDay,
-        [Kind.FirstBusinessDay] = FirstBusinessDay,
-        [Kind.Imm] = Imm,
-        [Kind.ImmCds] = ImmCds,
-        [Kind.Immaud] = ImmAud,
-        [Kind.Immnzd] = ImmNzd,
-        [Kind.Frn] = ModFollowing,
-        [Kind.Sfe] = Sfe,
-        [Kind.Tbill] = Tbill,
-        [Kind.ModifiedFollowingBiMonthly] = BiMonthly,
+        ["UNADJUSTED"] = d => d,
+        ["FOLLOWING"] = Following,
+        ["PRECEDING"] = Preceding,
+        ["MODIFIED_FOLLOWING"] = ModFollowing,
+        ["MODIFIED_PRECEDING"] = ModPreceding,
+        ["NEAREST_FOLLOWING"] = NearestFollowing,
+        ["NEAREST_PRECEDING"] = NearestPreceding,
+        ["LAST_DAY"] = MonthEnd,
+        ["FIRST_DAY"] = MonthStart,
+        ["LAST_BUSINESS_DAY"] = LastBusinessDay,
+        ["FIRST_BUSINESS_DAY"] = FirstBusinessDay,
+        ["IMM"] = Imm,
+        ["IMM_CDS"] = ImmCds,
+        ["IMMAUD"] = ImmAud,
+        ["IMMNZD"] = ImmNzd,
+        ["FRN"] = ModFollowing,
+        ["SFE"] = Sfe,
+        ["TBILL"] = Tbill,
+        ["MODIFIED_FOLLOWING_BI_MONTHLY"] = BiMonthly,
     };
 
-    static readonly HashSet<Kind> NeedsCalendar = new()
+    static readonly HashSet<string> NeedsCalendar = new()
     {
-        Kind.Following, Kind.Preceding, Kind.ModifiedFollowing, Kind.ModifiedPreceding, Kind.NearestFollowing,
-        Kind.NearestPreceding, Kind.LastBusinessDay, Kind.FirstBusinessDay, Kind.Frn, Kind.Tbill,
-        Kind.ModifiedFollowingBiMonthly,
+        "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING", "NEAREST_FOLLOWING",
+        "NEAREST_PRECEDING", "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+        "MODIFIED_FOLLOWING_BI_MONTHLY",
     };
 
     /// <summary>
-    /// The conventions that text names, with the text. IMMCAD and IMMAUD are left out: text takes their
-    /// calendars from the registry, under the names GBLO, CATO, CAMO and AUSY.
+    /// The text of each convention. IMMCAD is checked on its own: it reads GBLO, CATO and CAMO from the
+    /// registry, and none of them is registered here. IMMAUD reads AUSY, which Main registers.
     /// </summary>
-    static readonly Dictionary<Kind, string> Text = new()
+    static readonly Dictionary<string, string> Text = new()
     {
-        [Kind.Unadjusted] = "NONE",
-        [Kind.Following] = "FOLLOWING," + Cal,
-        [Kind.Preceding] = "PRECEDING," + Cal,
-        [Kind.ModifiedFollowing] = "MODFOLLOWING," + Cal,
-        [Kind.ModifiedPreceding] = "MODPRECEDING," + Cal,
-        [Kind.NearestFollowing] = "NEAREST_FOLLOWING," + Cal,
-        [Kind.NearestPreceding] = "NEAREST_PRECEDING," + Cal,
-        [Kind.LastDay] = "EOM",
-        [Kind.FirstDay] = "FIRST_DAY",
-        [Kind.LastBusinessDay] = "LAST_BUSINESS_DAY," + Cal,
-        [Kind.FirstBusinessDay] = "FIRST_BUSINESS_DAY," + Cal,
-        [Kind.ModifiedFollowingBiMonthly] = "MODIFIED_FOLLOWING_BI_MONTHLY," + Cal,
-        [Kind.Sfe] = "SFE",
-        [Kind.Tbill] = "TBILL," + Cal,
-        [Kind.Imm] = "IMM",
-        [Kind.ImmCds] = "IMM_CDS",
-        [Kind.Immnzd] = "IMMNZD",
-        [Kind.Frn] = "FRN," + Cal,
+        ["UNADJUSTED"] = "NONE",
+        ["FOLLOWING"] = "FOLLOWING," + Cal,
+        ["PRECEDING"] = "PRECEDING," + Cal,
+        ["MODIFIED_FOLLOWING"] = "MODFOLLOWING," + Cal,
+        ["MODIFIED_PRECEDING"] = "MODPRECEDING," + Cal,
+        ["NEAREST_FOLLOWING"] = "NEAREST_FOLLOWING," + Cal,
+        ["NEAREST_PRECEDING"] = "NEAREST_PRECEDING," + Cal,
+        ["LAST_DAY"] = "EOM",
+        ["FIRST_DAY"] = "FIRST_DAY",
+        ["LAST_BUSINESS_DAY"] = "LAST_BUSINESS_DAY," + Cal,
+        ["FIRST_BUSINESS_DAY"] = "FIRST_BUSINESS_DAY," + Cal,
+        ["MODIFIED_FOLLOWING_BI_MONTHLY"] = "MODIFIED_FOLLOWING_BI_MONTHLY," + Cal,
+        ["SFE"] = "SFE",
+        ["TBILL"] = "TBILL," + Cal,
+        ["IMM"] = "IMM",
+        ["IMM_CDS"] = "IMM_CDS",
+        ["IMMNZD"] = "IMMNZD",
+        ["FRN"] = "FRN," + Cal,
+        ["IMMAUD"] = "IMMAUD",
     };
 
-    static CalendarSingle Closed() => new CalendarSingle(Weekend.SaturdaySunday, Days(Holidays));
+    static Calendar Closed() => Calendar.FromHolidays(Weekend.SaturdaySunday, Days(Holidays))!;
 
-    static BusinessDayConventionFromConvention Make(Kind kind) => new BusinessDayConventionFromConvention(kind, Closed());
+    static BusinessDayConvention Make(string name) => new BusinessDayConvention(Text[name]);
 
     static DateOnly Adjusted(BusinessDayConvention c, DateOnly d) => c.Adjust(d)!.Value;
     static DateOnly Rolled(BusinessDayConvention c, DateOnly d, string tenor) => c.Roll(d, tenor)!.Value;
 
-    // ---- the enum ----
+    // ---- construction: the text of from_string ----
 
-    static void TestTheEnum()
+    static void TestOnlyTheConventionClassIsBound()
     {
-        var expected = new[]
-        {
-            "Unadjusted", "Following", "Preceding", "ModifiedFollowing", "ModifiedPreceding", "NearestFollowing",
-            "NearestPreceding", "LastDay", "FirstDay", "LastBusinessDay", "FirstBusinessDay", "Imm", "Immcad",
-            "ImmCds", "Immaud", "Immnzd", "Frn", "Sfe", "Tbill", "ModifiedFollowingBiMonthly",
-        };
-        var found = Enum.GetValues<Kind>().Where(k => k != Kind.Invalid).OrderBy(k => (int)k).Select(k => k.ToString());
-        Check(found.SequenceEqual(expected), "the enum lists every convention in order: " + string.Join(",", found));
-        for (int i = 0; i < expected.Length; i++)
-            Check((int)Enum.Parse<Kind>(expected[i]) == i, expected[i] + " is " + i);
-        Check((int)Kind.Invalid == -1, "Invalid is -1");
-        foreach (var kind in Enum.GetValues<Kind>().Where(k => k != Kind.Invalid))
-            Check(BusinessDayConventionFromConvention.RequiresCalendar(kind) == NeedsCalendar.Contains(kind),
-                kind + " needs a calendar: " + NeedsCalendar.Contains(kind));
-        Check(!BusinessDayConventionFromConvention.RequiresCalendar(Kind.Immcad), "Immcad needs none");
+        var assembly = typeof(BusinessDayConvention).Assembly;
+        foreach (var hidden in new[] { "BusinessDayConventionFromConvention", "BusinessDayConventionType" })
+            Check(assembly.GetType("Khwarizmi.Datetime." + hidden) == null, hidden + " is not bound");
+        foreach (var method in typeof(BusinessDayConvention).GetMethods())
+            Check(!new[] { "Next", "Previous", "Advance", "Convention" }.Contains(method.Name),
+                "BusinessDayConvention has no " + method.Name);
+        Check(Text.Keys.OrderBy(k => k).SequenceEqual(Reference.Keys.OrderBy(k => k)), "the text names every convention");
     }
-
-    // ---- construction ----
 
     static void TestConstruction()
     {
-        var plain = new BusinessDayConventionFromConvention();
-        Check(plain.Convention() == Kind.Unadjusted, "default is unadjusted");
-        Check(Adjusted(plain, D(2026, 8, 31)) == D(2026, 8, 31), "unadjusted leaves a holiday");
-        Check(Adjusted(plain, D(2026, 8, 30)) == D(2026, 8, 30), "unadjusted leaves a Sunday");
-        Check(Adjusted(new BusinessDayConventionFromConvention(Kind.LastDay), D(2026, 2, 3)) == D(2026, 2, 28),
-            "a convention without a calendar");
+        var follow = new BusinessDayConvention("FOLLOWING," + Cal);
+        Check(follow.ToString() == "FOLLOWING," + Cal, "ToString gives the text back");
+        Check(Adjusted(follow, D(2026, 8, 31)) == D(2026, 9, 1), "the constructor reads the text");
+        var same = BusinessDayConvention.FromString("FOLLOWING," + Cal)!;
+        foreach (var day in AllDays) Check(Adjusted(same, day) == Adjusted(follow, day), "FromString agrees on " + day);
+        Check(Adjusted(new BusinessDayConvention("EOM"), D(2026, 2, 3)) == D(2026, 2, 28), "a convention without a calendar");
 
-        var follow = Make(Kind.Following);
-        BusinessDayConvention asBase = follow;
-        Check(asBase.Adjust(D(2026, 8, 31)) == D(2026, 9, 1), "it is a business day convention");
-        Check(follow.Convention() == Kind.Following, "Convention() reads back");
-
-        foreach (var kind in NeedsCalendar)
+        foreach (var name in NeedsCalendar)
         {
-            Throws<ArgumentException>(() => new BusinessDayConventionFromConvention(kind), kind + " without a calendar");
-            Throws<ArgumentException>(() => new BusinessDayConventionFromConvention(kind, null), kind + " with null");
+            var bare = Text[name].Split(',')[0];
+            Throws<ArgumentException>(() => new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        Throws<ArgumentException>(() => new BusinessDayConventionFromConvention(Kind.Invalid), "Invalid");
-        Throws<ArgumentException>(() => new BusinessDayConventionFromConvention(Kind.Invalid, Closed()), "Invalid with a calendar");
+        foreach (var text in new[] { "EOM," + Cal, "IMM," + Cal, "", "FOLLOWNG," + Cal, "FOLLOWING,NOT_REGISTERED" })
+            Throws<ArgumentException>(() => new BusinessDayConvention(text), "'" + text + "'");
 
-        var union = new CalendarUnion(new List<Calendar?> { new CalendarSingle(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })) });
-        Check(Adjusted(new BusinessDayConventionFromConvention(Kind.Following, union), D(2026, 8, 31)) == D(2026, 9, 1),
-            "any kind of calendar works");
+        Calendar.RegisterCalendar("H1", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })));
+        Calendar.RegisterCalendar("H2", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(new[] { D(2026, 9, 1) })));
+        try
+        {
+            Check(Adjusted(new BusinessDayConvention("FOLLOWING,H1+H2"), D(2026, 8, 31)) == D(2026, 9, 2),
+                "a business day in both calendars");
+            Check(Adjusted(new BusinessDayConvention("FOLLOWING,H1~H2"), D(2026, 8, 31)) == D(2026, 8, 31),
+                "a business day in either calendar");
+        }
+        finally
+        {
+            Calendar.UnregisterCalendar("H1");
+            Calendar.UnregisterCalendar("H2");
+        }
     }
 
     // ---- what each convention does, on every day of two years ----
 
     static void TestAdjust()
     {
-        foreach (var (kind, expected) in Reference)
+        foreach (var (name, expected) in Reference)
         {
-            var c = Make(kind);
-            Check(c.Convention() == kind, kind + " reads back");
+            var c = Make(name);
             foreach (var day in AllDays)
             {
                 var got = Adjusted(c, day);
-                Check(got == expected(day), kind + " adjusts " + day + " to " + expected(day) + " (got " + got + ")");
+                Check(got == expected(day), name + " adjusts " + day + " to " + expected(day) + " (got " + got + ")");
             }
         }
-        foreach (var kind in new[] { Kind.Unadjusted, Kind.LastDay, Kind.FirstDay, Kind.Imm, Kind.ImmCds, Kind.Immnzd, Kind.Sfe })
-        {
-            var with = Make(kind);
-            var without = new BusinessDayConventionFromConvention(kind);
-            foreach (var day in AllDays)
-                Check(Adjusted(with, day) == Adjusted(without, day), kind + " ignores an unneeded calendar on " + day);
-        }
-        var cad = new BusinessDayConventionFromConvention(Kind.Immcad);
-        var cadWithCalendar = Make(Kind.Immcad);
+        var cad = new BusinessDayConvention("IMMCAD");
         foreach (var day in AllDays)
-        {
-            Check(Adjusted(cad, day) == TwoWeekdaysBefore(Imm(day)), "Immcad on " + day);
-            Check(Adjusted(cadWithCalendar, day) == Preceding(TwoWeekdaysBefore(Imm(day))), "Immcad with a calendar on " + day);
-        }
+            Check(Adjusted(cad, day) == TwoWeekdaysBefore(Imm(day)), "IMMCAD on " + day);
     }
 
     static void TestTheCasesTheRulesExistFor()
     {
         var holiday = D(2026, 8, 31);
         var saturday = D(2026, 8, 29);
-        Check(Adjusted(Make(Kind.Following), saturday) == D(2026, 9, 1), "following");
-        Check(Adjusted(Make(Kind.ModifiedFollowing), saturday) == D(2026, 8, 28), "modified following");
-        Check(Adjusted(Make(Kind.Frn), holiday) == D(2026, 8, 28), "FRN");
-        Check(Adjusted(Make(Kind.Preceding), holiday) == D(2026, 8, 28), "preceding");
-        Check(Adjusted(Make(Kind.ModifiedPreceding), D(2026, 8, 1)) == D(2026, 8, 3), "modified preceding");
-        Check(Adjusted(Make(Kind.NearestPreceding), holiday) == D(2026, 9, 1), "nearest preceding");
-        Check(Adjusted(Make(Kind.LastBusinessDay), D(2026, 8, 3)) == D(2026, 8, 28), "last business day");
-        Check(Adjusted(Make(Kind.FirstBusinessDay), D(2026, 8, 20)) == D(2026, 8, 3), "first business day");
-        Check(Adjusted(Make(Kind.Sfe), D(2026, 8, 3)) == D(2026, 8, 14), "Sfe: second Friday");
+        Check(Adjusted(Make("FOLLOWING"), saturday) == D(2026, 9, 1), "following");
+        Check(Adjusted(Make("MODIFIED_FOLLOWING"), saturday) == D(2026, 8, 28), "modified following");
+        Check(Adjusted(Make("FRN"), holiday) == D(2026, 8, 28), "FRN");
+        Check(Adjusted(Make("PRECEDING"), holiday) == D(2026, 8, 28), "preceding");
+        Check(Adjusted(Make("MODIFIED_PRECEDING"), D(2026, 8, 1)) == D(2026, 8, 3), "modified preceding");
+        Check(Adjusted(Make("NEAREST_PRECEDING"), holiday) == D(2026, 9, 1), "nearest preceding");
+        Check(Adjusted(Make("LAST_BUSINESS_DAY"), D(2026, 8, 3)) == D(2026, 8, 28), "last business day");
+        Check(Adjusted(Make("FIRST_BUSINESS_DAY"), D(2026, 8, 20)) == D(2026, 8, 3), "first business day");
+        Check(Adjusted(Make("SFE"), D(2026, 8, 3)) == D(2026, 8, 14), "SFE: second Friday");
         // Monday 25 May is a holiday: the bill is on Tuesday
-        Check(Adjusted(Make(Kind.Tbill), D(2026, 5, 27)) == D(2026, 5, 26), "Tbill after a Monday holiday");
-        Check(Adjusted(Make(Kind.Tbill), D(2026, 5, 22)) == D(2026, 5, 18), "Tbill on a Monday");
-        Check(Adjusted(Make(Kind.Tbill), D(2026, 5, 6)) == D(2026, 5, 4), "Tbill");
+        Check(Adjusted(Make("TBILL"), D(2026, 5, 27)) == D(2026, 5, 26), "TBILL after a Monday holiday");
+        Check(Adjusted(Make("TBILL"), D(2026, 5, 22)) == D(2026, 5, 18), "TBILL on a Monday");
+        Check(Adjusted(Make("TBILL"), D(2026, 5, 6)) == D(2026, 5, 4), "TBILL");
         // 15 May is a holiday: Monday 18 May would leave the first half of the month
-        Check(Adjusted(Make(Kind.ModifiedFollowingBiMonthly), D(2026, 5, 15)) == D(2026, 5, 14), "bi-monthly");
-        Check(Adjusted(Make(Kind.Immnzd), D(2026, 9, 1)) == D(2026, 9, 16), "Immnzd: the 9th is a Wednesday");
+        Check(Adjusted(Make("MODIFIED_FOLLOWING_BI_MONTHLY"), D(2026, 5, 15)) == D(2026, 5, 14), "bi-monthly");
+        Check(Adjusted(Make("IMMNZD"), D(2026, 9, 1)) == D(2026, 9, 16), "IMMNZD: the 9th is a Wednesday");
     }
 
-    static void TestTextAndEnumAgree()
-    {
-        foreach (var (kind, text) in Text)
-        {
-            var fromText = BusinessDayConvention.FromString(text)!;
-            var fromEnum = Make(kind);
-            foreach (var day in AllDays)
-                Check(Adjusted(fromText, day) == Adjusted(fromEnum, day), text + " and " + kind + " agree on " + day);
-        }
-    }
-
-    // ---- tenors: roll, next, previous, advance ----
+    // ---- tenors: roll ----
 
     static void TestRoll()
     {
-        var kinds = new Dictionary<Kind, Func<DateOnly, DateOnly>>
+        var kinds = new Dictionary<string, Func<DateOnly, DateOnly>>
         {
-            [Kind.Following] = Following,
-            [Kind.Preceding] = Preceding,
-            [Kind.ModifiedFollowing] = ModFollowing,
-            [Kind.NearestFollowing] = NearestFollowing,
+            ["FOLLOWING"] = Following,
+            ["PRECEDING"] = Preceding,
+            ["MODIFIED_FOLLOWING"] = ModFollowing,
+            ["NEAREST_FOLLOWING"] = NearestFollowing,
         };
         var months = new Dictionary<string, int> { ["1M"] = 1, ["3M"] = 3, ["-2M"] = -2, ["1Y"] = 12, ["-1Y"] = -12 };
-        foreach (var (kind, adjust) in kinds)
+        foreach (var (name, adjust) in kinds)
         {
-            var c = Make(kind);
+            var c = Make(name);
             for (int i = 0; i < AllDays.Count; i += 7)
                 foreach (var (text, count) in months)
-                    Check(Rolled(c, AllDays[i], text) == adjust(AllDays[i].AddMonths(count)), kind + " rolls " + AllDays[i] + " by " + text);
+                    Check(Rolled(c, AllDays[i], text) == adjust(AllDays[i].AddMonths(count)), name + " rolls " + AllDays[i] + " by " + text);
         }
-        var following = Make(Kind.Following);
+        var following = Make("FOLLOWING");
         for (int i = 0; i < AllDays.Count; i += 5)
         {
             var day = AllDays[i];
@@ -362,16 +334,16 @@ public static class BusinessDayConventionCSharpCheck
         Check(following.Roll(D(2027, 1, 19), new MarketTenor("1IM")) == D(2027, 2, 17), "1IM");
         Check(following.Roll(D(2027, 1, 1), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM");
         Check(following.Roll(D(2026, 1, 15), new MarketTenor("3M")) == following.Roll(D(2026, 1, 15), "3M"), "market tenor 3M");
-        var cds = new BusinessDayConventionFromConvention(Kind.ImmCds);
-        Check(cds.Roll(D(2027, 1, 1), new MarketTenor("1IM")) == cds.Roll(D(2027, 1, 1), "1M"), "ImmCds rolls 1IM as 1M");
+        var cds = new BusinessDayConvention("IMM_CDS");
+        Check(cds.Roll(D(2027, 1, 1), new MarketTenor("1IM")) == cds.Roll(D(2027, 1, 1), "1M"), "IMM_CDS rolls 1IM as 1M");
         foreach (var text in new[] { "3Q", "M", "1.5M", "x", "1M " })
             Throws<ArgumentException>(() => following.Roll(D(2026, 1, 1), text), "tenor '" + text + "'");
     }
 
     static void TestFrn()
     {
-        var frn = Make(Kind.Frn);
-        var mf = Make(Kind.ModifiedFollowing);
+        var frn = Make("FRN");
+        var mf = Make("MODIFIED_FOLLOWING");
         var start = D(2026, 4, 30);  // the last business day of April
         Check(Rolled(frn, start, "1M") == D(2026, 5, 29), "FRN 1M");
         Check(Rolled(mf, start, "1M") == D(2026, 5, 29), "modified following 1M: 30 May is a Saturday");
@@ -381,47 +353,17 @@ public static class BusinessDayConventionCSharpCheck
         Check(Rolled(frn, start, "4M") == D(2026, 8, 28), "FRN 4M");
         Check(Rolled(frn, start, "-1M") == D(2026, 3, 31), "FRN -1M");
         Check(Rolled(frn, start, "5D") == start.AddDays(5), "the month rule is for M and Y only");
-
-        Check(frn.Next(start, "1M") == D(2026, 5, 29), "next");
-        Check(frn.Next(D(2026, 5, 29), "1M") == D(2026, 6, 30), "next again");
-        Check(frn.Next(D(2026, 6, 30), "3M") == D(2026, 9, 30), "next 3M");
-        Check(frn.Previous(D(2026, 6, 30), "1M") == D(2026, 5, 29), "previous");
-        Check(frn.Previous(D(2026, 5, 29), "1M") == D(2026, 4, 30), "previous again");
-        Check(frn.Advance(start, "1M") == frn.Next(start, "1M"), "advance forward");
-        Check(frn.Advance(D(2026, 6, 30), "-1M") == frn.Previous(D(2026, 6, 30), "1M"), "advance back");
-        var day = start;
-        for (int month = 5; month <= 10; month++)
-        {
-            day = frn.Next(day, "1M")!.Value;
-            Check(day == LastBusinessDay(D(2026, month, 1)), "the chain ends month " + month + " on its last business day");
-        }
-
-        var sfe = Make(Kind.Sfe);
-        Check(sfe.Next(D(2026, 8, 14), "1W") == D(2026, 9, 11), "Sfe next by a week");
-        Check(sfe.Next(D(2026, 8, 14), "1M") == D(2026, 9, 11), "Sfe next by a month");
-        Check(sfe.Previous(D(2026, 8, 14), "1M") == D(2026, 7, 10), "Sfe previous");
-
-        foreach (var text in new[] { "0D", "0M", "-1M", "3B", "-3B" })
-            Throws<ArgumentException>(() => frn.Next(start, text), "next " + text);
-        foreach (var text in new[] { "0D", "0M" })
-            Throws<ArgumentException>(() => frn.Previous(start, text), "previous " + text);
-        Throws<ArgumentException>(() => frn.Advance(start, "0M"), "advance by nothing");
-
-        var cds = Make(Kind.ImmCds);
-        Check(cds.Next(D(2026, 3, 20), "3M") == D(2026, 6, 20), "ImmCds next");
-        Throws<ArgumentException>(() => cds.Previous(D(2026, 6, 20), "1M"), "ImmCds only moves forward");
     }
 
     static void TestTheConventionKeepsItsCalendar()
     {
-        var c = MakeWithShortLivedCalendar();
+        Calendar.RegisterCalendar("KEPT", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })));
+        var c = new BusinessDayConvention("FOLLOWING,KEPT");
+        Calendar.UnregisterCalendar("KEPT");
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        Check(Adjusted(c, D(2026, 8, 31)) == D(2026, 9, 1), "the calendar outlives its variable");
+        Check(Adjusted(c, D(2026, 8, 31)) == D(2026, 9, 1), "the calendar outlives its registration");
     }
-
-    static BusinessDayConventionFromConvention MakeWithShortLivedCalendar() =>
-        new BusinessDayConventionFromConvention(Kind.Following, new CalendarSingle(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })));
 
     sealed class Wednesdays : Calendar
     {
@@ -444,28 +386,37 @@ public static class BusinessDayConventionCSharpCheck
 
     static void TestAScriptCalendarDecides()
     {
-        Check(Adjusted(new BusinessDayConventionFromConvention(Kind.Following, new Wednesdays()), D(2026, 8, 31)) == D(2026, 9, 2),
-            "following on a C# calendar");
-        Check(Adjusted(new BusinessDayConventionFromConvention(Kind.Preceding, new Wednesdays()), D(2026, 8, 31)) == D(2026, 8, 26),
-            "preceding on a C# calendar");
+        Calendar.RegisterCalendar("WEDNESDAYS", new Wednesdays());
+        try
+        {
+            Check(Adjusted(new BusinessDayConvention("FOLLOWING,WEDNESDAYS"), D(2026, 8, 31)) == D(2026, 9, 2),
+                "following on a C# calendar");
+            Check(Adjusted(new BusinessDayConvention("PRECEDING,WEDNESDAYS"), D(2026, 8, 31)) == D(2026, 8, 26),
+                "preceding on a C# calendar");
+        }
+        finally { Calendar.UnregisterCalendar("WEDNESDAYS"); }
     }
 
     public static int Main()
     {
-        CalendarRegistry.RegisterCalendar(Cal, Closed());
+        Calendar.RegisterCalendar(Cal, Closed());
+        Calendar.RegisterCalendar("AUSY", Closed());  // read by IMMAUD
         try
         {
-            TestTheEnum();
+            TestOnlyTheConventionClassIsBound();
             TestConstruction();
             TestAdjust();
             TestTheCasesTheRulesExistFor();
-            TestTextAndEnumAgree();
             TestRoll();
             TestFrn();
             TestTheConventionKeepsItsCalendar();
             TestAScriptCalendarDecides();
         }
-        finally { CalendarRegistry.UnregisterCalendar(Cal); }
+        finally
+        {
+            Calendar.UnregisterCalendar(Cal);
+            Calendar.UnregisterCalendar("AUSY");
+        }
         Console.WriteLine("ALL " + checks + " BUSINESS DAY CONVENTION CHECKS PASSED");
         return 0;
     }

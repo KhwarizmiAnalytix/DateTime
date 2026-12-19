@@ -12,15 +12,18 @@ from typing import Any
 
 import pytest
 
-from .conftest import kdt, strata_rows
+from .conftest import DAY_COUNT_TEXT, day_count, kdt, strata_rows
 
 T = kdt.DayCountFractionType
 D = dt.date
 NOT_IN_STRATA = {"ACT_29", "ACT_3656", "B_1_2", "B_1_4", "ACT_ACT_ICMA", "INVALID"}
 
 
-def rule(type_: object) -> Any:
-    return kdt.DayCountFraction(type_, kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
+WEEKDAYS = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY)
+
+
+def rule(type_: Any) -> Any:
+    return day_count(type_.name, WEEKDAYS)
 
 
 def random_periods(n: int = 300) -> list[tuple[dt.date, dt.date]]:
@@ -32,6 +35,20 @@ def random_periods(n: int = 300) -> list[tuple[dt.date, dt.date]]:
 def test_every_day_count_is_tested() -> None:
     strata = {r[0] for r in strata_rows("day_counts.inc", "STRATA_DCF")}
     assert strata | NOT_IN_STRATA == {t.name for t in T}
+
+
+@pytest.mark.parametrize("type_", [t for t in T if t.name != "INVALID"], ids=lambda t: t.name)
+def test_the_constructor_reads_the_text_of_every_day_count(type_: Any) -> None:
+    """The binding constructor is from_string: the text gives the type, and to_string it back."""
+    text = DAY_COUNT_TEXT[type_.name]
+    r = day_count(type_.name, WEEKDAYS)
+    assert r.type is type_
+    assert r.to_string() == str(r) == text
+    assert kdt.DayCountFraction.from_string(text, WEEKDAYS) == r
+
+
+def test_the_text_names_every_day_count() -> None:
+    assert set(DAY_COUNT_TEXT) == {t.name for t in T} - {"INVALID"}
 
 
 def test_fixed_ratios() -> None:
@@ -99,7 +116,7 @@ def coupons(*dates: dt.date, per_year: float) -> Any:
 
 
 def test_icma() -> None:
-    icma = kdt.DayCountFraction(T.ACT_ACT_ICMA)
+    icma = day_count("ACT_ACT_ICMA")
     half_years = coupons(D(2025, 7, 15), D(2026, 1, 15), D(2026, 7, 15), per_year=2)
     assert icma.fraction(D(2026, 1, 15), D(2026, 7, 15), half_years) == 0.5
     assert icma.fraction(D(2025, 7, 15), D(2026, 7, 15), half_years) == 1.0
@@ -117,29 +134,29 @@ def test_icma() -> None:
 
 def test_optional_fraction_context() -> None:
     start, end = D(2026, 1, 1), D(2026, 7, 1)
-    act = kdt.DayCountFraction(T.ACT_360)
+    act = day_count("ACT_360")
     assert act.fraction(start, end) == 181 / 360
     assert act.fraction(end, start) == -181 / 360
-    icma = kdt.DayCountFraction(T.ACT_ACT_ICMA)
+    icma = day_count("ACT_ACT_ICMA")
     assert icma.fraction(start, end, context=coupons(start, end, per_year=2)) == 0.5
 
 
 def test_context_of_other_day_counts() -> None:
     start, end = D(2024, 1, 31), D(2024, 2, 29)
     context = kdt.DayCountContext()
-    isda = kdt.DayCountFraction(T.B_30E_360_ISDA)
+    isda = day_count("B_30E_360_ISDA")
     assert isda.fraction(start, end, context) == isda.fraction(start, end) == 30 / 360
     context.maturity_date = end  # the last day of February stays as it is at maturity
     assert isda.fraction(start, end, context) == 29 / 360
     context = kdt.DayCountContext()
     context.coupons_per_year = 1
     context.coupon_end_date = D(2025, 1, 31)
-    assert kdt.DayCountFraction(T.ACT_365L).fraction(start, end, context) == 29 / 366
+    assert day_count("ACT_365L").fraction(start, end, context) == 29 / 366
     assert (context.maturity_date, context.coupon_end_date) == (None, D(2025, 1, 31))
 
 
 def test_invalid_contexts() -> None:
-    icma = kdt.DayCountFraction(T.ACT_ACT_ICMA)
+    icma = day_count("ACT_ACT_ICMA")
     a, b, c = D(2026, 1, 1), D(2026, 7, 1), D(2027, 1, 1)
     with pytest.raises(ValueError, match="requires coupon schedule context"):
         icma.fraction(a, b)
@@ -159,8 +176,16 @@ def test_invalid_contexts() -> None:
 
 
 def test_invalid_rules() -> None:
-    with pytest.raises(ValueError):
-        kdt.DayCountFraction(T.INVALID)
+    for text in ("INVALID", "NOPE", "act/360", ""):
+        with pytest.raises(ValueError):
+            kdt.DayCountFraction(text)
     with pytest.raises(ValueError, match="calendar must be provided"):
-        kdt.DayCountFraction(T.BUS_252)
-    assert kdt.DayCountFraction().type is T.ACT_365
+        kdt.DayCountFraction("BUS/252")
+
+
+def test_only_the_text_constructs() -> None:
+    """The constructor from a DayCountFractionType is not bound: from_string replaces it."""
+    with pytest.raises(TypeError):
+        kdt.DayCountFraction()  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        kdt.DayCountFraction(T.ACT_360)  # type: ignore[arg-type]

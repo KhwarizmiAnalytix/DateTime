@@ -252,12 +252,32 @@ def business_days(
     return sum(d.weekday() < 5 and d not in holidays for d in days)
 
 
+# The text that DT.DAY_COUNT_FRACTION.NEW reads, for each day count of the workbook
+DAY_COUNT_TEXT = {
+    "ACT_360": "ACT/360",
+    "ACT_365": "ACT/365.FIXED",
+    "ACT_364": "ACT/364",
+    "ACT_365_25": "ACT/365.25",
+    "B_1_1": "1/1",
+    "B_1_2": "1/2",
+    "B_1_4": "1/4",
+    "B_30_360": "30/360",
+    "B_30U_360": "30U/360 EOM",
+    "B_30E_360": "30E/360",
+    "ACT_ACT": "ACT/ACT.ISDA",
+    "NL_365": "NL/365",
+    "BUS_252": "BUS/252",
+    "B_30E_360_ISDA": "30E/360.ISDA",
+    "ACT_ACT_ICMA": "ACT/ACT.ICMA",
+}
+
+
 def day_counts() -> Workbook:
     """Build the day-count workbook from independently calculated examples."""
     book = Workbook("day_count_fraction")
 
     def rule(name: str, *more: str) -> str:
-        arguments = ",".join([f'"{name}"', *more])
+        arguments = ",".join([f'"{DAY_COUNT_TEXT[name]}"', *more])
         return book.setup(name, f"=DT.DAY_COUNT_FRACTION.NEW({arguments})")
 
     start = book.setup("start", D(2026, 1, 1))
@@ -325,7 +345,7 @@ def day_counts() -> Workbook:
     # BUS/252 with a calendar
     holidays = book.column("holiday", HOLIDAYS)
     calendar = book.setup(
-        "calendar", f'=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY",{holidays})'
+        "calendar", f'=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY",{holidays})'
     )
     bus = rule("BUS_252", calendar)
     dec, jan = D(2026, 12, 1), D(2027, 1, 4)
@@ -375,7 +395,7 @@ def day_counts() -> Workbook:
         ERROR,
     )
     book.test(
-        "BUS_252 without a calendar", 'DT.DAY_COUNT_FRACTION.NEW("BUS_252")', ERROR
+        "BUS/252 without a calendar", 'DT.DAY_COUNT_FRACTION.NEW("BUS/252")', ERROR
     )
     # The text of a day count stands for the day count; a text with a colon is an object name
     book.test(
@@ -401,7 +421,7 @@ def calendars() -> Workbook:
     book = Workbook("calendars")
     holidays = book.column("holiday", HOLIDAYS)
     cal = book.setup(
-        "calendar", f'=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY",{holidays})'
+        "calendar", f'=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY",{holidays})'
     )
 
     on = book.setup
@@ -411,8 +431,7 @@ def calendars() -> Workbook:
     mon = on("28 December", D(2026, 12, 28))
     newyear = on("New Year", D(2027, 1, 1))
 
-    f = "DT.CALENDAR_SINGLE."
-    book.test("Weekend type", f"{f}WEEKEND_TYPE({cal})", "SATURDAY_SUNDAY")
+    f = "DT.CALENDAR."
     book.test("Holiday is no business day", f"{f}IS_BUSINESS_DAY({cal},{xmas})", False)
     book.test("Weekday is a business day", f"{f}IS_BUSINESS_DAY({cal},{thu})", True)
     book.test("Saturday is a weekend", f"{f}IS_WEEKEND({cal},{sat})", True)
@@ -448,29 +467,25 @@ def calendars() -> Workbook:
             business_days(first, last),
         )
 
-    sunday = book.setup("Sunday only", '=DT.CALENDAR_SINGLE.NEW("SUNDAY")')
-    # The two members next to each other, as the range the constructors take
-    pair = [book.setup("member 1", f"={cal}"), book.setup("member 2", f"={sunday}")]
-    members = f"{pair[0]}:{pair[1].split('!')[1]}"
-    sequence = book.setup("sequence", f"=DT.CALENDAR_SEQUENCE.NEW({members})")
-    union = book.setup("union", f"=DT.CALENDAR_UNION.NEW({members})")
-    book.test(
-        "Sequence: Saturday closed",
-        f"DT.CALENDAR_SEQUENCE.IS_BUSINESS_DAY({sequence},{sat})",
-        False,
+    # Combined calendars: FROM_STRING joins registered names with + (sequence) and ~ (union).
+    # Each FROM_STRING reads the result of the registrations, so Excel registers first.
+    sunday = book.setup("Sunday only", '=DT.CALENDAR.FROM_HOLIDAYS("SUNDAY")')
+    registered = book.setup(
+        "registered",
+        f'=AND(DT.CALENDAR.REGISTER_CALENDAR("XLCAL",{cal}),'
+        f'DT.CALENDAR.REGISTER_CALENDAR("XLSUN",{sunday}))',
     )
-    book.test(
-        "Union: Saturday open",
-        f"DT.CALENDAR_UNION.IS_BUSINESS_DAY({union},{sat})",
-        True,
+    sequence = book.setup(
+        "sequence", f'=DT.CALENDAR.FROM_STRING(IF({registered},"XLCAL+XLSUN"))'
     )
-
-    script = book.setup("script", "fixed 01-01 following\neaster -2\nlast Mon 5")
-    rules = book.setup("generator", f"=DT.CALENDAR_GENERATOR.NEW({script})")
-    generated = f"DT.CALENDAR_GENERATOR.GENERATE({rules},2023,2023)"
-    book.test("Generator: number of holidays", f"COUNT({generated})", 3)
-    for i, expected in enumerate((D(2023, 1, 2), D(2023, 4, 7), D(2023, 5, 29)), 1):
-        book.test(f"Generator: holiday {i}", f"INDEX({generated},{i})", expected)
+    union = book.setup(
+        "union", f'=DT.CALENDAR.FROM_STRING(IF({registered},"XLCAL~XLSUN"))'
+    )
+    book.test("Sequence: Saturday closed", f"{f}IS_BUSINESS_DAY({sequence},{sat})", False)
+    book.test("Union: Saturday open", f"{f}IS_BUSINESS_DAY({union},{sat})", True)
+    book.test("Registered", f'{f}IS_REGISTERED(IF({registered},"XLCAL"))', True)
+    book.test("Not registered", f'{f}IS_REGISTERED("NOT_REGISTERED")', False)
+    book.test("An unknown name", f'{f}FROM_STRING("NOT_REGISTERED")', ERROR)
     return book
 
 
@@ -588,8 +603,8 @@ BDC_RULES = {
     "LAST_BUSINESS_DAY": lambda d: preceding(month_end(d)),
     "FIRST_BUSINESS_DAY": lambda d: following(month_start(d)),
     "IMM": imm,
-    # No GBLO calendar is registered, so two London weekdays before IMM is Monday.
-    "IMMCAD": lambda d: preceding(imm(d) - 2 * ONE),
+    # No GBLO, CATO or CAMO calendar is registered: two London weekdays before IMM is Monday.
+    "IMMCAD": lambda d: imm(d) - 2 * ONE,
     "IMM_CDS": imm_cds,
     "IMMAUD": lambda d: step(sfe(d), -1),
     "IMMNZD": lambda d: next(w for w in weekdays_of(d, 2) if w.day > 9),
@@ -602,16 +617,34 @@ BDC_NEED_CALENDAR = {
     "MODIFIED_FOLLOWING_BI_MONTHLY", "NEAREST_FOLLOWING", "NEAREST_PRECEDING",
     "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
 }  # fmt: skip
+# The text of each convention. IMMCAD reads GBLO, CATO and CAMO from the registry (none is
+# registered); IMMAUD reads AUSY, which the workbook registers.
+BDC_TEXT = {
+    "UNADJUSTED": "NONE", "FOLLOWING": "FOLLOWING,XLBDC", "PRECEDING": "PRECEDING,XLBDC",
+    "MODIFIED_FOLLOWING": "MODFOLLOWING,XLBDC", "MODIFIED_PRECEDING": "MODPRECEDING,XLBDC",
+    "MODIFIED_FOLLOWING_BI_MONTHLY": "MODIFIED_FOLLOWING_BI_MONTHLY,XLBDC",
+    "NEAREST_FOLLOWING": "NEAREST_FOLLOWING,XLBDC", "NEAREST_PRECEDING": "NEAREST_PRECEDING,XLBDC",
+    "LAST_DAY": "EOM", "FIRST_DAY": "FIRST_DAY", "LAST_BUSINESS_DAY": "LAST_BUSINESS_DAY,XLBDC",
+    "FIRST_BUSINESS_DAY": "FIRST_BUSINESS_DAY,XLBDC", "IMM": "IMM", "IMMCAD": "IMMCAD",
+    "IMM_CDS": "IMM_CDS", "IMMAUD": "IMMAUD", "IMMNZD": "IMMNZD", "FRN": "FRN,XLBDC",
+    "SFE": "SFE", "TBILL": "TBILL,XLBDC",
+}  # fmt: skip
 # A Saturday, a holiday Monday, a holiday Friday, a Sunday and a plain Wednesday
 BDC_PROBES = [D(2026, 8, 29), D(2026, 8, 31), D(2026, 5, 15), D(2026, 5, 17), D(2026, 9, 2)]
 
 
 def conventions() -> Workbook:
-    """Every convention of the enum, the text of a convention, and rolling by a tenor."""
+    """Every convention, made from its text, and rolling by a tenor."""
     book = Workbook("business_day_convention")
     holidays = book.column("holiday", BDC_HOLIDAYS)
     calendar = book.setup(
-        "calendar", f'=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY",{holidays})'
+        "calendar", f'=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY",{holidays})'
+    )
+    # The text of a convention names its calendar; it is read after the registrations.
+    registered = book.setup(
+        "registered",
+        f'=AND(DT.CALENDAR.REGISTER_CALENDAR("XLBDC",{calendar}),'
+        f'DT.CALENDAR.REGISTER_CALENDAR("AUSY",{calendar}))',
     )
     days: dict[dt.date, str] = {}
 
@@ -620,19 +653,17 @@ def conventions() -> Workbook:
             days[d] = book.setup(d.isoformat(), d)
         return days[d]
 
-    new = "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION."
+    new = "DT.BUSINESS_DAY_CONVENTION."
 
     def convention(name: str) -> str:
-        return book.setup(name, f'={new}NEW("{name}",{calendar})')
+        return book.setup(name, f'={new}NEW(IF({registered},"{BDC_TEXT[name]}"))')
 
     for name, rule in BDC_RULES.items():
         handle = convention(name)
-        book.test(f"{name}: reads back", f"{new}CONVENTION({handle})", name)
-        book.test(
-            f"{name}: needs a calendar",
-            f'{new}REQUIRES_CALENDAR("{name}")',
-            name in BDC_NEED_CALENDAR,
-        )
+        book.test(f"{name}: reads back", f"{new}TO_STRING({handle})", BDC_TEXT[name])
+        if name in BDC_NEED_CALENDAR:
+            bare = BDC_TEXT[name].split(",")[0]
+            book.test(f"{name}: needs a calendar", f'{new}NEW("{bare}")', ERROR)
         for d in BDC_PROBES:
             book.test(
                 f"{name}: {d.isoformat()}", f"{new}ADJUST({handle},{on(d)})", rule(d)
@@ -646,16 +677,11 @@ def conventions() -> Workbook:
         d = D(2026, 8, 29)
         book.test(f"text {text}", f'{adjust}("{text}",{on(d)})', rule(d))
     made = book.setup("IMM from text", '=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")')
-    book.test("IMM object from text", f"{adjust}({made},{on(D(2026, 8, 29))})", imm(D(2026, 8, 29)))
-    book.test(
-        "an object made from an enum is a convention",
-        f"{adjust}({convention('FOLLOWING')},{on(D(2026, 8, 29))})",
-        following(D(2026, 8, 29)),
-    )
+    book.test("IMM object from FROM_STRING", f"{adjust}({made},{on(D(2026, 8, 29))})", imm(D(2026, 8, 29)))
 
     # Rolling by a tenor: FRN keeps the last business day, modified following does not
     frn, mf = convention("FRN"), convention("MODIFIED_FOLLOWING")
-    start, may29, jun30 = D(2026, 4, 30), D(2026, 5, 29), D(2026, 6, 30)
+    start, may29 = D(2026, 4, 30), D(2026, 5, 29)
     for case, formula, expected in (
         ("FRN 1M", f'{new}ROLL({frn},{on(start)},"1M")', D(2026, 5, 29)),
         ("FRN 4M", f'{new}ROLL({frn},{on(start)},"4M")', D(2026, 8, 28)),
@@ -663,11 +689,6 @@ def conventions() -> Workbook:
         ("FRN 5D", f'{new}ROLL({frn},{on(start)},"5D")', D(2026, 5, 5)),
         ("FRN keeps the last business day", f'{new}ROLL({frn},{on(may29)},"1M")', D(2026, 6, 30)),
         ("modified following does not", f'{new}ROLL({mf},{on(may29)},"1M")', D(2026, 6, 29)),
-        ("NEXT", f'{new}NEXT({frn},{on(start)},"1M")', D(2026, 5, 29)),
-        ("NEXT again", f'{new}NEXT({frn},{on(may29)},"1M")', D(2026, 6, 30)),
-        ("PREVIOUS", f'{new}PREVIOUS({frn},{on(jun30)},"1M")', D(2026, 5, 29)),
-        ("ADVANCE forward", f'{new}ADVANCE({frn},{on(start)},"1M")', D(2026, 5, 29)),
-        ("ADVANCE back", f'{new}ADVANCE({frn},{on(jun30)},"-1M")', D(2026, 5, 29)),
     ):  # fmt: skip
         book.test(case, formula, expected)
 
@@ -695,9 +716,9 @@ def conventions() -> Workbook:
     )
     book.test("A market label is not a duration", f"{new}ROLL({frn},{jan31},{market})", ERROR)
 
-    book.test("INVALID is refused", f'{new}NEW("INVALID",{calendar})', ERROR)
     book.test("a calendar is needed", f'{new}NEW("FOLLOWING")', ERROR)
-    book.test("an unknown name", f'{new}NEW("BOGUS",{calendar})', ERROR)
+    book.test("an unknown name", f'{new}NEW("BOGUS")', ERROR)
+    book.test("a calendar it does not take", f'{new}NEW(IF({registered},"EOM,XLBDC"))', ERROR)
     book.test("an unknown text", f'{adjust}("BOGUS",{jan31})', ERROR)
     book.test("text that is a calendar name only", f'{adjust}("FOLLOWING,NOT_REGISTERED",{jan31})', ERROR)
     return book
@@ -747,21 +768,12 @@ def tenors() -> Workbook:
     book.test("end of October", f'{t}MONTH_BOUNDARY("EOCT",2027)', D(2027, 10, 31))
     book.test("end of February, leap year", f'{t}MONTH_BOUNDARY("EFEB",2028)', D(2028, 2, 29))
 
-    # Settlement dates and policy meetings need a calendar or the decision dates
-    saturday_sunday = book.setup("calendar", '=DT.CALENDAR_SINGLE.NEW("SATURDAY_SUNDAY")')
+    # Settlement dates need a calendar
+    saturday_sunday = book.setup("calendar", '=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY")')
     trade = book.setup("trade date", D(2027, 1, 8))
     book.test("spot", f'{t}SPOT_DATE("SPOT",{trade},{saturday_sunday},2)', D(2027, 1, 12))
     book.test("S/N starts", f'{t}SETTLEMENT_START("S/N",{trade},{saturday_sunday},2)', D(2027, 1, 12))
     book.test("S/N ends", f'{t}SETTLEMENT_END("S/N",{trade},{saturday_sunday},2)', D(2027, 1, 13))
-    decisions = book.column("ECB decision", [D(2027, 2, 4), D(2027, 3, 18)])
-    meetings = book.setup("decisions", f"=DT.CALENDAR_DATES.NEW({decisions})")
-    reference = book.setup("reference date", D(2027, 2, 4))
-    book.test("next ECB decision", f'{t}MEETING_DATE("1ECB",{reference},2,{meetings})', D(2027, 3, 18))
-    book.test(
-        "Next ECB decision from a cell",
-        f"{t}MEETING_DATE({policy},{reference},2,{meetings})",
-        D(2027, 3, 18),
-    )
 
     for text in ("3Q", "OCT", "1.5Y", "3 M", "QUARTERLY", "IM", "H2027", "ECB1"):
         book.test(f"{text!r} is no tenor", f'{t}KIND("{text}")', ERROR)

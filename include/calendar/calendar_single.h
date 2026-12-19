@@ -11,32 +11,19 @@
 #include <vector>
 
 #include "calendar/calendar.h"
+#include "calendar/weekend_enum.h"
 #include "common/datetime_export.h"
 #include "date.h"
 
 namespace datetime
 {
-enum class DATETIME_EXPOSE weekend_enum : int
-{
-    NONE                            = 0,
-    SATURDAY                        = 1,
-    SUNDAY                          = 2,
-    SATURDAY_SUNDAY                 = 3,
-    FRIDAY_SATURDAY                 = 4,
-    THURSDAY_FRIDAY                 = 5,
-    FRIDAY_SATURDAY_SUNDAY          = 6,
-    THURSDAY_FRIDAY_SATURDAY        = 7,
-    THURSDAY_FRIDAY_SUNDAY          = 8,
-    THURSDAY_FRIDAY_SATURDAY_SUNDAY = 9,
-};
-
 /**
  * @brief A single holiday calendar: a weekend rule plus a list of holidays.
  *
  * Strata's ImmutableHolidayCalendar. Business-day counts and shifts jump whole
  * weeks and binary-search the sorted holidays.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_single : public calendar
+class DATETIME_VISIBILITY calendar_single : public calendar
 {
 public:
     /**
@@ -148,19 +135,19 @@ public:
     DATETIME_API bool has_holidays() const noexcept override;
 
     /// The weekend the calendar was built with.
-    DATETIME_PROPERTY weekend_enum weekend_type() const noexcept { return weekend_type_; }
+    weekend_enum weekend_type() const noexcept { return weekend_type_; }
 
     /// The holidays, sorted and without duplicates.
-    DATETIME_PROPERTY const std::vector<date>& dates() const noexcept { return dates_; }
+    const std::vector<date>& dates() const noexcept { return dates_; }
 
-    DATETIME_NODISCARD DATETIME_HIDE static inline constexpr int next_weekend_days(
+    DATETIME_NODISCARD static inline constexpr int next_weekend_days(
         std::chrono::weekday day, bool forward_search) noexcept
     {
         const auto index = day.iso_encoding() - 1;
         return forward_search ? forward_weekend_days_[index] : backward_weekend_days_[index];
     }
 
-    DATETIME_NODISCARD DATETIME_HIDE static constexpr std::array<int, 5> next_business_days(
+    DATETIME_NODISCARD static constexpr std::array<int, 5> next_business_days(
         std::chrono::weekday day) noexcept
     {
         constexpr std::array<std::array<int, 5>, 7> by_weekday = {monday_days_,

@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""The `bindings` action of setup_bazel.py: generate bindings with XsigmaBind.
+"""The `bindings` action of setup_bazel.py: generate bindings with XBind.
 
 Bazel has no rules that compile the bindings. This asks Bazel for the include
-directories and defines it compiles the library with, and runs XsigmaBind with
+directories and defines it compiles the library with, and runs XBind with
 them: api.json, then the C++ and Python sources of the module. To compile and
 import the module, use `Scripts/setup.py config.build.bindings`.
 """
@@ -23,14 +23,14 @@ from .languages import selected_bindings
 
 INCLUDE_FLAGS = ("/external:I", "-isystem", "-iquote", "-I", "/I")
 DEFINE_FLAGS = ("-D", "/D")
-CONFIG = Path("bindings") / "xsigma-bind.toml"
+CONFIG = Path("bindings") / "xbind.toml"
 
 
 def require_xsigma_bind() -> None:
-    if importlib.util.find_spec("xsigma_bind") is None:
+    if importlib.util.find_spec("xbind") is None:
         raise RuntimeError(
-            f"bindings needs XsigmaBind in {sys.executable}: "
-            'pip install -e "<XSigmaBind>[build]"'
+            f"bindings needs XBind in {sys.executable}: "
+            'pip install -e "<XBind>[build]"'
         )
 
 
@@ -71,7 +71,7 @@ def load_config(repository: Path) -> dict[str, Any]:
 
 
 def xsigma_bind(*arguments: object) -> None:
-    command = [sys.executable, "-m", "xsigma_bind", *map(str, arguments)]
+    command = [sys.executable, "-m", "xbind", *map(str, arguments)]
     print("Running:", subprocess.list2cmdline(command), flush=True)
     subprocess.run(command, check=True)
 
@@ -81,7 +81,7 @@ def generate(build: "BazelBuild") -> None:
     config = load_config(build.root)
     name = config["library"]["target"]
     languages = (
-        selected_bindings(build.options.languages, bazel=True) or config["languages"]
+        selected_bindings(build.options.languages, bazel=True) or config["bindings"]["languages"]
     )
     graph = json.loads(
         build.run(
@@ -150,18 +150,9 @@ def generate(build: "BazelBuild") -> None:
             imports += ["--import", model(dependency)]
         api: Path = output / library["target"] / "api.json"
         api.parent.mkdir(parents=True, exist_ok=True)
-        include_dirs = []
-        for directory in library["include"]:
-            include_dirs += ["--include-dir", repository / directory]
         xsigma_bind(
             "parse",
-            f"--module={library['target']}",
-            f"--prefix={library['prefix']}",
-            f"--namespace={library['namespace']}",
-            f"--package={package}",
-            f"--excel-prefix={settings.get('excel', {}).get('prefix', '')}",
-            f"--version={library['version']}",
-            *include_dirs,
+            f"--config={repository / CONFIG}",
             f"--flags-file={flags}",
             f"--std=c++{build.settings['standard']}",
             *imports,

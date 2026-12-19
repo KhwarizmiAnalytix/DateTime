@@ -88,7 +88,7 @@ def test_immnzd_when_the_ninth_is_a_wednesday() -> None:
 
 def test_rules_with_a_calendar(register: Callable[[str, object], object]) -> None:
     holiday = D(2026, 8, 31)  # a Monday, the last day of its month
-    register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY, [holiday]))
+    register("X", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [holiday]))
     for text, given, expected in (
         ("following,X", holiday, D(2026, 9, 1)),
         ("PRECEDING,X", holiday, D(2026, 8, 28)),
@@ -117,7 +117,7 @@ def test_imm_rules_with_registered_centres(
     for name in ("AUSY", "GBLO", "CATO", "CAMO"):
         register(
             name,
-            kdt.CalendarSingle(
+            kdt.Calendar.from_holidays(
                 kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 10), D(2026, 12, 14)]
             ),
         )
@@ -137,7 +137,7 @@ def test_imm_month_offset_uses_selected_convention(name: str) -> None:
 
 
 def test_roll(register: Callable[[str, object], object]) -> None:
-    register("X", kdt.CalendarSingle(kdt.Weekend.SATURDAY_SUNDAY))
+    register("X", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY))
     following = parse("FOLLOWING,X")
     saturday, friday = D(2026, 1, 31), D(2026, 1, 30)
     for d, tenor, expected in (

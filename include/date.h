@@ -57,7 +57,7 @@ inline constexpr std::chrono::weekday invalid_weekday{8};
  * a date propagates it; field accessors (year(), month(), …) require a valid
  * date.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(ymd) date
+class DATETIME_VISIBILITY date
 {
 public:
     using sys_days = std::chrono::sys_days;

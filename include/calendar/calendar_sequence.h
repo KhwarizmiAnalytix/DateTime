@@ -27,7 +27,7 @@ namespace datetime
  *
  * calendar_union is the opposite combination: a business day in any calendar.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_sequence : public calendar
+class DATETIME_VISIBILITY calendar_sequence : public calendar
 {
 public:
     DATETIME_API ~calendar_sequence() override;

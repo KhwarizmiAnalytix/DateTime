@@ -364,6 +364,7 @@ class SetupTests(unittest.TestCase):
                 generate(build)
             parse, java, capi = generate_command.call_args_list
             self.assertIn("--languages=java", parse.args)
+            self.assertIn(f"--config={ROOT / 'bindings' / 'xbind.toml'}", parse.args)
             self.assertEqual([call.args[4] for call in (java, capi)], ["java", "capi"])
 
     def test_binding_flags_come_from_this_repository_only(self) -> None:

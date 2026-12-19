@@ -1,15 +1,15 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""Every business day convention named by an enum, through the DateTime Excel add-in.
+"""Every business day convention, through the DateTime Excel add-in.
 
     python check_bdc_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
 
-DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION.NEW takes the name of the convention in any case and
-a calendar object. Text names the conventions as well, but only with a calendar registered under a
-name; the object takes the calendar itself. Every expected date comes from `datetime`, never from
-the library, and every day of two years is adjusted by every convention. `python Scripts/setup.py config.build.bindings.test` runs this as the test
-DateTime.bindings.excel.check_bdc_excel.
+Excel sees one convention class: DT.BUSINESS_DAY_CONVENTION.NEW reads the text of from_string
+("FOLLOWING,GBLO"), with the calendar registered under a name, and the class offers ADJUST and ROLL.
+Every expected date comes from `datetime`, never from the library, and every day of two years is
+adjusted by every convention. `python Scripts/setup.py config.build.bindings.test` runs this as the
+test DateTime.bindings.excel.check_bdc_excel.
 """
 
 import datetime as dt
@@ -39,7 +39,7 @@ row = 0
 
 D = dt.date
 ONE = dt.timedelta(1)
-NEW = "DT.BUSINESS_DAY_CONVENTION_FROM_CONVENTION"
+NEW = "DT.BUSINESS_DAY_CONVENTION"
 
 
 def ok(cond: object, what: str) -> None:
@@ -200,7 +200,8 @@ REFERENCE: dict[str, Callable[[dt.date], dt.date]] = {
     "LAST_BUSINESS_DAY": lambda d: preceding(month_end(d)),
     "FIRST_BUSINESS_DAY": lambda d: following(month_start(d)),
     "IMM": imm,
-    "IMMCAD": lambda d: preceding(two_weekdays_before(imm(d))),
+    # GBLO, CATO and CAMO are not registered: London is a plain weekend
+    "IMMCAD": lambda d: two_weekdays_before(imm(d)),
     "IMM_CDS": imm_cds,
     "IMMAUD": lambda d: step(sfe(d), -1),
     "IMMNZD": imm_nzd,
@@ -222,8 +223,8 @@ NEEDS_CALENDAR = {
     "TBILL",
     "MODIFIED_FOLLOWING_BI_MONTHLY",
 }
-# The conventions that text names, with the text. IMMCAD and IMMAUD are left out: text takes their
-# calendars from the registry, under the names GBLO, CATO, CAMO and AUSY.
+# The text of each convention. IMMCAD reads GBLO, CATO and CAMO from the registry, and none of them
+# is registered here; IMMAUD reads AUSY, which is registered below.
 TEXT = {
     "UNADJUSTED": "NONE",
     "FOLLOWING": f"FOLLOWING,{CALENDAR}",
@@ -241,21 +242,24 @@ TEXT = {
     "TBILL": f"TBILL,{CALENDAR}",
     "IMM": "IMM",
     "IMM_CDS": "IMM_CDS",
+    "IMMCAD": "IMMCAD",
+    "IMMAUD": "IMMAUD",
     "IMMNZD": "IMMNZD",
     "FRN": f"FRN,{CALENDAR}",
 }
 
 closed = call(
-    "DT.CALENDAR_SINGLE.NEW",
+    "DT.CALENDAR.FROM_HOLIDAYS",
     "SATURDAY_SUNDAY",
     [[serial(d)] for d in HOLIDAYS],
     cell=cell(),
 )
-call("DT.CALENDAR_REGISTRY.REGISTER_CALENDAR", CALENDAR, closed, cell=cell())
+call("DT.CALENDAR.REGISTER_CALENDAR", CALENDAR, closed, cell=cell())
+call("DT.CALENDAR.REGISTER_CALENDAR", "AUSY", closed, cell=cell())  # read by IMMAUD
 
 
-def convention(name: str, calendar: Any = closed) -> Any:
-    return call(f"{NEW}.NEW", name, calendar, cell=cell())
+def convention(name: str) -> Any:
+    return call(f"{NEW}.NEW", TEXT[name], cell=cell())
 
 
 def adjust(handle: Any, d: dt.date) -> Any:
@@ -269,80 +273,46 @@ functions = sorted(
 )
 ok(
     functions
-    == sorted(
-        "NEW ADJUST ROLL NEXT PREVIOUS ADVANCE CONVENTION REQUIRES_CALENDAR".split()
-    ),
+    == sorted("NEW FROM_STRING ADJUST ROLL ROLL_MARKET_TENOR TO_STRING".split()),
     f"the functions of the class: {functions}",
 )
-
-# ---- which conventions need a calendar ----
-
-for name in REFERENCE:
-    needs = call(f"{NEW}.REQUIRES_CALENDAR", name)
-    ok(needs is (name in NEEDS_CALENDAR), f"{name} needs a calendar: {needs}")
-    ok(
-        call(f"{NEW}.REQUIRES_CALENDAR", name.lower()) is needs,
-        f"{name} in lower case",
-    )
 ok(
-    is_error(call(f"{NEW}.REQUIRES_CALENDAR", "BOGUS")),
-    "an unknown name is an error",
+    not [name for name in xl.functions if name.startswith(NEW + "_")],
+    "no other convention class",
 )
+ok(set(TEXT) == set(REFERENCE), "the text names every convention")
 
-# ---- construction ----
+# ---- construction: the text of from_string ----
 
-plain = call(f"{NEW}.NEW", cell=cell())
-ok(isinstance(plain, str) and plain.startswith("business_day_convention_from_convention:"), plain)
-ok(call(f"{NEW}.CONVENTION", plain) == "UNADJUSTED", "the default is unadjusted")
-ok(adjust(plain, D(2026, 8, 31)) == serial(D(2026, 8, 31)), "unadjusted leaves a holiday")
+follow = call(f"{NEW}.NEW", f"FOLLOWING,{CALENDAR}", cell=cell())
 ok(
-    call(f"{NEW}.CONVENTION", convention("modified_following")) == "MODIFIED_FOLLOWING",
-    "the name reads back, in any case",
+    isinstance(follow, str) and follow.startswith("business_day_convention:"),
+    follow,
+)
+ok(call(f"{NEW}.TO_STRING", follow) == f"FOLLOWING,{CALENDAR}", "the text reads back")
+ok(adjust(follow, D(2026, 8, 31)) == serial(D(2026, 9, 1)), "NEW reads the text")
+same = call(f"{NEW}.FROM_STRING", f"FOLLOWING,{CALENDAR}", cell=cell())
+ok(
+    all(adjust(same, d) == adjust(follow, d) for d in DAYS[::3]),
+    "FROM_STRING agrees with NEW",
 )
 for name in sorted(NEEDS_CALENDAR):
-    bad = call(f"{NEW}.NEW", name, cell=cell())
-    ok(is_error(bad) and "alendar" in call("DT.LASTERROR"), f"{name} without a calendar is an error")
-for bad_name in ("BOGUS", "", "FOLLOWING,X"):
-    bad = call(f"{NEW}.NEW", bad_name, closed, cell=cell())
-    ok(is_error(bad), f"'{bad_name}' is not a convention name")
-ok(is_error(call(f"{NEW}.NEW", "INVALID", closed, cell=cell())), "INVALID is an error")
+    bare = TEXT[name].split(",")[0]
+    ok(is_error(call(f"{NEW}.NEW", bare, cell=cell())), f"{bare} without a calendar is an error")
+for bad_text in (f"EOM,{CALENDAR}", "BOGUS", "", "FOLLOWING,NOT_REGISTERED"):
+    ok(is_error(call(f"{NEW}.NEW", bad_text, cell=cell())), f"'{bad_text}' is an error")
 
 # ---- what each convention does, on every day of two years ----
 
-for name, expected in REFERENCE.items():
+for name in TEXT:
     handle = convention(name)
-    ok(call(f"{NEW}.CONVENTION", handle) == name, f"{name} reads back")
+    expected = REFERENCE[name]
     wrong = [
         (d, date_of(adjust(handle, d)), expected(d))
         for d in DAYS
         if adjust(handle, d) != serial(expected(d))
     ]
     ok(not wrong, f"{name} adjusts every day: {wrong[:2]}")
-
-for name in ("UNADJUSTED", "LAST_DAY", "FIRST_DAY", "IMM", "IMM_CDS", "IMMNZD", "SFE"):
-    without = call(f"{NEW}.NEW", name, cell=cell())
-    with_calendar = convention(name)
-    ok(
-        all(adjust(with_calendar, d) == adjust(without, d) for d in DAYS[::3]),
-        f"{name} ignores a calendar it does not need",
-    )
-imm_cad = call(f"{NEW}.NEW", "IMMCAD", cell=cell())
-ok(
-    all(adjust(imm_cad, d) == serial(two_weekdays_before(imm(d))) for d in DAYS[::3]),
-    "IMMCAD without a calendar: two weekdays before the third Wednesday",
-)
-
-for name, text in TEXT.items():
-    from_text = call("DT.BUSINESS_DAY_CONVENTION.FROM_STRING", text, cell=cell())
-    from_enum = convention(name)
-    ok(
-        all(
-            call("DT.BUSINESS_DAY_CONVENTION.ADJUST", from_text, serial(d))
-            == adjust(from_enum, d)
-            for d in DAYS[::2]
-        ),
-        f"text '{text}' and the enum {name} agree",
-    )
 
 # The cases that the rules exist for
 for name, given, wanted in (
@@ -357,72 +327,38 @@ for name, given, wanted in (
     got = date_of(adjust(convention(name), given))
     ok(got == wanted, f"{name} {given} is {wanted} (got {got})")
 
-# ---- the base class functions work on these objects ----
+# A convention is read from its text in any cell that takes one.
+for name, text in TEXT.items():
+    ok(
+        all(adjust(text, d) == adjust(convention(name), d) for d in DAYS[::11]),
+        f"the text '{text}' stands for the convention {name}",
+    )
+ok(is_error(adjust("FOLLOWING,NOT_REGISTERED", D(2026, 1, 1))), "text that is not a convention is an error")
 
-follow = convention("FOLLOWING")
-ok(
-    call("DT.BUSINESS_DAY_CONVENTION.ADJUST", follow, serial(D(2026, 8, 31)))
-    == serial(D(2026, 9, 1)),
-    "DT.BUSINESS_DAY_CONVENTION.ADJUST takes it",
-)
-ok(
-    isinstance(call("DT.BUSINESS_DAY_CONVENTION.TO_STRING", follow), str),
-    "DT.BUSINESS_DAY_CONVENTION.TO_STRING takes it",
-)
+# ---- tenors: roll ----
+
 market = call("DT.MARKET_TENOR.FROM_STRING", "1IM", cell=cell())
 ok(
-    call(
-        "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
-        follow,
-        serial(D(2027, 1, 19)),
-        market,
-    )
+    call(f"{NEW}.ROLL_MARKET_TENOR", follow, serial(D(2027, 1, 19)), market)
     == serial(D(2027, 2, 17)),
-    "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR takes it",
+    "ROLL_MARKET_TENOR takes a market tenor",
 )
 ok(
-    call(
-        "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
-        follow,
-        serial(D(2027, 1, 19)),
-        "1IM",
-    )
+    call(f"{NEW}.ROLL_MARKET_TENOR", follow, serial(D(2027, 1, 19)), "1IM")
     == serial(D(2027, 2, 17)),
     "a market tenor is read from its text",
 )
-ok(
-    call("DT.BUSINESS_DAY_CONVENTION.ROLL", follow, serial(D(2026, 1, 15)), "3M")
-    == call(f"{NEW}.ROLL", follow, serial(D(2026, 1, 15)), "3M"),
-    "the two ROLL functions agree",
-)
-
-# A convention is read from its text as well: the text that BUSINESS_DAY_CONVENTION.FROM_STRING reads.
-for name, text in TEXT.items():
-    ok(
-        all(
-            call("DT.BUSINESS_DAY_CONVENTION.ADJUST", text, serial(d))
-            == adjust(convention(name), d)
-            for d in DAYS[::11]
-        ),
-        f"the text '{text}' stands for the convention {name}",
-    )
-ok(
-    is_error(call("DT.BUSINESS_DAY_CONVENTION.ADJUST", "FOLLOWING,NOT_REGISTERED", 46000)),
-    "text that is not a convention is an error",
-)
-
-# ---- tenors: roll, next, previous, advance ----
 
 for name in ("FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "NEAREST_FOLLOWING"):
     handle = convention(name)
-    wrong = 0
+    misses = 0
     for d in DAYS[::7]:
         for text, months in (("1M", 1), ("3M", 3), ("-2M", -2), ("1Y", 12), ("-1Y", -12)):
             year, month = divmod(d.year * 12 + d.month - 1 + months, 12)
             last = month_end(D(year, month + 1, 1)).day
             target = D(year, month + 1, min(d.day, last))
-            wrong += call(f"{NEW}.ROLL", handle, serial(d), text) != serial(REFERENCE[name](target))
-    ok(wrong == 0, f"{name} rolls by months and years")
+            misses += call(f"{NEW}.ROLL", handle, serial(d), text) != serial(REFERENCE[name](target))
+    ok(misses == 0, f"{name} rolls by months and years")
 
 for d in DAYS[::5]:
     ok(call(f"{NEW}.ROLL", follow, serial(d), "0D") == serial(following(d)), f"0D from {d}")
@@ -452,40 +388,6 @@ ok(roll(frn, start, "4M") == D(2026, 8, 28), "FRN 4M")
 ok(roll(frn, start, "-1M") == D(2026, 3, 31), "FRN -1M")
 ok(roll(frn, start, "5D") == start + 5 * ONE, "the month rule is for M and Y only")
 
-
-def chain(function: str, handle: Any, d: dt.date, text: str) -> Any:
-    return call(f"{NEW}.{function}", handle, serial(d), text)
-
-
-ok(chain("NEXT", frn, start, "1M") == serial(D(2026, 5, 29)), "next")
-ok(chain("NEXT", frn, D(2026, 5, 29), "1M") == serial(D(2026, 6, 30)), "next again")
-ok(chain("NEXT", frn, D(2026, 6, 30), "3M") == serial(D(2026, 9, 30)), "next 3M")
-ok(chain("PREVIOUS", frn, D(2026, 6, 30), "1M") == serial(D(2026, 5, 29)), "previous")
-ok(chain("PREVIOUS", frn, D(2026, 5, 29), "1M") == serial(D(2026, 4, 30)), "previous again")
-ok(chain("ADVANCE", frn, start, "1M") == chain("NEXT", frn, start, "1M"), "advance forward")
-ok(
-    chain("ADVANCE", frn, D(2026, 6, 30), "-1M") == chain("PREVIOUS", frn, D(2026, 6, 30), "1M"),
-    "advance back",
-)
-day = start
-for month in range(5, 11):
-    day = date_of(chain("NEXT", frn, day, "1M"))
-    last = preceding(month_end(D(2026, month, 1)))
-    ok(day == last, f"the chain ends month {month} on its last business day")
-
-sfe_rule = convention("SFE")
-ok(chain("NEXT", sfe_rule, D(2026, 8, 14), "1W") == serial(D(2026, 9, 11)), "SFE next by a week")
-ok(chain("NEXT", sfe_rule, D(2026, 8, 14), "1M") == serial(D(2026, 9, 11)), "SFE next by a month")
-ok(chain("PREVIOUS", sfe_rule, D(2026, 8, 14), "1M") == serial(D(2026, 7, 10)), "SFE previous")
-
-for text in ("0D", "0M", "-1M", "3B", "-3B"):
-    ok(is_error(chain("NEXT", frn, start, text)), f"next {text} is an error")
-for text in ("0D", "0M"):
-    ok(is_error(chain("PREVIOUS", frn, start, text)), f"previous {text} is an error")
-ok(is_error(chain("ADVANCE", frn, start, "0M")), "advance by nothing is an error")
-cds = convention("IMM_CDS")
-ok(chain("NEXT", cds, D(2026, 3, 20), "3M") == serial(D(2026, 6, 20)), "IMM_CDS next")
-ok(is_error(chain("PREVIOUS", cds, D(2026, 6, 20), "1M")), "IMM_CDS only moves forward")
-
-call("DT.CALENDAR_REGISTRY.UNREGISTER_CALENDAR", CALENDAR)
+call("DT.CALENDAR.UNREGISTER_CALENDAR", CALENDAR)
+call("DT.CALENDAR.UNREGISTER_CALENDAR", "AUSY")
 print(f"ALL {n} BUSINESS DAY CONVENTION EXCEL CHECKS PASSED")

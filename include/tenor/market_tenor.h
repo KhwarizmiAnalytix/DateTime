@@ -17,13 +17,13 @@
 
 namespace datetime
 {
-// XsigmaBind needs module-level enums to preserve the existing binding names.
+// XBind needs module-level enums to preserve the existing binding names.
 #ifndef __XSIGMA_WRAP__
-class DATETIME_VISIBILITY DATETIME_EXPOSE market_tenor
+class DATETIME_VISIBILITY market_tenor
 {
 public:
 #endif
-    enum class DATETIME_EXPOSE market_tenor_kind : int
+    enum class market_tenor_kind : int
     {
         DURATION,
         SETTLEMENT,
@@ -36,7 +36,7 @@ public:
 #ifndef __XSIGMA_WRAP__
     // Already inside the owning class in the native API.
 #else
-class DATETIME_VISIBILITY DATETIME_EXPOSE market_tenor
+class DATETIME_VISIBILITY market_tenor
 {
 public:
 #endif
@@ -49,7 +49,7 @@ public:
         return static_cast<market_tenor_kind>(value_.index());
     }
     /// Return a copy so that accessing a temporary parsed label is safe.
-    template <class T> DATETIME_HIDE T get() const
+    template <class T> T get() const
     {
         const auto* value = std::get_if<T>(&value_);
         DATETIME_CHECK_VALUE(value != nullptr, "Unexpected market tenor kind");
@@ -64,7 +64,7 @@ public:
     DATETIME_API date month_boundary(int floating_year) const;
     DATETIME_API date meeting_date(
         const date& reference, int schedule_bank, const calendar_dates& decisions) const;
-    DATETIME_HIDE std::optional<tenor> as_duration() const
+    std::optional<tenor> as_duration() const
     {
         if (const auto* duration = std::get_if<tenor>(&value_))
         {

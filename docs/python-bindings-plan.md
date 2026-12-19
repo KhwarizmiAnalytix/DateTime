@@ -60,13 +60,13 @@ A trial annotation of the remaining headers (FpML aside) found three things it c
 | `std::chrono::weekday` | roll-to-weekday conventions | a `Weekday` enum |
 | `create() const&` and `create() &&` | schedule builder | bind the first; today the generated code does not compile |
 
-Python pickling and copying: `CalendarSingle`, `CalendarSequence`, `CalendarUnion`,
-`DayCountFraction` (a `BUS/252` copy equals the original) and text-built conventions are
-picklable. A script's own subclass of `Calendar` or `BusinessDayConvention` is pickled by
-class and attributes, and refused with `pickle.PicklingError` when its class needs
-constructor arguments. A convention built from text names its calendars, so it can only be
-unpickled where they are registered. A read-only list property such as `CalendarSingle.dates`
-raises `TypeError` on any change instead of silently changing a copy.
+Python pickling and copying: `DayCountFraction` (pickled as its text and calendar; a `BUS/252`
+copy equals the original) and conventions are picklable. A convention names its calendars, so
+it can only be unpickled where they are registered. A calendar that C++ made
+(`Calendar.from_holidays`, `Calendar.from_string`) is not picklable: the bindings expose
+`Calendar` alone, which has no state to save. A script's own subclass of `Calendar` is pickled
+by class and attributes, and refused with `pickle.PicklingError` when its class needs
+constructor arguments.
 
 Also for Python: keyword arguments for plain structs (`PaymentDates(term=True)`), `repr`,
 equality and pickle (fault 8), type stubs (`.pyi`), and `__version__`.
@@ -77,7 +77,7 @@ equality and pickle (fault 8), type stubs (`.pyi`), and `__version__`.
 
 | Part | Work |
 |---|---|
-| Convention types: an enum value and a calendar object, where text needs the calendar registered under a name | Done: `BusinessDayConventionType` and `BusinessDayConventionFromConvention`, tested in Python, Java, C# and Excel |
+| What the bindings show | Done: `BusinessDayConvention` (made from text; `adjust`, `roll`), `DayCountFraction` (made from text, with an optional calendar), and one calendar class, `Calendar` (`from_holidays`, `from_string`, the registry); the other calendar classes, the convention enum and `meeting_date` stay in C++. Tested in Python, Java, C# and Excel |
 | Day count name of a type: `to_string` | Annotate, with a clearer name, because Python puts it at module level |
 | Date tools: month ends, nth weekday, leap days | Small free functions, because a C++ `date` is a `datetime.date` in Python |
 | Schedules: 11 structs, 4 enums, builder, `schedule` | Annotate, after step 2 |
@@ -92,7 +92,7 @@ leg = ScheduleParameters(
     effective_date=date(2026, 1, 15), termination_date="5Y",
     calculation_period_frequency="3M",
     calculation_period_dates_adjustments=BusinessDayConvention.from_string("MODFOLLOWING,GBLO"),
-    day_count_fraction=DayCountFraction(DayCountFractionType.ACT_360))
+    day_count_fraction=DayCountFraction("ACT/360"))
 for period in Schedule(leg).periods():
     print(period.adjusted_start_date, period.adjusted_end_date, period.year_fraction)
 ```

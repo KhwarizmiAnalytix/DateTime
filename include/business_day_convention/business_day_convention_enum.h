@@ -15,7 +15,7 @@ namespace datetime
  * @enum business_day_convention_enum
  * @brief Enumeration of business day conventions.
  */
-enum class DATETIME_EXPOSE business_day_convention_enum : int
+enum class business_day_convention_enum : int
 {
     /**< No adjustment is made. */
     UNADJUSTED,

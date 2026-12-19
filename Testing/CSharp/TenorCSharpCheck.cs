@@ -329,13 +329,13 @@ public static class TenorCSharpCheck
                     Check(rule.Roll(start, new MarketTenor($"{n}IM")) == rule.Roll(start, $"{n}M"), $"{name} {start} {n}IM is {n}M");
         }
         var wednesday = ThirdWednesday(2027, 3);
-        CalendarRegistry.RegisterCalendar("TENOR_IMM", new CalendarSingle(Weekend.SaturdaySunday, Days(wednesday)));
+        Calendar.RegisterCalendar("TENOR_IMM", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(wednesday)));
         try
         {
             Check(Convention("FOLLOWING,TENOR_IMM").Roll(D(2027, 2, 1), new MarketTenor("1IM")) == wednesday.AddDays(1), "a closed third Wednesday: following");
             Check(Convention("PRECEDING,TENOR_IMM").Roll(D(2027, 2, 1), new MarketTenor("1IM")) == wednesday.AddDays(-1), "a closed third Wednesday: preceding");
         }
-        finally { CalendarRegistry.UnregisterCalendar("TENOR_IMM"); }
+        finally { Calendar.UnregisterCalendar("TENOR_IMM"); }
         Check(Convention("NONE").Roll(D(2027, 1, 31), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM is this month's third Wednesday");
         Throws<ArgumentException>(() => Convention("NONE").Roll(null, new MarketTenor("1IM")), "an IMM offset from no date");
     }
@@ -357,7 +357,7 @@ public static class TenorCSharpCheck
 
     static void TestSettlement()
     {
-        var weekdays = new CalendarSingle(Weekend.SaturdaySunday);
+        var weekdays = Calendar.FromHolidays(Weekend.SaturdaySunday)!;
         foreach (int lag in new[] { 0, 1, 2, 3, 5 })
             for (int i = 0; i < 14; i++)
             {
@@ -372,7 +372,7 @@ public static class TenorCSharpCheck
                 Check(sn.SettlementStart(trade, weekdays, lag) == spot && sn.SettlementEnd(trade, weekdays, lag) == WeekdayStep(spot), $"SN {trade} lag {lag}");
                 Check(new MarketTenor("SPOT").SpotDate(trade, weekdays, lag) == spot, $"SPOT {trade} lag {lag}");
             }
-        var closed = new CalendarSingle(Weekend.SaturdaySunday, Days(Holidays));
+        var closed = Calendar.FromHolidays(Weekend.SaturdaySunday, Days(Holidays))!;
         var thursday = D(2026, 12, 24);
         Check(new MarketTenor("SPOT").SpotDate(thursday, closed, 2) == D(2026, 12, 30), "spot over the holidays");
         Check(new MarketTenor("SN").SettlementStart(thursday, closed, 2) == D(2026, 12, 30), "SN start over the holidays");
@@ -394,7 +394,6 @@ public static class TenorCSharpCheck
         Throws<ArgumentException>(() => new MarketTenor("SPOT").SpotDate(null, weekdays, 2), "spot with no date");
 
         // each accessor works for its own kind only
-        var decisions = new CalendarDates(Days(friday));
         foreach (var text in new[] { "3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB" })
         {
             var label = new MarketTenor(text);
@@ -410,7 +409,6 @@ public static class TenorCSharpCheck
                 Throws<ArgumentException>(() => label.Month(), text + " month");
             }
             if (label.Kind() != MarketTenorKind.NamedMonth) Throws<ArgumentException>(() => label.MonthBoundary(2027), text + " month boundary");
-            if (label.Kind() != MarketTenorKind.PolicyMeeting) Throws<ArgumentException>(() => label.MeetingDate(friday, 1, decisions), text + " meeting date");
         }
     }
 
@@ -431,25 +429,6 @@ public static class TenorCSharpCheck
             Check(new MarketTenor($"1CB[{i + 1}]").ToString() == "1" + banks[i], banks[i] + " prints by name");
             Check(new MarketTenor("2" + banks[i]).Kind() == MarketTenorKind.PolicyMeeting, banks[i] + " is a meeting");
         }
-        var meetings = new[] { D(2027, 1, 28), D(2027, 3, 18), D(2027, 4, 29), D(2027, 6, 10), D(2027, 7, 22) };
-        var schedule = new CalendarDates(Days(meetings));
-        var reference = D(2027, 2, 4);
-        Check(new MarketTenor("1ECB").MeetingDate(reference, 2, schedule) == meetings[1], "next meeting");
-        Check(new MarketTenor("2ECB").MeetingDate(reference, 2, schedule) == meetings[2], "second meeting");
-        Check(new MarketTenor("4ECB").MeetingDate(reference, 2, schedule) == meetings[4], "fourth meeting");
-        Check(new MarketTenor("1ECB").MeetingDate(meetings[1], 2, schedule) == meetings[2], "a meeting today counts as past");
-        Check(new MarketTenor("-1ECB").MeetingDate(reference, 2, schedule) == meetings[0], "previous meeting");
-        Check(new MarketTenor("-1ECB").MeetingDate(meetings[1], 2, schedule) == meetings[0], "previous of a meeting day");
-        Throws<ArgumentException>(() => new MarketTenor("1ECB").MeetingDate(reference, 3, schedule), "another bank's schedule");
-        Throws<IndexOutOfRangeException>(() => new MarketTenor("1ECB").MeetingDate(reference, 2, new CalendarDates(new List<DateOnly?>())), "an empty schedule");
-        Throws<IndexOutOfRangeException>(() => new MarketTenor("5ECB").MeetingDate(reference, 2, schedule), "a fifth meeting after the fourth");
-        Throws<IndexOutOfRangeException>(() => new MarketTenor("-5ECB").MeetingDate(reference, 2, schedule), "a fifth meeting before");
-    }
-
-    sealed class Weekly : BusinessDayConvention
-    {
-        public override DateOnly? Adjust(DateOnly? baseDate) => baseDate;
-        public override DateOnly? Roll(DateOnly? d, string t) => d!.Value.AddDays(7 * int.Parse(t[..^1]));
     }
 
     // ---- the only way to add a tenor to a date ----
@@ -468,15 +447,12 @@ public static class TenorCSharpCheck
                 bool tenor = parameters.Contains(typeof(MarketTenor)) || (type == typeof(MarketTenor) && !method.IsStatic) || parameters.Contains(typeof(string));
                 if (date && tenor && method.ReturnType == typeof(DateOnly?)) takers.Add(Describe(method));
             }
-        // Roll adds a tenor, and so do Next, Previous and Advance of a convention made from an enum
-        // (the roll sequence of ISDA 4.11). The four methods of a market tenor find the date a label
-        // names (spot, a settlement interval, a meeting) from inputs a label cannot hold; they do not add it.
+        // Roll adds a tenor. The three methods of a market tenor find the date a label names (spot, a
+        // settlement interval) from inputs a label cannot hold; they do not add it. (MeetingDate, which
+        // takes a schedule of meetings, stays in C++ with the schedule class.)
         var expected = new[]
         {
-            "BusinessDayConvention.Roll", "BusinessDayConventionFromConvention.Advance",
-            "BusinessDayConventionFromConvention.Next", "BusinessDayConventionFromConvention.Previous",
-            "BusinessDayConventionFromConvention.Roll", "MarketTenor.MeetingDate", "MarketTenor.SettlementEnd",
-            "MarketTenor.SettlementStart", "MarketTenor.SpotDate",
+            "BusinessDayConvention.Roll", "MarketTenor.SettlementEnd", "MarketTenor.SettlementStart", "MarketTenor.SpotDate",
         };
         Check(takers.SetEquals(expected), "methods taking a date and a tenor: " + string.Join(", ", takers));
         var rolls = typeof(BusinessDayConvention).GetMethods().Where(m => m.Name == "Roll").Select(m => m.GetParameters()[1].ParameterType).ToList();
@@ -490,14 +466,11 @@ public static class TenorCSharpCheck
         Check(Enum.GetValues<TenorUnit>().ToDictionary(u => u.ToString(), u => (int)u)
             .OrderBy(p => p.Value).Select(p => p.Key + "=" + p.Value)
             .SequenceEqual(new[] { "Invalid=-1", "Day=0", "BusinessDay=1", "Week=2", "Month=3", "Year=4" }), "the units");
-
-        var weekly = new Weekly();
-        Check(weekly.Roll(D(2026, 1, 1), "2W") == D(2026, 1, 15), "a C# convention takes over Roll");
     }
 
     public static int Main()
     {
-        CalendarRegistry.RegisterCalendar(Cal, new CalendarSingle(Weekend.SaturdaySunday, Days(Holidays)));
+        Calendar.RegisterCalendar(Cal, Calendar.FromHolidays(Weekend.SaturdaySunday, Days(Holidays)));
         try
         {
             TestLabels();
@@ -509,7 +482,7 @@ public static class TenorCSharpCheck
             TestNamedMonthsAndMeetings();
             TestRollIsTheOnlyWayToAddATenor();
         }
-        finally { CalendarRegistry.UnregisterCalendar(Cal); }
+        finally { Calendar.UnregisterCalendar(Cal); }
         Console.WriteLine("ALL " + checks + " TENOR CHECKS PASSED");
         return 0;
     }

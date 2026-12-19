@@ -4,6 +4,10 @@
 #ifndef DATETIME_CALENDAR_CALENDAR_H
 #define DATETIME_CALENDAR_CALENDAR_H
 
+#include <string>
+#include <vector>
+
+#include "calendar/weekend_enum.h"
 #include "common/datetime_export.h"
 #include "date.h"
 
@@ -25,12 +29,54 @@ namespace datetime
  * number_of_business_days rejects it.
  *
  * Calendars are passed as ptr_const<calendar>. Named calendars live in
- * calendar_registry (calendar/calendar_registry.h), not in this class.
+ * calendar_registry (calendar/calendar_registry.h); the static functions
+ * below reach it and build any calendar, so that the bindings need no other
+ * calendar class.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_EXTENSIBLE calendar
+class DATETIME_VISIBILITY calendar
 {
 public:
     DATETIME_API virtual ~calendar();
+
+    /**
+     * @brief The calendar named by @p registered_names: single, sequence or union.
+     *
+     * calendar_registry::from_string: one name is the registered calendar,
+     * "GBLO+USNY" a calendar_sequence (a business day in every calendar),
+     * "GBLO~USNY" a calendar_union (a business day in any). '+' binds tighter
+     * than '~': "GBLO+USNY~JPTO" is the union of GBLO+USNY and JPTO.
+     *
+     * @param registered_names Registered names, combined with '+' and '~'.
+     * @throws std::invalid_argument if a name is empty or not registered.
+     */
+    DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> from_string(
+        const std::string& registered_names);
+
+    /**
+     * @brief A single calendar (calendar_single): @p weekend plus @p holidays.
+     *
+     * @param weekend  Weekend days.
+     * @param holidays Holidays; their order does not matter.
+     */
+    DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> from_holidays(
+        weekend_enum weekend, const std::vector<date>& holidays = {});
+
+    /**
+     * @brief Registers @p value under @p name, so that from_string and
+     * business_day_convention::from_string find it; replaces an earlier entry.
+     *
+     * @param name  Name of the calendar, such as "GBLO".
+     * @param value The calendar.
+     * @throws std::invalid_argument if @p name is empty or contains ',', '+' or '~',
+     *         or @p value is null.
+     */
+    DATETIME_API static void register_calendar(const std::string& name, ptr_const<calendar> value);
+
+    /// Removes the calendar registered under @p name; does nothing if there is none.
+    DATETIME_API static void unregister_calendar(const std::string& name);
+
+    /// True if a calendar is registered under @p name.
+    DATETIME_NODISCARD DATETIME_API static bool is_registered(const std::string& name);
 
     /**
      * @brief Adds a specified number of business days to a given date.

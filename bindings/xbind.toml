@@ -1,0 +1,72 @@
+# Binding selection and packaging for DateTime. Run xbind init . after changes.
+[bindings]
+languages = ["python", "java", "excel"]
+
+[library]
+target = "DateTime"
+prefix = "DATETIME"
+namespace = "datetime"
+version = "1.0.0"
+license = "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial"
+include = ["include"]
+headers = [
+    "include/business_day_convention/business_day_convention.h",
+    "include/calendar/calendar.h",
+    "include/calendar/weekend_enum.h",
+    "include/date.h",
+    "include/day_count_fraction/day_count_context.h",
+    "include/day_count_fraction/day_count_fraction.h",
+    "include/day_count_fraction/day_count_fraction_enum.h",
+    "include/tenor/market_tenor.h",
+    "include/tenor/tenor.h",
+]
+
+# Scripts see three classes: business_day_convention, day_count_fraction and calendar, each
+# made from its text by from_string (the binding constructor), and the values they take.
+# calendar's static functions register calendars and build a single one; the classes that
+# implement conventions and calendars stay in C++.
+[expose]
+classes = [
+    "business_day_convention",
+    "calendar",
+    "date",
+    "day_count_context",
+    "day_count_fraction",
+    "market_tenor",
+    "tenor",
+]
+enums = [
+    "day_count_fraction_enum",
+    "market_tenor_kind",
+    "tenor_unit_enum",
+    "weekend_enum",
+]
+
+# Names are relative to the datetime namespace. Use a signature for each overload.
+[annotations]
+date = ["value=ymd"]
+tenor = ["value=string"]
+calendar = ["extensible"]
+"business_day_convention::roll(const date &, const market_tenor &)" = ["excel=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR"]
+"market_tenor::get" = ["hide"]
+"market_tenor::as_duration" = ["hide"]
+"market_tenor::meeting_date" = ["hide"]  # takes calendar_dates, which stays in C++
+"day_count_fraction::day_count_fraction" = ["hide"]
+"day_count_fraction::type" = ["property"]
+"day_count_fraction::holiday_list" = ["property"]
+"day_count_fraction::year_fraction(const date &, const date &)" = ["only=excel", "excel=DT.YEARFRAC"]
+"day_count_fraction::year_fraction(const date &, const date &, const day_count_context &)" = ["only=excel", "excel=DT.YEARFRAC"]
+
+[python]
+package = "khwarizmi.datetime"
+
+# Prefix of Excel function names; empty: the macro prefix.
+[excel]
+prefix = "DT"
+
+# Cache defaults for the library's own CMake build (-D still wins).
+[cmake]
+DATETIME_ENABLE_FPML = false
+
+# Python packages whose types this library uses, with their exact version.
+[dependencies]

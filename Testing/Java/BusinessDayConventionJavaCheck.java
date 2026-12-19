@@ -4,8 +4,7 @@
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,12 +12,11 @@ import java.util.function.UnaryOperator;
 import khwarizmi.datetime.*;
 
 /**
- * Every business day convention named by an enum, through the Java binding: ctest runs it as
- * DateTime.bindings.java.BusinessDayConventionJavaCheck. BusinessDayConventionType lists the
- * conventions and BusinessDayConventionFromConvention applies one to a calendar. Text names them as
- * well, but only with a calendar registered under a name; the enum takes the calendar object itself.
- * Every expected date comes from java.time, never from the library, and every day of two years is
- * adjusted by every convention.
+ * Every business day convention, through the Java binding: ctest runs it as
+ * DateTime.bindings.java.BusinessDayConventionJavaCheck. Java sees one convention class: its
+ * constructor reads the text of from_string ("FOLLOWING,GBLO"), with the calendar registered under
+ * a name, and it offers adjust and roll. Every expected date comes from java.time, never from the
+ * library, and every day of two years is adjusted by every convention.
  */
 public class BusinessDayConventionJavaCheck {
     static int checks = 0;
@@ -39,8 +37,6 @@ public class BusinessDayConventionJavaCheck {
         Throwable t = thrown(r);
         check(type.isInstance(t), what + " throws " + type.getSimpleName() + " (got " + t + ")");
     }
-
-    static final BusinessDayConventionType T_UNADJUSTED = BusinessDayConventionType.UNADJUSTED;
 
     // ---- the expected values: plain date arithmetic ----
 
@@ -143,119 +139,107 @@ public class BusinessDayConventionJavaCheck {
         return day;
     }
 
-    static final Map<BusinessDayConventionType, UnaryOperator<LocalDate>> REFERENCE = new EnumMap<>(BusinessDayConventionType.class);
+    static final Map<String, UnaryOperator<LocalDate>> REFERENCE = new LinkedHashMap<>();
     static {
-        REFERENCE.put(BusinessDayConventionType.UNADJUSTED, day -> day);
-        REFERENCE.put(BusinessDayConventionType.FOLLOWING, BusinessDayConventionJavaCheck::following);
-        REFERENCE.put(BusinessDayConventionType.PRECEDING, BusinessDayConventionJavaCheck::preceding);
-        REFERENCE.put(BusinessDayConventionType.MODIFIED_FOLLOWING, BusinessDayConventionJavaCheck::modFollowing);
-        REFERENCE.put(BusinessDayConventionType.MODIFIED_PRECEDING, BusinessDayConventionJavaCheck::modPreceding);
-        REFERENCE.put(BusinessDayConventionType.NEAREST_FOLLOWING, BusinessDayConventionJavaCheck::nearestFollowing);
-        REFERENCE.put(BusinessDayConventionType.NEAREST_PRECEDING, BusinessDayConventionJavaCheck::nearestPreceding);
-        REFERENCE.put(BusinessDayConventionType.LAST_DAY, BusinessDayConventionJavaCheck::monthEnd);
-        REFERENCE.put(BusinessDayConventionType.FIRST_DAY, BusinessDayConventionJavaCheck::monthStart);
-        REFERENCE.put(BusinessDayConventionType.LAST_BUSINESS_DAY, BusinessDayConventionJavaCheck::lastBusinessDay);
-        REFERENCE.put(BusinessDayConventionType.FIRST_BUSINESS_DAY, BusinessDayConventionJavaCheck::firstBusinessDay);
-        REFERENCE.put(BusinessDayConventionType.IMM, BusinessDayConventionJavaCheck::imm);
-        REFERENCE.put(BusinessDayConventionType.IMM_CDS, BusinessDayConventionJavaCheck::immCds);
-        REFERENCE.put(BusinessDayConventionType.IMMAUD, BusinessDayConventionJavaCheck::immAud);
-        REFERENCE.put(BusinessDayConventionType.IMMNZD, BusinessDayConventionJavaCheck::immNzd);
-        REFERENCE.put(BusinessDayConventionType.FRN, BusinessDayConventionJavaCheck::modFollowing);
-        REFERENCE.put(BusinessDayConventionType.SFE, BusinessDayConventionJavaCheck::sfe);
-        REFERENCE.put(BusinessDayConventionType.TBILL, BusinessDayConventionJavaCheck::tbill);
-        REFERENCE.put(BusinessDayConventionType.MODIFIED_FOLLOWING_BI_MONTHLY, BusinessDayConventionJavaCheck::biMonthly);
+        REFERENCE.put("UNADJUSTED", day -> day);
+        REFERENCE.put("FOLLOWING", BusinessDayConventionJavaCheck::following);
+        REFERENCE.put("PRECEDING", BusinessDayConventionJavaCheck::preceding);
+        REFERENCE.put("MODIFIED_FOLLOWING", BusinessDayConventionJavaCheck::modFollowing);
+        REFERENCE.put("MODIFIED_PRECEDING", BusinessDayConventionJavaCheck::modPreceding);
+        REFERENCE.put("NEAREST_FOLLOWING", BusinessDayConventionJavaCheck::nearestFollowing);
+        REFERENCE.put("NEAREST_PRECEDING", BusinessDayConventionJavaCheck::nearestPreceding);
+        REFERENCE.put("LAST_DAY", BusinessDayConventionJavaCheck::monthEnd);
+        REFERENCE.put("FIRST_DAY", BusinessDayConventionJavaCheck::monthStart);
+        REFERENCE.put("LAST_BUSINESS_DAY", BusinessDayConventionJavaCheck::lastBusinessDay);
+        REFERENCE.put("FIRST_BUSINESS_DAY", BusinessDayConventionJavaCheck::firstBusinessDay);
+        REFERENCE.put("IMM", BusinessDayConventionJavaCheck::imm);
+        REFERENCE.put("IMM_CDS", BusinessDayConventionJavaCheck::immCds);
+        REFERENCE.put("IMMAUD", BusinessDayConventionJavaCheck::immAud);
+        REFERENCE.put("IMMNZD", BusinessDayConventionJavaCheck::immNzd);
+        REFERENCE.put("FRN", BusinessDayConventionJavaCheck::modFollowing);
+        REFERENCE.put("SFE", BusinessDayConventionJavaCheck::sfe);
+        REFERENCE.put("TBILL", BusinessDayConventionJavaCheck::tbill);
+        REFERENCE.put("MODIFIED_FOLLOWING_BI_MONTHLY", BusinessDayConventionJavaCheck::biMonthly);
     }
 
-    static final Set<BusinessDayConventionType> NEEDS_CALENDAR = EnumSet.of(
-        BusinessDayConventionType.FOLLOWING, BusinessDayConventionType.PRECEDING,
-        BusinessDayConventionType.MODIFIED_FOLLOWING, BusinessDayConventionType.MODIFIED_PRECEDING,
-        BusinessDayConventionType.NEAREST_FOLLOWING, BusinessDayConventionType.NEAREST_PRECEDING,
-        BusinessDayConventionType.LAST_BUSINESS_DAY, BusinessDayConventionType.FIRST_BUSINESS_DAY,
-        BusinessDayConventionType.FRN, BusinessDayConventionType.TBILL,
-        BusinessDayConventionType.MODIFIED_FOLLOWING_BI_MONTHLY);
+    static final Set<String> NEEDS_CALENDAR = Set.of(
+        "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING", "NEAREST_FOLLOWING",
+        "NEAREST_PRECEDING", "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+        "MODIFIED_FOLLOWING_BI_MONTHLY");
 
     /**
      * The conventions that text names, with the text. IMMCAD and IMMAUD are left out: text takes
      * their calendars from the registry, under the names GBLO, CATO, CAMO and AUSY.
      */
-    static final Map<BusinessDayConventionType, String> TEXT = new EnumMap<>(BusinessDayConventionType.class);
+    static final Map<String, String> TEXT = new LinkedHashMap<>();
     static {
-        TEXT.put(BusinessDayConventionType.UNADJUSTED, "NONE");
-        TEXT.put(BusinessDayConventionType.FOLLOWING, "FOLLOWING," + CAL);
-        TEXT.put(BusinessDayConventionType.PRECEDING, "PRECEDING," + CAL);
-        TEXT.put(BusinessDayConventionType.MODIFIED_FOLLOWING, "MODFOLLOWING," + CAL);
-        TEXT.put(BusinessDayConventionType.MODIFIED_PRECEDING, "MODPRECEDING," + CAL);
-        TEXT.put(BusinessDayConventionType.NEAREST_FOLLOWING, "NEAREST_FOLLOWING," + CAL);
-        TEXT.put(BusinessDayConventionType.NEAREST_PRECEDING, "NEAREST_PRECEDING," + CAL);
-        TEXT.put(BusinessDayConventionType.LAST_DAY, "EOM");
-        TEXT.put(BusinessDayConventionType.FIRST_DAY, "FIRST_DAY");
-        TEXT.put(BusinessDayConventionType.LAST_BUSINESS_DAY, "LAST_BUSINESS_DAY," + CAL);
-        TEXT.put(BusinessDayConventionType.FIRST_BUSINESS_DAY, "FIRST_BUSINESS_DAY," + CAL);
-        TEXT.put(BusinessDayConventionType.MODIFIED_FOLLOWING_BI_MONTHLY, "MODIFIED_FOLLOWING_BI_MONTHLY," + CAL);
-        TEXT.put(BusinessDayConventionType.SFE, "SFE");
-        TEXT.put(BusinessDayConventionType.TBILL, "TBILL," + CAL);
-        TEXT.put(BusinessDayConventionType.IMM, "IMM");
-        TEXT.put(BusinessDayConventionType.IMM_CDS, "IMM_CDS");
-        TEXT.put(BusinessDayConventionType.IMMNZD, "IMMNZD");
-        TEXT.put(BusinessDayConventionType.FRN, "FRN," + CAL);
+        TEXT.put("UNADJUSTED", "NONE");
+        TEXT.put("FOLLOWING", "FOLLOWING," + CAL);
+        TEXT.put("PRECEDING", "PRECEDING," + CAL);
+        TEXT.put("MODIFIED_FOLLOWING", "MODFOLLOWING," + CAL);
+        TEXT.put("MODIFIED_PRECEDING", "MODPRECEDING," + CAL);
+        TEXT.put("NEAREST_FOLLOWING", "NEAREST_FOLLOWING," + CAL);
+        TEXT.put("NEAREST_PRECEDING", "NEAREST_PRECEDING," + CAL);
+        TEXT.put("LAST_DAY", "EOM");
+        TEXT.put("FIRST_DAY", "FIRST_DAY");
+        TEXT.put("LAST_BUSINESS_DAY", "LAST_BUSINESS_DAY," + CAL);
+        TEXT.put("FIRST_BUSINESS_DAY", "FIRST_BUSINESS_DAY," + CAL);
+        TEXT.put("MODIFIED_FOLLOWING_BI_MONTHLY", "MODIFIED_FOLLOWING_BI_MONTHLY," + CAL);
+        TEXT.put("SFE", "SFE");
+        TEXT.put("TBILL", "TBILL," + CAL);
+        TEXT.put("IMM", "IMM");
+        TEXT.put("IMM_CDS", "IMM_CDS");
+        TEXT.put("IMMNZD", "IMMNZD");
+        TEXT.put("FRN", "FRN," + CAL);
+        TEXT.put("IMMAUD", "IMMAUD");  // takes no calendar name: reads AUSY from the registry
     }
 
     static LocalDate addMonths(LocalDate day, int months) { return day.plusMonths(months); }
 
-    static CalendarSingle holidays() { return new CalendarSingle(Weekend.SATURDAY_SUNDAY, HOLIDAYS); }
+    static Calendar holidays() { return Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, HOLIDAYS); }
 
-    static BusinessDayConventionFromConvention convention(BusinessDayConventionType type) {
-        return new BusinessDayConventionFromConvention(type, holidays());
+    static BusinessDayConvention convention(String name) { return new BusinessDayConvention(TEXT.get(name)); }
+
+    // ---- construction: the text of from_string ----
+
+    static void testOnlyTheConventionClassIsBound() {
+        for (var hidden : List.of("BusinessDayConventionFromConvention", "BusinessDayConventionType")) {
+            boolean found = true;
+            try { Class.forName("khwarizmi.datetime." + hidden); } catch (ClassNotFoundException e) { found = false; }
+            check(!found, hidden + " is not bound");
+        }
+        for (var method : BusinessDayConvention.class.getDeclaredMethods())
+            check(!List.of("next", "previous", "advance", "convention").contains(method.getName()),
+                "BusinessDayConvention has no " + method.getName());
+        check(TEXT.keySet().equals(REFERENCE.keySet()), "the text names every convention");
     }
-
-    // ---- the enum ----
-
-    static void testTheEnum() {
-        var expected = List.of(
-            "UNADJUSTED", "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING", "NEAREST_FOLLOWING",
-            "NEAREST_PRECEDING", "LAST_DAY", "FIRST_DAY", "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "IMM", "IMMCAD",
-            "IMM_CDS", "IMMAUD", "IMMNZD", "FRN", "SFE", "TBILL", "MODIFIED_FOLLOWING_BI_MONTHLY");
-        var found = new ArrayList<String>();
-        for (var type : BusinessDayConventionType.values())
-            if (type != BusinessDayConventionType.INVALID) found.add(type.name());
-        check(found.equals(expected), "the enum lists every convention in order: " + found);
-        for (int i = 0; i < expected.size(); i++)
-            check(BusinessDayConventionType.valueOf(expected.get(i)).value() == i, expected.get(i) + " is " + i);
-        check(BusinessDayConventionType.INVALID.value() == -1, "INVALID is -1");
-        check(BusinessDayConventionType.fromValue(19) == BusinessDayConventionType.MODIFIED_FOLLOWING_BI_MONTHLY, "from 19");
-        for (var type : BusinessDayConventionType.values())
-            if (type != BusinessDayConventionType.INVALID)
-                check(BusinessDayConventionFromConvention.requiresCalendar(type) == NEEDS_CALENDAR.contains(type),
-                    type + " needs a calendar: " + NEEDS_CALENDAR.contains(type));
-        check(!BusinessDayConventionFromConvention.requiresCalendar(BusinessDayConventionType.IMMCAD), "IMMCAD needs none");
-    }
-
-    // ---- construction ----
 
     static void testConstruction() {
-        var plain = new BusinessDayConventionFromConvention();
-        check(plain.convention() == T_UNADJUSTED, "default is unadjusted");
-        check(plain.adjust(d(2026, 8, 31)).equals(d(2026, 8, 31)), "unadjusted leaves a holiday");
-        check(plain.adjust(d(2026, 8, 30)).equals(d(2026, 8, 30)), "unadjusted leaves a Sunday");
-        check(new BusinessDayConventionFromConvention(BusinessDayConventionType.LAST_DAY).adjust(d(2026, 2, 3)).equals(d(2026, 2, 28)),
-            "a convention without a calendar");
+        var follow = new BusinessDayConvention("FOLLOWING," + CAL);
+        check(follow.toString().equals("FOLLOWING," + CAL), "toString gives the text back");
+        check(follow.adjust(d(2026, 8, 31)).equals(d(2026, 9, 1)), "the constructor reads the text");
+        var same = BusinessDayConvention.fromString("FOLLOWING," + CAL);
+        for (var day : DAYS) check(same.adjust(day).equals(follow.adjust(day)), "fromString agrees on " + day);
+        check(new BusinessDayConvention("EOM").adjust(d(2026, 2, 3)).equals(d(2026, 2, 28)), "a convention without a calendar");
 
-        var follow = convention(BusinessDayConventionType.FOLLOWING);
-        check(follow instanceof BusinessDayConvention, "it is a business day convention");
-        check(follow.convention() == BusinessDayConventionType.FOLLOWING, "convention() reads back");
-
-        for (var type : NEEDS_CALENDAR) {
-            throwsA(IllegalArgumentException.class, () -> new BusinessDayConventionFromConvention(type), type + " without a calendar");
-            throwsA(IllegalArgumentException.class, () -> new BusinessDayConventionFromConvention(type, null), type + " with null");
+        for (var name : NEEDS_CALENDAR) {
+            var bare = TEXT.get(name).split(",")[0];
+            throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        throwsA(IllegalArgumentException.class, () -> new BusinessDayConventionFromConvention(BusinessDayConventionType.INVALID),
-            "INVALID");
-        throwsA(IllegalArgumentException.class, () -> new BusinessDayConventionFromConvention(BusinessDayConventionType.INVALID, holidays()),
-            "INVALID with a calendar");
+        for (var text : List.of("EOM," + CAL, "IMM," + CAL, "", "FOLLOWNG," + CAL, "FOLLOWING,NOT_REGISTERED"))
+            throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(text), "'" + text + "'");
 
-        var union = new CalendarUnion(List.of(new CalendarSingle(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31)))));
-        check(new BusinessDayConventionFromConvention(BusinessDayConventionType.FOLLOWING, union).adjust(d(2026, 8, 31)).equals(d(2026, 9, 1)),
-            "any kind of calendar works");
+        Calendar.registerCalendar("H1", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31))));
+        Calendar.registerCalendar("H2", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 9, 1))));
+        try {
+            check(new BusinessDayConvention("FOLLOWING,H1+H2").adjust(d(2026, 8, 31)).equals(d(2026, 9, 2)),
+                "a business day in both calendars");
+            check(new BusinessDayConvention("FOLLOWING,H1~H2").adjust(d(2026, 8, 31)).equals(d(2026, 8, 31)),
+                "a business day in either calendar");
+        } finally {
+            Calendar.unregisterCalendar("H1");
+            Calendar.unregisterCalendar("H2");
+        }
     }
 
     // ---- what each convention does, on every day of two years ----
@@ -264,67 +248,46 @@ public class BusinessDayConventionJavaCheck {
         for (var entry : REFERENCE.entrySet()) {
             var type = entry.getKey();
             var c = convention(type);
-            check(c.convention() == type, type + " reads back");
             for (var day : DAYS) {
                 var got = c.adjust(day);
                 var want = entry.getValue().apply(day);
                 check(got.equals(want), type + " adjusts " + day + " to " + want + " (got " + got + ")");
             }
         }
-        for (var type : List.of(BusinessDayConventionType.UNADJUSTED, BusinessDayConventionType.LAST_DAY,
-                BusinessDayConventionType.FIRST_DAY, BusinessDayConventionType.IMM, BusinessDayConventionType.IMM_CDS,
-                BusinessDayConventionType.IMMNZD, BusinessDayConventionType.SFE)) {
-            var with = convention(type);
-            var without = new BusinessDayConventionFromConvention(type);
-            for (var day : DAYS)
-                check(with.adjust(day).equals(without.adjust(day)), type + " ignores an unneeded calendar on " + day);
-        }
-        var cad = new BusinessDayConventionFromConvention(BusinessDayConventionType.IMMCAD);
-        var cadWithCalendar = convention(BusinessDayConventionType.IMMCAD);
-        for (var day : DAYS) {
+        var cad = new BusinessDayConvention("IMMCAD");  // GBLO, CATO and CAMO are not registered
+        for (var day : DAYS)
             check(cad.adjust(day).equals(twoWeekdaysBefore(imm(day))), "IMMCAD on " + day);
-            check(cadWithCalendar.adjust(day).equals(preceding(twoWeekdaysBefore(imm(day)))), "IMMCAD with a calendar on " + day);
-        }
     }
 
     static void testTheCasesTheRulesExistFor() {
         var holiday = d(2026, 8, 31);
         var saturday = d(2026, 8, 29);
-        check(convention(BusinessDayConventionType.FOLLOWING).adjust(saturday).equals(d(2026, 9, 1)), "following");
-        check(convention(BusinessDayConventionType.MODIFIED_FOLLOWING).adjust(saturday).equals(d(2026, 8, 28)), "modified following");
-        check(convention(BusinessDayConventionType.FRN).adjust(holiday).equals(d(2026, 8, 28)), "FRN");
-        check(convention(BusinessDayConventionType.PRECEDING).adjust(holiday).equals(d(2026, 8, 28)), "preceding");
-        check(convention(BusinessDayConventionType.MODIFIED_PRECEDING).adjust(d(2026, 8, 1)).equals(d(2026, 8, 3)), "modified preceding");
-        check(convention(BusinessDayConventionType.NEAREST_PRECEDING).adjust(holiday).equals(d(2026, 9, 1)), "nearest preceding");
-        check(convention(BusinessDayConventionType.LAST_BUSINESS_DAY).adjust(d(2026, 8, 3)).equals(d(2026, 8, 28)), "last business day");
-        check(convention(BusinessDayConventionType.FIRST_BUSINESS_DAY).adjust(d(2026, 8, 20)).equals(d(2026, 8, 3)), "first business day");
-        check(convention(BusinessDayConventionType.SFE).adjust(d(2026, 8, 3)).equals(d(2026, 8, 14)), "SFE: second Friday");
+        check(convention("FOLLOWING").adjust(saturday).equals(d(2026, 9, 1)), "following");
+        check(convention("MODIFIED_FOLLOWING").adjust(saturday).equals(d(2026, 8, 28)), "modified following");
+        check(convention("FRN").adjust(holiday).equals(d(2026, 8, 28)), "FRN");
+        check(convention("PRECEDING").adjust(holiday).equals(d(2026, 8, 28)), "preceding");
+        check(convention("MODIFIED_PRECEDING").adjust(d(2026, 8, 1)).equals(d(2026, 8, 3)), "modified preceding");
+        check(convention("NEAREST_PRECEDING").adjust(holiday).equals(d(2026, 9, 1)), "nearest preceding");
+        check(convention("LAST_BUSINESS_DAY").adjust(d(2026, 8, 3)).equals(d(2026, 8, 28)), "last business day");
+        check(convention("FIRST_BUSINESS_DAY").adjust(d(2026, 8, 20)).equals(d(2026, 8, 3)), "first business day");
+        check(convention("SFE").adjust(d(2026, 8, 3)).equals(d(2026, 8, 14)), "SFE: second Friday");
         // Monday 25 May is a holiday: the bill is on Tuesday
-        check(convention(BusinessDayConventionType.TBILL).adjust(d(2026, 5, 27)).equals(d(2026, 5, 26)), "TBILL after a Monday holiday");
-        check(convention(BusinessDayConventionType.TBILL).adjust(d(2026, 5, 22)).equals(d(2026, 5, 18)), "TBILL on a Monday");
-        check(convention(BusinessDayConventionType.TBILL).adjust(d(2026, 5, 6)).equals(d(2026, 5, 4)), "TBILL");
+        check(convention("TBILL").adjust(d(2026, 5, 27)).equals(d(2026, 5, 26)), "TBILL after a Monday holiday");
+        check(convention("TBILL").adjust(d(2026, 5, 22)).equals(d(2026, 5, 18)), "TBILL on a Monday");
+        check(convention("TBILL").adjust(d(2026, 5, 6)).equals(d(2026, 5, 4)), "TBILL");
         // 15 May is a holiday: Monday 18 May would leave the first half of the month
-        check(convention(BusinessDayConventionType.MODIFIED_FOLLOWING_BI_MONTHLY).adjust(d(2026, 5, 15)).equals(d(2026, 5, 14)), "bi-monthly");
-        check(convention(BusinessDayConventionType.IMMNZD).adjust(d(2026, 9, 1)).equals(d(2026, 9, 16)), "IMMNZD: the 9th is a Wednesday");
+        check(convention("MODIFIED_FOLLOWING_BI_MONTHLY").adjust(d(2026, 5, 15)).equals(d(2026, 5, 14)), "bi-monthly");
+        check(convention("IMMNZD").adjust(d(2026, 9, 1)).equals(d(2026, 9, 16)), "IMMNZD: the 9th is a Wednesday");
     }
 
-    static void testTextAndEnumAgree() {
-        for (var entry : TEXT.entrySet()) {
-            var fromText = BusinessDayConvention.fromString(entry.getValue());
-            var fromEnum = convention(entry.getKey());
-            for (var day : DAYS)
-                check(fromText.adjust(day).equals(fromEnum.adjust(day)), entry.getValue() + " and " + entry.getKey() + " agree on " + day);
-        }
-    }
-
-    // ---- tenors: roll, next, previous, advance ----
+    // ---- tenors: roll ----
 
     static void testRoll() {
         var kinds = Map.of(
-            BusinessDayConventionType.FOLLOWING, (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::following,
-            BusinessDayConventionType.PRECEDING, (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::preceding,
-            BusinessDayConventionType.MODIFIED_FOLLOWING, (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::modFollowing,
-            BusinessDayConventionType.NEAREST_FOLLOWING, (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::nearestFollowing);
+            "FOLLOWING", (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::following,
+            "PRECEDING", (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::preceding,
+            "MODIFIED_FOLLOWING", (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::modFollowing,
+            "NEAREST_FOLLOWING", (UnaryOperator<LocalDate>) BusinessDayConventionJavaCheck::nearestFollowing);
         var months = Map.of("1M", 1, "3M", 3, "-2M", -2, "1Y", 12, "-1Y", -12);
         for (var kind : kinds.entrySet()) {
             var c = convention(kind.getKey());
@@ -333,7 +296,7 @@ public class BusinessDayConventionJavaCheck {
                     check(c.roll(DAYS.get(i), m.getKey()).equals(kind.getValue().apply(addMonths(DAYS.get(i), m.getValue()))),
                         kind.getKey() + " rolls " + DAYS.get(i) + " by " + m.getKey());
         }
-        var following = convention(BusinessDayConventionType.FOLLOWING);
+        var following = convention("FOLLOWING");
         for (int i = 0; i < DAYS.size(); i += 5) {
             var day = DAYS.get(i);
             check(following.roll(day, "0D").equals(following(day)), "0D adjusts " + day);
@@ -348,15 +311,15 @@ public class BusinessDayConventionJavaCheck {
         check(following.roll(d(2027, 1, 19), new MarketTenor("1IM")).equals(d(2027, 2, 17)), "1IM");
         check(following.roll(d(2027, 1, 1), new MarketTenor("0IM")).equals(d(2027, 1, 20)), "0IM");
         check(following.roll(d(2026, 1, 15), new MarketTenor("3M")).equals(following.roll(d(2026, 1, 15), "3M")), "market tenor 3M");
-        var cds = new BusinessDayConventionFromConvention(BusinessDayConventionType.IMM_CDS);
+        var cds = new BusinessDayConvention("IMM_CDS");
         check(cds.roll(d(2027, 1, 1), new MarketTenor("1IM")).equals(cds.roll(d(2027, 1, 1), "1M")), "IMM_CDS rolls 1IM as 1M");
         for (var text : List.of("3Q", "M", "1.5M", "x", "1M "))
             throwsA(IllegalArgumentException.class, () -> following.roll(d(2026, 1, 1), text), "tenor '" + text + "'");
     }
 
     static void testFrn() {
-        var frn = convention(BusinessDayConventionType.FRN);
-        var mf = convention(BusinessDayConventionType.MODIFIED_FOLLOWING);
+        var frn = convention("FRN");
+        var mf = convention("MODIFIED_FOLLOWING");
         var start = d(2026, 4, 30);  // the last business day of April
         check(frn.roll(start, "1M").equals(d(2026, 5, 29)), "FRN 1M");
         check(mf.roll(start, "1M").equals(d(2026, 5, 29)), "modified following 1M: 30 May is a Saturday");
@@ -366,42 +329,14 @@ public class BusinessDayConventionJavaCheck {
         check(frn.roll(start, "4M").equals(d(2026, 8, 28)), "FRN 4M");
         check(frn.roll(start, "-1M").equals(d(2026, 3, 31)), "FRN -1M");
         check(frn.roll(start, "5D").equals(start.plusDays(5)), "the month rule is for M and Y only");
-
-        check(frn.next(start, "1M").equals(d(2026, 5, 29)), "next");
-        check(frn.next(d(2026, 5, 29), "1M").equals(d(2026, 6, 30)), "next again");
-        check(frn.next(d(2026, 6, 30), "3M").equals(d(2026, 9, 30)), "next 3M");
-        check(frn.previous(d(2026, 6, 30), "1M").equals(d(2026, 5, 29)), "previous");
-        check(frn.previous(d(2026, 5, 29), "1M").equals(d(2026, 4, 30)), "previous again");
-        check(frn.advance(start, "1M").equals(frn.next(start, "1M")), "advance forward");
-        check(frn.advance(d(2026, 6, 30), "-1M").equals(frn.previous(d(2026, 6, 30), "1M")), "advance back");
-        var day = start;
-        for (int month = 5; month <= 10; month++) {
-            day = frn.next(day, "1M");
-            check(day.equals(lastBusinessDay(d(2026, month, 1))), "the chain ends month " + month + " on its last business day");
-        }
-
-        var sfe = convention(BusinessDayConventionType.SFE);
-        check(sfe.next(d(2026, 8, 14), "1W").equals(d(2026, 9, 11)), "SFE next by a week");
-        check(sfe.next(d(2026, 8, 14), "1M").equals(d(2026, 9, 11)), "SFE next by a month");
-        check(sfe.previous(d(2026, 8, 14), "1M").equals(d(2026, 7, 10)), "SFE previous");
-
-        for (var text : List.of("0D", "0M", "-1M", "3B", "-3B"))
-            throwsA(IllegalArgumentException.class, () -> frn.next(start, text), "next " + text);
-        for (var text : List.of("0D", "0M"))
-            throwsA(IllegalArgumentException.class, () -> frn.previous(start, text), "previous " + text);
-        throwsA(IllegalArgumentException.class, () -> frn.advance(start, "0M"), "advance by nothing");
-
-        var cds = convention(BusinessDayConventionType.IMM_CDS);
-        check(cds.next(d(2026, 3, 20), "3M").equals(d(2026, 6, 20)), "IMM_CDS next");
-        throwsA(IllegalArgumentException.class, () -> cds.previous(d(2026, 6, 20), "1M"), "IMM_CDS only moves forward");
     }
 
     static void testTheConventionKeepsItsCalendar() {
-        var calendar = new CalendarSingle(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31)));
-        var c = new BusinessDayConventionFromConvention(BusinessDayConventionType.FOLLOWING, calendar);
-        calendar = null;
+        Calendar.registerCalendar("KEPT", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31))));
+        var c = new BusinessDayConvention("FOLLOWING,KEPT");
+        Calendar.unregisterCalendar("KEPT");
         System.gc();
-        check(c.adjust(d(2026, 8, 31)).equals(d(2026, 9, 1)), "the calendar outlives its variable");
+        check(c.adjust(d(2026, 8, 31)).equals(d(2026, 9, 1)), "the calendar outlives its registration");
     }
 
     static class Wednesdays extends Calendar {
@@ -424,27 +359,33 @@ public class BusinessDayConventionJavaCheck {
     }
 
     static void testAScriptCalendarDecides() {
-        check(new BusinessDayConventionFromConvention(BusinessDayConventionType.FOLLOWING, new Wednesdays())
-            .adjust(d(2026, 8, 31)).equals(d(2026, 9, 2)), "following on a Java calendar");
-        check(new BusinessDayConventionFromConvention(BusinessDayConventionType.PRECEDING, new Wednesdays())
-            .adjust(d(2026, 8, 31)).equals(d(2026, 8, 26)), "preceding on a Java calendar");
+        Calendar.registerCalendar("WEDNESDAYS", new Wednesdays());
+        try {
+            check(new BusinessDayConvention("FOLLOWING,WEDNESDAYS").adjust(d(2026, 8, 31)).equals(d(2026, 9, 2)),
+                "following on a Java calendar");
+            check(new BusinessDayConvention("PRECEDING,WEDNESDAYS").adjust(d(2026, 8, 31)).equals(d(2026, 8, 26)),
+                "preceding on a Java calendar");
+        } finally {
+            Calendar.unregisterCalendar("WEDNESDAYS");
+        }
     }
 
     public static void main(String[] args) throws Exception {
         for (int n = 0; n < 730; n++) DAYS.add(d(2026, 1, 1).plusDays(n));
-        CalendarRegistry.registerCalendar(CAL, holidays());
+        Calendar.registerCalendar(CAL, holidays());
+        Calendar.registerCalendar("AUSY", holidays());  // read by IMMAUD
         try {
-            testTheEnum();
+            testOnlyTheConventionClassIsBound();
             testConstruction();
             testAdjust();
             testTheCasesTheRulesExistFor();
-            testTextAndEnumAgree();
             testRoll();
             testFrn();
             testTheConventionKeepsItsCalendar();
             testAScriptCalendarDecides();
         } finally {
-            CalendarRegistry.unregisterCalendar(CAL);
+            Calendar.unregisterCalendar(CAL);
+            Calendar.unregisterCalendar("AUSY");
         }
         System.out.println("ALL " + checks + " BUSINESS DAY CONVENTION CHECKS PASSED");
     }

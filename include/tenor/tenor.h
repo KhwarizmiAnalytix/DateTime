@@ -17,7 +17,7 @@
 namespace datetime
 {
 
-// XsigmaBind needs module-level enums to preserve the existing binding names.
+// XBind needs module-level enums to preserve the existing binding names.
 #ifndef __XSIGMA_WRAP__
 /**
  * @brief Represents a time period or duration with a numeric value and unit.
@@ -33,11 +33,11 @@ namespace datetime
  * @note Supported units include days (D), business days (B), weeks (W), months (M)
  *       and years (Y). A payment frequency is a tenor too: quarterly is tenor(3, MONTH).
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(string) tenor
+class DATETIME_VISIBILITY tenor
 {
 public:
 #endif
-    enum class DATETIME_EXPOSE tenor_unit_enum : int
+    enum class tenor_unit_enum : int
     {
         INVALID      = -1,
         DAY          = 0,
@@ -50,7 +50,7 @@ public:
 #ifndef __XSIGMA_WRAP__
     // Already inside the owning class in the native API.
 #else
-class DATETIME_VISIBILITY DATETIME_EXPOSE DATETIME_VALUE(string) tenor
+class DATETIME_VISIBILITY tenor
 {
 public:
 #endif

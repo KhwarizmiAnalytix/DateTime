@@ -28,10 +28,17 @@ public static class DateTimeCSharpCheck
 
     static List<DateOnly?> Days(params DateOnly[] days) => days.Select(d => (DateOnly?)d).ToList();
 
-    /// <summary>A convention written in C#: the C++ side calls back into it.</summary>
-    sealed class NextDay : BusinessDayConvention
+    /// <summary>A calendar written in C#: the C++ side calls back into it.</summary>
+    sealed class EveryDay : Calendar
     {
-        public override DateOnly? Adjust(DateOnly? baseDate) => baseDate!.Value.AddDays(1);
+        public override DateOnly? AddBusinessDays(DateOnly? from, int numberOfBusinessDays) => from!.Value.AddDays(numberOfBusinessDays);
+        public override bool IsBusinessDay(DateOnly? date) => true;
+        public override DateOnly? NextBusinessDay(DateOnly? date) => date;
+        public override DateOnly? PreviousBusinessDay(DateOnly? date) => date;
+        public override int NumberOfBusinessDays(DateOnly? fromDate, DateOnly? toDate) => toDate!.Value.DayNumber - fromDate!.Value.DayNumber;
+        public override bool IsWeekend(DateOnly? date) => false;
+        public override bool HasWeekends() => false;
+        public override bool HasHolidays() => false;
     }
 
     public static int Main()
@@ -42,9 +49,7 @@ public static class DateTimeCSharpCheck
         Check(Thrown(() => MarketTenor.FromString("OCT")) != null, "reject bare month");
 
         var holidays = Days(D(2026, 12, 25), D(2027, 1, 1));
-        var cal = new CalendarSingle(Weekend.SaturdaySunday, holidays);
-        Check(cal.WeekendType() == Weekend.SaturdaySunday, "weekend type round-trips");
-        Check(cal.Dates().SequenceEqual(holidays), "holidays round-trip");
+        var cal = Calendar.FromHolidays(Weekend.SaturdaySunday, holidays)!;
         Check(cal.HasHolidays() && cal.HasWeekends(), "has weekends and holidays");
         Check(!cal.IsBusinessDay(D(2026, 12, 25)), "Christmas is not a business day");
         Check(!cal.IsBusinessDay(D(2026, 12, 26)), "Saturday is not a business day");
@@ -55,14 +60,14 @@ public static class DateTimeCSharpCheck
         Check(cal.AddBusinessDays(D(2026, 12, 28), -1) == D(2026, 12, 24), "subtract 1 business day");
 
         // Counts against a day-by-day count in C#, over many windows.
-        var plain = new CalendarSingle(Weekend.SaturdaySunday);
+        var plain = Calendar.FromHolidays(Weekend.SaturdaySunday)!;
         var testHolidays = new List<DateOnly>
         {
             D(2026, 1, 1), D(2026, 4, 3), D(2026, 4, 6), D(2026, 5, 25), D(2026, 7, 4), D(2026, 8, 31),
             D(2026, 12, 24), D(2026, 12, 25), D(2026, 12, 28), D(2026, 12, 29), D(2026, 12, 30), D(2026, 12, 31),
             D(2027, 1, 1), D(2027, 1, 4), D(2027, 3, 26), D(2027, 3, 27),
         };
-        var withHolidays = new CalendarSingle(Weekend.SaturdaySunday, testHolidays.Select(d => (DateOnly?)d).ToList());
+        var withHolidays = Calendar.FromHolidays(Weekend.SaturdaySunday, testHolidays.Select(d => (DateOnly?)d).ToList())!;
         int windows = 0, wrong = 0;
         foreach (var cal2 in new[] { plain, withHolidays })
         {
@@ -104,50 +109,58 @@ public static class DateTimeCSharpCheck
             cal.NumberOfBusinessDays(D(2027, 1, 4), D(2026, 12, 21)) == -cal.NumberOfBusinessDays(D(2026, 12, 21), D(2027, 1, 4)),
             "reversed count is negated");
 
-        // Combined calendars
-        var sunday = new CalendarSingle(Weekend.Sunday);
-        var seq = new CalendarSequence(new List<Calendar?> { cal, sunday });
-        var uni = new CalendarUnion(new List<Calendar?> { cal, sunday });
-        Check(seq.Calendars().Count == 2, "sequence keeps its members");
+        // Registered and combined calendars: Calendar is the only calendar class
+        var assembly = typeof(Calendar).Assembly;
+        foreach (var hidden in new[] { "CalendarSingle", "CalendarSequence", "CalendarUnion", "CalendarRegistry",
+                     "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention" })
+            Check(assembly.GetType("Khwarizmi.Datetime." + hidden) == null, hidden + " is not bound");
+        Calendar.RegisterCalendar("CSHARPCHK", cal);
+        Calendar.RegisterCalendar("SUNDAYS", Calendar.FromHolidays(Weekend.Sunday));
+        Check(Calendar.IsRegistered("CSHARPCHK"), "calendar registered");
+        var seq = Calendar.FromString("CSHARPCHK+SUNDAYS")!;
+        var uni = Calendar.FromString("CSHARPCHK~SUNDAYS")!;
         Check(!seq.IsBusinessDay(D(2026, 12, 26)) && uni.IsBusinessDay(D(2026, 12, 26)), "Saturday: sequence closed, union open");
         Check(!uni.IsBusinessDay(D(2026, 12, 27)), "Sunday closed in both: union closed");
-
-        // Registry and text conventions
-        CalendarRegistry.RegisterCalendar("CSHARPCHK", cal);
-        Check(CalendarRegistry.IsRegistered("CSHARPCHK"), "calendar registered");
-        var conv = BusinessDayConvention.FromString("MODFOLLOWING,CSHARPCHK")!;
+        var conv = new BusinessDayConvention("MODFOLLOWING,CSHARPCHK");
         Check(conv.Adjust(D(2026, 12, 25)) == D(2026, 12, 28), "MODFOLLOWING,CSHARPCHK moves Christmas to Monday");
         Check(conv.ToString() == "MODFOLLOWING,CSHARPCHK", "convention text round-trips");
-        Check(CalendarRegistry.FromString("CSHARPCHK+CSHARPCHK") is CalendarSequence, "registry builds a sequence");
-        CalendarRegistry.UnregisterCalendar("CSHARPCHK");
-        Check(!CalendarRegistry.IsRegistered("CSHARPCHK"), "calendar unregistered");
+        Check(BusinessDayConvention.FromString("MODFOLLOWING,CSHARPCHK")!.Adjust(D(2026, 12, 25)) == D(2026, 12, 28),
+            "FromString builds the same convention");
+        Calendar.UnregisterCalendar("CSHARPCHK");
+        Calendar.UnregisterCalendar("SUNDAYS");
+        Check(!Calendar.IsRegistered("CSHARPCHK"), "calendar unregistered");
 
-        // Day counts, and BUS/252 equality by content
-        var act = new DayCountFraction(DayCountFractionType.Act360);
+        // Day counts, made from their text, and BUS/252 equality by content
+        var act = new DayCountFraction("ACT/360");
         Check(Math.Abs(act.Fraction(D(2026, 1, 1), D(2026, 7, 1)) - 181.0 / 360.0) < 1e-12, "ACT/360 fraction");
         Check(act.Equals(DayCountFraction.FromString("ACT/360")), "ACT/360 equals its text form");
         Check(act.ToString() == "ACT/360", "name is ACT/360");
-        var copyOfCal = new CalendarSingle(Weekend.SaturdaySunday, holidays);
-        var bus = new DayCountFraction(DayCountFractionType.Bus252, cal);
-        var busCopy = new DayCountFraction(DayCountFractionType.Bus252, copyOfCal);
+        var copyOfCal = Calendar.FromHolidays(Weekend.SaturdaySunday, holidays);
+        var bus = new DayCountFraction("BUS/252", cal);
+        var busCopy = new DayCountFraction("BUS/252", copyOfCal);
+        Check(bus.Type() == DayCountFractionType.Bus252, "the text gives the type");
         Check(bus.Equals(busCopy) && bus.GetHashCode() == busCopy.GetHashCode(), "BUS/252 with a content-equal calendar is equal, same hash");
-        Check(!bus.Equals(new DayCountFraction(DayCountFractionType.Bus252, plain)), "BUS/252 with different holidays is not equal");
+        Check(!bus.Equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
         Check(!bus.Equals(act), "BUS/252 differs from ACT/360");
 
         // Errors map to .NET exceptions
         var bad = Thrown(() => DayCountFraction.FromString("NOPE/999"));
         Check(bad != null, "unknown day count name throws: " + bad?.GetType().Name);
-        bad = Thrown(() => new DayCountFraction(DayCountFractionType.Bus252));
+        bad = Thrown(() => new DayCountFraction("BUS/252"));
         Check(bad != null, "BUS/252 without a calendar throws: " + bad?.GetType().Name);
-        bad = Thrown(() => BusinessDayConvention.FromString("FOLLOWING,UNREGISTERED_X"));
-        Check(bad != null, "unregistered calendar in text throws: " + bad?.GetType().Name);
+        bad = Thrown(() => new BusinessDayConvention("FOLLOWING,UNREGISTERED_X"));
+        Check(bad is ArgumentException, "unregistered calendar in text throws: " + bad?.GetType().Name);
+        bad = Thrown(() => Calendar.FromString("UNREGISTERED_X"));
+        Check(bad is ArgumentException, "unregistered calendar name throws: " + bad?.GetType().Name);
 
         // The C++ side calls back into C#
-        var mine = new NextDay();
-        Check(mine.Adjust(D(2026, 2, 10)) == D(2026, 2, 11), "a C# convention runs");
-        var holidayList = cal.Dates();
-        holidayList.Add(D(2027, 5, 1));
-        Check(cal.Dates().SequenceEqual(holidays), "calendar holidays unchanged after touching the returned list");
+        Calendar.RegisterCalendar("EVERY_DAY", new EveryDay());
+        try
+        {
+            Check(new BusinessDayConvention("FOLLOWING,EVERY_DAY").Adjust(D(2026, 12, 26)) == D(2026, 12, 26), "a C# calendar decides");
+            Check(Calendar.FromString("EVERY_DAY+EVERY_DAY")!.IsBusinessDay(D(2026, 12, 26)), "C++ combines C# calendars");
+        }
+        finally { Calendar.UnregisterCalendar("EVERY_DAY"); }
 
         Console.WriteLine("ALL " + checks + " CHECKS PASSED");
         return 0;

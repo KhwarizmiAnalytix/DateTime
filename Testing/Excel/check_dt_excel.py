@@ -55,34 +55,34 @@ def is_error(v: object) -> bool:
 
 xmas, newyear = day(2026, 12, 25), day(2027, 1, 1)
 cal = call(
-    "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 1)
+    "DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 1)
 )
 ok(
-    isinstance(cal, str) and cal.startswith("calendar_single:"),
+    isinstance(cal, str) and cal.startswith("calendar"),
     f"calendar handle {cal}",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.WEEKEND_TYPE", cal) == "SATURDAY_SUNDAY",
-    "weekend type round-trips",
+    not [f for f in xl.functions if f.startswith("DT.CALENDAR_")],
+    "Calendar is the only calendar class",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.IS_BUSINESS_DAY", cal, xmas) is False,
+    call("DT.CALENDAR.IS_BUSINESS_DAY", cal, xmas) is False,
     "Christmas is not a business day",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.IS_BUSINESS_DAY", cal, day(2026, 12, 24)) is True,
+    call("DT.CALENDAR.IS_BUSINESS_DAY", cal, day(2026, 12, 24)) is True,
     "Dec 24 is a business day",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.IS_WEEKEND", cal, day(2026, 12, 26)) is True,
+    call("DT.CALENDAR.IS_WEEKEND", cal, day(2026, 12, 26)) is True,
     "Saturday is a weekend",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.NEXT_BUSINESS_DAY", cal, xmas) == day(2026, 12, 28),
+    call("DT.CALENDAR.NEXT_BUSINESS_DAY", cal, xmas) == day(2026, 12, 28),
     "next business day after Christmas",
 )
 ok(
-    call("DT.CALENDAR_SINGLE.ADD_BUSINESS_DAYS", cal, day(2026, 12, 24), 1)
+    call("DT.CALENDAR.ADD_BUSINESS_DAYS", cal, day(2026, 12, 24), 1)
     == day(2026, 12, 28),
     "add 1 business day",
 )
@@ -101,7 +101,7 @@ for start in range(0, 400, 7):
             and (a + dt.timedelta(i)) not in holidays
         )
         got = call(
-            "DT.CALENDAR_SINGLE.NUMBER_OF_BUSINESS_DAYS",
+            "DT.CALENDAR.NUMBER_OF_BUSINESS_DAYS",
             cal,
             day(a.year, a.month, a.day),
             day(b.year, b.month, b.day),
@@ -110,18 +110,24 @@ for start in range(0, 400, 7):
         wrong += got != expected
 ok(wrong == 0, f"business-day counts match a day-by-day count in {windows} windows")
 
-sunday = call("DT.CALENDAR_SINGLE.NEW", "SUNDAY", cell=(1, 2))
-seq = call("DT.CALENDAR_SEQUENCE.NEW", [[cal], [sunday]], cell=(1, 3))
-uni = call("DT.CALENDAR_UNION.NEW", [[cal], [sunday]], cell=(1, 4))
+# Combined calendars: FROM_STRING joins registered names with + (sequence) and ~ (union)
+sunday = call("DT.CALENDAR.FROM_HOLIDAYS", "SUNDAY", cell=(1, 2))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLCAL", cal, cell=(1, 7))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLSUN", sunday, cell=(1, 8))
+seq = call("DT.CALENDAR.FROM_STRING", "XLCAL+XLSUN", cell=(1, 3))
+uni = call("DT.CALENDAR.FROM_STRING", "XLCAL~XLSUN", cell=(1, 4))
 sat = day(2026, 12, 26)
+ok(call("DT.CALENDAR.IS_BUSINESS_DAY", seq, sat) is False, "sequence: Saturday closed")
+ok(call("DT.CALENDAR.IS_BUSINESS_DAY", uni, sat) is True, "union: Saturday open")
 ok(
-    call("DT.CALENDAR_SEQUENCE.IS_BUSINESS_DAY", seq, sat) is False,
-    "sequence: Saturday closed",
+    call("DT.CALENDAR.IS_BUSINESS_DAY", "XLCAL+XLSUN", sat) is False,
+    "registered names stand for a calendar in any cell",
 )
-ok(call("DT.CALENDAR_UNION.IS_BUSINESS_DAY", uni, sat) is True, "union: Saturday open")
+call("DT.CALENDAR.UNREGISTER_CALENDAR", "XLCAL")
+call("DT.CALENDAR.UNREGISTER_CALENDAR", "XLSUN")
 
 # Day counts, BUS/252 equality by content
-act = call("DT.DAY_COUNT_FRACTION.NEW", "ACT_360", cell=(2, 1))
+act = call("DT.DAY_COUNT_FRACTION.NEW", "ACT/360", cell=(2, 1))
 yf = call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1))
 ok(abs(yf - 181 / 360) < 1e-12, f"ACT/360 YEARFRAC {yf}")
 ok(
@@ -144,12 +150,13 @@ ok(
     "text with a colon is an object name, not a day count",
 )
 cal2 = call(
-    "DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
+    "DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
 )
-bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cal, cell=(2, 2))
-bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cal2, cell=(2, 3))
-other = call("DT.CALENDAR_SINGLE.NEW", "SATURDAY_SUNDAY", cell=(1, 6))
-bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", other, cell=(2, 4))
+bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal, cell=(2, 2))
+bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal2, cell=(2, 3))
+other = call("DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", cell=(1, 6))
+bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", other, cell=(2, 4))
+ok(call("DT.DAY_COUNT_FRACTION.TYPE", bus1) == "BUS_252", "the text gives the type")
 ok(
     call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, bus2) is True,
     "BUS/252 with a content-equal calendar object is equal",
@@ -178,9 +185,9 @@ for row, (label, canonical) in enumerate(
 
 
 # Registry and text conventions
-call("DT.CALENDAR_REGISTRY.REGISTER_CALENDAR", "XLCHK", cal, cell=(3, 1))
-ok(call("DT.CALENDAR_REGISTRY.IS_REGISTERED", "XLCHK") is True, "calendar registered")
-conv = call("DT.BUSINESS_DAY_CONVENTION.FROM_STRING", "MODFOLLOWING,XLCHK", cell=(3, 2))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLCHK", cal, cell=(3, 1))
+ok(call("DT.CALENDAR.IS_REGISTERED", "XLCHK") is True, "calendar registered")
+conv = call("DT.BUSINESS_DAY_CONVENTION.NEW", "MODFOLLOWING,XLCHK", cell=(3, 2))
 ok(
     call("DT.BUSINESS_DAY_CONVENTION.ADJUST", conv, xmas) == day(2026, 12, 28),
     "MODFOLLOWING,XLCHK moves Christmas to Monday",
@@ -189,9 +196,9 @@ ok(
     call("DT.BUSINESS_DAY_CONVENTION.TO_STRING", conv) == "MODFOLLOWING,XLCHK",
     "convention text round-trips",
 )
-call("DT.CALENDAR_REGISTRY.UNREGISTER_CALENDAR", "XLCHK")
+call("DT.CALENDAR.UNREGISTER_CALENDAR", "XLCHK")
 ok(
-    call("DT.CALENDAR_REGISTRY.IS_REGISTERED", "XLCHK") is False,
+    call("DT.CALENDAR.IS_REGISTERED", "XLCHK") is False,
     "calendar unregistered",
 )
 
@@ -199,7 +206,7 @@ ok(
 bad = call("DT.DAY_COUNT_FRACTION.FROM_STRING", "NOPE/999", cell=(4, 1))
 ok(is_error(bad), f"unknown day count gives an error cell ({bad})")
 ok("NOPE/999" in call("DT.LASTERROR"), "DT.LASTERROR names it: " + call("DT.LASTERROR"))
-bad = call("DT.DAY_COUNT_FRACTION.NEW", "BUS_252", cell=(4, 2))
+bad = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cell=(4, 2))
 ok(
     is_error(bad) and "calendar" in call("DT.LASTERROR"),
     "BUS/252 without a calendar: " + call("DT.LASTERROR"),

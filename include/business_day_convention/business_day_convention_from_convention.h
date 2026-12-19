@@ -30,7 +30,7 @@ namespace datetime
  * - MODIFIED_PRECEDING: Preceding, but stay in same month if possible
  * - And many others for specific market practices
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE business_day_convention_from_convention : public business_day_convention
+class DATETIME_VISIBILITY business_day_convention_from_convention : public business_day_convention
 {
 public:
     /**

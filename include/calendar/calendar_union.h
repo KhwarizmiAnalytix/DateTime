@@ -25,7 +25,7 @@ namespace datetime
  * by calendars(). A union may contain sequences and other unions.
  * calendar_registry::from_string("GBLO~USNY") builds one from registered names.
  */
-class DATETIME_VISIBILITY DATETIME_EXPOSE calendar_union : public calendar
+class DATETIME_VISIBILITY calendar_union : public calendar
 {
 public:
     DATETIME_API ~calendar_union() override;
