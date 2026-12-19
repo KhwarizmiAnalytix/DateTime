@@ -12,6 +12,7 @@ import copy as copy_module
 import datetime as dt
 import enum
 import gc
+import inspect
 import json
 import pickle
 import re
@@ -522,6 +523,41 @@ def test_abstract_classes() -> None:
         pass
 
     assert isinstance(Weekdays(), kdt.Calendar)
+
+
+def test_calendar_from_its_name_is_the_registered_calendar() -> None:
+    # Calendar("NAME") is Calendar.from_string("NAME"): a calendar written in Python is
+    # that object itself, which the abstract class guard used to refuse.
+    mine = Weekdays()
+    kdt.Calendar.register_calendar("PY_NAMED", mine)
+    kdt.Calendar.register_calendar(
+        "CPP_NAMED", single(kdt.Weekend.NONE, [D(2026, 12, 25)])
+    )
+    try:
+        assert kdt.Calendar("PY_NAMED") is mine
+        assert kdt.Calendar(registered_names="PY_NAMED") is mine
+        saturday = D(2026, 12, 19)
+        assert not kdt.Calendar("PY_NAMED").is_business_day(saturday)
+        assert kdt.Calendar("CPP_NAMED").is_business_day(saturday)
+        assert not kdt.Calendar("CPP_NAMED").is_business_day(D(2026, 12, 25))
+        # A combination reaches the Python calendar from C++.
+        assert not kdt.Calendar("CPP_NAMED+PY_NAMED").is_business_day(saturday)
+    finally:
+        kdt.Calendar.unregister_calendar("PY_NAMED")
+        kdt.Calendar.unregister_calendar("CPP_NAMED")
+    with pytest.raises(ValueError, match="PY_NAMED"):
+        kdt.Calendar("PY_NAMED")
+    with pytest.raises(TypeError, match="abstract"):
+        kdt.Calendar()
+
+    # A subclass keeps its own constructor and signature (pickling relies on it).
+    class Shifted(Weekdays):
+        def __init__(self, days: int) -> None:
+            super().__init__()
+            self.days = days
+
+    assert list(inspect.signature(Shifted).parameters) == ["days"]
+    assert Shifted(2).days == 2
 
 
 def test_is_business_day_without_a_date() -> None:
