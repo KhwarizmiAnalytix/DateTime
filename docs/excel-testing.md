@@ -1,5 +1,36 @@
 # DateTime Excel test results
 
+## CI coverage as of 20 December 2026
+
+The [Excel CI job](../.github/workflows/ci.yml#L132) builds x64 and x86
+add-ins and runs CTest. A passing job does not guarantee that Microsoft Excel
+opened a workbook. The workflow uses `windows-2022` and does not install
+Excel. GitHub's [runner image inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md)
+does not list desktop Excel. The three `DateTime.bindings.excel.check_*`
+tests use the mock host.
+
+XBind registers `DateTime.bindings.excel_app` only for a static 64-bit Windows
+build with the workbooks, CMake 3.24 or later, PowerShell, the spreadsheet
+runner, and a registered Excel application. `XBIND_TEST_EXCEL_APP` defaults
+to `ON`. The runner loads the XLL, opens temporary copies of the workbooks,
+recalculates them and checks each result on the `Tests` sheet.
+
+The four workbooks in commit `3ac0d55` contain 271 checks according to
+`Tests!D1` and the result formulas in column E. There are 157 convention,
+62 tenor, 15 calendar and 37 day count checks. The historical results
+below cover a different count. Recent Actions logs were unavailable for
+this review.
+
+To require desktop Excel coverage, use a Windows runner with Excel installed
+and run the following command after the x64 static build. It fails if CTest
+cannot find the workbook test.
+
+```powershell
+ctest --test-dir build -R '^DateTime\.bindings\.excel_app$' --no-tests=error -V
+```
+
+## Desktop Excel run on 18 December 2026
+
 On 18 December 2026, all four CTest targets passed in the full Excel run.
 The test used the static 64-bit Release build in `build_ninja_static_excel`.
 The runner loaded `xbind/excel/datetime.xll` from that build in separate

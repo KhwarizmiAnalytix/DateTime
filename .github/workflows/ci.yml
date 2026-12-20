@@ -183,3 +183,44 @@ jobs:
           name: datetime-excel-${{ matrix.arch }}
           path: build/**/*.xll
           if-no-files-found: error
+      - name: Package the desktop Excel tests with the matching XBind runner
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: datetime-excel-tests
+          path: |
+            Testing/Excel/spreadsheets/*.xlsx
+            deps/XBind/src/xbind/testing/run_spreadsheets.ps1
+          if-no-files-found: error
+
+  excel_desktop:
+    name: Desktop Excel / x64
+    needs: excel
+    # Never load an XLL built by a fork on the dedicated Windows desktop.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, X64, excel-desktop]
+    environment: excel-desktop
+    permissions: {}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: datetime-excel-x64
+          path: ${{ runner.temp }}/excel-${{ github.run_id }}-${{ github.run_attempt }}/build
+      - uses: actions/download-artifact@v4
+        with:
+          name: datetime-excel-tests
+          path: ${{ runner.temp }}/excel-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Recalculate the workbooks in Microsoft Excel
+        shell: powershell
+        working-directory: ${{ runner.temp }}/excel-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = 'Testing/Excel/spreadsheets'
+          foreach ($book in 'business_day_convention', 'calendars', 'day_count_fraction', 'tenor') {
+            if (-not (Test-Path -LiteralPath "$folder/$book.xlsx" -PathType Leaf)) {
+              throw "Missing Excel test workbook: $book.xlsx"
+            }
+          }
+          & ./deps/XBind/src/xbind/testing/run_spreadsheets.ps1 -Bits 64 `
+            -Xll ./build/xbind/excel/datetime.xll -Folder $folder
