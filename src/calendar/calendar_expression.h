@@ -4,6 +4,7 @@
 #ifndef DATETIME_SRC_CALENDAR_CALENDAR_EXPRESSION_H
 #define DATETIME_SRC_CALENDAR_CALENDAR_EXPRESSION_H
 
+#include <algorithm>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -57,10 +58,7 @@ inline std::vector<std::vector<std::string_view>> parse_calendar_expression(
     for (const auto term : split(expression, '~'))
     {
         auto names = split(term, '+');
-        for (auto& name : names)
-        {
-            name = trim_calendar_name(name);
-        }
+        std::transform(names.begin(), names.end(), names.begin(), trim_calendar_name);
         terms.push_back(std::move(names));
     }
     return terms;

@@ -30,10 +30,12 @@ sys.path.insert(
     os.environ.get("XBIND_MOCK_EXCEL_DIR")
     or str(mock_root / "Testing" / "Python" / "e2e"),
 )
+# Windows looks for the add-in's libraries in the folder given; elsewhere the
+# add-in finds them through its RPATH. Keep the handle: closing it removes the folder.
 add_directory = getattr(os, "add_dll_directory", None)
-if add_directory is None:
-    raise SystemExit("Excel add-in checks require Windows")
-dll_directory = add_directory(str(Path(sys.argv[2]).resolve()))
+dll_directory = (
+    add_directory(str(Path(sys.argv[2]).resolve())) if add_directory else None
+)
 mock_excel = importlib.import_module("mock_excel")
 
 xl = mock_excel.Excel(sys.argv[1])

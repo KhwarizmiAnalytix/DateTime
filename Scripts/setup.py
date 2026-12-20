@@ -789,6 +789,12 @@ class DateTimeFlags:
                 if flag_value != "":
                     cmake_cmd_flags.append(f"-D{flag_name}={flag_value}")
 
+        if self.__value.get("bindings") == self.ON:
+            # XBind must be installed in the Python that runs this script; pin
+            # CMake's FindPython3 to it instead of the first interpreter found.
+            # A later -DPython3_EXECUTABLE=... on the command line still wins.
+            cmake_cmd_flags.append(f"-DPython3_EXECUTABLE={sys.executable}")
+
         cmake_cmd_flags.append("-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
         return build_type
 
