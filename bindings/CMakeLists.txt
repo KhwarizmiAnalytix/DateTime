@@ -24,12 +24,12 @@ set(DATETIME_ENABLE_FPML OFF CACHE BOOL "")
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
 if(NOT XBind_DIR)
   execute_process(COMMAND "${Python3_EXECUTABLE}" -m xbind cmake-dir
-                  OUTPUT_VARIABLE _xsigma_bind_dir OUTPUT_STRIP_TRAILING_WHITESPACE
-                  RESULT_VARIABLE _xsigma_bind_rc)
-  if(NOT _xsigma_bind_rc EQUAL 0)
+                  OUTPUT_VARIABLE _xbind_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+                  RESULT_VARIABLE _xbind_rc)
+  if(NOT _xbind_rc EQUAL 0)
     message(FATAL_ERROR "xbind is not installed for ${Python3_EXECUTABLE}")
   endif()
-  set(XBind_DIR "${_xsigma_bind_dir}")
+  set(XBind_DIR "${_xbind_dir}")
 endif()
 find_package(XBind 0.1 REQUIRED)
 

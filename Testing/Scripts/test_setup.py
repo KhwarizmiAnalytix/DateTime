@@ -359,7 +359,7 @@ class SetupTests(unittest.TestCase):
                     "helpers.bazel_bindings.compile_flags",
                     return_value=(["include"], []),
                 ),
-                mock.patch("helpers.bazel_bindings.xsigma_bind") as generate_command,
+                mock.patch("helpers.bazel_bindings.xbind") as generate_command,
             ):
                 generate(build)
             parse, java, capi = generate_command.call_args_list

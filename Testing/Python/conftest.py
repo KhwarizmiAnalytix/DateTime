@@ -26,7 +26,7 @@ def _use_newest_build() -> None:
     this repo.
 
     `python Scripts/setup.py config.build.bindings...` leaves the package in
-    <build dir>/xsigma_bind/python; this finds it so that `pytest Testing/Python`
+    <build dir>/xbind/python; this finds it so that `pytest Testing/Python`
     just runs.
     """
     if importlib.util.find_spec("khwarizmi") is not None:
@@ -35,7 +35,7 @@ def _use_newest_build() -> None:
     found = [
         m
         for m in REPO.glob(
-            f"build*/xsigma_bind/python/khwarizmi/datetime/_datetime*{suffix}"
+            f"build*/xbind/python/khwarizmi/datetime/_datetime*{suffix}"
         )
     ]
     if found:
@@ -44,7 +44,7 @@ def _use_newest_build() -> None:
 
 
 _use_newest_build()
-if os.environ.get("XSIGMA_BIND_TESTING"):
+if os.environ.get("XBIND_TESTING"):
     # Set by ctest: a module that does not import is a failure there, not a skip.
     kdt = importlib.import_module("khwarizmi.datetime")
 else:

@@ -1,15 +1,15 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""Calls the built DateTime Excel add-in through XsigmaBind's mock Excel host.
+"""Calls the built DateTime Excel add-in through XBind's mock Excel host.
 
     python check_dt_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
 
 For example, after `python Scripts/setup.py
 config.build.bindings.release.ninja.clang-cl`:
-    python check_dt_excel.py <build>/xsigma_bind/excel/datetime.xll <build>/bin
-The mock host is Testing/Python/e2e/mock_excel.py of the XSigmaBind checkout: the
-folder named by XSIGMA_BIND_MOCK_EXCEL_DIR (ctest sets it), else that of the
+    python check_dt_excel.py <build>/xbind/excel/datetime.xll <build>/bin
+The mock host is Testing/Python/e2e/mock_excel.py of the XBind checkout: the
+folder named by XBIND_MOCK_EXCEL_DIR (ctest sets it), else that of the
 checkout next to this repository.
 `python Scripts/setup.py config.build.bindings.test` runs this as the test
 DateTime.bindings.excel.check_dt_excel.
@@ -21,10 +21,10 @@ import os
 import sys
 from pathlib import Path
 
-mock_root = Path(__file__).resolve().parents[3] / "XSigmaBind"
+mock_root = Path(__file__).resolve().parents[3] / "XBind"
 sys.path.insert(
     0,
-    os.environ.get("XSIGMA_BIND_MOCK_EXCEL_DIR")
+    os.environ.get("XBIND_MOCK_EXCEL_DIR")
     or str(mock_root / "Testing" / "Python" / "e2e"),
 )
 add_directory = getattr(os, "add_dll_directory", None)

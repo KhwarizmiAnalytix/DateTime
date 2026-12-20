@@ -54,6 +54,11 @@ function(datetime_setup_fpml_xml)
       URL https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz
       URL_HASH
         SHA256=98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
+      # download.gnome.org redirects to a mirror that can stall mid-transfer.
+      # Without a timeout the download waits forever; with one, CMake's
+      # download script retries (curl code 28) and may reach another mirror.
+      INACTIVITY_TIMEOUT 30
+      TIMEOUT 600
     )
     FetchContent_MakeAvailable(datetime_libxml2)
     set_target_properties(LibXml2 PROPERTIES POSITION_INDEPENDENT_CODE ON)

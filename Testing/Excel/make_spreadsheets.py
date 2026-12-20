@@ -8,7 +8,7 @@
 Each workbook has a "Tests" sheet (one DT.* formula per row, its expected value and
 PASS or FAIL) and a "Setup" sheet with the dates and objects the formulas use. Open one
 in an Excel that has the add-in loaded, or run them all with
-XSigmaBind/tools/excel_spreadsheets/run_spreadsheets.ps1 (ctest runs them as
+XBind/tools/excel_spreadsheets/run_spreadsheets.ps1 (ctest runs them as
 DateTime.bindings.excel_app in a static 64-bit build).
 Expected values are worked out here, or taken from the reference cases of
 Testing/Cxx/TestDayCountFraction.cpp, or from docs/tenors.md; none is read back from the add-in.

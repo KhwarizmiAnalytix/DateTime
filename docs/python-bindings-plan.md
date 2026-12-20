@@ -8,7 +8,7 @@ conventions. Convention types, date tools and schedules are missing.
 
 Done, as decided on 2026-12-12:
 
-- **Local install:** `pip install --no-build-isolation ./bindings` (XsigmaBind README).
+- **Local install:** `pip install --no-build-isolation ./bindings` (XBind README).
 - **Dates** accept `datetime.date`, Excel serials including fractional days, and date
   strings such as `"2026-12-25"` or `"25Dec2026"`. Results contain the calendar day.
 - **From text:** `DayCountFraction("ACT/360")`, `BusinessDayConvention("FOLLOWING,GBLO")`.
@@ -27,11 +27,11 @@ the marker is removed.
 | 1 | Fixed: `ACT_ACT_YEAR` never returned if a date was `None`; other day counts returned a meaningless number | DateTime | Now `ValueError` |
 | 2 | Fixed: an error in a Python calendar's `has_weekends()` or `has_holidays()`, or leaving one out, ended the process | DateTime (C++ `noexcept`) | Now an ordinary Python error |
 | 3 | `is_business_day(None)` is `True` | DateTime | Silent wrong result |
-| 4 | Each calendar registration keeps 74 bytes for ever | XsigmaBind | Slow growth in a service |
+| 4 | Each calendar registration keeps 74 bytes for ever | XBind | Slow growth in a service |
 | 5 | Fixed: bad arguments raised `RuntimeError` quoting C++ source | DateTime (`DATETIME_CHECK`) | Now `ValueError`; `DATETIME_CHECK_VALUE` / `DATETIME_THROW_VALUE` throw `std::invalid_argument` |
-| 6 | A result outside years 1-9999 raises a `TypeError` about the return type | XsigmaBind | Misleading message |
-| 7 | `context.reference_periods.append(...)` does nothing | XsigmaBind | Silent wrong input |
-| 8 | No pickle or copy, useful `repr`, or value equality; abstract classes can be created | XsigmaBind | No multiprocessing, Dask or Spark |
+| 6 | A result outside years 1-9999 raises a `TypeError` about the return type | XBind | Misleading message |
+| 7 | `context.reference_periods.append(...)` does nothing | XBind | Silent wrong input |
+| 8 | No pickle or copy, useful `repr`, or value equality; abstract classes can be created | XBind | No multiprocessing, Dask or Spark |
 
 Documentation only: `docs/business-day-conventions.md` says `IMMNZD` includes the 9th when it is a
 Wednesday. The code, the headers and FpML say strictly after the 9th.
@@ -39,18 +39,18 @@ Wednesday. The code, the headers and FpML say strictly after the 9th.
 ## Step 1. Fix the faults
 
 Faults 1 and 2 are fixed. `calendar::has_weekends()` and `has_holidays()` are no longer
-`noexcept`, and XsigmaBind now warns about `noexcept` virtual methods that scripts can override.
+`noexcept`, and XBind now warns about `noexcept` virtual methods that scripts can override.
 Fault 3 comes next, because it gives a wrong answer.
 
 - **DateTime:** reject empty dates in `is_business_day`; use `DATETIME_CHECK_VALUE` for argument
   checks; correct the `IMMNZD` text.
-- **XsigmaBind:** forget a calendar when it is unregistered or replaced; raise `OverflowError` for
+- **XBind:** forget a calendar when it is unregistered or replaced; raise `OverflowError` for
   dates out of range; return lists as tuples, so that `append` fails; refuse to create abstract
   classes.
 
 Done when faults 3 to 7 have no `xfail` left.
 
-## Step 2. Teach XsigmaBind what the rest of the API needs
+## Step 2. Teach XBind what the rest of the API needs
 
 A trial annotation of the remaining headers (FpML aside) found three things it cannot do:
 
@@ -101,7 +101,7 @@ Done when the Strata schedule files, including the 43 FX schedules, pass through
 
 ## Step 4. Keep it working
 
-1. Fix XsigmaBind's Windows CI. Its libclang (LLVM 20.1.8) cannot parse the headers there,
+1. Fix XBind's Windows CI. Its libclang (LLVM 20.1.8) cannot parse the headers there,
    probably because Visual Studio's newer standard library needs a newer Clang. Until then, a
    local install on Windows is not proven.
 2. Add a `bindings` job to DateTime's CI: the local install on Linux, macOS and Windows, then

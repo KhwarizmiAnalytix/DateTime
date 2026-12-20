@@ -33,7 +33,7 @@ Each class or struct has its own header. Each enum is public inside its owner.
 
 For example, use `datetime::tenor::tenor_unit_enum::MONTH`. Namespace aliases
 preserve the previous enum names. Rebuild native clients
-because the nested types change C++ symbol names. XsigmaBind sees the same
+because the nested types change C++ symbol names. XBind sees the same
 enumerators at module scope to preserve the existing language binding names.
 The shared bank identifiers remain private in
 [policy_banks.h](../src/tenor/policy_banks.h).
@@ -517,7 +517,7 @@ before rerunning the suites.
 ### Nested enum verification
 
 The first binding run after nesting the enums reported four Python failures.
-XsigmaBind had dropped the three module-level enum exports. Exposing the
+XBind had dropped the three module-level enum exports. Exposing the
 same definitions at namespace scope during binding discovery restored them.
 The binding suite then passed, including 211 Python cases and the Java check.
 The native build verifies alias identity with compile-time assertions. All

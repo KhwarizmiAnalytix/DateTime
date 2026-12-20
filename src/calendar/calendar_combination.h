@@ -134,7 +134,7 @@ template <class Combined> date shift_combined(const Combined& combined, date cur
             // date's integer shift and the interval count both take int days.
             constexpr int max_weeks = std::numeric_limits<int>::max() / 7;
             const auto    weeks     = std::min<std::int64_t>((remaining - 1) / per_week, max_weeks);
-            const auto    next      = current + direction * 7 * weeks;
+            const auto    next      = current + static_cast<long long>(direction) * 7 * weeks;
             remaining -= direction > 0 ? count_common(combined, current + 1, next + 1)
                                        : count_common(combined, next, current);
             current = next;

@@ -3,9 +3,6 @@
 
 # Keep both the standalone packages and the in-tree builds on one API.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-if(NOT XBind_DIR AND XsigmaBind_DIR)
-  set(XBind_DIR "${XsigmaBind_DIR}")
-endif()
 if(NOT XBind_DIR)
   execute_process(
     COMMAND "${Python3_EXECUTABLE}" -m xbind cmake-dir

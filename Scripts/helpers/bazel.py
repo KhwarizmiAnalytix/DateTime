@@ -47,7 +47,7 @@ def argument_parser() -> argparse.ArgumentParser:
             "coverage --compiler clang. Feature tokens: clangtidy, iwyu, cppcheck, "
             "ICECC, SCCACHE, lto. Coverage/sanitizers disable LTO; ICECC takes "
             "precedence over SCCACHE. ICECC=disable selects local compilation. "
-            "bindings (or binding) generates the language bindings with XsigmaBind."
+            "bindings (or binding) generates the language bindings with XBind."
         ),
         allow_abbrev=False,
     )
@@ -235,9 +235,9 @@ class BazelBuild:
         if self.settings["features"] and self.settings["compiler"] == "default":
             self.settings["compiler"] = "clang"
         if "bindings" in self.actions:
-            from .bazel_bindings import require_xsigma_bind
+            from .bazel_bindings import require_xbind
 
-            require_xsigma_bind()
+            require_xbind()
         executable = shutil.which("bazelisk") or shutil.which("bazel")
         if not executable:
             raise RuntimeError("Install bazelisk or bazel")

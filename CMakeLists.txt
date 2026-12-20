@@ -117,7 +117,10 @@ target_include_directories(
 )
 
 if(BUILD_SHARED_LIBS)
-  target_compile_definitions(DateTime PRIVATE DATETIME_BUILDING_DLL)
+  # DEFINE_SYMBOL, not a PRIVATE definition: CMake then defines it only for this
+  # library's sources, so the bindings, which XBind compiles with the private
+  # definitions, import the library like any other user.
+  set_target_properties(DateTime PROPERTIES DEFINE_SYMBOL DATETIME_BUILDING_DLL)
   target_compile_definitions(DateTime PUBLIC DATETIME_SHARED_DEFINE)
 else()
   target_compile_definitions(DateTime PUBLIC DATETIME_STATIC_DEFINE)
@@ -149,7 +152,7 @@ if(DATETIME_ENABLE_FPML)
     DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2
   )
   if(BUILD_SHARED_LIBS)
-    target_compile_definitions(DateTimeFpml PRIVATE DATETIME_BUILDING_DLL)
+    set_target_properties(DateTimeFpml PROPERTIES DEFINE_SYMBOL DATETIME_BUILDING_DLL)
   endif()
   datetime_apply_options(DateTimeFpml)
   install(

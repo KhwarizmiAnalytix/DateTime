@@ -26,7 +26,7 @@ DEFINE_FLAGS = ("-D", "/D")
 CONFIG = Path("bindings") / "xbind.toml"
 
 
-def require_xsigma_bind() -> None:
+def require_xbind() -> None:
     if importlib.util.find_spec("xbind") is None:
         raise RuntimeError(
             f"bindings needs XBind in {sys.executable}: "
@@ -70,7 +70,7 @@ def load_config(repository: Path) -> dict[str, Any]:
         return tomllib.load(stream)
 
 
-def xsigma_bind(*arguments: object) -> None:
+def xbind(*arguments: object) -> None:
     command = [sys.executable, "-m", "xbind", *map(str, arguments)]
     print("Running:", subprocess.list2cmdline(command), flush=True)
     subprocess.run(command, check=True)
@@ -150,7 +150,7 @@ def generate(build: "BazelBuild") -> None:
             imports += ["--import", model(dependency)]
         api: Path = output / library["target"] / "api.json"
         api.parent.mkdir(parents=True, exist_ok=True)
-        xsigma_bind(
+        xbind(
             "parse",
             f"--config={repository / CONFIG}",
             f"--flags-file={flags}",
@@ -176,5 +176,5 @@ def generate(build: "BazelBuild") -> None:
             arguments += ["--import", models[package_name]]
         if extensions.is_dir():
             arguments += ["--extensions", extensions]
-        xsigma_bind(*arguments)
+        xbind(*arguments)
     print("Bindings generated:", api.parent)

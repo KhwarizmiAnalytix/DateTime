@@ -2,7 +2,7 @@
 
 On 18 December 2026, all four CTest targets passed in the full Excel run.
 The test used the static 64-bit Release build in `build_ninja_static_excel`.
-The runner loaded `xsigma_bind/excel/datetime.xll` from that build in separate
+The runner loaded `xbind/excel/datetime.xll` from that build in separate
 Excel instances and recalculated temporary copies of the workbooks. The
 installed add-in was unchanged.
 

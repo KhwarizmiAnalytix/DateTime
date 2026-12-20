@@ -16,13 +16,13 @@ the corresponding change is implemented and released.
 | Repository | Reviewed revision | Responsibility |
 | --- | --- | --- |
 | DateTime | `ed19958` | Date arithmetic, calendars, conventions, schedules, FpML and binding tests |
-| XSigmaBind | `2b14fb5` | Generated conversions, list properties, object lifetime and serialization |
+| XBind | `2b14fb5` | Generated conversions, list properties, object lifetime and serialization |
 | Market | `268a7cc` | Curve date calculations and DateTime dependency selection |
 | Instruments | `4ad58d9` | Convention resolution, schedule integration and dependency selection |
 
 The last local review passed 220 C++ tests on each Windows architecture, 201
 DateTime Python tests, both Bazel targets, 88 Market tests and 125 Instruments
-tests. XSigmaBind passed 103 tests with six Java or platform skips. The x64
+tests. XBind passed 103 tests with six Java or platform skips. The x64
 Excel checks used a mock host. The downstream builds used sibling source
 overrides. These results are historical evidence. Repeat them against the exact
 release revisions, including the build discovery changes under development.
@@ -78,7 +78,7 @@ C++ cases with undefined-behaviour sanitization as well as x86 and x64 builds.
 
 ### B. Make reference-period mutations reliable
 
-In the [XSigmaBind Python template](https://github.com/KhwarizmiAnalytix/XSigmaBind/blob/2b14fb5/src/xsigma_bind/backends/python/templates/__init__.py.j2),
+In the Python template at [XBind revision 2b14fb5](https://github.com/KhwarizmiAnalytix/XBind/commit/2b14fb5),
 each property read currently returns an independent list that writes back the
 whole vector. Two references can overwrite each other's changes.
 
@@ -114,7 +114,7 @@ assert DayCountFraction("ACT/ACT.ICMA").fraction(
    list. If a sequence proxy changes that contract, document the migration and
    test the affected packages before switching.
 
-**Acceptance.** The example passes. A generic XSigmaBind fixture reproduces
+**Acceptance.** The example passes. A generic XBind fixture reproduces
 the same behaviour without DateTime. Regenerate and review the golden files.
 
 ### C. Make invalid-date handling predictable
@@ -178,7 +178,7 @@ from the new reproducible format. Check serialization in a fresh Python process.
    relocated installed package. Exercise both CMake and Bazel. Record exact
    compiler, dependency revisions, package versions and artifact checksums.
 
-**Release order.** Publish the compatible XSigmaBind revision, then DateTime,
+**Release order.** Publish the compatible XBind revision, then DateTime,
 Market, Instruments and the interpreter and Excel bundles. Keep the previous
 compatible set together for rollback. A downstream test using a local checkout
 alone does not close the dependency issue.
@@ -294,7 +294,7 @@ registry must not change the result of an already pinned valuation.
 | Schedule output | Return immutable period records in Python and a rectangular table in Excel | Match C++ accrual boundaries, payment dates, fixing dates and year fractions |
 | FpML loading | Return supported schedule terms and structured diagnostics | Preserve field paths, unsupported-term errors and calendar provenance |
 
-Keep generated binding behaviour generic in XSigmaBind. Keep domain rules in
+Keep generated binding behaviour generic in XBind. Keep domain rules in
 DateTime. Preserve current date-only return types, string tenors and explicit
 handling of missing values. Include one end-to-end example that starts with a
 calendar snapshot and ends with a resolved schedule in each target language.
@@ -314,12 +314,12 @@ Start these jobs with release 1 and extend their fixtures as capabilities land.
 | Python | Run the full binding suite against the built module and installed wheel. Include subclass, serialization, registry, aliasing and fresh-process tests. |
 | Excel | Run `Testing/Excel/check_dt_excel.py` against the generated XLL. Use matching x86 and x64 hosts. Check mixed ranges, diagnostics, handles and return values. Keep a separate real-Excel smoke test. |
 | Java | Compile and run `Testing/Java/DateTimeJavaCheck.java` against the artifact from the same job. Keep the independent day counts, combined calendars, BUS/252 equality, exception mapping and callback tests. |
-| XSigmaBind | Run pytest, strict mypy, Ruff, golden comparisons and compiled fixtures. Run Java with JDK 21 or later on a suitable runner and report skips by platform. |
+| XBind | Run pytest, strict mypy, Ruff, golden comparisons and compiled fixtures. Run Java with JDK 21 or later on a suitable runner and report skips by platform. |
 | FpML and consumers | Verify BUS/252 with and without business centres, FRN month-end preservation, SFE, TBILL calendar requirements and unsupported rules. Run Market and Instruments with pinned revisions. |
 
 The Excel and Java checks are present in the working tree. Include both sources
 in the release and keep compiled class files out of Git. Let CI supply the
-XSigmaBind mock-host location rather than assume a sibling checkout. Verify
+XBind mock-host location rather than assume a sibling checkout. Verify
 that each job fails when its required artifact is missing.
 
 Capture the exact inputs and first failing case in CI. Convert one-off review
@@ -346,7 +346,7 @@ parser rewrite, caching, vectorization or a different container.
 | Change | Scope | Ready to merge when |
 | --- | --- | --- |
 | 1 | DateTime checked shifts and invalid-date policy | Previously silent failures have regression tests on both architectures |
-| 2 | XSigmaBind writable containers and subclass state | Two references retain both periods and a slotted script object survives serialization |
+| 2 | XBind writable containers and subclass state | Two references retain both periods and a slotted script object survives serialization |
 | 3 | DateTime equality, calendar reconstruction and ABI decision | Equality, hashing, legacy serialization and mixed-version tests pass |
 | 4 | Build discovery, package checks and downstream pins | A clean consumer uses the intended versions without local overrides |
 | 5 | Explicit date searches | Exact-reference semantics remain unchanged and the search table passes |

@@ -65,7 +65,7 @@ the standalone unit suite. Do not claim they passed without those dependencies.
   `Testing/CSharp`, `Testing/Excel`. Support folders stay beside them (`Reference`, `Scripts`, `CMake`, `Integration`).
 - New tests go into the matching subfolder. Tests found elsewhere are moved there, together
   with every path that names them (CMake, Bazel, pytest, lint, CI, scripts and docs).
-- Binding tests follow the conventions of XsigmaBind's `xsigma_add_binding_tests()`, so that
+- Binding tests follow the conventions of XBind's `xbind_add_binding_tests()`, so that
   `python Scripts/setup.py config.build.bindings.test` runs them under ctest with the C++
   tests: `Testing/Python/test_*.py` (pytest), `Testing/Java/<Name>Check.java` (a `main` that
   throws on a failure), `Testing/CSharp/<Name>Check.cs` (a `Main` that throws on a failure), `Testing/Excel/check_*.py` (the mock Excel host; arguments: the add-in

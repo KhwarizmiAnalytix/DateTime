@@ -13,7 +13,7 @@ DateTime's standalone date and calendar APIs.
 Usage:
     python Scripts/setup.py config.build.test
     python Scripts/setup.py config.build.test.coverage
-    python Scripts/setup.py config.build.bindings      # + XsigmaBind language bindings
+    python Scripts/setup.py config.build.bindings      # + XBind language bindings
                                                       # (or: binding)
     python Scripts/setup.py config.build.test.cxx23
     python Scripts/setup.py config.build.test.gcc.release
@@ -487,7 +487,7 @@ class DateTimeFlags:
             "build shared (default) or static libraries",
             "build the DateTime test suite (DATETIME_ENABLE_TESTING; default ON)",
             "build DateTime example programs",
-            "generate the language bindings with XsigmaBind "
+            "generate the language bindings with XBind "
             "(DATETIME_ENABLE_BINDINGS; default OFF)",
             "enable GoogleTest for DateTime (default ON; token disables it)",
             "enable Google Benchmark for DateTime (default ON; token disables it)",

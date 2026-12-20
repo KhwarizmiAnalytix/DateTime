@@ -388,14 +388,13 @@ returns the next event after a reference date in the list.
 
 ## Language bindings
 
-`bindings` (or `binding`) in either setup script triggers XsigmaBind, which must be installed
-in the Python that runs the script (`pip install -e "<XSigmaBind>[build]"`).
-Binding tests require `xsigma_add_binding_tests`, available in XsigmaBind
-revision `c674a5473d1c290838e954857d5c78507c8720ae`. Older releases can report
-the same version without providing this command. Use `python -m xsigma_bind cmake-dir`
-to check the package location and pass it as `-DXsigmaBind_DIR=<path>` when
+`bindings` (or `binding`) in either setup script triggers XBind, which must be installed
+in the Python that runs the script (`pip install -e "<XBind>[build]"`).
+Binding tests require an XBind installation that provides `xbind_add_binding_tests`.
+Older installations can report the same version without providing this command. Use `python -m xbind cmake-dir`
+to check the package location and pass it as `-DXBind_DIR=<path>` when
 reusing a build directory configured with an older package. On Windows, set
-`XSIGMA_BIND_LIBCLANG` to LLVM's `libclang.dll`.
+`XBIND_LIBCLANG` to LLVM's `libclang.dll`.
 
 Bindings are off by default. When on, they cover Python, Java and the Excel add-in; compiling
 the Java archive needs JDK 21 or later (`JAVA_HOME`). To build fewer, set
@@ -427,14 +426,14 @@ to point to an existing build. `--test-filter` and `--test-label` narrow
 the selected tests further. Bazel can generate binding sources and run
 native tests. Use the CMake setup script for binding tests.
 
-With `test`, ctest runs the binding tests with the C++ tests: XsigmaBind's
-`xsigma_add_binding_tests(DateTime)` adds one per test file of each language built.
+With `test`, ctest runs the binding tests with the C++ tests: XBind's
+`xbind_add_binding_tests(DateTime)` adds one per test file of each language built.
 `DateTime.bindings.python` runs pytest on `Testing/Python` (needs pytest),
 `DateTime.bindings.java.DateTimeJavaCheck` runs `Testing/Java`,
 `DateTime.bindings.csharp.DateTimeCSharpCheck` runs `Testing/CSharp`, and
-`DateTime.bindings.excel.check_dt_excel` runs the add-in in XsigmaBind's mock Excel host. In a
+`DateTime.bindings.excel.check_dt_excel` runs the add-in in XBind's mock Excel host. In a
 static 64-bit Windows build with Excel installed, `DateTime.bindings.excel_app` also runs the
-spreadsheets of `Testing/Excel/spreadsheets` in Excel (`-DXSIGMA_BIND_TEST_EXCEL_APP=OFF` leaves
+spreadsheets of `Testing/Excel/spreadsheets` in Excel (`-DXBIND_TEST_EXCEL_APP=OFF` leaves
 it out). `ctest -L bindings` runs these only. Under ctest a Python module that does not import
 fails instead of skipping.
 
@@ -447,9 +446,9 @@ defines. It combines with other actions, as in `config.build.bindings`.
 
 `datetimepython` is a Python interpreter built with the library, for debugging a script into the
 C++ (as `vtkpython` is used in VTK). It takes the same arguments as `python`. It needs sibling
-checkouts of `XSigmaBind`, Python 3.10 or later with its development files, a C++20 compiler and
+checkouts of `XBind`, Python 3.10 or later with its development files, a C++20 compiler and
 libclang. The commands are for Windows (PowerShell, clang-cl and Ninja); on Linux and macOS,
-drop the two compiler options and `XSIGMA_BIND_LIBCLANG`, use `/` in paths and `:` between
+drop the two compiler options and `XBIND_LIBCLANG`, use `/` in paths and `:` between
 `PYTHONPATH` entries.
 
 ### Build
@@ -457,11 +456,11 @@ drop the two compiler options and `XSIGMA_BIND_LIBCLANG`, use `/` in paths and `
 From the DateTime checkout:
 
 ```powershell
-pip install -e "../XSigmaBind[build]"   # once
+pip install -e "../XBind[build]"   # once
 cmake -S bindings -B build-debug `
   -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBINDINGS_LANGUAGES=python `
   -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
-  -DXSIGMA_BIND_LIBCLANG=C:/LLVM/bin/libclang.dll
+  -DXBIND_LIBCLANG=C:/LLVM/bin/libclang.dll
 cmake --build build-debug --target datetimepython
 ```
 
@@ -511,8 +510,8 @@ drop `.exe`.
 
 **Linux and macOS**: `lldb -- build-debug/datetimepython script.py` (or `gdb --args`).
 
-To stop where the C++ throws, and for more, see XSigmaBind's
-[debugging guide](https://github.com/KhwarizmiAnalytix/XSigmaBind/blob/main/docs/debugging.md).
+To stop where the C++ throws, and for more, see XBind's
+[debugging guide](https://github.com/KhwarizmiAnalytix/XBind/blob/main/docs/debugging.md).
 
 ## Bazel
 
