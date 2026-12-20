@@ -17,7 +17,7 @@ namespace datetime
 struct reset_dates
 {
     pay_relative_to_enum reset_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-    /// Null means UNADJUSTED.
+    /// FpML resetDatesAdjustments. Null means UNADJUSTED.
     ptr_const<business_day_convention> reset_dates_adjustments_;
     /// FpML fixingDates: offset from the adjusted reset date followed by its date
     /// adjustment, as one convention (business_day_convention_sequence::compose).
@@ -47,11 +47,9 @@ struct reset_dates
     /// once over the adjusted accrual. Dividing boundaries roll like the accruals, except that
     /// day- or week-based resets of a month-based accrual take no roll and boundaries that
     /// adjust to one date are combined. Excludes term_, explicit_reset_dates_ and weekly rolls.
+    /// reset_dates_adjustments_ adjusts every dividing boundary, including the accrual's own
+    /// ends, as FpML has no separate boundary adjustment.
     bool per_calculation_period_ = false;
-    /// With per_calculation_period_: the adjustment of every dividing boundary, including the
-    /// accrual's own ends (Strata ResetSchedule.businessDayAdjustment). Null means UNADJUSTED.
-    /// reset_dates_adjustments_ then adjusts each observation's anchor.
-    ptr_const<business_day_convention> reset_period_dates_adjustments_;
 };
 }  // namespace datetime
 

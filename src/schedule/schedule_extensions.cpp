@@ -612,7 +612,7 @@ void build_resets_per_period(const schedule_parameters& parameters,
             sub.termination_date_                     = period.unadjusted_end_date_;
             sub.calculation_period_frequency_         = reset.reset_frequency_;
             sub.stub_period_type_                     = stub_period_type_enum::SHORT_FINAL;
-            sub.calculation_period_dates_adjustments_ = reset.reset_period_dates_adjustments_;
+            sub.calculation_period_dates_adjustments_ = reset.reset_dates_adjustments_;
             sub.max_periods_                          = parameters.max_periods_;
             if (month_based && !frequency(*reset.reset_frequency_).first)
             {

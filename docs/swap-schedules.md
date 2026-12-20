@@ -287,6 +287,39 @@ business-day fixing offset and fixing adjustment. A separate reset frequency
 can produce several observation intervals within one accrual. Fixed legs can omit resets
 entirely; legs without payment configuration generate accruals only.
 
+### Payment and reset adjustment fields
+
+`payment_dates` has two payment offsets because they are different kinds of value:
+
+- `payment_calendar_offset_` is a `tenor` (for example `1M`) added to the payment anchor by
+  plain date arithmetic. It is FpML `paymentDaysOffset` with `dayType = Calendar`.
+- `payment_days_offset_` is a `business_day_convention`: the business-day
+  `paymentDaysOffset` composed with `paymentDatesAdjustments`. Despite its name, it also
+  holds the adjustment.
+
+The calendar offset applies first, then the business-day rule. FpML states only one
+`paymentDaysOffset`, so FpML input sets at most one of them. The DateTime FpML reader
+puts a calendar offset inside `payment_days_offset_` through its internal `offset_rule`.
+The Instruments resolver uses `payment_calendar_offset_`, because its string payment
+rule counts only business days.
+
+`reset_dates` has one reset adjustment, `reset_dates_adjustments_` (FpML
+`resetDatesAdjustments`). A second field, `reset_period_dates_adjustments_`, used to
+adjust the boundaries that `per_calculation_period_` divides. It was removed because
+no published standard has it:
+
+- FpML `resetDates` has only `resetDatesAdjustments`.
+- GS Quant `IRSwap`, `IRBasisSwap` and `IRXccySwap` have no reset or fixing adjustment,
+  only one business-day convention per leg (`gs_quant/target/instrument.py`).
+- Only Strata `ResetSchedule.businessDayAdjustment` had a matching field.
+
+With `per_calculation_period_`, `reset_dates_adjustments_` now adjusts the dividing
+boundaries, including the accrual's own ends. Null leaves them unadjusted. When a
+convention states no reset adjustment, the Instruments resolver passes the accrual's
+adjustment instead. Each boundary then becomes a reset date after a second pass of the
+same rule, which changes nothing for the usual conventions (FOLLOWING, MODFOLLOWING,
+PRECEDING).
+
 ## FpML 5.13 Confirmation date controls
 
 The target is the resolved swap-leg date components of FpML 5.13 Confirmation.
