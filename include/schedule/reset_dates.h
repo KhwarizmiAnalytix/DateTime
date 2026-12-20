@@ -40,6 +40,18 @@ struct reset_dates
     int rate_cut_off_days_offset_ = 0;
     /// FpML weeklyRollConvention TBILL; requires reset_calendar_ for New York holidays.
     bool weekly_tbill_ = false;
+    /// Strata ResetSchedule, instead of one observation grid for the leg: each accrual is
+    /// divided from its own unadjusted start by reset_frequency_, with any short period last
+    /// (SchedulePeriod.subSchedule). An initial or final stub accrual (is_stub_), an accrual
+    /// whose frequency equals reset_frequency_ and a leg without reset_frequency_ are observed
+    /// once over the adjusted accrual. Dividing boundaries roll like the accruals, except that
+    /// day- or week-based resets of a month-based accrual take no roll and boundaries that
+    /// adjust to one date are combined. Excludes term_, explicit_reset_dates_ and weekly rolls.
+    bool per_calculation_period_ = false;
+    /// With per_calculation_period_: the adjustment of every dividing boundary, including the
+    /// accrual's own ends (Strata ResetSchedule.businessDayAdjustment). Null means UNADJUSTED.
+    /// reset_dates_adjustments_ then adjusts each observation's anchor.
+    ptr_const<business_day_convention> reset_period_dates_adjustments_;
 };
 }  // namespace datetime
 

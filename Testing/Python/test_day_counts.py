@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from .conftest import DAY_COUNT_TEXT, day_count, kdt, strata_rows
+from .conftest import day_count, DAY_COUNT_TEXT, kdt, strata_rows
 
 T = kdt.DayCountFractionType
 D = dt.date
@@ -37,9 +37,12 @@ def test_every_day_count_is_tested() -> None:
     assert strata | NOT_IN_STRATA == {t.name for t in T}
 
 
-@pytest.mark.parametrize("type_", [t for t in T if t.name != "INVALID"], ids=lambda t: t.name)
+@pytest.mark.parametrize(
+    "type_", [t for t in T if t.name != "INVALID"], ids=lambda t: t.name
+)
 def test_the_constructor_reads_the_text_of_every_day_count(type_: Any) -> None:
-    """The binding constructor is from_string: the text gives the type, and to_string it back."""
+    """The binding constructor is from_string: the text gives the type, and to_string
+    it back."""
     text = DAY_COUNT_TEXT[type_.name]
     r = day_count(type_.name, WEEKDAYS)
     assert r.type is type_
@@ -184,8 +187,9 @@ def test_invalid_rules() -> None:
 
 
 def test_only_the_text_constructs() -> None:
-    """The constructor from a DayCountFractionType is not bound: from_string replaces it."""
+    """The constructor from a DayCountFractionType is not bound: from_string replaces
+    it."""
     with pytest.raises(TypeError):
-        kdt.DayCountFraction()  # type: ignore[call-arg]
+        kdt.DayCountFraction()
     with pytest.raises(TypeError):
-        kdt.DayCountFraction(T.ACT_360)  # type: ignore[arg-type]
+        kdt.DayCountFraction(T.ACT_360)

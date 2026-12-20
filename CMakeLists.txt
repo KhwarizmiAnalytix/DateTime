@@ -30,12 +30,9 @@ option(DATETIME_ENABLE_TESTING "Build DateTime tests"
 )
 option(DATETIME_ENABLE_CXX_TESTS "Include native C++ tests" ON)
 option(DATETIME_ENABLE_EXAMPLES "Build DateTime examples" OFF)
-option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XBind"
-       OFF
-)
+option(DATETIME_ENABLE_BINDINGS "Generate language bindings with XBind" OFF)
 set(DATETIME_BINDINGS_LANGUAGES ""
-    CACHE STRING
-          "Languages to build (defaults to bindings/xbind.toml)"
+    CACHE STRING "Languages to build (defaults to bindings/xbind.toml)"
 )
 option(DATETIME_ENABLE_FPML "Build the production FpML XML component" ON)
 option(DATETIME_ENABLE_SANITIZER "Enable runtime sanitizers" OFF)
@@ -152,7 +149,9 @@ if(DATETIME_ENABLE_FPML)
     DateTimeFpml PUBLIC DateTime::DateTime PRIVATE LibXml2::LibXml2
   )
   if(BUILD_SHARED_LIBS)
-    set_target_properties(DateTimeFpml PROPERTIES DEFINE_SYMBOL DATETIME_BUILDING_DLL)
+    set_target_properties(
+      DateTimeFpml PROPERTIES DEFINE_SYMBOL DATETIME_BUILDING_DLL
+    )
   endif()
   datetime_apply_options(DateTimeFpml)
   install(

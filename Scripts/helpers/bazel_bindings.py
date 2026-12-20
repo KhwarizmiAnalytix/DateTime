@@ -29,8 +29,7 @@ CONFIG = Path("bindings") / "xbind.toml"
 def require_xbind() -> None:
     if importlib.util.find_spec("xbind") is None:
         raise RuntimeError(
-            f"bindings needs XBind in {sys.executable}: "
-            'pip install -e "<XBind>[build]"'
+            f'bindings needs XBind in {sys.executable}: pip install -e "<XBind>[build]"'
         )
 
 
@@ -81,7 +80,8 @@ def generate(build: "BazelBuild") -> None:
     config = load_config(build.root)
     name = config["library"]["target"]
     languages = (
-        selected_bindings(build.options.languages, bazel=True) or config["bindings"]["languages"]
+        selected_bindings(build.options.languages, bazel=True)
+        or config["bindings"]["languages"]
     )
     graph = json.loads(
         build.run(

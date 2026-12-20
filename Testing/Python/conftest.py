@@ -34,9 +34,7 @@ def _use_newest_build() -> None:
     suffix = sysconfig.get_config_var("EXT_SUFFIX") or ".pyd"
     found = [
         m
-        for m in REPO.glob(
-            f"build*/xbind/python/khwarizmi/datetime/_datetime*{suffix}"
-        )
+        for m in REPO.glob(f"build*/xbind/python/khwarizmi/datetime/_datetime*{suffix}")
     ]
     if found:
         newest = max(found, key=lambda m: m.stat().st_mtime)

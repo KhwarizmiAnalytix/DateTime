@@ -1,18 +1,20 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-"""Every use of a tenor through the DateTime Excel add-in, called by XBind's mock Excel host.
+"""Every use of a tenor through the DateTime Excel add-in, called by XBind's mock Excel
+host.
 
-    python check_tenor_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
+    python check_tenor_excel.py <datetime.xll> \
+        <folder with DateTime.dll and Logging.dll>
 
-A tenor is the text in a cell, whatever its kind: "3M", "ON", "2IM", "Z27", "BJAN", "1ECB". Every
-function that takes a market tenor reads that text, as its argument or as the object it is called
-on, so no cell has to make the tenor first; the object that DT.MARKET_TENOR.FROM_STRING makes is
-accepted in the same places. A tenor is added to a date in DT.BUSINESS_DAY_CONVENTION.ROLL and
-ROLL_MARKET_TENOR (and in NEXT, PREVIOUS and ADVANCE of a convention made from an enum).
-The expected dates come from `datetime` and `calendar`, never from the library.
-`python Scripts/setup.py config.build.bindings.test` runs this as the test
-DateTime.bindings.excel.check_tenor_excel.
+A tenor is the text in a cell, whatever its kind: "3M", "ON", "2IM", "Z27", "BJAN",
+"1ECB". Every function that takes a market tenor reads that text, as its argument or as
+the object it is called on, so no cell has to make the tenor first; the object that
+DT.MARKET_TENOR.FROM_STRING makes is accepted in the same places. A tenor is added to a
+date in DT.BUSINESS_DAY_CONVENTION.ROLL and ROLL_MARKET_TENOR (and in NEXT, PREVIOUS and
+ADVANCE of a convention made from an enum). The expected dates come from `datetime` and
+`calendar`, never from the library. `python Scripts/setup.py config.build.bindings.test`
+runs this as the test DateTime.bindings.excel.check_tenor_excel.
 """
 
 import calendar as pycalendar
@@ -79,7 +81,8 @@ def label(text: str) -> str:
 
 
 def handle(text: str) -> Any:
-    """The object that DT.MARKET_TENOR.FROM_STRING makes; it works where the text does."""
+    """The object that DT.MARKET_TENOR.FROM_STRING makes; it works where the text
+    does."""
     return call("DT.MARKET_TENOR.FROM_STRING", text, cell=cell())
 
 
@@ -238,7 +241,8 @@ for text in [
     bad = handle(text)
     ok(is_error(bad), f"'{text}' is not a label ({bad})")
     ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' fails")
-    bad = call("DT.MARKET_TENOR.KIND", label(text))  # read as the object a method is called on
+    # Read as the object a method is called on.
+    bad = call("DT.MARKET_TENOR.KIND", label(text))
     ok(is_error(bad), f"'{text}' is not a tenor to read ({bad})")
     ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' is not read")
     bad = call("DT.MARKET_TENOR.EQUAL_TO", "3M", label(text))  # and as an argument
@@ -273,8 +277,8 @@ for i, a in enumerate(forms):
         ok(same is (i == j), f"{texts[i]} against {texts[j]}")
         mixed = call("DT.MARKET_TENOR.EQUAL_TO", a, objects[j])
         ok(mixed is (i == j), f"{texts[i]} against the object of {texts[j]}")
-# (Excel numbers are doubles, so a 64-bit hash loses its low bits here: equal labels hash equally,
-# but different hashes are not compared.)
+# (Excel numbers are doubles, so a 64-bit hash loses its low bits here: equal labels
+# hash equally, but different hashes are not compared.)
 ok(
     call("DT.MARKET_TENOR.EQUAL_TO", label("12M"), label("1Y")) is False,
     "12M is not 1Y",
@@ -581,13 +585,12 @@ takers = {
         a in entry["arguments"]
         for a in ("d", "trade", "reference", "base_date", "date")
     )
-    and any(
-        a in entry["arguments"] for a in ("t", "market_tenor", "frequency", "step")
-    )
+    and any(a in entry["arguments"] for a in ("t", "market_tenor", "frequency", "step"))
 }
-# ROLL and ROLL_MARKET_TENOR add a tenor. The three functions of a market tenor find the date a
-# label names (spot, a settlement interval) from inputs a label cannot hold; they do not add it.
-# (MEETING_DATE, which takes a schedule of meetings, stays in C++ with the schedule class.)
+# ROLL and ROLL_MARKET_TENOR add a tenor. The three functions of a market tenor find the
+# date a label names (spot, a settlement interval) from inputs a label cannot hold; they
+# do not add it. (MEETING_DATE, which takes a schedule of meetings, stays in C++ with
+# the schedule class.)
 ok(
     takers
     == {
@@ -602,7 +605,8 @@ ok(
 for name in xl.functions:
     short = name.rsplit(".", 1)[-1]
     ok(
-        short not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "PREVIOUS", "SUBTRACT"},
+        short
+        not in {"ADD", "PLUS", "MINUS", "ADVANCE", "NEXT", "PREVIOUS", "SUBTRACT"},
         f"{name} is not tenor arithmetic",
     )
 tenor_functions = sorted(
@@ -613,8 +617,8 @@ tenor_functions = sorted(
 ok(
     tenor_functions
     == sorted(
-        "NEW FROM_STRING TO_STRING KIND SETTLEMENT_START SETTLEMENT_END SPOT_DATE YEAR MONTH "
-        "MONTH_BOUNDARY EQUAL_TO HASH".split()
+        "NEW FROM_STRING TO_STRING KIND SETTLEMENT_START SETTLEMENT_END SPOT_DATE "
+        "YEAR MONTH MONTH_BOUNDARY EQUAL_TO HASH".split()
     ),
     f"the market tenor functions: {tenor_functions}",
 )

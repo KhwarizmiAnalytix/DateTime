@@ -3,16 +3,17 @@
 
 """Every business day convention, through the Python binding.
 
-Scripts see one convention class, ``BusinessDayConvention``: its constructor reads the text of
-``from_string`` ("FOLLOWING,GBLO"), with the calendar registered under a name, and it offers
-``adjust`` and ``roll``. Each expected date comes from ``datetime`` here, never from the library,
-and every day of two years is adjusted by every convention.
+Scripts see one convention class, ``BusinessDayConvention``: its constructor reads the
+text of ``from_string`` ("FOLLOWING,GBLO"), with the calendar registered under a name,
+and it offers ``adjust`` and ``roll``. Each expected date comes from ``datetime`` here,
+never from the library, and every day of two years is adjusted by every convention.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -115,7 +116,9 @@ def last_business_day(d: dt.date) -> dt.date:
 def weekdays_of(d: dt.date, weekday: int) -> list[dt.date]:
     first = month_start(d)
     first += ONE * ((weekday - first.weekday()) % 7)
-    return [first + 7 * n * ONE for n in range(5) if (first + 7 * n * ONE).month == d.month]
+    return [
+        first + 7 * n * ONE for n in range(5) if (first + 7 * n * ONE).month == d.month
+    ]
 
 
 def imm(d: dt.date) -> dt.date:
@@ -185,8 +188,8 @@ NEEDS_CALENDAR = {
     "TBILL",
     "MODIFIED_FOLLOWING_BI_MONTHLY",
 }
-#: The text of each convention; {c} is the name of its calendar. IMMCAD and IMMAUD take no
-#: calendar name: they read the registry, under the names GBLO, CATO, CAMO and AUSY.
+#: The text of each convention; {c} is the name of its calendar. IMMCAD and IMMAUD take
+#: no calendar name: they read the registry, under the names GBLO, CATO, CAMO and AUSY.
 TEXT = {
     "UNADJUSTED": "NONE",
     "FOLLOWING": "FOLLOWING,{c}",
@@ -211,20 +214,20 @@ TEXT = {
 CALENDAR = "BDC_TEST"
 
 
-def make(name: str) -> object:
+def make(name: str) -> Any:
     return Convention(TEXT[name].format(c=CALENDAR))
 
 
 @pytest.fixture
-def holidays(register: Callable[[str, object], object]) -> object:
+def holidays(register: Callable[[str, object], object]) -> Any:
     calendar = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS)
     register(CALENDAR, calendar)
     register("AUSY", calendar)  # read by IMMAUD
     return calendar
 
 
-def test_the_reference_calendar_matches_the_library(holidays: object) -> None:
-    assert all(holidays.is_business_day(d) == is_business_day(d) for d in DAYS)  # type: ignore[attr-defined]
+def test_the_reference_calendar_matches_the_library(holidays: Any) -> None:
+    assert all(holidays.is_business_day(d) == is_business_day(d) for d in DAYS)
 
 
 def test_the_text_names_every_convention() -> None:
@@ -256,7 +259,7 @@ def test_the_constructor_reads_the_text(holidays: object) -> None:
 
 def test_there_is_no_other_constructor() -> None:
     with pytest.raises(TypeError):
-        Convention()  # type: ignore[call-arg]
+        Convention()
 
 
 @pytest.mark.parametrize("name", sorted(NEEDS_CALENDAR))
@@ -274,8 +277,12 @@ def test_a_calendar_where_none_is_needed_is_refused(
         Convention(text)
 
 
-@pytest.mark.parametrize("text", ["", "FOLLOWNG,X", "FOLLOWING,NOT_REGISTERED", "FOLLOWING,"])
-def test_bad_text_is_refused(text: str, register: Callable[[str, object], object]) -> None:
+@pytest.mark.parametrize(
+    "text", ["", "NOT_A_CONVENTION,X", "FOLLOWING,NOT_REGISTERED", "FOLLOWING,"]
+)
+def test_bad_text_is_refused(
+    text: str, register: Callable[[str, object], object]
+) -> None:
     register("X", kdt.Calendar.from_holidays(kdt.Weekend.NONE))
     with pytest.raises(ValueError):
         Convention(text)
@@ -283,12 +290,16 @@ def test_bad_text_is_refused(text: str, register: Callable[[str, object], object
 
 def test_a_calendar_object_is_not_text(holidays: object) -> None:
     with pytest.raises(TypeError):
-        Convention(holidays)  # type: ignore[arg-type]
+        Convention(holidays)
 
 
 def test_combined_calendars_work(register: Callable[[str, object], object]) -> None:
-    register("H1", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 8, 31)]))
-    register("H2", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 9, 1)]))
+    register(
+        "H1", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 8, 31)])
+    )
+    register(
+        "H2", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 9, 1)])
+    )
     assert Convention("FOLLOWING,H1").adjust(D(2026, 8, 31)) == D(2026, 9, 1)
     assert Convention("FOLLOWING,H1+H2").adjust(D(2026, 8, 31)) == D(2026, 9, 2)
     assert Convention("FOLLOWING,H1~H2").adjust(D(2026, 8, 31)) == D(2026, 8, 31)
@@ -308,7 +319,8 @@ def test_adjust(name: str, holidays: object) -> None:
 
 
 def two_weekdays_before(d: dt.date) -> dt.date:
-    """Two London business days back; London is a plain weekend when it is not registered."""
+    """Two London business days back; London is a plain weekend when it is not
+    registered."""
     for _ in range(2):
         d -= ONE
         while d.weekday() > 4:
@@ -317,7 +329,8 @@ def two_weekdays_before(d: dt.date) -> dt.date:
 
 
 def test_imm_cad_without_registered_centres() -> None:
-    """Two London business days before the third Wednesday, then Toronto and Montreal."""
+    """Two London business days before the third Wednesday, then Toronto and
+    Montreal."""
     c = Convention("IMMCAD")
     wrong = [d for d in DAYS if c.adjust(d) != two_weekdays_before(imm(d))]
     assert not wrong, wrong[:3]
@@ -339,7 +352,9 @@ def test_the_cases_that_the_rules_exist_for(holidays: object) -> None:
     assert make("TBILL").adjust(D(2026, 5, 22)) == D(2026, 5, 18)
     assert make("TBILL").adjust(D(2026, 5, 6)) == D(2026, 5, 4)
     # 15 May is a holiday: Monday 18 May would leave the first half of the month
-    assert make("MODIFIED_FOLLOWING_BI_MONTHLY").adjust(D(2026, 5, 15)) == D(2026, 5, 14)
+    assert make("MODIFIED_FOLLOWING_BI_MONTHLY").adjust(D(2026, 5, 15)) == D(
+        2026, 5, 14
+    )
     assert make("IMMNZD").adjust(D(2026, 9, 1)) == D(2026, 9, 16)
 
 
@@ -357,12 +372,20 @@ def add_months(d: dt.date, months: int) -> dt.date:
     return D(year, month + 1, min(d.day, month_end(D(year, month + 1, 1)).day))
 
 
-@pytest.mark.parametrize("name", ["FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "NEAREST_FOLLOWING"])
+@pytest.mark.parametrize(
+    "name", ["FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "NEAREST_FOLLOWING"]
+)
 def test_roll_by_months_and_years(name: str, holidays: object) -> None:
     c = make(name)
     adjust = REFERENCE[name]
     for d in DAYS[::7]:
-        for text, months in (("1M", 1), ("3M", 3), ("-2M", -2), ("1Y", 12), ("-1Y", -12)):
+        for text, months in (
+            ("1M", 1),
+            ("3M", 3),
+            ("-2M", -2),
+            ("1Y", 12),
+            ("-1Y", -12),
+        ):
             assert c.roll(d, text) == adjust(add_months(d, months)), (d, text)
 
 
@@ -388,7 +411,9 @@ def test_roll_by_a_market_tenor(holidays: object) -> None:
     assert c.roll(D(2027, 1, 1), kdt.MarketTenor("0IM")) == D(2027, 1, 20)
     assert c.roll(D(2026, 1, 15), kdt.MarketTenor("3M")) == c.roll(D(2026, 1, 15), "3M")
     imm_rule = Convention("IMM_CDS")
-    assert imm_rule.roll(D(2027, 1, 1), kdt.MarketTenor("1IM")) == imm_rule.roll(D(2027, 1, 1), "1M")
+    assert imm_rule.roll(D(2027, 1, 1), kdt.MarketTenor("1IM")) == imm_rule.roll(
+        D(2027, 1, 1), "1M"
+    )
 
 
 def test_roll_of_a_bad_tenor(holidays: object) -> None:
@@ -399,7 +424,8 @@ def test_roll_of_a_bad_tenor(holidays: object) -> None:
 
 
 def test_frn_keeps_the_last_business_day(holidays: object) -> None:
-    """ISDA 2000 4.11: from a last business day of a month, every later date is one too."""
+    """ISDA 2000 4.11: from a last business day of a month, every later date is one
+    too."""
     frn = make("FRN")
     mf = make("MODIFIED_FOLLOWING")
     start = D(2026, 4, 30)  # the last business day of April
@@ -411,7 +437,8 @@ def test_frn_keeps_the_last_business_day(holidays: object) -> None:
     assert mf.roll(june, "1M") == D(2026, 6, 29)
     assert frn.roll(start, "4M") == D(2026, 8, 28)
     assert frn.roll(start, "-1M") == D(2026, 3, 31)
-    assert frn.roll(start, "5D") == start + 5 * ONE  # the month rule is for M and Y only
+    # The month rule is for M and Y only.
+    assert frn.roll(start, "5D") == start + 5 * ONE
 
 
 # ---------------------------------------------------------------------------
@@ -419,46 +446,65 @@ def test_frn_keeps_the_last_business_day(holidays: object) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_convention_keeps_its_calendar(register: Callable[[str, object], object]) -> None:
-    register("KEPT", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 8, 31)]))
+def test_the_convention_keeps_its_calendar(
+    register: Callable[[str, object], object],
+) -> None:
+    register(
+        "KEPT",
+        kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 8, 31)]),
+    )
     c = Convention("FOLLOWING,KEPT")
     kdt.Calendar.unregister_calendar("KEPT")
     assert c.adjust(D(2026, 8, 31)) == D(2026, 9, 1)
 
 
 def test_a_script_calendar_decides(register: Callable[[str, object], object]) -> None:
-    class Wednesdays(kdt.Calendar):  # type: ignore[misc]
-        def is_business_day(self, d: dt.date) -> bool:
-            return d.weekday() == 2
+    # Built with type(): the binding's classes have no type stubs to subclass.
+    def is_business_day(self: object, d: dt.date) -> bool:
+        return d.weekday() == 2
 
-        def has_weekends(self) -> bool:
-            return True
+    def has_weekends(self: object) -> bool:
+        return True
 
-        def has_holidays(self) -> bool:
-            return True
+    def has_holidays(self: object) -> bool:
+        return True
 
-        def is_weekend(self, d: dt.date) -> bool:
-            return d.weekday() != 2
+    def is_weekend(self: object, d: dt.date) -> bool:
+        return d.weekday() != 2
 
-        def add_business_days(self, d: dt.date, n: int) -> dt.date:
-            raise NotImplementedError
+    def add_business_days(self: object, d: dt.date, n: int) -> dt.date:
+        raise NotImplementedError
 
-        def next_business_day(self, d: dt.date) -> dt.date:
+    def next_business_day(self: object, d: dt.date) -> dt.date:
+        d += ONE
+        while d.weekday() != 2:
             d += ONE
-            while d.weekday() != 2:
-                d += ONE
-            return d
+        return d
 
-        def previous_business_day(self, d: dt.date) -> dt.date:
+    def previous_business_day(self: object, d: dt.date) -> dt.date:
+        d -= ONE
+        while d.weekday() != 2:
             d -= ONE
-            while d.weekday() != 2:
-                d -= ONE
-            return d
+        return d
 
-        def number_of_business_days(self, a: dt.date, b: dt.date) -> int:
-            raise NotImplementedError
+    def number_of_business_days(self: object, a: dt.date, b: dt.date) -> int:
+        raise NotImplementedError
 
-    register("WEDNESDAYS", Wednesdays())
+    wednesdays = type(
+        "Wednesdays",
+        (kdt.Calendar,),
+        {
+            "is_business_day": is_business_day,
+            "has_weekends": has_weekends,
+            "has_holidays": has_holidays,
+            "is_weekend": is_weekend,
+            "add_business_days": add_business_days,
+            "next_business_day": next_business_day,
+            "previous_business_day": previous_business_day,
+            "number_of_business_days": number_of_business_days,
+        },
+    )
+    register("WEDNESDAYS", wednesdays())
     assert Convention("FOLLOWING,WEDNESDAYS").adjust(D(2026, 8, 31)) == D(2026, 9, 2)
     assert Convention("PRECEDING,WEDNESDAYS").adjust(D(2026, 8, 31)) == D(2026, 8, 26)
 

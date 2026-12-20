@@ -106,7 +106,8 @@ def test_combined(
     business: Callable[[Iterable[bool]], bool],
     register: Callable[[str, object], object],
 ) -> None:
-    """A business day in every calendar of a sequence (+), in any calendar of a union (~)."""
+    """A business day in every calendar of a sequence (+), in any calendar of a union
+    (~)."""
     rng = random.Random(operator)
     parts = [
         (kdt.Weekend.SATURDAY_SUNDAY, some_holidays(rng)),

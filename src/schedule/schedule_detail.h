@@ -16,7 +16,9 @@ double                year_fraction(const schedule_parameters& parameters,
                    bool                                        initial,
                    const date&                                 maturity);
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
-    const schedule_parameters& parameters, const std::vector<date>& dates);
+    const schedule_parameters&             parameters,
+    const std::vector<date>&               dates,
+    const std::vector<calculation_period>& periods);
 void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods);
 void finish_observations(const schedule_parameters& parameters,
     std::vector<calculation_period>&                periods,

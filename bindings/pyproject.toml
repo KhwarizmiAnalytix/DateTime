@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 license = "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial"
 # Exact versions: C++ objects are passed between these packages.
 dependencies = []
+classifiers = ["Programming Language :: Python :: 3"]
 
 [tool.scikit-build]
 wheel.packages = []

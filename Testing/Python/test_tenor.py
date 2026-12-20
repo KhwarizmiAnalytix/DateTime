@@ -3,9 +3,10 @@
 
 """Every use of a tenor through the Python binding.
 
-A tenor is a value in the bindings: a string for a duration, a ``MarketTenor`` for every kind
-of label. A tenor is added to a date in one place only, ``BusinessDayConvention.roll``. The
-expected dates come from ``datetime`` and ``calendar`` here, never from the library.
+A tenor is a value in the bindings: a string for a duration, a ``MarketTenor`` for every
+kind of label. A tenor is added to a date in one place only,
+``BusinessDayConvention.roll``. The expected dates come from ``datetime`` and
+``calendar`` here, never from the library.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import calendar as pycalendar
 import datetime as dt
 import re
 from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 
@@ -116,7 +118,9 @@ def expected_roll(convention: str, d: dt.date, label: str) -> dt.date:
 
 @pytest.fixture(autouse=True)
 def calendar(register: Register) -> Iterator[None]:
-    register(CALENDAR, kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS))
+    register(
+        CALENDAR, kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, HOLIDAYS)
+    )
     yield
 
 
@@ -466,7 +470,8 @@ def test_roll_by_an_empty_tenor(text: str) -> None:
     "text", ["ON", "TN", "SN", "SPOT", "Z27", "BJAN", "1ECB", "0IM"]
 )
 def test_roll_by_text_takes_durations_only(text: str) -> None:
-    # the other kinds go through MarketTenor, where the convention rejects or computes them
+    # the other kinds go through MarketTenor, where the convention rejects or computes
+    # them
     with pytest.raises(ValueError):
         parse("NONE").roll(D(2026, 1, 1), text)
 
@@ -492,7 +497,8 @@ def test_a_result_outside_the_calendar_is_an_error() -> None:
     assert rule.roll(D(1, 1, 1), "0D") == D(1, 1, 1)
     assert rule.roll(D(9998, 12, 31), "1Y") == D(9999, 12, 31)
     # beyond what Python can hold: an error, never a wrong date
-    with pytest.raises((OverflowError, TypeError, ValueError)):
+    errors: tuple[type[Exception], ...] = (OverflowError, TypeError, ValueError)
+    with pytest.raises(errors):
         rule.roll(D(2026, 1, 1), "2147483647D")
 
 
@@ -536,7 +542,8 @@ def test_imm_offset_holiday_is_adjusted() -> None:
     assert rule.roll(D(2027, 2, 1), kdt.MarketTenor("1IM")) == wednesday
     # the day before a holiday third Wednesday: use a calendar that closes it
     kdt.Calendar.register_calendar(
-        "TENOR_IMM", kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [wednesday])
+        "TENOR_IMM",
+        kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [wednesday]),
     )
     try:
         assert parse("FOLLOWING,TENOR_IMM").roll(
@@ -767,17 +774,19 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
     )
     # a date is Python's own: it takes a timedelta, never a tenor
     with pytest.raises(TypeError):
-        D(2026, 1, 1) + kdt.MarketTenor("3M")  # type: ignore[operator]
+        D(2026, 1, 1) + kdt.MarketTenor("3M")
+    text: Any = "3M"
     with pytest.raises(TypeError):
-        D(2026, 1, 1) + "3M"  # type: ignore[operator]
+        D(2026, 1, 1) + text
     with pytest.raises(TypeError):
-        D(2026, 1, 1) - kdt.MarketTenor("3M")  # type: ignore[operator]
+        D(2026, 1, 1) - kdt.MarketTenor("3M")
     with pytest.raises(TypeError):
-        kdt.MarketTenor("3M") + D(2026, 1, 1)  # type: ignore[operator]
+        kdt.MarketTenor("3M") + D(2026, 1, 1)
 
 
 def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
-    """Read the signatures pybind11 prints: which functions have a date and a tenor and return a date."""
+    """Read the signatures pybind11 prints: which functions have a date and a tenor
+    and return a date."""
     takers: set[str] = set()
     for name in dir(kdt):
         owner = getattr(kdt, name)
@@ -797,10 +806,10 @@ def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
                 )
                 if takes_date and takes_tenor and gives_date and "->" in signature:
                     takers.add(f"{name}.{member}")
-    # roll adds a tenor to a date. The three methods of a market tenor do not add it: they
-    # find the date a label names (spot, a settlement interval) from inputs that a label
-    # cannot hold, so they take a date, a calendar and a lag. (meeting_date, which takes a
-    # schedule of meetings, stays in C++ with the schedule class.)
+    # roll adds a tenor to a date. The three methods of a market tenor do not add it:
+    # they find the date a label names (spot, a settlement interval) from inputs that a
+    # label cannot hold, so they take a date, a calendar and a lag. (meeting_date, which
+    # takes a schedule of meetings, stays in C++ with the schedule class.)
     assert takers == {
         "BusinessDayConvention.roll",
         "MarketTenor.settlement_end",

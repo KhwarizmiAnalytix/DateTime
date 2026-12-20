@@ -46,9 +46,7 @@ D = dt.date
 ONE = dt.timedelta(1)
 
 
-def single(
-    weekend: Any = kdt.Weekend.NONE, holidays: Any = ()
-) -> Any:
+def single(weekend: Any = kdt.Weekend.NONE, holidays: Any = ()) -> Any:
     """A single calendar: the only one that scripts build directly."""
     return kdt.Calendar.from_holidays(weekend, list(holidays))
 
@@ -490,8 +488,7 @@ def test_threads(register: Callable[[str, object], object]) -> None:
     [
         "kdt.Calendar.register_calendar("
         "'C', kdt.Calendar.from_holidays(kdt.Weekend.NONE))",
-        "class C(kdt.Calendar): "
-        "pass\nkdt.Calendar.register_calendar('PY', C())",
+        "class C(kdt.Calendar): pass\nkdt.Calendar.register_calendar('PY', C())",
         "class C(kdt.Calendar): pass\nkdt.Calendar.register_calendar('PY', C())\n"
         "keep = kdt.Calendar.from_string('PY+PY')",
     ],
@@ -516,7 +513,7 @@ def test_abstract_classes() -> None:
         kdt.Calendar()
     # A convention is made from its text only.
     with pytest.raises(TypeError):
-        kdt.BusinessDayConvention()  # type: ignore[call-arg]
+        kdt.BusinessDayConvention()
 
     # A subclass may be built: the script implements the virtual methods.
     class Weekdays(Calendar):

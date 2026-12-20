@@ -241,7 +241,7 @@ public static class BusinessDayConventionCSharpCheck
             var bare = Text[name].Split(',')[0];
             Throws<ArgumentException>(() => new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        foreach (var text in new[] { "EOM," + Cal, "IMM," + Cal, "", "FOLLOWNG," + Cal, "FOLLOWING,NOT_REGISTERED" })
+        foreach (var text in new[] { "EOM," + Cal, "IMM," + Cal, "", "NOT_A_CONVENTION," + Cal, "FOLLOWING,NOT_REGISTERED" })
             Throws<ArgumentException>(() => new BusinessDayConvention(text), "'" + text + "'");
 
         Calendar.RegisterCalendar("H1", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })));

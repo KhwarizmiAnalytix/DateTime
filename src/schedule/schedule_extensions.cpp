@@ -3,6 +3,7 @@
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "common/datetime_macros.h"
+#include "schedule/schedule.h"
 #include "schedule_detail.h"
 
 #include <algorithm>
@@ -226,10 +227,10 @@ double year_fraction(const schedule_parameters& parameters,
         return 0.0;
     }
     const auto& counter = *parameters.day_count_fraction_;
-    const auto start = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
-                                                                    : period.unadjusted_start_date_;
-    const auto end   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
-                                                                    : period.unadjusted_end_date_;
+    const auto  start   = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_start_date_
+                                                                       : period.unadjusted_start_date_;
+    const auto  end     = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
+                                                                       : period.unadjusted_end_date_;
     day_count_context context;
     if (parameters.day_count_context_)
     {
@@ -331,8 +332,160 @@ double year_fraction(const schedule_parameters& parameters,
     return counter.fraction(start, end, context);
 }
 
+namespace
+{
+using groups = std::vector<std::pair<std::size_t, std::size_t>>;
+
+/// The initial and final stub of @p periods, as Strata Schedule.getStubs finds them.
+std::pair<bool, bool> stubs(const std::vector<calculation_period>& periods)
+{
+    return {periods.front().is_stub_, periods.size() > 1 && periods.back().is_stub_};
+}
+
+/// Strata Schedule.mergeRegular: stubs keep their own payment; a partial group comes first
+/// after an initial stub, else last.
+groups merge_regular(const std::vector<calculation_period>& periods, std::size_t size)
+{
+    const auto [initial, final] = stubs(periods);
+    const std::size_t begin     = initial ? 1 : 0;
+    const std::size_t end       = periods.size() - (final ? 1 : 0);
+    groups            result;
+    if (initial)
+    {
+        result.emplace_back(0, 1);
+    }
+    const std::size_t odd = (end - begin) % size;
+    std::size_t       at  = begin;
+    if (initial && odd != 0)
+    {
+        result.emplace_back(at, odd);
+        at += odd;
+    }
+    for (; at < end; at += size)
+    {
+        result.emplace_back(at, std::min(size, end - at));
+    }
+    if (final)
+    {
+        result.emplace_back(end, 1);
+    }
+    return result;
+}
+
+/// Strata Schedule.merge between stated payment boundaries, which always apply: FpML's
+/// firstPaymentDate pays a stub with the first regular accrual even when Strata would not.
+groups merge_bounded(const schedule_parameters& parameters,
+    const payment_dates&                        payment,
+    const std::vector<calculation_period>&      periods,
+    std::size_t                                 size)
+{
+    const bool in_advance =
+        payment.pay_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
+    DATETIME_CHECK_VALUE(in_advance || !payment.first_payment_date_ ||
+                             !payment.last_regular_payment_date_ ||
+                             *payment.first_payment_date_ < *payment.last_regular_payment_date_,
+        "First payment date must precede the last regular payment date");
+    if (periods.size() == 1)
+    {
+        // One accrual is one payment; its boundaries can only be those of the accrual.
+        const auto& only = periods.front();
+        for (const auto& boundary :
+            {payment.first_payment_date_, payment.last_regular_payment_date_})
+        {
+            DATETIME_CHECK_VALUE(!boundary || *boundary == only.unadjusted_start_date_ ||
+                                     *boundary == only.unadjusted_end_date_ ||
+                                     *boundary == only.adjusted_start_date_ ||
+                                     *boundary == only.adjusted_end_date_,
+                "Payment dates must coincide with a calculation boundary");
+        }
+        return {{0, 1}};
+    }
+    const auto [initial, final] = stubs(periods);
+    std::size_t begin           = initial ? 1 : 0;
+    std::size_t end             = periods.size() - (final ? 1 : 0);
+    if (payment.first_payment_date_ && in_advance)
+    {
+        DATETIME_CHECK_VALUE(*payment.first_payment_date_ == periods.front().unadjusted_start_date_,
+            "An advance first payment must reference the first calculation start");
+    }
+    else if (payment.first_payment_date_)
+    {
+        const auto found = std::find_if(periods.begin(),
+            periods.end(),
+            [&](const calculation_period& period)
+            {
+                return period.unadjusted_start_date_ == *payment.first_payment_date_ ||
+                       period.adjusted_start_date_ == *payment.first_payment_date_;
+            });
+        DATETIME_CHECK_VALUE(
+            found != periods.end(), "First payment date must coincide with a calculation boundary");
+        begin = static_cast<std::size_t>(found - periods.begin());
+    }
+    if (payment.last_regular_payment_date_)
+    {
+        auto boundary = *payment.last_regular_payment_date_;
+        if (in_advance && payment.payment_frequency_)
+        {
+            // The last regular payment is made at the start of the period it pays.
+            boundary = adjust(parameters.roll_convention_, boundary + *payment.payment_frequency_);
+        }
+        const auto found = std::find_if(periods.begin(),
+            periods.end(),
+            [&](const calculation_period& period)
+            {
+                return period.unadjusted_end_date_ == boundary ||
+                       period.adjusted_end_date_ == boundary;
+            });
+        DATETIME_CHECK_VALUE(found != periods.end(),
+            "Last regular payment date must coincide with a calculation boundary");
+        end = static_cast<std::size_t>(found - periods.begin()) + 1;
+    }
+    DATETIME_CHECK_VALUE(begin <= end && (end - begin) % size == 0,
+        "Payment boundaries do not enclose whole payment periods");
+    groups result;
+    if (begin > 0)
+    {
+        result.emplace_back(0, begin);
+    }
+    for (auto at = begin; at < end; at += size)
+    {
+        result.emplace_back(at, size);
+    }
+    if (end < periods.size())
+    {
+        result.emplace_back(end, periods.size() - end);
+    }
+    return result;
+}
+
+/// payment_dates::group_calculation_periods_: Strata PaymentSchedule.createSchedule.
+groups group_calculation_periods(const schedule_parameters& parameters,
+    const payment_dates&                                    payment,
+    const std::vector<calculation_period>&                  periods)
+{
+    const bool bounded = payment.first_payment_date_ || payment.last_regular_payment_date_;
+    DATETIME_CHECK_VALUE(!bounded || payment.payment_frequency_.has_value(),
+        "Payment boundaries require a payment frequency");
+    std::size_t size = 1;
+    if (payment.payment_frequency_)
+    {
+        DATETIME_CHECK_VALUE(parameters.calculation_period_frequency_.has_value(),
+            "Term accrual cannot have periodic payments");
+        const auto pay     = frequency(*payment.payment_frequency_);
+        const auto accrual = frequency(*parameters.calculation_period_frequency_);
+        DATETIME_CHECK_VALUE(pay.first == accrual.first && pay.second % accrual.second == 0,
+            "Payment frequency must be a multiple of the calculation period frequency");
+        size = static_cast<std::size_t>(pay.second / accrual.second);
+    }
+    return bounded ? merge_bounded(parameters, payment, periods, size)
+                   : merge_regular(periods, size);
+}
+}  // namespace
+
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
-    const schedule_parameters& parameters, const std::vector<date>& dates)
+    const schedule_parameters&             parameters,
+    const std::vector<date>&               dates,
+    const std::vector<calculation_period>& periods)
 {
     if (!parameters.payments_)
     {
@@ -347,6 +500,10 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     if (payment.term_)
     {
         return {{0, dates.size() - 1}};
+    }
+    if (payment.group_calculation_periods_)
+    {
+        return group_calculation_periods(parameters, payment, periods);
     }
     if (!payment.payment_frequency_)
     {
@@ -410,6 +567,100 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     return result;
 }
 
+namespace
+{
+/// Strata Frequency equality as resets compare it: equal tenors, or month-based tenors of
+/// equal length (12M and 1Y).
+bool same_frequency(const tenor& left, const tenor& right)
+{
+    const auto a = frequency(left);
+    const auto b = frequency(right);
+    return left == right || (a.first && b.first && a.second == b.second);
+}
+
+/// reset_dates::per_calculation_period_: Strata SchedulePeriod.subSchedule of each accrual.
+void build_resets_per_period(const schedule_parameters& parameters,
+    const reset_dates&                                  reset,
+    std::vector<calculation_period>&                    periods)
+{
+    DATETIME_CHECK_VALUE(!reset.term_ && reset.explicit_reset_dates_.empty() &&
+                             !reset.weekly_roll_day_ && !reset.weekly_tbill_ &&
+                             reset.rate_cut_off_days_offset_ == 0,
+        "Per-period resets take no term, explicit, weekly-roll reset dates or rate cut-off");
+    const auto& accrual     = parameters.calculation_period_frequency_;
+    const bool  month_based = accrual && frequency(*accrual).first;
+    const bool  in_advance =
+        reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
+    bool divided = false;
+    if (reset.reset_frequency_)
+    {
+        const bool sub_month = !frequency(*reset.reset_frequency_).first;
+        DATETIME_CHECK_VALUE(sub_month || month_based || !accrual,
+            "Month-based resets require a month-based calculation period frequency");
+        divided = !accrual || !same_frequency(*reset.reset_frequency_, *accrual);
+    }
+    std::size_t observations = 0;
+    for (std::size_t i = 0; i < periods.size(); ++i)
+    {
+        auto&      period = periods[i];
+        const bool stub   = period.is_stub_ && (i == 0 || i + 1 == periods.size());
+        std::vector<std::pair<date, date>> intervals;
+        if (divided && !stub)
+        {
+            schedule_parameters sub;
+            sub.effective_date_                       = period.unadjusted_start_date_;
+            sub.termination_date_                     = period.unadjusted_end_date_;
+            sub.calculation_period_frequency_         = reset.reset_frequency_;
+            sub.stub_period_type_                     = stub_period_type_enum::SHORT_FINAL;
+            sub.calculation_period_dates_adjustments_ = reset.reset_period_dates_adjustments_;
+            sub.max_periods_                          = parameters.max_periods_;
+            if (month_based && !frequency(*reset.reset_frequency_).first)
+            {
+                sub.combine_equal_adjusted_dates_ = true;
+            }
+            else if (accrual)
+            {
+                sub.roll_convention_ = parameters.roll_convention_;
+            }
+            const schedule parts(sub);
+            for (const auto& part : parts.periods())
+            {
+                intervals.emplace_back(part.adjusted_start_date_, part.adjusted_end_date_);
+            }
+        }
+        else
+        {
+            intervals.emplace_back(period.adjusted_start_date_, period.adjusted_end_date_);
+        }
+        period.reset_periods_.clear();
+        period.reset_periods_.reserve(intervals.size());
+        for (const auto& [start, end] : intervals)
+        {
+            DATETIME_CHECK_VALUE(
+                ++observations <= parameters.max_periods_, "Reset schedule exceeds max_periods");
+            const auto reset_date =
+                adjust(reset.reset_dates_adjustments_, in_advance ? start : end);
+            auto fixing = adjust(reset.fixing_dates_, reset_date);
+            if (i == 0 && period.reset_periods_.empty())
+            {
+                if (reset.initial_fixing_date_)
+                {
+                    fixing = *reset.initial_fixing_date_;
+                }
+                else if (reset.initial_fixing_dates_)
+                {
+                    fixing = adjust(reset.initial_fixing_dates_, reset_date);
+                }
+                DATETIME_CHECK_VALUE(valid(fixing), "Initial fixing date is invalid");
+            }
+            period.reset_periods_.push_back({start, end, reset_date, fixing});
+        }
+        period.reset_date_  = period.reset_periods_.front().reset_date_;
+        period.fixing_date_ = period.reset_periods_.front().fixing_date_;
+    }
+}
+}  // namespace
+
 void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods)
 {
     if (!parameters.resets_)
@@ -421,11 +672,16 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
         reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE ||
             reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_END_DATE,
         "Invalid reset relative-to value");
+    DATETIME_CHECK_VALUE(!reset.initial_fixing_date_ || !reset.initial_fixing_dates_,
+        "Choose a resolved initial fixing or an initial fixing rule");
+    if (reset.per_calculation_period_)
+    {
+        build_resets_per_period(parameters, reset, periods);
+        return;
+    }
     DATETIME_CHECK_VALUE(
         !reset.term_ || (!reset.reset_frequency_ && reset.explicit_reset_dates_.empty()),
         "Term resets cannot specify periodic resets");
-    DATETIME_CHECK_VALUE(!reset.initial_fixing_date_ || !reset.initial_fixing_dates_,
-        "Choose a resolved initial fixing or an initial fixing rule");
     DATETIME_CHECK_VALUE(reset.rate_cut_off_days_offset_ <= 0,
         "Rate cut-off must be a negative business-day offset");
     DATETIME_CHECK_VALUE(

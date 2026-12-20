@@ -76,6 +76,15 @@ struct schedule_parameters
     std::optional<date>  first_compounding_period_end_date_;
     /// Optional caller-supplied nominal coupon grid; otherwise derived from the leg.
     std::optional<day_count_context> day_count_context_;
+    /// Strata combinePeriodsIfNecessary: of two consecutive boundaries that adjust to one date
+    /// the earlier is dropped, so a period that adjusts to nothing joins its neighbour, and a
+    /// stated regular boundary dropped that way no longer marks a stub. Off by default: a
+    /// collapsed adjusted period is rejected.
+    bool combine_equal_adjusted_dates_ = false;
+    /// Strata SchedulePeriod.isRegular: a period whose length is one regular frequency step in
+    /// both directions is not a stub. Off by default: a period a stated regular boundary names
+    /// is a stub whatever its length.
+    bool stub_by_period_length_ = false;
 };
 
 /// Fluent parameter assembly. Each setter replaces one field. create() returns
@@ -258,6 +267,16 @@ public:
     schedule_parameters_builder& with_day_count_context(std::optional<day_count_context> value)
     {
         parameters_.day_count_context_ = std::move(value);
+        return *this;
+    }
+    schedule_parameters_builder& with_combine_equal_adjusted_dates(bool value)
+    {
+        parameters_.combine_equal_adjusted_dates_ = value;
+        return *this;
+    }
+    schedule_parameters_builder& with_stub_by_period_length(bool value)
+    {
+        parameters_.stub_by_period_length_ = value;
         return *this;
     }
 

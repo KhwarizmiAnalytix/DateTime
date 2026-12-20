@@ -5,11 +5,12 @@
 
     python check_bdc_excel.py <datetime.xll> <folder with DateTime.dll and Logging.dll>
 
-Excel sees one convention class: DT.BUSINESS_DAY_CONVENTION.NEW reads the text of from_string
-("FOLLOWING,GBLO"), with the calendar registered under a name, and the class offers ADJUST and ROLL.
-Every expected date comes from `datetime`, never from the library, and every day of two years is
-adjusted by every convention. `python Scripts/setup.py config.build.bindings.test` runs this as the
-test DateTime.bindings.excel.check_bdc_excel.
+Excel sees one convention class: DT.BUSINESS_DAY_CONVENTION.NEW reads the text of
+from_string ("FOLLOWING,GBLO"), with the calendar registered under a name, and the class
+offers ADJUST and ROLL. Every expected date comes from `datetime`, never from the
+library, and every day of two years is adjusted by every convention. `python
+Scripts/setup.py config.build.bindings.test` runs this as the test
+DateTime.bindings.excel.check_bdc_excel.
 """
 
 import datetime as dt
@@ -225,8 +226,8 @@ NEEDS_CALENDAR = {
     "TBILL",
     "MODIFIED_FOLLOWING_BI_MONTHLY",
 }
-# The text of each convention. IMMCAD reads GBLO, CATO and CAMO from the registry, and none of them
-# is registered here; IMMAUD reads AUSY, which is registered below.
+# The text of each convention. IMMCAD reads GBLO, CATO and CAMO from the registry, and
+# none of them is registered here; IMMAUD reads AUSY, which is registered below.
 TEXT = {
     "UNADJUSTED": "NONE",
     "FOLLOWING": f"FOLLOWING,{CALENDAR}",
@@ -300,7 +301,10 @@ ok(
 )
 for name in sorted(NEEDS_CALENDAR):
     bare = TEXT[name].split(",")[0]
-    ok(is_error(call(f"{NEW}.NEW", bare, cell=cell())), f"{bare} without a calendar is an error")
+    ok(
+        is_error(call(f"{NEW}.NEW", bare, cell=cell())),
+        f"{bare} without a calendar is an error",
+    )
 for bad_text in (f"EOM,{CALENDAR}", "BOGUS", "", "FOLLOWING,NOT_REGISTERED"):
     ok(is_error(call(f"{NEW}.NEW", bad_text, cell=cell())), f"'{bad_text}' is an error")
 
@@ -335,7 +339,10 @@ for name, text in TEXT.items():
         all(adjust(text, d) == adjust(convention(name), d) for d in DAYS[::11]),
         f"the text '{text}' stands for the convention {name}",
     )
-ok(is_error(adjust("FOLLOWING,NOT_REGISTERED", D(2026, 1, 1))), "text that is not a convention is an error")
+ok(
+    is_error(adjust("FOLLOWING,NOT_REGISTERED", D(2026, 1, 1))),
+    "text that is not a convention is an error",
+)
 
 # ---- tenors: roll ----
 
@@ -355,24 +362,44 @@ for name in ("FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "NEAREST_FOLLOWING"
     handle = convention(name)
     misses = 0
     for d in DAYS[::7]:
-        for text, months in (("1M", 1), ("3M", 3), ("-2M", -2), ("1Y", 12), ("-1Y", -12)):
+        for text, months in (
+            ("1M", 1),
+            ("3M", 3),
+            ("-2M", -2),
+            ("1Y", 12),
+            ("-1Y", -12),
+        ):
             year, month = divmod(d.year * 12 + d.month - 1 + months, 12)
             last = month_end(D(year, month + 1, 1)).day
             target = D(year, month + 1, min(d.day, last))
-            misses += call(f"{NEW}.ROLL", handle, serial(d), text) != serial(REFERENCE[name](target))
+            misses += call(f"{NEW}.ROLL", handle, serial(d), text) != serial(
+                REFERENCE[name](target)
+            )
     ok(misses == 0, f"{name} rolls by months and years")
 
 for d in DAYS[::5]:
-    ok(call(f"{NEW}.ROLL", follow, serial(d), "0D") == serial(following(d)), f"0D from {d}")
-    ok(call(f"{NEW}.ROLL", follow, serial(d), "9D") == serial(d + 9 * ONE), f"9D from {d}")
-    ok(call(f"{NEW}.ROLL", follow, serial(d), "2W") == serial(following(d + 14 * ONE)), f"2W from {d}")
+    ok(
+        call(f"{NEW}.ROLL", follow, serial(d), "0D") == serial(following(d)),
+        f"0D from {d}",
+    )
+    ok(
+        call(f"{NEW}.ROLL", follow, serial(d), "9D") == serial(d + 9 * ONE),
+        f"9D from {d}",
+    )
+    ok(
+        call(f"{NEW}.ROLL", follow, serial(d), "2W") == serial(following(d + 14 * ONE)),
+        f"2W from {d}",
+    )
     forward = back = d
     for _ in range(3):
         forward, back = step(forward, 1), step(back, -1)
     ok(call(f"{NEW}.ROLL", follow, serial(d), "3B") == serial(forward), f"3B from {d}")
     ok(call(f"{NEW}.ROLL", follow, serial(d), "-3B") == serial(back), f"-3B from {d}")
 for text in ("3Q", "M", "1.5M", "x", "1M "):
-    ok(is_error(call(f"{NEW}.ROLL", follow, serial(D(2026, 1, 1)), text)), f"roll by '{text}'")
+    ok(
+        is_error(call(f"{NEW}.ROLL", follow, serial(D(2026, 1, 1)), text)),
+        f"roll by '{text}'",
+    )
 
 frn, mf = convention("FRN"), convention("MODIFIED_FOLLOWING")
 start = D(2026, 4, 30)

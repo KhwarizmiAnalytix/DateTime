@@ -226,7 +226,7 @@ public class BusinessDayConventionJavaCheck {
             var bare = TEXT.get(name).split(",")[0];
             throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        for (var text : List.of("EOM," + CAL, "IMM," + CAL, "", "FOLLOWNG," + CAL, "FOLLOWING,NOT_REGISTERED"))
+        for (var text : List.of("EOM," + CAL, "IMM," + CAL, "", "NOT_A_CONVENTION," + CAL, "FOLLOWING,NOT_REGISTERED"))
             throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(text), "'" + text + "'");
 
         Calendar.registerCalendar("H1", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31))));
