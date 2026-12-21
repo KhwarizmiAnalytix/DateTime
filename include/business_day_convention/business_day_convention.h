@@ -51,6 +51,8 @@ public:
      * - business-day tenor (BD): t business days on the convention's calendar;
      * - W, M, Y: adjust(d + t).
      *
+     * An invalid tenor throws first. A missing @p d is then returned unchanged.
+     *
      * It is virtual because some conventions depend on the starting date, not
      * only on the target. business_day_convention_from_convention overrides it
      * for FRN, so that a month or year tenor keeps a last-business-day start
@@ -59,6 +61,10 @@ public:
      * @param d The starting date
      * @param t The tenor to add (e.g., "1M" for one month, "3D" for three days)
      * @return The advanced and adjusted date
+     * @throws std::invalid_argument for an invalid tenor, a missing calendar for a
+     *         business-day tenor, or a D, W or long business-day step past years
+     *         -32767 to 32767. Debug builds also reject any other start or result
+     *         outside that range; release builds do not check them.
      */
     DATETIME_API virtual date roll(const date& d, const tenor& t) const;
 
@@ -200,6 +206,13 @@ protected:
      * It is used by the roll() method when dealing with business day tenors.
      */
     ptr_const<calendar> holidays_;
+
+    /// The calendar of @p convention, for derived classes that combine conventions.
+    static const ptr_const<calendar>& holidays_of(
+        const business_day_convention& convention) noexcept
+    {
+        return convention.holidays_;
+    }
 
 private:
     mutable std::string source_text_;  ///< Set by from_string() on the object it returns.

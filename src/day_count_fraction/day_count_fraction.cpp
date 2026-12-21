@@ -11,6 +11,7 @@
 #include <vector>
 
 // for DATETIME_SERIAL...
+#include "../calendar/calendar_equality.h"
 #include "calendar/calendar.h"  // for calendar
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
@@ -30,51 +31,6 @@ enum class dcc_30_360_type : int
     US_EOM        = 3,  // 30U/360: February rule, then the 30/360 ISDA rules
     EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
 };
-
-// Calendars the library defines compare by content, so a copy (an unpickled one, say)
-// equals the original. Any other calendar, such as one written in a script, compares by
-// identity: its behaviour cannot be read.
-bool same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rhs);
-
-template <class combined> bool same_members(const combined& lhs, const combined& rhs)
-{
-    const auto& a = lhs.calendars();
-    const auto& b = rhs.calendars();
-    return a.size() == b.size() &&
-           std::equal(a.begin(),
-               a.end(),
-               b.begin(),
-               [](const ptr_const<calendar>& x, const ptr_const<calendar>& y)
-               { return same_calendar(x, y); });
-}
-
-bool same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rhs)
-{
-    if (lhs == rhs)
-    {
-        return true;
-    }
-    if (lhs == nullptr || rhs == nullptr)
-    {
-        return false;
-    }
-    if (const auto* a = dynamic_cast<const calendar_single*>(lhs.get()))
-    {
-        const auto* b = dynamic_cast<const calendar_single*>(rhs.get());
-        return b != nullptr && a->weekend_type() == b->weekend_type() && a->dates() == b->dates();
-    }
-    if (const auto* a = dynamic_cast<const calendar_sequence*>(lhs.get()))
-    {
-        const auto* b = dynamic_cast<const calendar_sequence*>(rhs.get());
-        return b != nullptr && same_members(*a, *b);
-    }
-    if (const auto* a = dynamic_cast<const calendar_union*>(lhs.get()))
-    {
-        const auto* b = dynamic_cast<const calendar_union*>(rhs.get());
-        return b != nullptr && same_members(*a, *b);
-    }
-    return false;
-}
 
 // ymd().ok() alone is true for the invalid sentinel.
 bool is_valid(const date& value) noexcept
@@ -594,7 +550,7 @@ std::string_view day_count_fraction::to_string() const
 //-----------------------------------------------------------------------------
 bool day_count_fraction::operator==(const day_count_fraction& rhs) const noexcept
 {
-    return type_ == rhs.type_ && same_calendar(calendar_, rhs.calendar_);
+    return type_ == rhs.type_ && detail::same_calendar(calendar_, rhs.calendar_);
 }
 
 //-----------------------------------------------------------------------------

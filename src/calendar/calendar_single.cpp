@@ -3,7 +3,9 @@
 
 #include "common/datetime_macros.h"
 
+#include "../date_range.h"
 #include "calendar/calendar_single.h"
+#include "weekend_days.h"
 
 #include <algorithm>
 
@@ -56,12 +58,20 @@ date calendar_single::add_business_days(const date& from, int n) const
 
     if (dates_.empty() && !use_weekends_)
     {
-        return from + n;
+        return detail::checked_shift(from, n);  // Always open: exactly |n| days.
     }
 
     const int direction = n > 0 ? 1 : -1;
-    int       remaining = n * direction;
+    auto      remaining = std::int64_t{n} * direction;
     date      current   = from;
+
+    if (remaining > number_of_business_days_per_week_)
+    {
+        // The weekly pattern bounds the span from below: reject an out-of-range
+        // target before iterating.
+        detail::checked_shift(
+            from, direction * detail::minimum_span(remaining, number_of_business_days_per_week_));
+    }
 
     // Jump whole weeks, then subtract what the jumped span actually held
     // (holidays make it fewer). k weeks hold at most
@@ -70,8 +80,8 @@ date calendar_single::add_business_days(const date& from, int n) const
     // step lands on a business day even when the span ends on a weekend.
     while (remaining > number_of_business_days_per_week_)
     {
-        const int  weeks = (remaining - 1) / number_of_business_days_per_week_;
-        const date next  = current + direction * 7 * weeks;
+        const auto weeks = (remaining - 1) / number_of_business_days_per_week_;
+        const date next  = detail::checked_shift(current, std::int64_t{direction} * 7 * weeks);
 
         // Business days in (current, next] going forward, [next, current) going back.
         remaining -= direction > 0 ? calendar_single::number_of_business_days(current + 1, next + 1)
@@ -79,6 +89,8 @@ date calendar_single::add_business_days(const date& from, int n) const
         current = next;
     }
 
+    // At most a week plus a run of holidays: plain steps cannot overflow, and
+    // one check of the result covers the range.
     while (remaining > 0)
     {
         current += direction;
@@ -87,7 +99,7 @@ date calendar_single::add_business_days(const date& from, int n) const
             --remaining;
         }
     }
-    return current;
+    return detail::debug_checked_date(current);
 }
 
 //-----------------------------------------------------------------------------
@@ -285,32 +297,13 @@ void calendar_single::initialize()
     use_weekends_ = (weekend_type_ != weekend_enum::NONE);
 
     // Set the business days per week based on weekend type
-    switch (weekend_type_)
+    const int per_week = detail::business_days_per_week(weekend_type_);
+    if (per_week == 0)
     {
-    case weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY:
-        number_of_business_days_per_week_ = 3;
-        break;
-    case weekend_enum::FRIDAY_SATURDAY_SUNDAY:
-    case weekend_enum::THURSDAY_FRIDAY_SATURDAY:
-    case weekend_enum::THURSDAY_FRIDAY_SUNDAY:
-        number_of_business_days_per_week_ = 4;  // 4 business days
-        break;
-    case weekend_enum::SATURDAY_SUNDAY:
-    case weekend_enum::FRIDAY_SATURDAY:
-    case weekend_enum::THURSDAY_FRIDAY:
-        number_of_business_days_per_week_ = 5;  // 5 business days
-        break;
-    case weekend_enum::SATURDAY:
-    case weekend_enum::SUNDAY:
-        number_of_business_days_per_week_ = 6;  // 6 business days (either Sat or Sun is weekend)
-        break;
-    case weekend_enum::NONE:
-        number_of_business_days_per_week_ = 7;  // 7 business days (no weekends)
-        break;
-    default:
         DATETIME_THROW_VALUE(
             "calendar_single: unsupported weekend enum value {}", static_cast<int>(weekend_type_));
     }
+    number_of_business_days_per_week_ = static_cast<unsigned char>(per_week);
 }
 
 //-----------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "../date_range.h"
 #include "common/datetime_macros.h"
 
 #include "calendar/calendar.h"
@@ -51,6 +52,17 @@ business_day_convention_from_convention::business_day_convention_from_convention
 
 //-----------------------------------------------------------------------------
 date business_day_convention_from_convention::adjust(const date& d) const
+{
+    if (d.invalid())
+    {
+        return d;
+    }
+    detail::debug_checked_date(d);
+    return detail::debug_checked_date(adjust_valid(d));
+}
+
+//-----------------------------------------------------------------------------
+date business_day_convention_from_convention::adjust_valid(const date& d) const
 {
     switch (convention_)
     {
@@ -180,31 +192,27 @@ date business_day_convention_from_convention::adjust(const date& d) const
     }
 
     case business_day_convention_enum::IMMNZD:
-        // First Wednesday on or after the 9th (inclusive, as in Strata).
+        // First Wednesday strictly after the 9th.
         return d.with_day(10).next_or_same(std::chrono::Wednesday);
 
     case business_day_convention_enum::IMMCDS:
     {
-        // CDS IMM dates are the 20th of March, June, September, December.
-        // Return the first one on or after d, as in Strata StandardRollConventions.IMMCDS.
-        const int m         = d.month();
-        int       imm_month = (m <= 3 ? 3 : m <= 6 ? 6 : m <= 9 ? 9 : 12);
-        int       imm_year  = d.year();
-        date      candidate(imm_year, imm_month, 20);
-        if (candidate < d)
+        // The 20th of March, June, September or December on or after the
+        // calendar day; the clock does not move the result to the next quarter.
+        const auto ymd   = d.ymd();
+        int        year  = static_cast<int>(ymd.year());
+        auto       month = (static_cast<unsigned>(ymd.month()) + 2) / 3 * 3;
+        if (month == static_cast<unsigned>(ymd.month()) && static_cast<unsigned>(ymd.day()) > 20)
         {
-            if (imm_month == 12)
-            {
-                imm_year += 1;
-                imm_month = 3;
-            }
-            else
-            {
-                imm_month += 3;
-            }
-            candidate = date(imm_year, imm_month, 20);
+            month += 3;
         }
-        return candidate;
+        if (month > 12)
+        {
+            month = 3;
+            ++year;
+        }
+        // Whole days from d keep its time of day.
+        return d + (date(year, static_cast<int>(month), 20) - d);
     }
 
     case business_day_convention_enum::SFE:
@@ -231,7 +239,7 @@ date business_day_convention_from_convention::roll(const date& d, const tenor& t
 {
     // adjust() alone cannot express FRN: the month-end rule depends on whether
     // the start, not the target, is the last business day of its month.
-    if (convention_ == business_day_convention_enum::FRN && t.n() != 0 &&
+    if (!d.invalid() && convention_ == business_day_convention_enum::FRN && t.n() != 0 &&
         t.is_month_based_interval())
     {
         return advance(d, t);
@@ -265,7 +273,8 @@ date business_day_convention_from_convention::advance(const date& d, const tenor
 date business_day_convention_from_convention::roll_sequence(
     const date& d, const tenor& signed_step) const
 {
-    DATETIME_CHECK_VALUE(d.ymd().ok(), "Roll sequence requires a valid date");
+    DATETIME_CHECK_VALUE(!d.invalid(), "Roll sequence requires a valid date");
+    detail::debug_checked_date(d);
     const bool forward = signed_step.n() > 0;
     const date target  = d + signed_step;
 
@@ -276,7 +285,7 @@ date business_day_convention_from_convention::roll_sequence(
         d == holidays_->previous_business_day(d.end_of_month()))
     {
         // target is in another month (|step| >= 1M), so this always moves.
-        return holidays_->previous_business_day(target.end_of_month());
+        return detail::debug_checked_date(holidays_->previous_business_day(target.end_of_month()));
     }
 
     date result = adjust(target);

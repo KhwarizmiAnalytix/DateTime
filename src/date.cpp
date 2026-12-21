@@ -5,6 +5,7 @@
 #include "common/date_constant.h"
 #include "common/datetime_macros.h"
 #include "common/hash.h"
+#include "date_range.h"
 #include "tenor/tenor.h"
 
 #include <algorithm>
@@ -526,6 +527,8 @@ date date::operator+(const tenor& t) const
         const auto months =
             n * (t.unit() == tenor_unit_enum::YEAR ? date_constant::MONTHS_PER_YEAR : 1);
         // Decode once for both the check and the result (add_months would decode again).
+        // Check the start first: the year of an out-of-range day can wrap when decoded.
+        detail::debug_checked_date(*this);
         const auto from   = ymd();
         const auto target = std::int64_t{12} * static_cast<int>(from.year()) +
                             static_cast<unsigned>(from.month()) - 1 + months;
@@ -538,12 +541,8 @@ date date::operator+(const tenor& t) const
     DATETIME_CHECK_VALUE(t.unit() == tenor_unit_enum::DAY || t.unit() == tenor_unit_enum::WEEK,
         "date + tenor: unsupported tenor unit {}",
         static_cast<int>(t.unit()));
-    const auto count  = n * (t.unit() == tenor_unit_enum::WEEK ? date_constant::DAYS_PER_WEEK : 1);
-    const auto target = days_.time_since_epoch().count() + count;
-    DATETIME_CHECK_VALUE(target >= date(-32767, 1, 1).days_.time_since_epoch().count() &&
-                             target <= date(32767, 12, 31).days_.time_since_epoch().count(),
-        "date + tenor: result is outside the supported year range");
-    return *this + days{static_cast<int>(count)};
+    const auto count = n * (t.unit() == tenor_unit_enum::WEEK ? date_constant::DAYS_PER_WEEK : 1);
+    return detail::checked_shift(*this, count);
 }
 
 date date::operator-(const tenor& t) const

@@ -19,6 +19,7 @@
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
+#include "tenor/market_tenor.h"
 #include "tenor/tenor.h"
 
 #include <gtest/gtest.h>
@@ -56,6 +57,136 @@ dt::ptr_const<dt::calendar> combined(
 {
     return dt::util::make_ptr_const<dt::calendar_sequence>(
         std::vector<dt::ptr_const<dt::calendar>>{std::move(first), std::move(second)});
+}
+
+//-----------------------------------------------------------------------------
+// Duration rolling and explicit IMM offsets
+//-----------------------------------------------------------------------------
+TEST(InputContracts, RollPropagatesMissingDatesAfterValidatingTheTenor)
+{
+    dt::calendar_registry::register_calendar("ROLLWK", weekends());
+    for (const auto* rule : {"IMMCDS",
+             "TBILL,ROLLWK",
+             "NEAREST_PRECEDING,ROLLWK",
+             "FRN,ROLLWK",
+             "(3,FRI)",
+             "EOM",
+             "EOM,ROLLWK",
+             "FRN,ROLLWK&NONE"})
+    {
+        SCOPED_TRACE(rule);
+        const auto bdc = dt::business_day_convention::from_string(rule);
+        EXPECT_TRUE(bdc->adjust(dt::date{}).invalid());
+        for (const auto* step : {"0D", "1D", "-2B", "1W", "1M", "-1Y"})
+        {
+            EXPECT_TRUE(bdc->roll(dt::date{}, dt::market_tenor(step)).invalid());
+        }
+        EXPECT_THROW((void)bdc->roll(dt::date{}, dt::tenor{}), std::invalid_argument);
+        EXPECT_THROW((void)bdc->roll(dt::date{}, dt::market_tenor("0IM")), std::invalid_argument);
+    }
+    dt::calendar_registry::unregister_calendar("ROLLWK");
+}
+
+TEST(InputContracts, RollCdsUsesTheCalendarDayAndPreservesTheClock)
+{
+    const auto cds = dt::business_day_convention::from_string("IMMCDS");
+    for (int month : {3, 6, 9, 12})
+    {
+        for (int hour : {0, 12, 23})
+        {
+            const dt::date d(2027, month, 20, hour, hour == 23 ? 59 : 0, hour == 23 ? 59 : 0);
+            EXPECT_EQ(cds->adjust(d), d);
+            EXPECT_EQ(cds->roll(d, dt::market_tenor("0IM")), d);
+            EXPECT_EQ(cds->roll(d - 1, dt::tenor("0D")), d);
+            EXPECT_EQ(cds->adjust(d + 1), d + dt::tenor("3M"));
+        }
+    }
+    EXPECT_EQ(cds->roll(dt::date(2027, 1, 15, 12, 0, 0), dt::market_tenor("1IM")),
+        dt::date(2027, 3, 20, 12, 0, 0));
+}
+
+// Every build rejects a day count that could overflow: D and W tenors, an
+// always-open shift and a business-day shift long enough to jump whole weeks.
+TEST(InputContracts, RollRejectsOutOfRangeDayCounts)
+{
+    const dt::date low(-32767, 1, 1);
+    const dt::date high(32767, 12, 31);
+    const auto     none = dt::business_day_convention::from_string("NONE");
+    EXPECT_THROW((void)none->roll(low, dt::tenor("-1D")), std::invalid_argument);
+    EXPECT_THROW((void)none->roll(high, dt::tenor("1D")), std::invalid_argument);
+    EXPECT_THROW((void)none->roll(high, dt::tenor("1W")), std::invalid_argument);
+    const auto open = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE);
+    EXPECT_THROW((void)open->add_business_days(high, 1), std::invalid_argument);
+    EXPECT_THROW((void)open->add_business_days(low, -1), std::invalid_argument);
+    const dt::business_day_convention_from_convention following(
+        dt::business_day_convention_enum::FOLLOWING, weekends({low, high}));
+    EXPECT_THROW((void)following.roll(high - 30, dt::tenor("250B")), std::invalid_argument);
+    EXPECT_THROW((void)following.roll(low + 30, dt::tenor("-250B")), std::invalid_argument);
+    EXPECT_EQ(following.roll(high - 1, dt::tenor("1D")), high);
+}
+
+#ifndef NDEBUG
+// Debug builds also check each adjusted result and each short business-day
+// shift; release builds skip these checks for speed.
+TEST(InputContracts, RollRejectsOutOfRangeAdjustmentsInDebugBuilds)
+{
+    const dt::date low(-32767, 1, 1);
+    const dt::date high(32767, 12, 31);
+    const auto     cds = dt::business_day_convention::from_string("IMMCDS");
+    EXPECT_THROW((void)cds->roll(high, dt::market_tenor("0IM")), std::invalid_argument);
+    EXPECT_THROW((void)cds->adjust(high), std::invalid_argument);
+    const dt::business_day_convention_from_convention following(
+        dt::business_day_convention_enum::FOLLOWING, weekends({low, high}));
+    EXPECT_THROW((void)following.roll(high, dt::tenor("0B")), std::invalid_argument);
+    EXPECT_THROW((void)following.roll(high - 1, dt::tenor("1B")), std::invalid_argument);
+    EXPECT_THROW((void)following.roll(low + 1, dt::tenor("-1B")), std::invalid_argument);
+}
+#endif
+
+TEST(InputContracts, RollRejectsImpossibleBusinessDayCountsBeforeIteration)
+{
+    const auto closed = weekends();
+    for (const auto& cal : {closed,
+             combined(closed, weekends()),
+             combined(
+                 closed, dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE))})
+    {
+        for (int n :
+            {std::numeric_limits<int>::min(), std::numeric_limits<int>::max(), 10000000, -10000000})
+        {
+            EXPECT_THROW(
+                (void)cal->add_business_days(dt::date(2026, 5, 29), n), std::invalid_argument);
+        }
+    }
+}
+
+TEST(InputContracts, RollSequencesApplyOnePeriodAndRequireAnUnambiguousShiftCalendar)
+{
+    using bdc = dt::business_day_convention;
+    dt::calendar_registry::register_calendar("ROLLWK", weekends());
+    dt::calendar_registry::register_calendar("ROLLOTHER", weekends({dt::date(2026, 6, 30)}));
+    const dt::date start(2026, 5, 29);
+    const auto     first  = bdc::from_string("FRN,ROLLWK&NONE");
+    const auto     nested = dt::business_day_convention_sequence::compose(
+        first, bdc::from_string("FOLLOWING,ROLLOTHER"));
+    EXPECT_EQ(first->roll(start, dt::market_tenor("1M")), dt::date(2026, 6, 30));
+    EXPECT_EQ(first->roll(dt::date(2026, 6, 30), dt::tenor("-1M")), start);
+    EXPECT_EQ(nested->roll(start, dt::tenor("1M")), dt::date(2026, 7, 1));
+    EXPECT_THROW((void)nested->roll(start, dt::tenor("1B")), std::invalid_argument);
+    for (const auto* rule :
+        {"FRN,ROLLWK&NONE", "EOM&PRECEDING,ROLLWK", "FOLLOWING,ROLLWK&EOM,ROLLWK"})
+    {
+        const auto seq = bdc::from_string(rule);
+        EXPECT_EQ(seq->roll(start, dt::tenor("1B")), dt::date(2026, 6, 1));
+        EXPECT_EQ(seq->roll(start, dt::tenor("1D")), start + 1);
+        EXPECT_EQ(seq->roll(start + 1, dt::tenor("0B")), seq->adjust(start + 1));
+    }
+    EXPECT_THROW(
+        (void)bdc::from_string("NONE&EOM")->roll(start, dt::tenor("1B")), std::invalid_argument);
+    EXPECT_THROW((void)bdc::from_string("IMM&NONE")->roll(start, dt::market_tenor("1IM")),
+        std::invalid_argument);
+    dt::calendar_registry::unregister_calendar("ROLLWK");
+    dt::calendar_registry::unregister_calendar("ROLLOTHER");
 }
 
 //-----------------------------------------------------------------------------

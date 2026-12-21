@@ -92,7 +92,9 @@ public:
      * | `IMMAUD`      | Sydney business day strictly before the second Friday       |
      * | `IMMCAD`      | Two London business days before the third Wednesday, then   |
      * |               | preceding-or-same on Toronto + Montreal                     |
-     * | `IMMNZD`      | First Wednesday strictly after the 9th                         |
+     * | `IMMNZD`      | First Wednesday strictly after the 9th                      |
+     * | `IMMCDS`      | 20 March, June, September or December on or after the       |
+     * |               | date's calendar day, keeping its time of day                |
      *
      * IMMAUD uses the currency calendar in holidays_; IMMCAD shifts on GBLO
      * and then adjusts on holidays_. If no currency calendar is supplied,
@@ -208,6 +210,8 @@ public:
     }
 
 private:
+    date adjust_valid(const date& d) const;
+
     /**
      * @brief Validates the convention and calendar combination.
      *

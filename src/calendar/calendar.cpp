@@ -3,13 +3,61 @@
 
 #include "calendar/calendar.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "calendar/calendar_registry.h"
+#include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
+#include "calendar_equality.h"
 
 namespace datetime
 {
+namespace
+{
+template <class combined> bool same_members(const combined& lhs, const combined& rhs)
+{
+    const auto& a = lhs.calendars();
+    const auto& b = rhs.calendars();
+    return a.size() == b.size() &&
+           std::equal(a.begin(),
+               a.end(),
+               b.begin(),
+               [](const ptr_const<calendar>& x, const ptr_const<calendar>& y)
+               { return detail::same_calendar(x, y); });
+}
+}  // namespace
+
+//-----------------------------------------------------------------------------
+bool detail::same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calendar>& rhs)
+{
+    if (lhs == rhs)
+    {
+        return true;
+    }
+    if (lhs == nullptr || rhs == nullptr)
+    {
+        return false;
+    }
+    if (const auto* a = dynamic_cast<const calendar_single*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_single*>(rhs.get());
+        return b != nullptr && a->weekend_type() == b->weekend_type() && a->dates() == b->dates();
+    }
+    if (const auto* a = dynamic_cast<const calendar_sequence*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_sequence*>(rhs.get());
+        return b != nullptr && same_members(*a, *b);
+    }
+    if (const auto* a = dynamic_cast<const calendar_union*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_union*>(rhs.get());
+        return b != nullptr && same_members(*a, *b);
+    }
+    return false;
+}
+
 //-----------------------------------------------------------------------------
 calendar::~calendar() = default;
 

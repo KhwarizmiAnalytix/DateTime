@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention.h"
+#include "../date_range.h"
 #include "common/datetime_macros.h"
 
 #include "../calendar/calendar_expression.h"
@@ -75,18 +76,22 @@ date business_day_convention::roll(const date& d, const tenor& t) const
     // only an explicit zero tenor such as "0D" means "adjust the base date".
     DATETIME_CHECK_VALUE(t.unit() != tenor_unit_enum::INVALID, "Cannot roll by an invalid tenor");
 
+    // Each branch checks the range of its start or result.
+    if (d.invalid())
+    {
+        return d;
+    }
+
     // Handle zero tenor - just apply adjustment to the base date
     if (t.n() == 0)
     {
-        return adjust(d);
+        return detail::debug_checked_date(adjust(d));
     }
 
     // Handle calendar day tenors - simple date arithmetic without business day adjustment
     if (t.unit() == tenor_unit_enum::DAY)
     {
-        date d1 = d;
-        d1 += t.n();
-        return d1;
+        return d + t;
     }
 
     // Handle business day tenors - requires calendar for business day calculations
@@ -95,11 +100,11 @@ date business_day_convention::roll(const date& d, const tenor& t) const
         DATETIME_CHECK_VALUE(holidays_ != nullptr,
             "Calendar is required for business day tenor calculations but was not provided");
 
-        return holidays_->add_business_days(d, t.n());
+        return detail::debug_checked_date(holidays_->add_business_days(d, t.n()));
     }
 
     // Handle period tenors (weeks, months, years) - add the period then apply adjustment
-    return adjust(d + t);
+    return detail::debug_checked_date(adjust(d + t));
 }
 
 namespace

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
+#include "../date_range.h"
 
 #include "date.h"
 
@@ -22,6 +23,11 @@ business_day_convention_roll_nth_weekday::business_day_convention_roll_nth_weekd
 //-----------------------------------------------------------------------------
 date business_day_convention_roll_nth_weekday::adjust(const date& base_date) const
 {
+    if (base_date.invalid())
+    {
+        return base_date;
+    }
+    detail::debug_checked_date(base_date);
     DATETIME_CHECK_DEBUG(n_ >= 1 && n_ <= 5, "n must be between 1 and 5 (inclusive), got: {}", n_);
     DATETIME_CHECK_DEBUG(weekday_.ok(), "Weekday must be valid for nth weekday adjustment");
 

@@ -67,6 +67,23 @@ public:
     DATETIME_API date adjust(const date& base_date) const override;
 
     /**
+     * @brief Advances a date by a tenor, then applies the later conventions.
+     *
+     * - Invalid tenor: throws. Missing date: returned unchanged.
+     * - Zero tenor: adjust(d).
+     * - Calendar-day tenor (D): d + t, with no adjustment.
+     * - Business-day tenor (B): t business days on the one calendar that the
+     *   steps name. No further adjustment, as for a single convention. Throws
+     *   when no step has a calendar or when the steps name different calendars,
+     *   since choosing one of them would be arbitrary.
+     * - W, M, Y: the first step rolls d, so a start-dependent rule such as FRN
+     *   keeps its month-end behaviour; each later step adjusts the result.
+     *
+     * A nested sequence counts as its steps in order.
+     */
+    DATETIME_API date roll(const date& d, const tenor& t) const override;
+
+    /**
      * @brief Composes two optional conventions: @p first, then @p second.
      *
      * Null operands are identity and are skipped, so the result is null when both
@@ -93,6 +110,9 @@ private:
      * @brief Initialization method called during construction.
      */
     void initialize() { validate(); }
+
+    /// Appends the non-null calendar of every step, descending into nested sequences.
+    void collect_calendars(std::vector<ptr_const<calendar>>& out) const;
 
     /**
      * @brief The sequence of business day conventions to apply.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention_roll_day.h"
+#include "../date_range.h"
 
 #include "date.h"
 
@@ -22,6 +23,11 @@ business_day_convention_roll_day::business_day_convention_roll_day(
 //-----------------------------------------------------------------------------
 date business_day_convention_roll_day::adjust(const date& base_date) const
 {
+    if (base_date.invalid())
+    {
+        return base_date;
+    }
+    detail::debug_checked_date(base_date);
     DATETIME_CHECK_DEBUG(
         roll_day_ >= 1 && roll_day_ <= 31, "Roll day must be between 1 and 31, got: {}", roll_day_);
 

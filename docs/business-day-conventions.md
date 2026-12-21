@@ -57,9 +57,9 @@ calendar and that calendar-free conventions do not receive one.
 | `FIRST_BUSINESS_DAY` | Yes | Return the first business day on or after the first calendar day of the date's month. |
 | `IMM` | No | Return the third Wednesday of the date's month. |
 | `IMMCAD` | Registered calendars | Shift back two London (`GBLO`) business days from the third Wednesday, then return the preceding-or-same date in the Toronto/Montreal combined calendar (`CATO+CAMO`). |
-| `IMMCDS` | No | Return the 20th of March, June, September or December on or after the date. |
+| `IMMCDS` | No | Return the 20th of March, June, September or December on or after the date's calendar day, keeping its time of day. |
 | `IMMAUD` | Registered calendars | Return the Sydney (`AUSY`) business day strictly before the second Friday of the date's month. |
-| `IMMNZD` | No | Return the first Wednesday on or after the 9th of the date's month, including the 9th if it is Wednesday. |
+| `IMMNZD` | No | Return the first Wednesday strictly after the 9th of the date's month. When the 9th is a Wednesday, return the 16th. |
 | `FRN` | Yes | Adjust like `MODIFIED_FOLLOWING`. `roll()`, `next()` and `previous()` with a month or year tenor keep a last-business-day date on the last business day of each later month (ISDA 2000 §4.11). The bare string `FRN,<CALENDAR>` produces it. |
 | `SFE` | No | Return the second Friday of the date's month. |
 | `TBILL` | Yes (USNY) | Return the Monday of the date's ISO week, or the Tuesday when that Monday is a holiday. |
@@ -295,6 +295,13 @@ auto sequence =
     dt::business_day_convention::from_string("(15) & (LAST_FRIDAY)");
 ```
 
+`roll` on a sequence lets the first convention roll the start date for a week,
+month or year tenor, then adjusts the result with each later convention. A
+start-dependent first convention keeps its behavior, so `FRN,GBLO&NONE` rolls
+like `FRN,GBLO`. A business-day tenor shifts on the one calendar that the
+sequence names, with no further adjustment. It throws when no convention has a
+calendar or when the conventions name different calendars.
+
 ## Tenor rolling
 
 `business_day_convention::roll(date, tenor)` selects the operation by count and unit.
@@ -307,6 +314,17 @@ overloads, month-end maturity examples, sequence behavior and known edge cases.
 | Calendar-day tenor | Add the tenor directly and do not apply a business-day convention. |
 | Business-day tenor | Use the convention's calendar to add or subtract business days; the convention `adjust` is not applied. |
 | Week, month or year tenor | Add the tenor first, then apply `adjust`. For nonzero months and years, `FRN` also preserves a last-business-day start. |
+
+An invalid or unparsed tenor throws. After that check, a missing date is
+returned unchanged by every tenor and by `adjust`. An explicit IMM offset such
+as `1IM` still rejects a missing reference.
+
+The supported years are −32767 through 32767. Every build throws
+`std::invalid_argument` when a D or W tenor, or a business-day shift of more
+than a week, would leave that range, so a large count cannot overflow. Debug
+builds also check the start and result of every adjustment and short
+business-day shift. Release builds skip those checks for speed, so an input
+within days of a limit can give a result outside the range.
 
 ## C++ usage
 

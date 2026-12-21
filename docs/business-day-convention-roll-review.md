@@ -9,8 +9,9 @@ behavior needed by the sampled IBOR fixtures.
 
 This review covers the [two overloads](../src/business_day_convention/business_day_convention.cpp#L38),
 the [FRN override](../src/business_day_convention/business_day_convention_from_convention.cpp#L230)
-and the local Market and Instruments callers. It describes the current code.
-The recommendations have not been implemented.
+and the local Market and Instruments callers. The findings describe the code
+before the fix. The recommendations are now implemented; see
+[Resolution](#resolution).
 
 ## Findings in priority order
 
@@ -157,7 +158,32 @@ use the first Wednesday strictly after the ninth. The implementation comment
 and convention guide describe an inclusive rule. September 2026 gives the
 16th, since the 9th itself was a Wednesday.
 
-## Verification
+## Resolution
+
+All four findings are fixed in DateTime. Six regression tests in
+[TestInputContracts.cpp](../Testing/Cxx/TestInputContracts.cpp) reproduce them.
+
+| Finding | Fix |
+| --- | --- |
+| 1. Missing date | `roll` validates the tenor, then returns a missing date unchanged. Every `adjust` does the same. `1IM` still rejects a missing reference. |
+| 2. CDS clock | `IMMCDS` selects the quarter by calendar day and keeps the input clock. |
+| 3. Date range | Counts are widened to 64 bits. Every build rejects a D or W tenor, an always-open shift or a business-day shift of more than a week that would leave years −32767 to 32767; long shifts check a lower bound on their span before iterating, so `INT_MIN`, `INT_MAX` and other unreachable counts fail immediately. Debug builds also check every start and result of `adjust`, `roll` and short shifts. Release builds skip those checks, because they cost 5–20% on single calls. |
+| 4. Sequences | `business_day_convention_sequence::roll` lets its first step roll W, M and Y, then adjusts with the rest. `FRN,WK&NONE` now matches `FRN,WK`. A `B` tenor shifts on the one calendar the steps name and throws when they name none or several. |
+
+The `IMMNZD` comment and the convention guide now say "strictly after the 9th".
+
+For the caller issue, the Instruments Strata fixtures map
+`maturityAddition = LastBusinessDay` with `ModifiedFollowing,X` to `FRN,X`.
+All 117 such rows use modified following. The EURIBOR test profiles use
+`FRN,EUTA`. The month-end exemptions in `TestConventionConformance.cpp` and
+`TestSwapResolution.cpp` are removed, so those rows compare exactly. The
+remaining skipped IBOR observations come only from the separate
+effective-date limitation. No Market production code or data changed.
+
+Verified against the local checkouts: all 279 DateTime tests, including bindings,
+all 144 Market tests and all 161 Instruments tests passed.
+
+## Verification of the original review
 
 - Ran `python3.13 Scripts/setup.py ctest --test-dir build_ninja --output-on-failure`
   against the existing build. All 274 tests passed, including 10 binding tests.

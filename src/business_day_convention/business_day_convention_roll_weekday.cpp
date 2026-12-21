@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention_roll_weekday.h"
+#include "../date_range.h"
 
 #include <chrono>
 
@@ -66,6 +67,11 @@ void business_day_convention_roll_weekday::validate() const
 //-----------------------------------------------------------------------------
 date business_day_convention_roll_weekday::adjust(const date& base_date) const
 {
+    if (base_date.invalid())
+    {
+        return base_date;
+    }
+    detail::debug_checked_date(base_date);
     DATETIME_CHECK_DEBUG(weekday_.ok(), "Weekday must be valid");
 
     switch (mode_)
@@ -75,33 +81,36 @@ date business_day_convention_roll_weekday::adjust(const date& base_date) const
         // Offset within the ISO week to reach the target weekday.
         const int offset = static_cast<int>(weekday_.iso_encoding()) -
                            static_cast<int>(base_date.weekday().iso_encoding());
-        return base_date + offset;
+        return detail::debug_checked_date(base_date + offset);
     }
 
     case mode::PREVIOUS:
-        return base_date.previous_or_same(weekday_);
+        return detail::debug_checked_date(base_date.previous_or_same(weekday_));
 
     case mode::NEXT:
-        return base_date.next_or_same(weekday_);
+        return detail::debug_checked_date(base_date.next_or_same(weekday_));
 
     case mode::LAST:
-        return base_date.last_weekday(weekday_);
+        return detail::debug_checked_date(base_date.last_weekday(weekday_));
 
     case mode::AFTER:
         // First target weekday on or after the (clamped) anchor day.
-        return base_date.with_day(month_day_).next_or_same(weekday_);
+        return detail::debug_checked_date(base_date.with_day(month_day_).next_or_same(weekday_));
 
     case mode::STRICTLY_AFTER:
         // First target weekday strictly after the (clamped) anchor day.
-        return (base_date.with_day(month_day_) + 1).next_or_same(weekday_);
+        return detail::debug_checked_date(
+            (base_date.with_day(month_day_) + 1).next_or_same(weekday_));
 
     case mode::STRICTLY_BEFORE:
         // Last target weekday strictly before the (clamped) anchor day.
-        return (base_date.with_day(month_day_) - 1).previous_or_same(weekday_);
+        return detail::debug_checked_date(
+            (base_date.with_day(month_day_) - 1).previous_or_same(weekday_));
 
     case mode::BEFORE:
         // Last target weekday on or before the (clamped) anchor day.
-        return base_date.with_day(month_day_).previous_or_same(weekday_);
+        return detail::debug_checked_date(
+            base_date.with_day(month_day_).previous_or_same(weekday_));
     }
 
     DATETIME_THROW("business_day_convention_roll_weekday: unreachable mode");

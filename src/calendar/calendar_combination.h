@@ -4,12 +4,13 @@
 #ifndef DATETIME_SRC_CALENDAR_CALENDAR_COMBINATION_H
 #define DATETIME_SRC_CALENDAR_CALENDAR_COMBINATION_H
 
+#include "../date_range.h"
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
+#include "weekend_days.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <limits>
 #include <type_traits>
 #include <typeinfo>
 
@@ -115,6 +116,35 @@ int count_common(const Combined& combined, const date& from, const date& to)
     return result;
 }
 
+// Most weekdays an exact calendar_single opens in any 7 days; 7 for any other calendar.
+inline int weekly_business_days(const calendar& cal)
+{
+    if (typeid(cal) != typeid(calendar_single))
+    {
+        return 7;
+    }
+    return business_days_per_week(static_cast<const calendar_single&>(cal).weekend_type());
+}
+
+// Most days in any 7 that the combination can open, from its members' weekends
+// alone: a sequence opens only when every member does, a union when any does.
+template <class Combined> int weekly_business_days(const Combined& combined)
+{
+    constexpr bool any_open = std::is_same_v<Combined, calendar_union>;
+    const auto&    members  = combined.calendars();
+    if (typeid(combined) != typeid(Combined) || members.empty())
+    {
+        return 7;
+    }
+    int result = any_open ? 0 : 7;
+    for (const auto& member : members)
+    {
+        const int open = weekly_business_days(*member);
+        result         = any_open ? std::max(result, open) : std::min(result, open);
+    }
+    return result;
+}
+
 template <class Combined> date shift_combined(const Combined& combined, date current, int n)
 {
     if (current.invalid() || n == 0)
@@ -123,29 +153,33 @@ template <class Combined> date shift_combined(const Combined& combined, date cur
     }
     const int direction = n > 0 ? 1 : -1;
     auto      remaining = std::int64_t{n} * direction;
+    if (remaining > 7)
+    {
+        // Reject an out-of-range target before a long iteration.
+        checked_shift(current, direction * minimum_span(remaining, weekly_business_days(combined)));
+    }
     if (remaining > 7 && common_weekend(combined))
     {
-        const auto& first = static_cast<const calendar_single&>(*combined.calendars().front());
-        const calendar_single weekdays(first.weekend_type());
-        const int             per_week = weekdays.number_of_business_days(current, current + 7);
+        const auto& first    = static_cast<const calendar_single&>(*combined.calendars().front());
+        const int   per_week = business_days_per_week(first.weekend_type());
         // Leave a final step so a jump ending on a holiday cannot be returned.
         while (remaining > per_week)
         {
-            // date's integer shift and the interval count both take int days.
-            constexpr int max_weeks = std::numeric_limits<int>::max() / 7;
-            const auto    weeks     = std::min<std::int64_t>((remaining - 1) / per_week, max_weeks);
-            const auto    next      = current + static_cast<long long>(direction) * 7 * weeks;
+            const auto weeks = (remaining - 1) / per_week;
+            const auto next  = checked_shift(current, std::int64_t{direction} * 7 * weeks);
             remaining -= direction > 0 ? count_common(combined, current + 1, next + 1)
                                        : count_common(combined, next, current);
             current = next;
         }
     }
+    // Plain steps: each moves to the adjacent business day, so one check of the
+    // result covers the range.
     while (remaining-- > 0)
     {
         current = direction > 0 ? combined.next_business_day(current + 1)
                                 : combined.previous_business_day(current - 1);
     }
-    return current;
+    return debug_checked_date(current);
 }
 }  // namespace datetime::detail
 
