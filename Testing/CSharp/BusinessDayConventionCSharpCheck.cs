@@ -159,12 +159,12 @@ public static class BusinessDayConventionCSharpCheck
         ["MODIFIED_PRECEDING"] = ModPreceding,
         ["NEAREST_FOLLOWING"] = NearestFollowing,
         ["NEAREST_PRECEDING"] = NearestPreceding,
-        ["LAST_DAY"] = MonthEnd,
+        ["EOM"] = MonthEnd,
         ["FIRST_DAY"] = MonthStart,
-        ["LAST_BUSINESS_DAY"] = LastBusinessDay,
+        ["EOM,CAL"] = LastBusinessDay,
         ["FIRST_BUSINESS_DAY"] = FirstBusinessDay,
         ["IMM"] = Imm,
-        ["IMM_CDS"] = ImmCds,
+        ["IMMCDS"] = ImmCds,
         ["IMMAUD"] = ImmAud,
         ["IMMNZD"] = ImmNzd,
         ["FRN"] = ModFollowing,
@@ -176,7 +176,7 @@ public static class BusinessDayConventionCSharpCheck
     static readonly HashSet<string> NeedsCalendar = new()
     {
         "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING", "NEAREST_FOLLOWING",
-        "NEAREST_PRECEDING", "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+        "NEAREST_PRECEDING", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
         "MODIFIED_FOLLOWING_BI_MONTHLY",
     };
 
@@ -193,15 +193,15 @@ public static class BusinessDayConventionCSharpCheck
         ["MODIFIED_PRECEDING"] = "MODPRECEDING," + Cal,
         ["NEAREST_FOLLOWING"] = "NEAREST_FOLLOWING," + Cal,
         ["NEAREST_PRECEDING"] = "NEAREST_PRECEDING," + Cal,
-        ["LAST_DAY"] = "EOM",
+        ["EOM"] = "EOM",
         ["FIRST_DAY"] = "FIRST_DAY",
-        ["LAST_BUSINESS_DAY"] = "LAST_BUSINESS_DAY," + Cal,
+        ["EOM,CAL"] = "EOM," + Cal,
         ["FIRST_BUSINESS_DAY"] = "FIRST_BUSINESS_DAY," + Cal,
         ["MODIFIED_FOLLOWING_BI_MONTHLY"] = "MODIFIED_FOLLOWING_BI_MONTHLY," + Cal,
         ["SFE"] = "SFE",
         ["TBILL"] = "TBILL," + Cal,
         ["IMM"] = "IMM",
-        ["IMM_CDS"] = "IMM_CDS",
+        ["IMMCDS"] = "IMMCDS",
         ["IMMNZD"] = "IMMNZD",
         ["FRN"] = "FRN," + Cal,
         ["IMMAUD"] = "IMMAUD",
@@ -241,7 +241,7 @@ public static class BusinessDayConventionCSharpCheck
             var bare = Text[name].Split(',')[0];
             Throws<ArgumentException>(() => new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        foreach (var text in new[] { "EOM," + Cal, "IMM," + Cal, "", "NOT_A_CONVENTION," + Cal, "FOLLOWING,NOT_REGISTERED" })
+        foreach (var text in new[] { "FIRST_DAY," + Cal, "IMM," + Cal, "", "NOT_A_CONVENTION," + Cal, "FOLLOWING,NOT_REGISTERED" })
             Throws<ArgumentException>(() => new BusinessDayConvention(text), "'" + text + "'");
 
         Calendar.RegisterCalendar("H1", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(new[] { D(2026, 8, 31) })));
@@ -288,7 +288,7 @@ public static class BusinessDayConventionCSharpCheck
         Check(Adjusted(Make("PRECEDING"), holiday) == D(2026, 8, 28), "preceding");
         Check(Adjusted(Make("MODIFIED_PRECEDING"), D(2026, 8, 1)) == D(2026, 8, 3), "modified preceding");
         Check(Adjusted(Make("NEAREST_PRECEDING"), holiday) == D(2026, 9, 1), "nearest preceding");
-        Check(Adjusted(Make("LAST_BUSINESS_DAY"), D(2026, 8, 3)) == D(2026, 8, 28), "last business day");
+        Check(Adjusted(Make("EOM,CAL"), D(2026, 8, 3)) == D(2026, 8, 28), "last business day");
         Check(Adjusted(Make("FIRST_BUSINESS_DAY"), D(2026, 8, 20)) == D(2026, 8, 3), "first business day");
         Check(Adjusted(Make("SFE"), D(2026, 8, 3)) == D(2026, 8, 14), "SFE: second Friday");
         // Monday 25 May is a holiday: the bill is on Tuesday
@@ -331,11 +331,12 @@ public static class BusinessDayConventionCSharpCheck
             Check(Rolled(following, day, "3B") == forward, "3B from " + day);
             Check(Rolled(following, day, "-3B") == back, "-3B from " + day);
         }
-        Check(following.Roll(D(2027, 1, 19), new MarketTenor("1IM")) == D(2027, 2, 17), "1IM");
-        Check(following.Roll(D(2027, 1, 1), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM");
+        var imm = new BusinessDayConvention("IMM");
+        Check(imm.Roll(D(2027, 1, 19), new MarketTenor("1IM")) == D(2027, 2, 17), "1IM");
+        Check(imm.Roll(D(2027, 1, 1), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM");
         Check(following.Roll(D(2026, 1, 15), new MarketTenor("3M")) == following.Roll(D(2026, 1, 15), "3M"), "market tenor 3M");
-        var cds = new BusinessDayConvention("IMM_CDS");
-        Check(cds.Roll(D(2027, 1, 1), new MarketTenor("1IM")) == cds.Roll(D(2027, 1, 1), "1M"), "IMM_CDS rolls 1IM as 1M");
+        var cds = new BusinessDayConvention("IMMCDS");
+        Check(cds.Roll(D(2027, 1, 1), new MarketTenor("1IM")) == cds.Roll(D(2027, 1, 1), "1M"), "IMMCDS rolls 1IM as 1M");
         foreach (var text in new[] { "3Q", "M", "1.5M", "x", "1M " })
             Throws<ArgumentException>(() => following.Roll(D(2026, 1, 1), text), "tenor '" + text + "'");
     }

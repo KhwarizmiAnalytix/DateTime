@@ -40,12 +40,9 @@ auto gblo_or_usny =
 The convention factory enforces that calendar-requiring conventions have a
 calendar and that calendar-free conventions do not receive one.
 
-## Enum conventions
+## Convention rules
 
-The following table gives the behavior of every public
-`business_day_convention_enum` value.
-
-| Enum | Calendar required | Rule |
+| Convention | Calendar required | Rule |
 | --- | --- | --- |
 | `UNADJUSTED` | No | Return the date unchanged. |
 | `FOLLOWING` | Yes | Move to the next business day on or after the date. A date that is already a business day is unchanged. |
@@ -55,13 +52,12 @@ The following table gives the behavior of every public
 | `MODIFIED_PRECEDING` | Yes | Apply `PRECEDING`; if the result is in a different month, apply `FOLLOWING` to the original date instead. |
 | `NEAREST_FOLLOWING` | Yes | Strata-style nearest rule: business days are unchanged; Sunday or Monday moves following, and other weekdays move preceding. The selected business day is not necessarily the geometrically nearest date. |
 | `NEAREST_PRECEDING` | Yes | Leave an existing business day unchanged. Otherwise calculate both adjacent business days and choose the preceding date if the two distances are equal or the preceding date is closer; otherwise choose the following date. |
-| `LAST_DAY` | No | Return the final calendar day of the date's month. |
+| `EOM` | Optional | Return the final calendar day of the month. With a calendar, return the last business day on or before that date. |
 | `FIRST_DAY` | No | Return the first calendar day of the date's month. |
-| `LAST_BUSINESS_DAY` | Yes | Return the last business day on or before the final calendar day of the date's month. |
 | `FIRST_BUSINESS_DAY` | Yes | Return the first business day on or after the first calendar day of the date's month. |
 | `IMM` | No | Return the third Wednesday of the date's month. |
 | `IMMCAD` | Registered calendars | Shift back two London (`GBLO`) business days from the third Wednesday, then return the preceding-or-same date in the Toronto/Montreal combined calendar (`CATO+CAMO`). |
-| `IMM_CDS` | No | Return the 20th of March, June, September or December on or after the date. |
+| `IMMCDS` | No | Return the 20th of March, June, September or December on or after the date. |
 | `IMMAUD` | Registered calendars | Return the Sydney (`AUSY`) business day strictly before the second Friday of the date's month. |
 | `IMMNZD` | No | Return the first Wednesday on or after the 9th of the date's month, including the 9th if it is Wednesday. |
 | `FRN` | Yes | Adjust like `MODIFIED_FOLLOWING`. `roll()`, `next()` and `previous()` with a month or year tenor keep a last-business-day date on the last business day of each later month (ISDA 2000 §4.11). The bare string `FRN,<CALENDAR>` produces it. |
@@ -86,10 +82,15 @@ Its constructor reads the text of `from_string`, and the class has `adjust`, `ro
 
 | | Made by | Adjust and roll |
 | --- | --- | --- |
-| Python | `BusinessDayConvention("FOLLOWING,GBLO")` | `adjust(day)`, `roll(day, "3M")`, `roll(day, MarketTenor("1IM"))` |
+| Python | `BusinessDayConvention("FOLLOWING,GBLO")` | `adjust(day)`, `roll(day, "3M")` |
 | Java | `new BusinessDayConvention("FOLLOWING,GBLO")` | `adjust`, `roll` |
 | C# | `new BusinessDayConvention("FOLLOWING,GBLO")` | `Adjust`, `Roll` |
 | Excel | `DT.BUSINESS_DAY_CONVENTION.NEW("FOLLOWING,GBLO")`, or the text itself in any cell | `DT.BUSINESS_DAY_CONVENTION.ADJUST`, `.ROLL`, `.ROLL_MARKET_TENOR` |
+
+[IMM offsets](tenors.md#imm-month-offsets) require an explicit IMM convention.
+For example, `BusinessDayConvention("IMM").roll(day, MarketTenor("1IM"))`
+returns the third Wednesday of the next month. Passing the same offset to
+`FOLLOWING,GBLO` raises an error.
 
 Text names a calendar, so a convention that needs one finds it in the calendar registry.
 `Calendar.from_holidays(weekend, holidays)` makes a calendar and `Calendar.register_calendar(name,
@@ -193,11 +194,11 @@ Names are case-insensitive for bare factory strings.
 | `MODPRECEDING`, `MODIFIED_PRECEDING` | `MODIFIED_PRECEDING` |
 | `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |
 | `NEAREST_PRECEDING` | `NEAREST_PRECEDING` |
-| `EOM`, `LAST_DAY` | `LAST_DAY` |
+| `EOM` | Last calendar day of the month |
+| `EOM,CAL` | Last business day of the month on the named calendar |
 | `FIRST_DAY` | `FIRST_DAY` |
-| `LAST_BUSINESS_DAY` | `LAST_BUSINESS_DAY` |
 | `FIRST_BUSINESS_DAY` | `FIRST_BUSINESS_DAY` |
-| `IMM`, `IMM_CDS`, `IMMCAD`, `IMMAUD`, `IMMNZD` | Matching IMM enum |
+| `IMM`, `IMMCDS`, `IMMCAD`, `IMMAUD`, `IMMNZD` | Matching IMM enum |
 
 Calendar-adjusting names require a registered calendar:
 
@@ -208,8 +209,20 @@ auto modified  = dt::business_day_convention::from_string(
 ```
 
 Calendar names are case-sensitive. The convention names before the first comma
-are case-insensitive. A calendar is not accepted by `NONE`, `EOM`, day-only
-rules, or IMM rules.
+are case-insensitive. `NONE`, `FIRST_DAY`, parenthesized rolls
+and IMM rules reject a calendar suffix.
+
+### End of month
+
+The calendar in `EOM` is optional. For any date in August 2026, `EOM`
+returns Monday, August 31. If the registered calendar `CAL` treats that
+Monday as a holiday and closes on weekends, `EOM,CAL` returns Friday,
+August 28. When the final calendar day is open, both forms return it.
+
+Use a registered name or a combined expression such as `EOM,GBLO+USNY`.
+Omit the comma when no calendar applies. An empty suffix (`EOM,`) or an
+unknown calendar is an error. The suffix belongs to DateTime's string
+syntax. FpML XML keeps `rollConvention` and business centers separate.
 
 With a Saturday/Sunday calendar, `MODIFIED_FOLLOWING_BI_MONTHLY` adjusts
 2026-11-14 to 2026-11-13, because Following would cross the 15th. Ordinary
@@ -284,14 +297,16 @@ auto sequence =
 
 ## Tenor rolling
 
-`business_day_convention::roll(date, tenor)` has three behaviors:
+`business_day_convention::roll(date, tenor)` selects the operation by count and unit.
+The [roll coverage review](business-day-convention-roll-review.md) covers both
+overloads, month-end maturity examples, sequence behavior and known edge cases.
 
 | Tenor | Result |
 | --- | --- |
 | Zero tenor | Apply `adjust` to the original date. |
 | Calendar-day tenor | Add the tenor directly and do not apply a business-day convention. |
 | Business-day tenor | Use the convention's calendar to add or subtract business days; the convention `adjust` is not applied. |
-| Week, month or year tenor | Add the tenor first, then apply `adjust` to the resulting date. |
+| Week, month or year tenor | Add the tenor first, then apply `adjust`. For nonzero months and years, `FRN` also preserves a last-business-day start. |
 
 ## C++ usage
 

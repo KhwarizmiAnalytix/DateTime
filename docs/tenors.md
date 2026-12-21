@@ -9,7 +9,7 @@ not read the clock, load holidays or select a settlement convention.
 | --- | --- | --- | --- |
 | `DURATION` | `tenor` | `1D`, `-2B`, `2W`, `3M`, `5Y` | Add a calendar duration or roll with a convention |
 | `SETTLEMENT` | `settlement_tenor` | `ON`, `TN`, `SN`, `SPOT` | Supply trade date, joint calendar and spot lag |
-| `IMM` | `imm_tenor` | `0IM`, `+1IM`, `-2IM` | Roll from a reference date with a convention |
+| `IMM` | `imm_tenor` | `0IM`, `+1IM`, `-2IM` | Roll from a reference date with an explicit IMM convention |
 | `FUTURE` | `futures_contract` | `H27`, `MAR27`, `DEC27`, `Z27` | Read `year()` and `month()` |
 | `NAMED_MONTH` | `named_month` | `BOCT`, `EOCT` | Supply the year with `month_boundary(2027)` |
 | `POLICY_MEETING` | `policy_meeting` | `1ECB`, `-1ECB`, `3CB[2]` | Supply a reference date, bank ID and decision calendar |
@@ -85,13 +85,13 @@ Only `SPOT` accepts `spot_date(trade, cal, lag)`.
 
 Use `rule.roll(base, market_tenor("1IM"))`. The signed count shifts calendar
 months. `0IM` selects the reference month, even when its IMM date has passed.
-The explicit conventions `IMM`, `IMMAUD`, `IMMCAD`, `IMMNZD` and `IMM_CDS`
-apply their own rules to the shifted date. Other conventions adjust the
-third Wednesday of the target month. Only durations and IMM offsets support
-the market-tenor roll overload.
+The explicit conventions `IMM`, `IMMAUD`, `IMMCAD`, `IMMNZD` and `IMMCDS`
+apply their own rules to the shifted date. Any other convention throws
+`std::invalid_argument` for an IMM offset, including `0IM`.
+The market-tenor overload still delegates ordinary durations to the tenor overload.
 
-From 31 January 2027 with the `NONE` convention, `0IM` gives 20 January and
-`1IM` gives 17 February. Ordinary `1M` gives 28 February. Use
+From 31 January 2027 with the `IMM` convention, `0IM` gives 20 January and
+`1IM` gives 17 February. Adding an unadjusted `1M` gives 28 February. Use
 `get<imm_tenor>().months()` when only the underlying month shift is needed.
 
 ## Futures and named months
@@ -164,7 +164,7 @@ int main()
 {
     using namespace datetime;
     const date base(2027, 1, 31);
-    const auto rule = business_day_convention::from_string("NONE");
+    const auto rule = business_day_convention::from_string("IMM");
     assert(base + tenor("1M") == date(2027, 2, 28));
     assert(rule->roll(base, market_tenor("1IM")) == date(2027, 2, 17));
 
@@ -203,7 +203,7 @@ Every function that takes a market tenor, or is called on one, accepts that text
 | A2 | `=DT.MARKET_TENOR.YEAR("DEC27")` | `2027` |
 | A3 | `=DT.MARKET_TENOR.MONTH("DEC27")` | `12` |
 | A4 | `=DT.MARKET_TENOR.TO_STRING("1CB[1]")` | `1FOMC` |
-| A5 | `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("NONE","2027-01-31","1IM")` | 17 February 2027 |
+| A5 | `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("IMM","2027-01-31","1IM")` | 17 February 2027 |
 
 `DT.MARKET_TENOR.FROM_STRING` makes the object once, for many cells to share. A cell that holds
 its handle, such as `market_tenor:k3x9q0-7`, is accepted in the same places, and a text with a

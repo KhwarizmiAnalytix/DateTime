@@ -80,12 +80,12 @@ TEST(Fpml513Schedule, RelativeDatesResolveMonthlyImmButRejectSettlementAndContra
     end.reference_ = "effectiveDate";
     end.offset_    = dt::market_tenor("2IM").get<dt::imm_tenor>().months();
     auto p         = dt::schedule_parameters::builder()
-                 .with_effective_date(dt::date(2027, 1, 31))
-                 .with_termination_date(end)
-                 .create();
+                         .with_effective_date(dt::date(2027, 1, 31))
+                         .with_termination_date(end)
+                         .create();
     EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 3, 31));
-    // March 31 rolls to June 20 under IMM_CDS. Rolling to March 17 first would give March 20.
-    end.date_adjustments_ = dt::business_day_convention::from_string("IMM_CDS");
+    // March 31 rolls to June 20 under IMMCDS. Rolling to March 17 first would give March 20.
+    end.date_adjustments_ = dt::business_day_convention::from_string("IMMCDS");
     p.termination_date_   = end;
     EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 6, 20));
     for (const auto* label : {"ON", "TN", "SN", "SPOT", "H27"})
@@ -564,7 +564,7 @@ TEST(Fpml513Schedule, ExplicitIcmaContextSupportsTermAndRejectsGaps)
     dt::day_count_context context;
     context.coupons_per_year_  = 2.0;
     context.reference_periods_ = {{{2024, 1, 31}, {2024, 7, 31}}, {{2024, 7, 31}, {2025, 1, 31}}};
-    const auto p               = dt::schedule_parameters::builder()
+    const auto p = dt::schedule_parameters::builder()
                        .with_effective_date(dt::date(2024, 2, 29))
                        .with_termination_date(dt::date(2024, 8, 31))
                        .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
@@ -661,8 +661,8 @@ TEST(Fpml513Schedule, RollNextKeepsFrnMonthEndAndFallsBackOneMonth)
     const bdc sfe(rule::SFE);
     EXPECT_EQ(sfe.next(dt::date(2024, 3, 8), months(1)), dt::date(2024, 4, 12));
     EXPECT_EQ(sfe.next(dt::date(2024, 3, 8), weeks(1)), dt::date(2024, 4, 12));
-    // IMM_CDS rolls forward on its own, so no fallback is needed.
-    const bdc cds(rule::IMM_CDS);
+    // IMMCDS rolls forward on its own, so no fallback is needed.
+    const bdc cds(rule::IMMCDS);
     EXPECT_EQ(cds.next(dt::date(2024, 3, 20), weeks(1)), dt::date(2024, 6, 20));
 
     const bdc tbill(rule::TBILL, treasury_calendar());
@@ -697,9 +697,9 @@ TEST(Fpml513Schedule, RollPreviousKeepsFrnMonthEndAndFallsBackOneMonth)
     EXPECT_EQ(sfe.previous(dt::date(2024, 4, 12), months(1)), dt::date(2024, 3, 8));
     const bdc last_day(rule::LAST_DAY);
     EXPECT_EQ(last_day.previous(dt::date(2024, 3, 31), weeks(1)), dt::date(2024, 2, 29));
-    // IMM_CDS only rolls forward, so it cannot walk back by less than a
+    // IMMCDS only rolls forward, so it cannot walk back by less than a
     // quarter: reject it rather than return a date that is not earlier.
-    const bdc cds(rule::IMM_CDS);
+    const bdc cds(rule::IMMCDS);
     EXPECT_THROW((void)cds.previous(dt::date(2024, 3, 20), weeks(1)), std::invalid_argument);
 
     const bdc tbill(rule::TBILL, treasury_calendar());
@@ -729,7 +729,7 @@ TEST(Fpml513Schedule, RollAdvanceDispatchesBySignToNextOrPrevious)
     EXPECT_THROW((void)frn.advance(dt::date(2024, 1, 31), months(std::numeric_limits<int>::min())),
         std::invalid_argument);
     EXPECT_THROW(
-        (void)bdc(rule::IMM_CDS).advance(dt::date(2024, 3, 20), weeks(-1)), std::invalid_argument);
+        (void)bdc(rule::IMMCDS).advance(dt::date(2024, 3, 20), weeks(-1)), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, FrnRollThroughTheBaseInterfaceKeepsTheMonthEndRule)

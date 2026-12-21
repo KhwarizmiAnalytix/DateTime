@@ -141,7 +141,7 @@ DATETIMETEST(Util, ImmGrids)
 
     // CDS: 20th of the roll month; each step moves strictly forward
     EXPECT_EQ(
-        grid(business_day_imm_enum::IMM_CDS),
+        grid(business_day_imm_enum::IMMCDS),
         (std::vector<date>{
             from, {2021, 3, 20}, {2021, 6, 20}, {2021, 9, 20}, {2021, 12, 20}, to}));
 }

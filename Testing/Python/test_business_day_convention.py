@@ -162,12 +162,12 @@ REFERENCE: dict[str, Callable[[dt.date], dt.date]] = {
     "MODIFIED_PRECEDING": mod_preceding,
     "NEAREST_FOLLOWING": nearest_following,
     "NEAREST_PRECEDING": nearest_preceding,
-    "LAST_DAY": month_end,
+    "EOM": month_end,
     "FIRST_DAY": month_start,
-    "LAST_BUSINESS_DAY": last_business_day,
+    "EOM,CAL": last_business_day,
     "FIRST_BUSINESS_DAY": first_business_day,
     "IMM": imm,
-    "IMM_CDS": imm_cds,
+    "IMMCDS": imm_cds,
     "IMMAUD": imm_aud,
     "IMMNZD": imm_nzd,
     "FRN": mod_following,
@@ -182,7 +182,6 @@ NEEDS_CALENDAR = {
     "MODIFIED_PRECEDING",
     "NEAREST_FOLLOWING",
     "NEAREST_PRECEDING",
-    "LAST_BUSINESS_DAY",
     "FIRST_BUSINESS_DAY",
     "FRN",
     "TBILL",
@@ -198,15 +197,15 @@ TEXT = {
     "MODIFIED_PRECEDING": "MODPRECEDING,{c}",
     "NEAREST_FOLLOWING": "NEAREST_FOLLOWING,{c}",
     "NEAREST_PRECEDING": "NEAREST_PRECEDING,{c}",
-    "LAST_DAY": "EOM",
+    "EOM": "EOM",
     "FIRST_DAY": "FIRST_DAY",
-    "LAST_BUSINESS_DAY": "LAST_BUSINESS_DAY,{c}",
+    "EOM,CAL": "EOM,{c}",
     "FIRST_BUSINESS_DAY": "FIRST_BUSINESS_DAY,{c}",
     "MODIFIED_FOLLOWING_BI_MONTHLY": "MODIFIED_FOLLOWING_BI_MONTHLY,{c}",
     "SFE": "SFE",
     "TBILL": "TBILL,{c}",
     "IMM": "IMM",
-    "IMM_CDS": "IMM_CDS",
+    "IMMCDS": "IMMCDS",
     "IMMNZD": "IMMNZD",
     "FRN": "FRN,{c}",
     "IMMAUD": "IMMAUD",
@@ -268,7 +267,7 @@ def test_a_missing_calendar_is_refused(name: str) -> None:
         Convention(TEXT[name].split(",")[0])
 
 
-@pytest.mark.parametrize("text", ["EOM,X", "IMM,X", "NONE,X", "(15),X"])
+@pytest.mark.parametrize("text", ["FIRST_DAY,X", "IMM,X", "NONE,X", "(15),X"])
 def test_a_calendar_where_none_is_needed_is_refused(
     text: str, register: Callable[[str, object], object]
 ) -> None:
@@ -344,7 +343,7 @@ def test_the_cases_that_the_rules_exist_for(holidays: object) -> None:
     assert make("PRECEDING").adjust(holiday) == D(2026, 8, 28)
     assert make("MODIFIED_PRECEDING").adjust(D(2026, 8, 1)) == D(2026, 8, 3)
     assert make("NEAREST_PRECEDING").adjust(holiday) == D(2026, 9, 1)
-    assert make("LAST_BUSINESS_DAY").adjust(D(2026, 8, 3)) == D(2026, 8, 28)
+    assert make("EOM,CAL").adjust(D(2026, 8, 3)) == D(2026, 8, 28)
     assert make("FIRST_BUSINESS_DAY").adjust(D(2026, 8, 20)) == D(2026, 8, 3)
     assert make("SFE").adjust(D(2026, 8, 3)) == D(2026, 8, 14)
     # Monday 25 May is a holiday: the bill is on Tuesday
@@ -407,10 +406,11 @@ def test_roll_by_days_weeks_and_business_days(holidays: object) -> None:
 
 def test_roll_by_a_market_tenor(holidays: object) -> None:
     c = make("FOLLOWING")
-    assert c.roll(D(2027, 1, 19), kdt.MarketTenor("1IM")) == D(2027, 2, 17)
-    assert c.roll(D(2027, 1, 1), kdt.MarketTenor("0IM")) == D(2027, 1, 20)
+    imm = Convention("IMM")
+    assert imm.roll(D(2027, 1, 19), kdt.MarketTenor("1IM")) == D(2027, 2, 17)
+    assert imm.roll(D(2027, 1, 1), kdt.MarketTenor("0IM")) == D(2027, 1, 20)
     assert c.roll(D(2026, 1, 15), kdt.MarketTenor("3M")) == c.roll(D(2026, 1, 15), "3M")
-    imm_rule = Convention("IMM_CDS")
+    imm_rule = Convention("IMMCDS")
     assert imm_rule.roll(D(2027, 1, 1), kdt.MarketTenor("1IM")) == imm_rule.roll(
         D(2027, 1, 1), "1M"
     )

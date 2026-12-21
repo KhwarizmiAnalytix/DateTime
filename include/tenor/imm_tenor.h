@@ -10,9 +10,8 @@ namespace datetime
 {
 /// An IMM date reached by a month offset from a reference date.
 ///
-/// This is the `IMM` alternative of `market_tenor`. It is a value only and computes
-/// no date: business_day_convention::roll(date, market_tenor) does, using the
-/// convention's own IMM rule or the third Wednesday of the target month.
+/// This is the `IMM` alternative of `market_tenor`. Rolling by this offset
+/// requires an explicit IMM convention to select the date in the target month.
 struct imm_tenor
 {
     /// Offset from the reference date, in months.

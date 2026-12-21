@@ -62,9 +62,9 @@ enum class business_day_convention_enum : int
          date's month, then preceding-or-same on Toronto (CATO) and Montreal (CAMO) combined. */
     IMMCAD,
 
-    /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMM_CDS) = NextIMMDate(date,
+    /**< Adjust to the next CDS IMM date, i.e., Datebump(date, city, IMMCDS) = NextIMMDate(date,
        city). */
-    IMM_CDS,
+    IMMCDS,
 
     /**< FpML IMMAUD: the Sydney (AUSY) business day before the second Friday of the date's month.
      */
@@ -91,7 +91,6 @@ enum class business_day_convention_enum : int
     MODIFIED_FOLLOWING_BI_MONTHLY = 19,
 
     INVALID = -1,
-
 };
 }  // namespace datetime
 #endif  // DATETIME_BUSINESS_DAY_CONVENTION_BUSINESS_DAY_CONVENTION_ENUM_H

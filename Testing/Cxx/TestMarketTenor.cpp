@@ -23,9 +23,9 @@ TEST(MarketTenor, ImmOffsets)
     EXPECT_EQ(market_tenor("+1IM").to_string(), "1IM");
     EXPECT_EQ(market_tenor("-0im").to_string(), "0IM");
     EXPECT_EQ(
-        business_day_convention::from_string("NONE")->roll(date(2027, 1, 31), market_tenor("1IM")),
+        business_day_convention::from_string("IMM")->roll(date(2027, 1, 31), market_tenor("1IM")),
         date(2027, 2, 17));
-    EXPECT_EQ(business_day_convention::from_string("IMM_CDS")->roll(
+    EXPECT_EQ(business_day_convention::from_string("IMMCDS")->roll(
                   date(2027, 1, 31), market_tenor("2IM")),
         date(2027, 6, 20));
     for (const int n : {-14, -2, -1, 0, 1, 2, 12})
@@ -170,24 +170,26 @@ TEST(MarketTenor, Settlement)
     EXPECT_THROW((void)spot.interval(friday, cal, 2), std::invalid_argument);
 }
 
-TEST(MarketTenor, ImmOffsetsUnderNonImmRules)
+TEST(MarketTenor, ImmOffsetsRequireAnImmConvention)
 {
     const date d(2027, 1, 31);
-    const date third_wednesday(2027, 2, 17);
-    // An explicit non-IMM convention and a rule of another kind both adjust the IMM date.
-    for (const auto* name : {"NONE", "(15)"})
+    for (const auto* name : {"NONE", "EOM", "(15)", "IMM&NONE"})
     {
         const auto rule = business_day_convention::from_string(name);
-        EXPECT_EQ(rule->roll(d, market_tenor("1IM")), rule->adjust(third_wednesday)) << name;
+        for (const auto* offset : {"-1IM", "0IM", "1IM"})
+        {
+            EXPECT_THROW((void)rule->roll(d, market_tenor(offset)), std::invalid_argument)
+                << name << ' ' << offset;
+        }
     }
-    const auto none = business_day_convention::from_string("NONE");
-    EXPECT_THROW((void)none->roll(date(), market_tenor("1IM")), std::invalid_argument);
+    const auto imm = business_day_convention::from_string("IMM");
+    EXPECT_THROW((void)imm->roll(date(), market_tenor("1IM")), std::invalid_argument);
     EXPECT_EQ(market_tenor("2im").get<imm_tenor>(), imm_tenor{2});
 }
 
 TEST(MarketTenor, ImmOffsetsUnderImmRulesUseTheRuleItself)
 {
-    for (const auto* name : {"IMM", "IMM_CDS", "IMMAUD", "IMMCAD", "IMMNZD"})
+    for (const auto* name : {"IMM", "IMMCDS", "IMMAUD", "IMMCAD", "IMMNZD"})
     {
         const auto rule = business_day_convention::from_string(name);
         for (const date d : {date(2027, 1, 1), date(2027, 1, 20), date(2027, 1, 31)})

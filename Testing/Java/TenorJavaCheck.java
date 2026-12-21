@@ -316,32 +316,24 @@ public class TenorJavaCheck {
     }
 
     static void testImm() {
-        for (var text : new String[] {"NONE", "FOLLOWING," + CAL, "MODFOLLOWING," + CAL, "PRECEDING," + CAL}) {
-            var rule = convention(text);
-            var starts = startDates().subList(0, 40);
-            for (var start : starts)
-                for (int n : new int[] {-14, -5, -1, 0, 1, 2, 5, 14}) {
-                    var target = start.plusMonths(n);
-                    var expected = ADJUST.get(text).apply(thirdWednesday(target.getYear(), target.getMonthValue()));
-                    check(rule.roll(start, label(n + "IM")).equals(expected), text + " " + start + " " + n + "IM");
-                }
-        }
-        for (var name : new String[] {"IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"}) {
+        var imm = convention("IMM");
+        for (var start : startDates().subList(0, 40))
+            for (int n : new int[] {-14, -5, -1, 0, 1, 2, 5, 14}) {
+                var target = start.plusMonths(n);
+                var expected = thirdWednesday(target.getYear(), target.getMonthValue());
+                check(imm.roll(start, label(n + "IM")).equals(expected), "IMM " + start + " " + n + "IM");
+            }
+        for (var text : new String[] {"NONE", "FOLLOWING," + CAL, "MODFOLLOWING," + CAL, "PRECEDING," + CAL})
+            for (var offset : new String[] {"-1IM", "0IM", "1IM"})
+                throwsA(IllegalArgumentException.class, () -> convention(text).roll(d(2027, 2, 1), label(offset)), text + " rejects " + offset);
+        for (var name : new String[] {"IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMMCDS"}) {
             var rule = convention(name);
             for (var start : new LocalDate[] {d(2026, 1, 1), d(2026, 1, 31), d(2026, 12, 20), d(2024, 2, 29)})
                 for (int n : new int[] {-13, -3, -1, 0, 1, 2, 12, 25})
                     check(rule.roll(start, label(n + "IM")).equals(rule.roll(start, n + "M")), name + " " + start + " " + n + "IM is " + n + "M");
         }
-        var wednesday = thirdWednesday(2027, 3);
-        Calendar.registerCalendar("TENOR_IMM", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(wednesday)));
-        try {
-            check(convention("FOLLOWING,TENOR_IMM").roll(d(2027, 2, 1), label("1IM")).equals(wednesday.plusDays(1)), "a closed third Wednesday: following");
-            check(convention("PRECEDING,TENOR_IMM").roll(d(2027, 2, 1), label("1IM")).equals(wednesday.minusDays(1)), "a closed third Wednesday: preceding");
-        } finally {
-            Calendar.unregisterCalendar("TENOR_IMM");
-        }
-        check(convention("NONE").roll(d(2027, 1, 31), label("0IM")).equals(d(2027, 1, 20)), "0IM is this month's third Wednesday");
-        throwsA(IllegalArgumentException.class, () -> convention("NONE").roll(null, label("1IM")), "an IMM offset from no date");
+        check(imm.roll(d(2027, 1, 31), label("0IM")).equals(d(2027, 1, 20)), "0IM is this month's third Wednesday");
+        throwsA(IllegalArgumentException.class, () -> imm.roll(null, label("1IM")), "an IMM offset from no date");
     }
 
     // ---- settlement, named months, meetings ----

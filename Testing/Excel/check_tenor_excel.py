@@ -421,19 +421,29 @@ for text in ("ON", "TN", "SN", "SPOT", "Z27", "BJAN", "EDEC", "1ECB", "-2BOE"):
 
 for text in CONVENTIONS:
     rule = call("DT.BUSINESS_DAY_CONVENTION.FROM_STRING", text, cell=cell())
-    adjust = ADJUST[text]
-    for start in STARTS[:12]:
-        for months in (-14, -1, 0, 1, 2, 14):
-            target = add_months(start, months)
-            expected = adjust(third_wednesday(target.year, target.month))
-            got = call(
-                "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
-                rule,
-                serial(start),
-                label(f"{months}IM"),
-            )
-            ok(got == serial(expected), f"{text}: {start} + {months}IM")
-for name in ("IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"):
+    for offset in ("-1IM", "0IM", "1IM"):
+        bad = call(
+            "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
+            rule,
+            serial(D(2027, 2, 1)),
+            label(offset),
+        )
+        ok(
+            is_error(bad) and "requires an IMM convention" in call("DT.LASTERROR"),
+            f"{text} rejects {offset}",
+        )
+for start in STARTS[:12]:
+    for months in (-14, -1, 0, 1, 2, 14):
+        target = add_months(start, months)
+        expected = third_wednesday(target.year, target.month)
+        got = call(
+            "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
+            "IMM",
+            serial(start),
+            label(f"{months}IM"),
+        )
+        ok(got == serial(expected), f"IMM: {start} + {months}IM")
+for name in ("IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMMCDS"):
     rule = call("DT.BUSINESS_DAY_CONVENTION.FROM_STRING", name, cell=cell())
     for start in (D(2026, 1, 1), D(2026, 1, 31), D(2024, 2, 29)):
         for months in (-13, -1, 0, 1, 12, 25):

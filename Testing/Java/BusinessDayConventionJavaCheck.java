@@ -148,12 +148,12 @@ public class BusinessDayConventionJavaCheck {
         REFERENCE.put("MODIFIED_PRECEDING", BusinessDayConventionJavaCheck::modPreceding);
         REFERENCE.put("NEAREST_FOLLOWING", BusinessDayConventionJavaCheck::nearestFollowing);
         REFERENCE.put("NEAREST_PRECEDING", BusinessDayConventionJavaCheck::nearestPreceding);
-        REFERENCE.put("LAST_DAY", BusinessDayConventionJavaCheck::monthEnd);
+        REFERENCE.put("EOM", BusinessDayConventionJavaCheck::monthEnd);
         REFERENCE.put("FIRST_DAY", BusinessDayConventionJavaCheck::monthStart);
-        REFERENCE.put("LAST_BUSINESS_DAY", BusinessDayConventionJavaCheck::lastBusinessDay);
+        REFERENCE.put("EOM,CAL", BusinessDayConventionJavaCheck::lastBusinessDay);
         REFERENCE.put("FIRST_BUSINESS_DAY", BusinessDayConventionJavaCheck::firstBusinessDay);
         REFERENCE.put("IMM", BusinessDayConventionJavaCheck::imm);
-        REFERENCE.put("IMM_CDS", BusinessDayConventionJavaCheck::immCds);
+        REFERENCE.put("IMMCDS", BusinessDayConventionJavaCheck::immCds);
         REFERENCE.put("IMMAUD", BusinessDayConventionJavaCheck::immAud);
         REFERENCE.put("IMMNZD", BusinessDayConventionJavaCheck::immNzd);
         REFERENCE.put("FRN", BusinessDayConventionJavaCheck::modFollowing);
@@ -164,7 +164,7 @@ public class BusinessDayConventionJavaCheck {
 
     static final Set<String> NEEDS_CALENDAR = Set.of(
         "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING", "NEAREST_FOLLOWING",
-        "NEAREST_PRECEDING", "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+        "NEAREST_PRECEDING", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
         "MODIFIED_FOLLOWING_BI_MONTHLY");
 
     /**
@@ -180,15 +180,15 @@ public class BusinessDayConventionJavaCheck {
         TEXT.put("MODIFIED_PRECEDING", "MODPRECEDING," + CAL);
         TEXT.put("NEAREST_FOLLOWING", "NEAREST_FOLLOWING," + CAL);
         TEXT.put("NEAREST_PRECEDING", "NEAREST_PRECEDING," + CAL);
-        TEXT.put("LAST_DAY", "EOM");
+        TEXT.put("EOM", "EOM");
         TEXT.put("FIRST_DAY", "FIRST_DAY");
-        TEXT.put("LAST_BUSINESS_DAY", "LAST_BUSINESS_DAY," + CAL);
+        TEXT.put("EOM,CAL", "EOM," + CAL);
         TEXT.put("FIRST_BUSINESS_DAY", "FIRST_BUSINESS_DAY," + CAL);
         TEXT.put("MODIFIED_FOLLOWING_BI_MONTHLY", "MODIFIED_FOLLOWING_BI_MONTHLY," + CAL);
         TEXT.put("SFE", "SFE");
         TEXT.put("TBILL", "TBILL," + CAL);
         TEXT.put("IMM", "IMM");
-        TEXT.put("IMM_CDS", "IMM_CDS");
+        TEXT.put("IMMCDS", "IMMCDS");
         TEXT.put("IMMNZD", "IMMNZD");
         TEXT.put("FRN", "FRN," + CAL);
         TEXT.put("IMMAUD", "IMMAUD");  // takes no calendar name: reads AUSY from the registry
@@ -226,7 +226,7 @@ public class BusinessDayConventionJavaCheck {
             var bare = TEXT.get(name).split(",")[0];
             throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(bare), bare + " without a calendar");
         }
-        for (var text : List.of("EOM," + CAL, "IMM," + CAL, "", "NOT_A_CONVENTION," + CAL, "FOLLOWING,NOT_REGISTERED"))
+        for (var text : List.of("FIRST_DAY," + CAL, "IMM," + CAL, "", "NOT_A_CONVENTION," + CAL, "FOLLOWING,NOT_REGISTERED"))
             throwsA(IllegalArgumentException.class, () -> new BusinessDayConvention(text), "'" + text + "'");
 
         Calendar.registerCalendar("H1", Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, List.of(d(2026, 8, 31))));
@@ -268,7 +268,7 @@ public class BusinessDayConventionJavaCheck {
         check(convention("PRECEDING").adjust(holiday).equals(d(2026, 8, 28)), "preceding");
         check(convention("MODIFIED_PRECEDING").adjust(d(2026, 8, 1)).equals(d(2026, 8, 3)), "modified preceding");
         check(convention("NEAREST_PRECEDING").adjust(holiday).equals(d(2026, 9, 1)), "nearest preceding");
-        check(convention("LAST_BUSINESS_DAY").adjust(d(2026, 8, 3)).equals(d(2026, 8, 28)), "last business day");
+        check(convention("EOM,CAL").adjust(d(2026, 8, 3)).equals(d(2026, 8, 28)), "last business day");
         check(convention("FIRST_BUSINESS_DAY").adjust(d(2026, 8, 20)).equals(d(2026, 8, 3)), "first business day");
         check(convention("SFE").adjust(d(2026, 8, 3)).equals(d(2026, 8, 14)), "SFE: second Friday");
         // Monday 25 May is a holiday: the bill is on Tuesday
@@ -308,11 +308,12 @@ public class BusinessDayConventionJavaCheck {
             check(following.roll(day, "3B").equals(forward), "3B from " + day);
             check(following.roll(day, "-3B").equals(back), "-3B from " + day);
         }
-        check(following.roll(d(2027, 1, 19), new MarketTenor("1IM")).equals(d(2027, 2, 17)), "1IM");
-        check(following.roll(d(2027, 1, 1), new MarketTenor("0IM")).equals(d(2027, 1, 20)), "0IM");
+        var imm = new BusinessDayConvention("IMM");
+        check(imm.roll(d(2027, 1, 19), new MarketTenor("1IM")).equals(d(2027, 2, 17)), "1IM");
+        check(imm.roll(d(2027, 1, 1), new MarketTenor("0IM")).equals(d(2027, 1, 20)), "0IM");
         check(following.roll(d(2026, 1, 15), new MarketTenor("3M")).equals(following.roll(d(2026, 1, 15), "3M")), "market tenor 3M");
-        var cds = new BusinessDayConvention("IMM_CDS");
-        check(cds.roll(d(2027, 1, 1), new MarketTenor("1IM")).equals(cds.roll(d(2027, 1, 1), "1M")), "IMM_CDS rolls 1IM as 1M");
+        var cds = new BusinessDayConvention("IMMCDS");
+        check(cds.roll(d(2027, 1, 1), new MarketTenor("1IM")).equals(cds.roll(d(2027, 1, 1), "1M")), "IMMCDS rolls 1IM as 1M");
         for (var text : List.of("3Q", "M", "1.5M", "x", "1M "))
             throwsA(IllegalArgumentException.class, () -> following.roll(d(2026, 1, 1), text), "tenor '" + text + "'");
     }

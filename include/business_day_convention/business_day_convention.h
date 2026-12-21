@@ -67,9 +67,8 @@ public:
      *
      * Market tenors are values only: the convention computes the date.
      * - DURATION: roll(d, t.as_duration()).
-     * - IMM (`nIM`): an explicit IMM convention (IMM, IMM_CDS, IMMAUD, IMMCAD,
-     *   IMMNZD) is applied to d + n months; any other convention adjusts the
-     *   third Wednesday of the month d + n months.
+     * - IMM (`nIM`) requires IMM, IMMCDS, IMMAUD, IMMCAD or IMMNZD.
+     *   The convention applies its own rule to d + n months.
      *
      * Settlement, futures, named-month and policy-meeting tenors need inputs
      * that a convention does not hold (spot lag, product, year or meeting
@@ -78,8 +77,8 @@ public:
      * @param d The starting date
      * @param t The market tenor, such as `market_tenor("3M")` or `market_tenor("2IM")`
      * @return The advanced and adjusted date
-     * @throws std::invalid_argument for an IMM tenor with an invalid @p d, or for
-     *         a tenor kind other than DURATION or IMM.
+     * @throws std::invalid_argument for an IMM offset with an invalid @p d or a
+     *         non-IMM convention, or for a tenor kind other than DURATION or IMM.
      */
     // Excel has no overloading: this overload is DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR.
     DATETIME_API date roll(const date& d, const market_tenor& t) const;
@@ -88,23 +87,21 @@ public:
      * @brief Parses a string description into a business_day_convention.
      *
      * Parses @p str and returns a heap-allocated convention ready to use.
-     * All names are case-insensitive.
+     * Convention names are case-insensitive. Calendar names are case-sensitive.
      *
-     * **FpML bare names** (BusinessDayConventionEnum) — maps to
-     * business_day_convention_from_convention.  Every convention except
-     * NONE / NOTAPPLICABLE / EOM needs a calendar, written after a comma as a
-     * name registered with calendar_registry::register_calendar:
+     * **Named rules** map to business_day_convention_from_convention.
+     * A comma introduces a calendar registered with calendar_registry::register_calendar.
      *
      * | String                   | Meaning                                      |
      * |--------------------------|----------------------------------------------|
      * | `FOLLOWING,GBLO`         | FOLLOWING on the GBLO calendar               |
      * | `MODFOLLOWING,GBLO+USNY` | MODIFIED_FOLLOWING, business day in both     |
      * | `FOLLOWING,GBLO~USNY`    | FOLLOWING, business day in either            |
+     * | `EOM`                    | Last calendar day of the month               |
+     * | `EOM,GBLO`               | Last business day of the month on GBLO       |
      *
-     * The string is the only way to give the calendar. Calendar names are
-     * case-sensitive and must be registered. A name after a convention that
-     * needs no calendar (NONE, EOM, LAST_DAY, FIRST_DAY, the IMM rules, the
-     * parenthesised forms) is rejected.
+     * Only EOM takes an optional calendar. NONE, FIRST_DAY, the IMM
+     * rules and parenthesised forms reject a calendar suffix.
      *
      * | FpML string      | Convention              |
      * |------------------|-------------------------|
@@ -115,7 +112,6 @@ public:
      * | `MODFOLLOWING`   | MODIFIED_FOLLOWING      |
      * | `MODPRECEDING`   | MODIFIED_PRECEDING      |
      * | `FRN`            | FRN (needs a calendar)  |
-     * | `EOM`            | LAST_DAY                |
      * | `NEAREST_FOLLOWING` | NEAREST_FOLLOWING    |
      * | `NEAREST_PRECEDING` | NEAREST_PRECEDING    |
      *
@@ -134,7 +130,7 @@ public:
      * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_FOLLOWING_BI_MONTHLY`,
      * `ModifiedFollowingBiMonthly` (Strata alias; no FpML equivalent), `MODIFIED_PRECEDING`,
      * `NEAREST_FOLLOWING`, `NEAREST_PRECEDING`,
-     * `LAST_DAY`, `FIRST_DAY`, `LAST_BUSINESS_DAY`, `FIRST_BUSINESS_DAY`.
+     * `FIRST_DAY`, `FIRST_BUSINESS_DAY`.
      *
      * **Bare forms** — shape of the argument selects the convention:
      *

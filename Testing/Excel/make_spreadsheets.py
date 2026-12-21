@@ -604,15 +604,15 @@ BDC_RULES = {
     "MODIFIED_FOLLOWING_BI_MONTHLY": bi_monthly,
     "NEAREST_FOLLOWING": nearest_following,
     "NEAREST_PRECEDING": nearest_preceding,
-    "LAST_DAY": month_end,
+    "EOM": month_end,
     "FIRST_DAY": month_start,
-    "LAST_BUSINESS_DAY": lambda d: preceding(month_end(d)),
+    "EOM,XLBDC": lambda d: preceding(month_end(d)),
     "FIRST_BUSINESS_DAY": lambda d: following(month_start(d)),
     "IMM": imm,
     # No GBLO, CATO or CAMO calendar is registered: two London weekdays before IMM is
     # Monday.
     "IMMCAD": lambda d: imm(d) - 2 * ONE,
-    "IMM_CDS": imm_cds,
+    "IMMCDS": imm_cds,
     "IMMAUD": lambda d: step(sfe(d), -1),
     "IMMNZD": lambda d: next(w for w in weekdays_of(d, 2) if w.day > 9),
     "FRN": mod_following,
@@ -622,7 +622,7 @@ BDC_RULES = {
 BDC_NEED_CALENDAR = {
     "FOLLOWING", "PRECEDING", "MODIFIED_FOLLOWING", "MODIFIED_PRECEDING",
     "MODIFIED_FOLLOWING_BI_MONTHLY", "NEAREST_FOLLOWING", "NEAREST_PRECEDING",
-    "LAST_BUSINESS_DAY", "FIRST_BUSINESS_DAY", "FRN", "TBILL",
+    "FIRST_BUSINESS_DAY", "FRN", "TBILL",
 }  # fmt: skip
 # The text of each convention. IMMCAD reads GBLO, CATO and CAMO from the registry (none
 # is registered); IMMAUD reads AUSY, which the workbook registers.
@@ -634,10 +634,10 @@ BDC_TEXT = {
     "MODIFIED_FOLLOWING_BI_MONTHLY": "MODIFIED_FOLLOWING_BI_MONTHLY,XLBDC",
     "NEAREST_FOLLOWING": "NEAREST_FOLLOWING,XLBDC",
     "NEAREST_PRECEDING": "NEAREST_PRECEDING,XLBDC",
-    "LAST_DAY": "EOM", "FIRST_DAY": "FIRST_DAY",
-    "LAST_BUSINESS_DAY": "LAST_BUSINESS_DAY,XLBDC",
+    "EOM": "EOM", "FIRST_DAY": "FIRST_DAY",
+    "EOM,XLBDC": "EOM,XLBDC",
     "FIRST_BUSINESS_DAY": "FIRST_BUSINESS_DAY,XLBDC", "IMM": "IMM", "IMMCAD": "IMMCAD",
-    "IMM_CDS": "IMM_CDS", "IMMAUD": "IMMAUD", "IMMNZD": "IMMNZD", "FRN": "FRN,XLBDC",
+    "IMMCDS": "IMMCDS", "IMMAUD": "IMMAUD", "IMMNZD": "IMMNZD", "FRN": "FRN,XLBDC",
     "SFE": "SFE", "TBILL": "TBILL,XLBDC",
 }  # fmt: skip
 # A Saturday, a holiday Monday, a holiday Friday, a Sunday and a plain Wednesday
@@ -690,7 +690,7 @@ def conventions() -> Workbook:
     adjust = "DT.BUSINESS_DAY_CONVENTION.ADJUST"
     for text, rule in (("NONE", BDC_RULES["UNADJUSTED"]), ("EOM", month_end),
                        ("IMM", imm), ("SFE", BDC_RULES["SFE"]),
-                       ("IMM_CDS", imm_cds), ("FIRST_DAY", month_start)):  # fmt: skip
+                       ("IMMCDS", imm_cds), ("FIRST_DAY", month_start)):  # fmt: skip
         d = D(2026, 8, 29)
         book.test(f"text {text}", f'{adjust}("{text}",{on(d)})', rule(d))
     made = book.setup("IMM from text", '=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")')
@@ -723,7 +723,8 @@ def conventions() -> Workbook:
         ("1IM", D(2027, 2, 17)),
         ("2IM", D(2027, 3, 17)),
     ):
-        book.test(f"roll by {tenor}", f'{roll}("NONE",{jan31},"{tenor}")', expected)
+        book.test(f"roll by {tenor}", f'{roll}("IMM",{jan31},"{tenor}")', expected)
+    book.test("1IM requires an IMM convention", f'{roll}("NONE",{jan31},"1IM")', ERROR)
     book.test(
         "roll by 1M, as a market tenor",
         f'{roll}({frn},{on(start)},"1M")',
@@ -742,7 +743,7 @@ def conventions() -> Workbook:
     )
     book.test(
         "Roll by a market tenor from a cell",
-        f"{roll}({none},{jan31},{market})",
+        f"{roll}({made},{jan31},{market})",
         D(2027, 2, 17),
     )
     book.test(
@@ -752,7 +753,14 @@ def conventions() -> Workbook:
     book.test("a calendar is needed", f'{new}NEW("FOLLOWING")', ERROR)
     book.test("an unknown name", f'{new}NEW("BOGUS")', ERROR)
     book.test(
-        "a calendar it does not take", f'{new}NEW(IF({registered},"EOM,XLBDC"))', ERROR
+        "a calendar it does not take",
+        f'{new}NEW(IF({registered},"FIRST_DAY,XLBDC"))',
+        ERROR,
+    )
+    book.test(
+        "EOM skips the holiday and weekend",
+        f'{adjust}(IF({registered},"EOM,XLBDC"),{on(D(2026, 8, 3))})',
+        D(2026, 8, 28),
     )
     book.test("an unknown text", f'{adjust}("BOGUS",{jan31})', ERROR)
     book.test(

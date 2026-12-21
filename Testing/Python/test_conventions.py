@@ -46,11 +46,10 @@ RULES: dict[str, Callable[[dt.date], dt.date]] = {
     "NotApplicable": lambda d: d,
     "UNADJUSTED": lambda d: d,
     "EOM": last_day,
-    "LAST_DAY": last_day,
     "FIRST_DAY": lambda d: d.replace(day=1),
     "IMM": lambda d: month_days(d, WED)[2],
     "IMMNZD": lambda d: first(d.replace(day=10), WED),  # strictly after the 9th
-    "IMM_CDS": lambda d: min(
+    "IMMCDS": lambda d: min(
         x
         for x in (D(y, m, 20) for y in (d.year, d.year + 1) for m in (3, 6, 9, 12))
         if x >= d
@@ -98,7 +97,7 @@ def test_rules_with_a_calendar(register: Callable[[str, object], object]) -> Non
         ("NEAREST_PRECEDING,X", holiday, D(2026, 9, 1)),
         ("NEAREST_PRECEDING,X", D(2026, 8, 8), D(2026, 8, 7)),
         ("ModifiedFollowingBiMonthly,X", D(2026, 8, 15), D(2026, 8, 14)),
-        ("LAST_BUSINESS_DAY,X", D(2026, 8, 3), D(2026, 8, 28)),
+        ("EOM,X", D(2026, 8, 3), D(2026, 8, 28)),
         ("FIRST_BUSINESS_DAY,X", D(2026, 8, 20), D(2026, 8, 3)),
         ("2B,X", D(2026, 8, 28), D(2026, 9, 2)),
         ("-2B,X", D(2026, 9, 1), D(2026, 8, 27)),
@@ -125,7 +124,7 @@ def test_imm_rules_with_registered_centres(
     assert parse("IMMCAD").adjust(D(2026, 12, 1)) == D(2026, 12, 11)
 
 
-@pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"])
+@pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMMCDS"])
 def test_imm_month_offset_uses_selected_convention(name: str) -> None:
     rule = parse(name)
     for day in (1, 20, 31):
@@ -150,6 +149,14 @@ def test_roll(register: Callable[[str, object], object]) -> None:
         (friday, "-1M", D(2025, 12, 30)),
         (D(2024, 2, 29), "1Y", D(2025, 2, 28)),
         (D(2024, 2, 29), "12M", D(2025, 2, 28)),
+        (None, "1M", None),
+    ):
+        assert following.roll(d, tenor) == expected, (d, tenor)
+
+
+def test_roll_imm_offsets() -> None:
+    imm = parse("IMM")
+    for d, tenor, expected in (
         (D(2027, 1, 1), "0IM", D(2027, 1, 20)),
         (D(2027, 1, 20), "0IM", D(2027, 1, 20)),
         (D(2027, 1, 31), "0im", D(2027, 1, 20)),
@@ -159,10 +166,8 @@ def test_roll(register: Callable[[str, object], object]) -> None:
         (D(2027, 1, 20), "+2IM", D(2027, 3, 17)),
         (D(2027, 1, 20), "-2IM", D(2026, 11, 18)),
         (D(2027, 1, 21), "-1im", D(2026, 12, 16)),
-        (None, "1M", None),
     ):
-        label = kdt.MarketTenor(tenor) if tenor.upper().endswith("IM") else tenor
-        assert following.roll(d, label) == expected, (d, tenor)
+        assert imm.roll(d, kdt.MarketTenor(tenor)) == expected, (d, tenor)
 
 
 @pytest.mark.parametrize(

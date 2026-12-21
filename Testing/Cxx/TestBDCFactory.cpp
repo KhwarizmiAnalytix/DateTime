@@ -556,11 +556,6 @@ static void grouped_case_BDCFactory_Internal_ModifiedPreceding()
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("MODIFIED_PRECEDING")), nullptr);
 }
 
-static void grouped_case_BDCFactory_Internal_LastDay()
-{
-    ASSERT_NE(dt::business_day_convention::from_string("LAST_DAY"), nullptr);
-}
-
 static void grouped_case_BDCFactory_Internal_NearestFollowing()
 {
     ASSERT_NE(dt::business_day_convention::from_string(on_weekends("NEAREST_FOLLOWING")), nullptr);
@@ -773,6 +768,34 @@ static void grouped_case_BDCFactory_CalendarName_ShiftThenRollInSequence()
     }
 }
 
+TEST(BDCFactory, EndOfMonthWithOptionalCalendar)
+{
+    using bdc = dt::business_day_convention;
+    dt::calendar_registry::register_calendar("BDCF_EOM",
+        dt::util::make_ptr_const<dt::calendar_single>(
+            dt::calendar_single(dt::weekend_enum::SATURDAY_SUNDAY, {make_date(2026, 8, 31)})));
+
+    const auto calendar_end = bdc::from_string("EOM");
+    const auto business_end = bdc::from_string("EOM,BDCF_EOM");
+    EXPECT_EQ(business_end->to_string(), "EOM,BDCF_EOM");
+    // Monday is a holiday, immediately after a weekend.
+    const auto august = make_date(2026, 8, 3);
+    EXPECT_EQ(calendar_end->adjust(august), make_date(2026, 8, 31));
+    EXPECT_EQ(business_end->adjust(august), make_date(2026, 8, 28));
+    EXPECT_EQ(business_end->adjust(make_date(2024, 2, 1)), make_date(2024, 2, 29));
+    EXPECT_EQ(business_end->adjust(make_date(2026, 2, 1)), make_date(2026, 2, 27));
+
+    register_test_calendars();
+    EXPECT_EQ(bdc::from_string("eom , BDCF_A+BDCF_EOM")->adjust(august), make_date(2026, 8, 28));
+    EXPECT_EQ(bdc::from_string("EOM,BDCF_A~BDCF_EOM")->adjust(august), make_date(2026, 8, 31));
+    EXPECT_EQ(bdc::from_string("EOM,BDCF_EOM&1D,BDCF_EOM")->adjust(august), make_date(2026, 9, 1));
+    EXPECT_THROW(make_bdc("EOM,"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("EOM,NOT_REGISTERED"), std::invalid_argument);
+    // The enum names are C++ only, even when supplied with a valid calendar.
+    EXPECT_THROW(make_bdc("LAST_DAY"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("LAST_BUSINESS_DAY,BDCF_EOM"), std::invalid_argument);
+}
+
 static void grouped_case_BDCFactory_CalendarName_Errors()
 {
     register_test_calendars();
@@ -791,16 +814,16 @@ static void grouped_case_BDCFactory_CalendarName_Errors()
     EXPECT_THROW(make_bdc("FOLLOWING,bdcf_a"), std::invalid_argument);
     // Conventions that take no calendar.
     EXPECT_THROW(make_bdc("NONE,BDCF_A"), std::invalid_argument);
-    EXPECT_THROW(make_bdc("EOM,BDCF_A"), std::invalid_argument);
+    EXPECT_THROW(make_bdc("FIRST_DAY,BDCF_A"), std::invalid_argument);
     EXPECT_THROW(make_bdc("IMM,BDCF_A"), std::invalid_argument);
     EXPECT_THROW(make_bdc("(15),BDCF_A"), std::invalid_argument);
 }
 
 TEST(BDCFactory, ImmCdsIsSupported)
 {
-    // IMM_CDS was implemented in a049804; from_string("IMM_CDS") must succeed.
+    // IMMCDS was implemented in a049804; from_string("IMMCDS") must succeed.
     // CDS IMM dates are the 20th of March, June, September, December.
-    auto bdc = dt::business_day_convention::from_string("IMM_CDS");
+    auto bdc = dt::business_day_convention::from_string("IMMCDS");
     // 2024-01-15 → next CDS IMM on or after = 2024-03-20
     EXPECT_EQ(bdc->adjust(dt::date(2024, 1, 15)), dt::date(2024, 3, 20));
     // 2024-03-20 → on the date itself = 2024-03-20
@@ -1079,10 +1102,6 @@ TEST(BDCFactory, NamedConventions)
     {
         SCOPED_TRACE("Internal_ModifiedPreceding");
         EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_ModifiedPreceding());
-    }
-    {
-        SCOPED_TRACE("Internal_LastDay");
-        EXPECT_NO_FATAL_FAILURE(grouped_case_BDCFactory_Internal_LastDay());
     }
     {
         SCOPED_TRACE("Internal_NearestFollowing");

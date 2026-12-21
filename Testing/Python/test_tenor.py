@@ -559,42 +559,26 @@ def third_wednesday(year: int, month: int) -> dt.date:
     return first + dt.timedelta((2 - first.weekday()) % 7 + 14)
 
 
-@pytest.mark.parametrize(
-    "convention", ["NONE", "FOLLOWING", "MODFOLLOWING", "PRECEDING"]
-)
-def test_imm_offsets_land_on_the_third_wednesday(convention: str) -> None:
-    # a convention without IMM rules adjusts the third Wednesday of the month
-    text = convention if convention == "NONE" else f"{convention},{CALENDAR}"
-    rule = parse(text)
+def test_imm_offsets_land_on_the_third_wednesday() -> None:
+    rule = parse("IMM")
     for start in START_DATES[:40]:
         for n in (-14, -5, -1, 0, 1, 2, 5, 14):
             target = add_months(start, n)
-            expected = ADJUST[text](third_wednesday(target.year, target.month))
+            expected = third_wednesday(target.year, target.month)
             assert rule.roll(start, kdt.MarketTenor(f"{n}IM")) == expected, (start, n)
 
 
-def test_imm_offset_holiday_is_adjusted() -> None:
-    wednesday = third_wednesday(2027, 3)
-    assert wednesday == D(2027, 3, 17)
-    rule = parse(f"FOLLOWING,{CALENDAR}")
-    assert rule.roll(D(2027, 2, 1), kdt.MarketTenor("1IM")) == wednesday
-    # the day before a holiday third Wednesday: use a calendar that closes it
-    kdt.Calendar.register_calendar(
-        "TENOR_IMM",
-        kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, [wednesday]),
-    )
-    try:
-        assert parse("FOLLOWING,TENOR_IMM").roll(
-            D(2027, 2, 1), kdt.MarketTenor("1IM")
-        ) == D(2027, 3, 18)
-        assert parse("PRECEDING,TENOR_IMM").roll(
-            D(2027, 2, 1), kdt.MarketTenor("1IM")
-        ) == D(2027, 3, 16)
-    finally:
-        kdt.Calendar.unregister_calendar("TENOR_IMM")
+@pytest.mark.parametrize(
+    "text", ["NONE", "EOM", "(15)", f"FOLLOWING,{CALENDAR}", f"PRECEDING,{CALENDAR}"]
+)
+def test_imm_offsets_require_an_imm_convention(text: str) -> None:
+    rule = parse(text)
+    for offset in ("-1IM", "0IM", "1IM"):
+        with pytest.raises(ValueError, match="requires an IMM convention"):
+            rule.roll(D(2027, 2, 1), kdt.MarketTenor(offset))
 
 
-@pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS"])
+@pytest.mark.parametrize("name", ["IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMMCDS"])
 def test_an_explicit_imm_convention_applies_its_rule_to_the_month_offset(
     name: str,
 ) -> None:
@@ -608,7 +592,7 @@ def test_an_explicit_imm_convention_applies_its_rule_to_the_month_offset(
 
 
 def test_a_zero_imm_offset_is_this_months_third_wednesday() -> None:
-    rule = parse("NONE")
+    rule = parse("IMM")
     assert rule.roll(D(2027, 1, 1), kdt.MarketTenor("0IM")) == D(2027, 1, 20)
     assert rule.roll(D(2027, 1, 31), kdt.MarketTenor("0IM")) == D(2027, 1, 20)
 
@@ -616,7 +600,7 @@ def test_a_zero_imm_offset_is_this_months_third_wednesday() -> None:
 def test_an_imm_offset_from_an_invalid_date_is_an_error() -> None:
     # unlike a duration, an IMM offset cannot be computed from no date
     with pytest.raises(ValueError):
-        parse("NONE").roll(None, kdt.MarketTenor("1IM"))
+        parse("IMM").roll(None, kdt.MarketTenor("1IM"))
 
 
 @pytest.mark.parametrize(

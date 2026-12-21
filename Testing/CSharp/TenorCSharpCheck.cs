@@ -329,34 +329,26 @@ public static class TenorCSharpCheck
 
     static void TestImm()
     {
+        var imm = Convention("IMM");
+        foreach (var start in StartDates().Take(40))
+            foreach (int n in new[] { -14, -5, -1, 0, 1, 2, 5, 14 })
+            {
+                var target = AddMonths(start, n);
+                var expected = ThirdWednesday(target.Year, target.Month);
+                Check(imm.Roll(start, new MarketTenor($"{n}IM")) == expected, $"IMM {start} {n}IM");
+            }
         foreach (var convention in new[] { "NONE", "FOLLOWING," + Cal, "MODFOLLOWING," + Cal, "PRECEDING," + Cal })
-        {
-            var rule = Convention(convention);
-            foreach (var start in StartDates().Take(40))
-                foreach (int n in new[] { -14, -5, -1, 0, 1, 2, 5, 14 })
-                {
-                    var target = AddMonths(start, n);
-                    var expected = Adjust[convention](ThirdWednesday(target.Year, target.Month));
-                    Check(rule.Roll(start, new MarketTenor($"{n}IM")) == expected, $"{convention} {start} {n}IM");
-                }
-        }
-        foreach (var name in new[] { "IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMM_CDS" })
+            foreach (var offset in new[] { "-1IM", "0IM", "1IM" })
+                Throws<ArgumentException>(() => Convention(convention).Roll(D(2027, 2, 1), new MarketTenor(offset)), $"{convention} rejects {offset}");
+        foreach (var name in new[] { "IMM", "IMMAUD", "IMMCAD", "IMMNZD", "IMMCDS" })
         {
             var rule = Convention(name);
             foreach (var start in new[] { D(2026, 1, 1), D(2026, 1, 31), D(2026, 12, 20), D(2024, 2, 29) })
                 foreach (int n in new[] { -13, -3, -1, 0, 1, 2, 12, 25 })
                     Check(rule.Roll(start, new MarketTenor($"{n}IM")) == rule.Roll(start, $"{n}M"), $"{name} {start} {n}IM is {n}M");
         }
-        var wednesday = ThirdWednesday(2027, 3);
-        Calendar.RegisterCalendar("TENOR_IMM", Calendar.FromHolidays(Weekend.SaturdaySunday, Days(wednesday)));
-        try
-        {
-            Check(Convention("FOLLOWING,TENOR_IMM").Roll(D(2027, 2, 1), new MarketTenor("1IM")) == wednesday.AddDays(1), "a closed third Wednesday: following");
-            Check(Convention("PRECEDING,TENOR_IMM").Roll(D(2027, 2, 1), new MarketTenor("1IM")) == wednesday.AddDays(-1), "a closed third Wednesday: preceding");
-        }
-        finally { Calendar.UnregisterCalendar("TENOR_IMM"); }
-        Check(Convention("NONE").Roll(D(2027, 1, 31), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM is this month's third Wednesday");
-        Throws<ArgumentException>(() => Convention("NONE").Roll(null, new MarketTenor("1IM")), "an IMM offset from no date");
+        Check(imm.Roll(D(2027, 1, 31), new MarketTenor("0IM")) == D(2027, 1, 20), "0IM is this month's third Wednesday");
+        Throws<ArgumentException>(() => imm.Roll(null, new MarketTenor("1IM")), "an IMM offset from no date");
     }
 
     // ---- settlement, named months, meetings ----

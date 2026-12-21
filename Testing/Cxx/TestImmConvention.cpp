@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-// IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD / IMM_CDS).
+// IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD / IMMCDS).
 // Expected values follow OpenGamma Strata's StandardRollConventions.
 
 #include "tenor/market_tenor.h"
@@ -181,60 +181,60 @@ static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
     EXPECT_EQ(seq->adjust(date(2021, 9, 30)), date(2021, 9, 15));
 }
 
-// ─── IMM_CDS ─────────────────────────────────────────────────────────────────
+// ─── IMMCDS ─────────────────────────────────────────────────────────────────
 //
 // CDS IMM dates: 20-Mar, 20-Jun, 20-Sep, 20-Dec.
 // Rule: return the first CDS IMM date on or after the input date.
-// Expected values cross-checked against Strata StandardRollConventions.IMM_CDS.
+// Expected values cross-checked against Strata StandardRollConventions.IMMCDS.
 
 static void grouped_case_ImmConvention_ImmCds_OnImmDate()
 {
     // On the 20th of an IMM month → return unchanged.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 20)), date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 20)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 20)), date(2024, 9, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 20)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 3, 20)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 6, 20)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 9, 20)), date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 12, 20)), date(2024, 12, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_BeforeImmDayInImmMonth()
 {
     // Before the 20th of an IMM month → same month's 20th.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 1)), date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 19)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 1)), date(2024, 9, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 1)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 3, 1)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 6, 19)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 9, 1)), date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 12, 1)), date(2024, 12, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_AfterImmDayInImmMonth()
 {
     // After the 20th of an IMM month → next IMM quarter's 20th.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 3, 21)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 6, 21)), date(2024, 9, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 9, 21)), date(2024, 12, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 21)), date(2025, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 3, 21)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 6, 21)), date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 9, 21)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 12, 21)), date(2025, 3, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_NonImmMonth()
 {
     // Non-IMM months roll to the same quarter's 20th.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 1, 15)), date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 2, 1)), date(2024, 3, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 4, 1)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 5, 31)), date(2024, 6, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 7, 1)), date(2024, 9, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 10, 1)), date(2024, 12, 20));
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 11, 1)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 1, 15)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 2, 1)), date(2024, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 4, 1)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 5, 31)), date(2024, 6, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 7, 1)), date(2024, 9, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 10, 1)), date(2024, 12, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 11, 1)), date(2024, 12, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_YearEnd()
 {
     // Dec 31 → first IMM date of the following year.
-    EXPECT_EQ(imm_adjust(bdc::IMM_CDS, date(2024, 12, 31)), date(2025, 3, 20));
+    EXPECT_EQ(imm_adjust(bdc::IMMCDS, date(2024, 12, 31)), date(2025, 3, 20));
 }
 
 static void grouped_case_ImmConvention_ImmCds_FromString()
 {
-    EXPECT_EQ(business_day_convention::from_string("IMM_CDS")->adjust(date(2024, 1, 15)),
+    EXPECT_EQ(business_day_convention::from_string("IMMCDS")->adjust(date(2024, 1, 15)),
         date(2024, 3, 20));
 }
 

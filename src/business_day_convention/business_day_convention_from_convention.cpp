@@ -183,10 +183,10 @@ date business_day_convention_from_convention::adjust(const date& d) const
         // First Wednesday on or after the 9th (inclusive, as in Strata).
         return d.with_day(10).next_or_same(std::chrono::Wednesday);
 
-    case business_day_convention_enum::IMM_CDS:
+    case business_day_convention_enum::IMMCDS:
     {
         // CDS IMM dates are the 20th of March, June, September, December.
-        // Return the first one on or after d, as in Strata StandardRollConventions.IMM_CDS.
+        // Return the first one on or after d, as in Strata StandardRollConventions.IMMCDS.
         const int m         = d.month();
         int       imm_month = (m <= 3 ? 3 : m <= 6 ? 6 : m <= 9 ? 9 : 12);
         int       imm_year  = d.year();

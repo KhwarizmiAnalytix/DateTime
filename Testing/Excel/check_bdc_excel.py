@@ -198,14 +198,14 @@ REFERENCE: dict[str, Callable[[dt.date], dt.date]] = {
     "MODIFIED_PRECEDING": mod_preceding,
     "NEAREST_FOLLOWING": nearest_following,
     "NEAREST_PRECEDING": nearest_preceding,
-    "LAST_DAY": month_end,
+    "EOM": month_end,
     "FIRST_DAY": month_start,
-    "LAST_BUSINESS_DAY": lambda d: preceding(month_end(d)),
+    "EOM,CAL": lambda d: preceding(month_end(d)),
     "FIRST_BUSINESS_DAY": lambda d: following(month_start(d)),
     "IMM": imm,
     # GBLO, CATO and CAMO are not registered: London is a plain weekend
     "IMMCAD": lambda d: two_weekdays_before(imm(d)),
-    "IMM_CDS": imm_cds,
+    "IMMCDS": imm_cds,
     "IMMAUD": lambda d: step(sfe(d), -1),
     "IMMNZD": imm_nzd,
     "FRN": mod_following,
@@ -220,7 +220,6 @@ NEEDS_CALENDAR = {
     "MODIFIED_PRECEDING",
     "NEAREST_FOLLOWING",
     "NEAREST_PRECEDING",
-    "LAST_BUSINESS_DAY",
     "FIRST_BUSINESS_DAY",
     "FRN",
     "TBILL",
@@ -236,15 +235,15 @@ TEXT = {
     "MODIFIED_PRECEDING": f"MODPRECEDING,{CALENDAR}",
     "NEAREST_FOLLOWING": f"NEAREST_FOLLOWING,{CALENDAR}",
     "NEAREST_PRECEDING": f"NEAREST_PRECEDING,{CALENDAR}",
-    "LAST_DAY": "EOM",
+    "EOM": "EOM",
     "FIRST_DAY": "FIRST_DAY",
-    "LAST_BUSINESS_DAY": f"LAST_BUSINESS_DAY,{CALENDAR}",
+    "EOM,CAL": f"EOM,{CALENDAR}",
     "FIRST_BUSINESS_DAY": f"FIRST_BUSINESS_DAY,{CALENDAR}",
     "MODIFIED_FOLLOWING_BI_MONTHLY": f"MODIFIED_FOLLOWING_BI_MONTHLY,{CALENDAR}",
     "SFE": "SFE",
     "TBILL": f"TBILL,{CALENDAR}",
     "IMM": "IMM",
-    "IMM_CDS": "IMM_CDS",
+    "IMMCDS": "IMMCDS",
     "IMMCAD": "IMMCAD",
     "IMMAUD": "IMMAUD",
     "IMMNZD": "IMMNZD",
@@ -305,7 +304,7 @@ for name in sorted(NEEDS_CALENDAR):
         is_error(call(f"{NEW}.NEW", bare, cell=cell())),
         f"{bare} without a calendar is an error",
     )
-for bad_text in (f"EOM,{CALENDAR}", "BOGUS", "", "FOLLOWING,NOT_REGISTERED"):
+for bad_text in (f"FIRST_DAY,{CALENDAR}", "BOGUS", "", "FOLLOWING,NOT_REGISTERED"):
     ok(is_error(call(f"{NEW}.NEW", bad_text, cell=cell())), f"'{bad_text}' is an error")
 
 # ---- what each convention does, on every day of two years ----
@@ -348,12 +347,12 @@ ok(
 
 market = call("DT.MARKET_TENOR.FROM_STRING", "1IM", cell=cell())
 ok(
-    call(f"{NEW}.ROLL_MARKET_TENOR", follow, serial(D(2027, 1, 19)), market)
+    call(f"{NEW}.ROLL_MARKET_TENOR", "IMM", serial(D(2027, 1, 19)), market)
     == serial(D(2027, 2, 17)),
     "ROLL_MARKET_TENOR takes a market tenor",
 )
 ok(
-    call(f"{NEW}.ROLL_MARKET_TENOR", follow, serial(D(2027, 1, 19)), "1IM")
+    call(f"{NEW}.ROLL_MARKET_TENOR", "IMM", serial(D(2027, 1, 19)), "1IM")
     == serial(D(2027, 2, 17)),
     "a market tenor is read from its text",
 )

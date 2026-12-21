@@ -68,8 +68,13 @@ it can only be unpickled where they are registered. A calendar that C++ made
 by class and attributes, and refused with `pickle.PicklingError` when its class needs
 constructor arguments.
 
-Also for Python: keyword arguments for plain structs (`PaymentDates(term=True)`), `repr`,
-equality and pickle (fault 8), type stubs (`.pyi`), and `__version__`.
+The current XBind generator includes `__init__.pyi` and `py.typed` in newly
+built Python packages. See the [documentation overview](documentation-overview.md)
+for the generated reference and the [packaging guide](binding-packages.md)
+for rebuilding the wheel.
+
+Other Python goals include keyword arguments for plain structs
+(`PaymentDates(term=True)`), `repr`, equality and pickle (fault 8), and `__version__`.
 
 `std::variant` also needs a design for Java and Excel. Until then, use `DATETIME_ONLY("python")`.
 

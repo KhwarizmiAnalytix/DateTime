@@ -102,7 +102,7 @@ public:
      *
      * IMMNZD follows FpML: when the ninth is Wednesday, it rolls to the 16th.
      *
-     * IMM_CDS returns the first 20 March/June/September/December on or after
+     * IMMCDS returns the first 20 March/June/September/December on or after
      * the date.
      *
      * FpML rolls that are not IMM dates:
@@ -177,7 +177,7 @@ public:
      * Mirrors Strata RollConvention::previous. Applies the same rules as
      * next(), subtracting @p frequency instead. The fallback is
      * adjust(@p d - 1 month), and the result must be strictly before @p d.
-     * IMM_CDS, which only rolls forward, therefore throws for a sub-quarterly
+     * IMMCDS, which only rolls forward, therefore throws for a sub-quarterly
      * frequency.
      *
      * @param d         The current date of the sequence. Must be valid.

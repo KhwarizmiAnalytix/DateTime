@@ -44,23 +44,23 @@ date business_day_convention::roll(const date& d, const market_tenor& t) const
     case market_tenor_kind::IMM:
     {
         DATETIME_CHECK_VALUE(!d.invalid(), "Invalid IMM reference");
-        const tenor months = t.get<imm_tenor>().months();
         // An explicit IMM convention picks the IMM day of the target month itself.
         if (const auto* rule = dynamic_cast<const business_day_convention_from_convention*>(this))
         {
             switch (rule->convention())
             {
             case business_day_convention_enum::IMM:
-            case business_day_convention_enum::IMM_CDS:
+            case business_day_convention_enum::IMMCDS:
             case business_day_convention_enum::IMMAUD:
             case business_day_convention_enum::IMMCAD:
             case business_day_convention_enum::IMMNZD:
-                return roll(d, months);
+                return roll(d, t.get<imm_tenor>().months());
             default:
                 break;
             }
         }
-        return adjust((d + months).nth_weekday(3, std::chrono::Wednesday));
+        DATETIME_THROW_VALUE(
+            "Cannot roll by '{}': an IMM offset requires an IMM convention", t.to_string());
     }
     default:
         DATETIME_THROW_VALUE(
@@ -99,9 +99,7 @@ date business_day_convention::roll(const date& d, const tenor& t) const
     }
 
     // Handle period tenors (weeks, months, years) - add the period then apply adjustment
-    date d1 = d + t;
-
-    return adjust(d1);
+    return adjust(d + t);
 }
 
 namespace
@@ -495,7 +493,6 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"MODPRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
         {"NEAREST", business_day_convention_enum::NEAREST_FOLLOWING},
         {"FRN", business_day_convention_enum::FRN},
-        {"EOM", business_day_convention_enum::LAST_DAY},
     };
 
     // Fall through: accept internal enum names (UNADJUSTED, MODIFIED_FOLLOWING, …).
@@ -510,20 +507,23 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
         {"MODIFIED_PRECEDING", business_day_convention_enum::MODIFIED_PRECEDING},
         {"NEAREST_FOLLOWING", business_day_convention_enum::NEAREST_FOLLOWING},
         {"NEAREST_PRECEDING", business_day_convention_enum::NEAREST_PRECEDING},
-        {"LAST_DAY", business_day_convention_enum::LAST_DAY},
         {"FIRST_DAY", business_day_convention_enum::FIRST_DAY},
-        {"LAST_BUSINESS_DAY", business_day_convention_enum::LAST_BUSINESS_DAY},
         {"FIRST_BUSINESS_DAY", business_day_convention_enum::FIRST_BUSINESS_DAY},
         {"SFE", business_day_convention_enum::SFE},
         {"TBILL", business_day_convention_enum::TBILL},
         {"IMM", business_day_convention_enum::IMM},
         {"IMMCAD", business_day_convention_enum::IMMCAD},
-        {"IMM_CDS", business_day_convention_enum::IMM_CDS},
+        {"IMMCDS", business_day_convention_enum::IMMCDS},
         {"IMMAUD", business_day_convention_enum::IMMAUD},
         {"IMMNZD", business_day_convention_enum::IMMNZD},
     };
 
     std::optional<business_day_convention_enum> convention;
+    if (p.type_ == "EOM")
+    {
+        convention = calendar_names.empty() ? business_day_convention_enum::LAST_DAY
+                                            : business_day_convention_enum::LAST_BUSINESS_DAY;
+    }
     for (const auto& [fpml, value] : fpml_map)
     {
         if (p.type_ == fpml)

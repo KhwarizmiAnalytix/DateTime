@@ -219,17 +219,17 @@ const auto first = datetime::date::start_fwd("BOCT27");
 const auto last = datetime::market_tenor("EOCT").month_boundary(2027);
 const datetime::date base(2027, 1, 31);
 const auto shifted = base + datetime::tenor("1M"); // February 28
-const auto none = datetime::business_day_convention::from_string("NONE");
-const auto rolled = none->roll(base, datetime::market_tenor("1IM")); // February 17
+const auto imm = datetime::business_day_convention::from_string("IMM");
+const auto rolled = imm->roll(base, datetime::market_tenor("1IM")); // February 17
 ```
 
-To roll by an IMM offset,
-pass it to the convention: migrate `rule.roll(base, "1IM")` to
-`rule.roll(base, market_tenor("1IM"))`. Explicit IMM conventions apply their
-own roll to the shifted month. Other conventions adjust the third Wednesday.
-The same overload rolls a duration label like `roll(base, tenor)` and rejects
-the other kinds. In Excel it is `DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR`, and the market
-tenor is the text of a cell: `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("NONE","2027-01-31","1IM")`.
+An IMM offset such as `1IM` requires an explicit IMM convention.
+`IMM` selects the third Wednesday of the target month. `IMMCDS`, `IMMAUD`,
+`IMMCAD` and `IMMNZD` apply their own rules. Other conventions throw
+`std::invalid_argument` for IMM offsets. Ordinary durations still use
+the usual `roll(base, tenor)` rules.
+
+In Excel, use `=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR("IMM","2027-01-31","1IM")`.
 Use `imm_tenor::months()` to pass only the month shift to a schedule offset.
 
 ```cpp
@@ -329,12 +329,15 @@ name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO+USNY"`.
 Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
 `MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
 `MODIFIED_FOLLOWING_BI_MONTHLY` (Strata `ModifiedFollowingBiMonthly`, no FpML code),
-`NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `LAST_DAY`/`EOM`,
-`FIRST_DAY`, `LAST_BUSINESS_DAY`, and `FIRST_BUSINESS_DAY`.
+`NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `FIRST_DAY` and `FIRST_BUSINESS_DAY`.
+
+Use `EOM` for the last calendar day of the month or `EOM,GBLO` for the
+last business day on the registered GBLO calendar.
+
 Special roll conventions include `(15)` for a fixed day of month,
 `(3,FRIDAY)` for the third Friday, `(LAST_FRIDAY)`, and sequences such as
 `"(15) & (LAST_FRIDAY)"`. FpML IMM rolls include `IMM`, `IMMCAD`,
-`IMMAUD`, `IMMNZD`, and `IMM_CDS`.
+`IMMAUD`, `IMMNZD`, and `IMMCDS`.
 
 The enum `datetime::business_day_convention_enum` exposes these conventions
 for C++ configuration. Its names use `UPPER_SNAKE_CASE`; the convention
@@ -382,6 +385,10 @@ For the complete rule definitions and accepted string forms, see:
 
 - [Business-day conventions](docs/business-day-conventions.md)
 - [Day-count fractions](docs/day-count-fractions.md)
+- [Building binding packages](docs/binding-packages.md) covers generating
+  DateTime's Python wheel.
+- [Documentation overview](docs/documentation-overview.md) explains how to
+  generate a Markdown API reference and where to find the Python type stubs.
 - [Code comments and calculation guidance](docs/code-comments-and-calculations.md)
 
 Use [calendar_dates](docs/central-bank-tenors.md) to select events from a
@@ -458,7 +465,7 @@ drop the two compiler options and `XBIND_LIBCLANG`, use `/` in paths and `:` bet
 From the DateTime checkout:
 
 ```powershell
-pip install -e "../XBind[build]"   # once
+python -m pip install -e "../XBind[build]" pytest   # once
 cmake -S bindings -B build-debug `
   -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBINDINGS_LANGUAGES=python `
   -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
