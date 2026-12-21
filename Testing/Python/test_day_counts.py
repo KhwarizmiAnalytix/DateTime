@@ -6,15 +6,20 @@
 from __future__ import annotations
 
 import datetime as dt
+import enum
 import itertools
 import random
 from typing import Any
 
 import pytest
 
-from .conftest import day_count, DAY_COUNT_TEXT, kdt, strata_rows
+from .conftest import cpp_enum, day_count, DAY_COUNT_TEXT, kdt, strata_rows
 
-T = kdt.DayCountFractionType
+#: day_count_fraction_enum is not bound: its names come from the C++ header.
+T = enum.Enum(
+    "T",
+    cpp_enum("day_count_fraction/day_count_fraction_enum.h", "day_count_fraction_enum"),
+)
 D = dt.date
 NOT_IN_STRATA = {"ACT_29", "ACT_3656", "B_1_2", "B_1_4", "ACT_ACT_ICMA", "INVALID"}
 
@@ -41,11 +46,10 @@ def test_every_day_count_is_tested() -> None:
     "type_", [t for t in T if t.name != "INVALID"], ids=lambda t: t.name
 )
 def test_the_constructor_reads_the_text_of_every_day_count(type_: Any) -> None:
-    """The binding constructor is from_string: the text gives the type, and to_string
-    it back."""
+    """The binding constructor is from_string: the text gives the day count, and
+    to_string gives the text back."""
     text = DAY_COUNT_TEXT[type_.name]
     r = day_count(type_.name, WEEKDAYS)
-    assert r.type is type_
     assert r.to_string() == str(r) == text
     assert kdt.DayCountFraction.from_string(text, WEEKDAYS) == r
 
@@ -105,7 +109,7 @@ def test_actual_29() -> None:
 )
 def test_reversed_period_is_the_negative(type_: object) -> None:
     r = rule(type_)
-    assert r.type is type_
+    assert r.to_string() == DAY_COUNT_TEXT[type_.name]
     for start, end in random_periods(100):
         assert r.fraction(end, start) == -r.fraction(start, end)
         assert r.fraction(start, start) == 0.0
@@ -187,9 +191,11 @@ def test_invalid_rules() -> None:
 
 
 def test_only_the_text_constructs() -> None:
-    """The constructor from a DayCountFractionType is not bound: from_string replaces
-    it."""
+    """The constructor from a day_count_fraction_enum is not bound, nor is the enum:
+    from_string replaces them."""
     with pytest.raises(TypeError):
         kdt.DayCountFraction()
     with pytest.raises(TypeError):
-        kdt.DayCountFraction(T.ACT_360)
+        kdt.DayCountFraction(T.ACT_360.value)
+    assert not hasattr(kdt, "DayCountFractionType")
+    assert not hasattr(kdt.DayCountFraction, "type")

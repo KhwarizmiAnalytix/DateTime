@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import calendar as pycalendar
 import datetime as dt
+import enum
 import re
 from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
 
-from .conftest import kdt
+from .conftest import cpp_enum, kdt
 
 D = dt.date
-Kind = kdt.MarketTenorKind
+#: market_tenor_kind is not bound: its names come from the C++ header, and a label
+#: shows its kind by the accessors that answer.
+Kind = enum.Enum("Kind", cpp_enum("tenor/market_tenor.h", "market_tenor_kind"))
 parse = kdt.BusinessDayConvention.from_string
 Register = Callable[[str, object], object]
 
@@ -182,10 +185,43 @@ LABELS = [
 ]
 
 
+#: The kind of each label of the table, by its text.
+KIND = {text: kind for text, kind, _ in LABELS}
+
+
+def answers(label: Any, calendar: object) -> set[Any]:
+    """The kinds whose own accessors the label answers; a duration, an IMM offset and
+    a policy meeting have none of them."""
+    friday = D(2027, 1, 8)
+    found = set()
+    for kind, calls in (
+        (
+            Kind.SETTLEMENT,
+            (
+                lambda: label.settlement_start(friday, calendar, 2),
+                lambda: label.spot_date(friday, calendar, 2),
+            ),
+        ),
+        (Kind.FUTURE, (label.year,)),
+        (Kind.NAMED_MONTH, (lambda: label.month_boundary(2027),)),
+    ):
+        for call in calls:
+            try:
+                call()
+            except ValueError:
+                continue
+            found.add(kind)
+    return found
+
+
 @pytest.mark.parametrize(("text", "kind", "canonical"), LABELS)
-def test_label(text: str, kind: object, canonical: str) -> None:
+def test_label(text: str, kind: Any, canonical: str, weekdays: object) -> None:
     label = kdt.MarketTenor(text)
-    assert label.kind() == kind
+    assert answers(label, weekdays) == {kind} & {
+        Kind.SETTLEMENT,
+        Kind.FUTURE,
+        Kind.NAMED_MONTH,
+    }
     assert label.to_string() == canonical
     # the canonical text is a label that means the same
     again = kdt.MarketTenor(canonical)
@@ -200,7 +236,6 @@ def test_every_futures_month_code(code: str) -> None:
     month = "FGHJKMNQUVXZ".index(code) + 1
     for year in (2000, 2026, 2099):
         label = kdt.MarketTenor(f"{code}{year % 100:02d}")
-        assert label.kind() == Kind.FUTURE
         assert (label.year(), label.month()) == (year, month)
         assert label == kdt.MarketTenor(f"{months[month - 1]}{year % 100:02d}")
 
@@ -314,7 +349,10 @@ def test_futures_years_stay_in_this_century() -> None:
     assert kdt.MarketTenor("Z99").year() == 2099
 
 
-def test_the_kinds_and_units_are_enums() -> None:
+def test_the_kinds_and_units_stay_in_cpp() -> None:
+    assert not hasattr(kdt, "MarketTenorKind")
+    assert not hasattr(kdt, "TenorUnit")
+    assert not hasattr(kdt.MarketTenor, "kind")
     assert [k.name for k in Kind] == [
         "DURATION",
         "SETTLEMENT",
@@ -324,7 +362,7 @@ def test_the_kinds_and_units_are_enums() -> None:
         "POLICY_MEETING",
     ]
     assert [k.value for k in Kind] == [0, 1, 2, 3, 4, 5]
-    assert {u.name: u.value for u in kdt.TenorUnit} == {
+    assert cpp_enum("tenor/tenor.h", "tenor_unit_enum") == {
         "INVALID": -1,
         "DAY": 0,
         "BUSINESS_DAY": 1,
@@ -680,19 +718,19 @@ def test_only_the_right_kind_has_each_accessor(weekdays: object) -> None:
     others = ["3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB"]
     for text in others:
         label = kdt.MarketTenor(text)
-        if label.kind() != Kind.SETTLEMENT:
+        if KIND[text] != Kind.SETTLEMENT:
             with pytest.raises(ValueError):
                 label.settlement_start(friday, weekdays, 2)
             with pytest.raises(ValueError):
                 label.settlement_end(friday, weekdays, 2)
             with pytest.raises(ValueError):
                 label.spot_date(friday, weekdays, 2)
-        if label.kind() != Kind.FUTURE:
+        if KIND[text] != Kind.FUTURE:
             with pytest.raises(ValueError):
                 label.year()
             with pytest.raises(ValueError):
                 label.month()
-        if label.kind() != Kind.NAMED_MONTH:
+        if KIND[text] != Kind.NAMED_MONTH:
             with pytest.raises(ValueError):
                 label.month_boundary(2027)
 
@@ -721,7 +759,6 @@ def test_a_named_month_is_not_a_date_with_a_year() -> None:
             kdt.MarketTenor(text)
     # without the B or E it is a futures contract: October 2027
     contract = kdt.MarketTenor("OCT27")
-    assert contract.kind() == Kind.FUTURE
     assert (contract.year(), contract.month()) == (2027, 10)
 
 
@@ -737,7 +774,7 @@ def test_every_bank_name_and_its_index(bank: str) -> None:
     index = BANKS.index(bank) + 1
     assert kdt.MarketTenor(f"1{bank}") == kdt.MarketTenor(f"1CB[{index}]")
     assert kdt.MarketTenor(f"1CB[{index}]").to_string() == f"1{bank}"
-    assert kdt.MarketTenor(f"2{bank}").kind() == Kind.POLICY_MEETING
+    assert kdt.MarketTenor(f"2{bank}").to_string() == f"2{bank}"
 
 
 # ---------------------------------------------------------------------------
@@ -754,7 +791,6 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
     assert public(kdt.MarketTenor) == {
         "from_string",
         "hash",
-        "kind",
         "month",
         "month_boundary",
         "settlement_end",

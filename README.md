@@ -196,7 +196,7 @@ bare month names such as `OCT`.
 
 In Python, Java and C# a `tenor` is a string and `MarketTenor` is made from one. In Excel, a cell
 that holds `3M`, `1ECB`, `Z27` or `2IM` is read as a market tenor wherever one is expected, for
-example `=DT.MARKET_TENOR.KIND("1ECB")`. `DT.MARKET_TENOR.FROM_STRING` is only needed to make one
+example `=DT.MARKET_TENOR.TO_STRING("1ECB")`. `DT.MARKET_TENOR.FROM_STRING` is only needed to make one
 handle that many cells share.
 
 Parse fixed dates with `date::start_fwd` or `date::from_string`. For example,
@@ -370,8 +370,10 @@ Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
 `"30E/360"`, and `"BUS/252"`; `to_string` returns the canonical name.
 When a fraction is calendar-based, pass the relevant calendar to the
 constructor. Python, Java, C# and Excel make a day count from this text only:
-`DayCountFraction("ACT/360")`, `DayCountFraction("BUS/252", calendar)`; the enum constructor is
-C++ only, and `type()` still returns the enum. ACT/ACT ICMA aliases are recognized, but they do not supply
+`DayCountFraction("ACT/360")`, `DayCountFraction("BUS/252", calendar)`; `to_string()` gives the
+text back. `day_count_fraction_enum`, the enum constructor and `type()` are C++ only. The same goes
+for `tenor_unit_enum`, `market_tenor_kind` and `market_tenor::kind()`: `weekend_enum` is the only
+enum the bindings expose. ACT/ACT ICMA aliases are recognized, but they do not supply
 coupon-schedule semantics in the two-date API. ACT/ACT.ICMA now has a distinct
 ACT_ACT_ICMA basis requiring coupon context; the schedule supplies this context.
 The legacy ISMA basis remains 30E/360 under the name ISMA30E/360.

@@ -158,7 +158,11 @@ bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal, cell=(2, 2))
 bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal2, cell=(2, 3))
 other = call("DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", cell=(1, 6))
 bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", other, cell=(2, 4))
-ok(call("DT.DAY_COUNT_FRACTION.TYPE", bus1) == "BUS_252", "the text gives the type")
+ok(
+    call("DT.DAY_COUNT_FRACTION.TO_STRING", bus1) == "BUS/252",
+    "the text gives the day count",
+)
+ok("DT.DAY_COUNT_FRACTION.TYPE" not in xl.functions, "the type stays in C++")
 ok(
     call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, bus2) is True,
     "BUS/252 with a content-equal calendar object is equal",

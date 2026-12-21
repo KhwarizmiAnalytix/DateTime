@@ -65,7 +65,28 @@ def strata_rows(file: str, macro: str) -> list[list[str]]:
     ]
 
 
-#: The text of each day count, by the name of its DayCountFractionType: what
+def cpp_enum(header: str, cpp: str) -> dict[str, int]:
+    """The names and values of ``enum class <cpp> : int`` in ``include/<header>``.
+
+    Only Weekend is bound. The day count types, the tenor units and the market tenor
+    kinds stay in C++, so the tests read them from the header.
+    """
+    text = (REPO / "include" / header).read_text(encoding="utf-8")
+    match = re.search(
+        rf"enum class [^;{{]*\b{cpp} : int\s*\{{(.*?)\}};", text, re.DOTALL
+    )
+    assert match is not None, cpp
+    body = re.sub(r"//[^\n]*|/\*.*?\*/", "", match.group(1), flags=re.DOTALL)
+    values: dict[str, int] = {}
+    following = 0
+    for item in filter(None, (i.strip() for i in body.split(","))):
+        name, _, value = (part.strip() for part in item.partition("="))
+        values[name] = int(value) if value else following
+        following = values[name] + 1
+    return values
+
+
+#: The text of each day count, by its name in day_count_fraction_enum: what
 #: DayCountFraction.to_string() gives, and the constructor reads back.
 DAY_COUNT_TEXT = {
     "ACT_365": "ACT/365.FIXED",
@@ -100,7 +121,7 @@ DAY_COUNT_TEXT = {
 
 
 def day_count(name: str, calendar: object = None) -> Any:
-    """The day count named by a DayCountFractionType name, built from its text."""
+    """The day count named by its day_count_fraction_enum name, built from its text."""
     text = DAY_COUNT_TEXT[name]
     return (
         kdt.DayCountFraction(text)

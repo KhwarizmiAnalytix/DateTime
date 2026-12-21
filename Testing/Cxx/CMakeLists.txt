@@ -45,7 +45,7 @@ set_target_properties(
 )
 datetime_target_apply_cache(DateTimeCxxTests)
 datetime_target_apply_lto(DateTimeCxxTests)
-# Compile the header view used for TOML selection, including the tenor enums.
+# Compile the headers as XBind sees them, with the annotation macros on.
 add_library(DateTimeBindingAnnotations OBJECT binding_annotations_check.cpp)
 target_link_libraries(DateTimeBindingAnnotations PRIVATE DateTime::DateTime)
 target_compile_definitions(DateTimeBindingAnnotations PRIVATE __XSIGMA_WRAP__)

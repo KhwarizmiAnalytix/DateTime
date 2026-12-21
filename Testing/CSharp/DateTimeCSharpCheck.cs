@@ -112,7 +112,7 @@ public static class DateTimeCSharpCheck
         // Registered and combined calendars: Calendar is the only calendar class
         var assembly = typeof(Calendar).Assembly;
         foreach (var hidden in new[] { "CalendarSingle", "CalendarSequence", "CalendarUnion", "CalendarRegistry",
-                     "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention" })
+                     "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention", "DayCountFractionType" })
             Check(assembly.GetType("Khwarizmi.Datetime." + hidden) == null, hidden + " is not bound");
         Calendar.RegisterCalendar("CSHARPCHK", cal);
         Calendar.RegisterCalendar("SUNDAYS", Calendar.FromHolidays(Weekend.Sunday));
@@ -138,7 +138,7 @@ public static class DateTimeCSharpCheck
         var copyOfCal = Calendar.FromHolidays(Weekend.SaturdaySunday, holidays);
         var bus = new DayCountFraction("BUS/252", cal);
         var busCopy = new DayCountFraction("BUS/252", copyOfCal);
-        Check(bus.Type() == DayCountFractionType.Bus252, "the text gives the type");
+        Check(bus.ToString() == "BUS/252", "the text gives the day count");
         Check(bus.Equals(busCopy) && bus.GetHashCode() == busCopy.GetHashCode(), "BUS/252 with a content-equal calendar is equal, same hash");
         Check(!bus.Equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
         Check(!bus.Equals(act), "BUS/252 differs from ACT/360");

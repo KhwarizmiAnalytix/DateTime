@@ -15,7 +15,6 @@ import gc
 import inspect
 import json
 import pickle
-import re
 import weakref
 from collections.abc import Callable
 from pathlib import Path
@@ -23,7 +22,7 @@ from typing import Any, TYPE_CHECKING
 
 import pytest
 
-from .conftest import DAY_COUNT_TEXT, kdt, REPO, run_python
+from .conftest import cpp_enum, DAY_COUNT_TEXT, kdt, run_python
 
 # pytest.importorskip loads the native module dynamically. Describe the
 # inherited operations used by the Python subclasses in this test.
@@ -105,18 +104,19 @@ def test_everything_in_the_model_is_there() -> None:
     assert (
         len(model["classes"]) + len(model["enums"]) == len(kdt.__all__) + 2
     )  # date, tenor
-    # Three classes, made from their text, and the values that they take.
+    # The classes, made from their text, and Weekend: the only enum that is bound.
     assert set(kdt.__all__) == {
         "BusinessDayConvention",
         "Calendar",
         "DayCountContext",
         "DayCountFraction",
-        "DayCountFractionType",
         "MarketTenor",
-        "MarketTenorKind",
-        "TenorUnit",
         "Weekend",
     }
+    for name in ("DayCountFractionType", "MarketTenorKind", "TenorUnit"):
+        assert not hasattr(kdt, name), name
+    assert not hasattr(kdt.DayCountFraction, "type")
+    assert not hasattr(kdt.MarketTenor, "kind")
     for name in kdt.__all__:
         assert hasattr(kdt, name)
         members = [
@@ -126,34 +126,11 @@ def test_everything_in_the_model_is_there() -> None:
     assert "half-open interval" in kdt.Calendar.number_of_business_days.__doc__
 
 
-@pytest.mark.parametrize(
-    ("name", "header", "cpp"),
-    [
-        (
-            "DayCountFractionType",
-            "day_count_fraction/day_count_fraction_enum.h",
-            "day_count_fraction_enum",
-        ),
-        ("Weekend", "calendar/weekend_enum.h", "weekend_enum"),
-        ("TenorUnit", "tenor/tenor.h", "tenor_unit_enum"),
-    ],
-)
-def test_enums_match_the_headers(name: str, header: str, cpp: str) -> None:
-    text = (REPO / "include" / header).read_text(encoding="utf-8")
-    match = re.search(
-        rf"enum class [^;{{]*\b{cpp} : int\s*\{{(.*?)\}};", text, re.DOTALL
-    )
-    assert match is not None, cpp
-    body = re.sub(
-        r"//[^\n]*|/\*.*?\*/",
-        "",
-        match.group(1),
-        flags=re.DOTALL,
-    )
-    expected = {n: int(v) for n, v in re.findall(r"(\w+)\s*=\s*(-?\d+)", body)}
-    python = getattr(kdt, name)
-    assert {m.name: m.value for m in python} == expected and issubclass(
-        python, enum.Enum
+def test_the_weekend_matches_its_header() -> None:
+    python = kdt.Weekend
+    assert issubclass(python, enum.Enum)
+    assert {m.name: m.value for m in python} == cpp_enum(
+        "calendar/weekend_enum.h", "weekend_enum"
     )
     assert all(pickle.loads(pickle.dumps(m)) is m for m in python)
 
@@ -298,14 +275,14 @@ def test_day_count_without_a_date() -> None:
         f"""
 names = {DAY_COUNT_TEXT!r}
 calendar = kdt.Calendar.from_holidays(kdt.Weekend.NONE)
-for t in kdt.DayCountFractionType:
-    if t.name not in ('INVALID', 'ACT_ACT_ICMA'):
+for name in names:
+    if name != 'ACT_ACT_ICMA':
         start = dt.date(2026, 1, 1)
         for dates in ((None, start), (start, None), (None, None)):
             for args in (dates, (*dates, kdt.DayCountContext())):
-                try: kdt.DayCountFraction(names[t.name], calendar).fraction(*args)
+                try: kdt.DayCountFraction(names[name], calendar).fraction(*args)
                 except ValueError: continue
-                raise SystemExit(f'{{t}} accepts {{args}}')
+                raise SystemExit(f'{{name}} accepts {{args}}')
 """,
         timeout=15,
     )
@@ -315,27 +292,26 @@ for t in kdt.DayCountFractionType:
 # ------------------------------------------------------------------ built from text
 def test_day_count_from_its_name() -> None:
     cal = single(kdt.Weekend.SATURDAY_SUNDAY)
-    T = kdt.DayCountFractionType
-    for name, type_ in (
-        ("ACT/360", T.ACT_360),
-        ("ACT/365.FIXED", T.ACT_365),
-        ("ACT/ACT.ISDA", T.ACT_ACT),
-        ("ACT/ACT.ICMA", T.ACT_ACT_ICMA),
-        ("30/360", T.B_30_360),
-        ("30E/360.ISDA", T.B_30E_360_ISDA),
-        ("Actual360", T.ACT_360),
-        ("Act/Act Year", T.ACT_ACT_YEAR),
+    for name, text in (
+        ("ACT/360", "ACT/360"),
+        ("ACT/365.FIXED", "ACT/365.FIXED"),
+        ("ACT/ACT.ISDA", "ACT/ACT.ISDA"),
+        ("ACT/ACT.ICMA", "ACT/ACT.ICMA"),
+        ("30/360", "30/360"),
+        ("30E/360.ISDA", "30E/360.ISDA"),
+        ("Actual360", "ACT/360"),
+        ("Act/Act Year", "Act/Act Year"),
     ):
         for rule in (
             kdt.DayCountFraction(name),
             kdt.DayCountFraction.from_string(name),
         ):
-            assert type(rule) is kdt.DayCountFraction and rule.type is type_
+            assert type(rule) is kdt.DayCountFraction and rule.to_string() == text
     assert (
         kdt.DayCountFraction("BUS/252", cal).fraction(D(2026, 1, 5), D(2026, 1, 12))
         == 5 / 252
     )
-    assert kdt.DayCountFraction("BUS/252", holiday_list=cal).type is T.BUS_252
+    assert kdt.DayCountFraction("BUS/252", holiday_list=cal).to_string() == "BUS/252"
     for bad in ("", "act/360", "NOPE", "INVALID"):
         with pytest.raises(ValueError, match="day"):
             kdt.DayCountFraction(bad)
@@ -608,15 +584,14 @@ def test_a_calendar_that_cpp_made_is_not_pickled() -> None:
 
 
 def test_pickle_day_count_fraction() -> None:
-    T = kdt.DayCountFractionType
     act = kdt.DayCountFraction("ACT/365.FIXED")
     assert roundtrip(act) == act
-    assert roundtrip(kdt.DayCountFraction("ACT/360")).type is T.ACT_360
+    assert roundtrip(kdt.DayCountFraction("ACT/360")).to_string() == "ACT/360"
 
     # BUS/252 carries its calendar, so the copy counts the same business days.
     rule = kdt.DayCountFraction("BUS/252", Weekdays())
     copy = roundtrip(rule)
-    assert copy.type is T.BUS_252 and type(copy.holiday_list) is Weekdays
+    assert copy.to_string() == "BUS/252" and type(copy.holiday_list) is Weekdays
     assert copy.fraction(D(2026, 12, 1), D(2027, 1, 4)) == rule.fraction(
         D(2026, 12, 1), D(2027, 1, 4)
     )

@@ -85,7 +85,7 @@ public class DateTimeJavaCheck {
 
         // Registered and combined calendars: Calendar is the only calendar class
         for (var hidden : List.of("CalendarSingle", "CalendarSequence", "CalendarUnion", "CalendarRegistry",
-                "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention")) {
+                "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention", "DayCountFractionType")) {
             boolean found = true;
             try { Class.forName("khwarizmi.datetime." + hidden); } catch (ClassNotFoundException e) { found = false; }
             check(!found, hidden + " is not bound");
@@ -114,7 +114,7 @@ public class DateTimeJavaCheck {
         var copyOfCal = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, holidays);
         var bus = new DayCountFraction("BUS/252", cal);
         var busCopy = new DayCountFraction("BUS/252", copyOfCal);
-        check(bus.type() == DayCountFractionType.BUS_252, "the text gives the type");
+        check(bus.toString().equals("BUS/252"), "the text gives the day count");
         check(bus.equals(busCopy) && bus.hashCode() == busCopy.hashCode(), "BUS/252 with a content-equal calendar object is equal, same hash");
         check(!bus.equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
         check(!bus.equals(act), "BUS/252 differs from ACT/360");

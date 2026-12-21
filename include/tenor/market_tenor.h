@@ -17,12 +17,9 @@
 
 namespace datetime
 {
-// XBind needs module-level enums to preserve the existing binding names.
-#ifndef __XSIGMA_WRAP__
 class DATETIME_VISIBILITY market_tenor
 {
 public:
-#endif
     enum class market_tenor_kind : int
     {
         DURATION,
@@ -32,14 +29,6 @@ public:
         NAMED_MONTH,
         POLICY_MEETING
     };
-
-#ifndef __XSIGMA_WRAP__
-    // Already inside the owning class in the native API.
-#else
-class DATETIME_VISIBILITY market_tenor
-{
-public:
-#endif
 
     DATETIME_API explicit market_tenor(std::string_view text);
     static market_tenor from_string(std::string_view text) { return market_tenor(text); }
@@ -96,9 +85,7 @@ private:
     value_type        value_;
 };
 
-#ifndef __XSIGMA_WRAP__
 using market_tenor_kind = market_tenor::market_tenor_kind;
-#endif
 }  // namespace datetime
 
 template <> struct std::hash<datetime::market_tenor>

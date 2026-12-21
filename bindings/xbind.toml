@@ -16,7 +16,6 @@ headers = [
     "include/date.h",
     "include/day_count_fraction/day_count_context.h",
     "include/day_count_fraction/day_count_fraction.h",
-    "include/day_count_fraction/day_count_fraction_enum.h",
     "include/tenor/market_tenor.h",
     "include/tenor/tenor.h",
 ]
@@ -24,7 +23,9 @@ headers = [
 # Scripts see three classes: business_day_convention, day_count_fraction and calendar, each
 # made from its text by from_string (the binding constructor), and the values they take.
 # calendar's static functions register calendars and build a single one; the classes that
-# implement conventions and calendars stay in C++.
+# implement conventions and calendars stay in C++. Of the enums, only weekend_enum is bound
+# (calendar::from_holidays takes it): a day count and a market tenor are read and written as
+# text, so day_count_fraction::type and market_tenor::kind stay in C++.
 [expose]
 classes = [
     "business_day_convention",
@@ -35,24 +36,22 @@ classes = [
     "market_tenor",
     "tenor",
 ]
-enums = [
-    "day_count_fraction_enum",
-    "market_tenor_kind",
-    "tenor_unit_enum",
-    "weekend_enum",
-]
+enums = ["weekend_enum"]
 
 # Names are relative to the datetime namespace. Use a signature for each overload.
 [annotations]
 date = ["value=ymd"]
 tenor = ["value=string"]
+"tenor::tenor_unit_enum" = ["hide"]  # the unit stays in C++
 calendar = ["extensible"]
 "business_day_convention::roll(const date &, const market_tenor &)" = ["excel=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR"]
 "market_tenor::get" = ["hide"]
 "market_tenor::as_duration" = ["hide"]
 "market_tenor::meeting_date" = ["hide"]  # takes calendar_dates, which stays in C++
+"market_tenor::market_tenor_kind" = ["hide"]  # the kind stays in C++
+"market_tenor::kind" = ["hide"]  # market_tenor_kind is not bound
 "day_count_fraction::day_count_fraction" = ["hide"]
-"day_count_fraction::type" = ["property"]
+"day_count_fraction::type" = ["hide"]  # day_count_fraction_enum is not bound
 "day_count_fraction::holiday_list" = ["property"]
 "day_count_fraction::year_fraction(const date &, const date &)" = ["only=excel", "excel=DT.YEARFRAC"]
 "day_count_fraction::year_fraction(const date &, const date &, const day_count_context &)" = ["only=excel", "excel=DT.YEARFRAC"]

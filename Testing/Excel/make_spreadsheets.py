@@ -771,10 +771,27 @@ def tenors() -> Workbook:
     duration = book.setup("duration text", "3M")
     policy = book.setup("policy meeting text", "1ECB")
     invalid = book.setup("invalid tenor text", "3Q")
-    book.test("Duration from a cell", f"{t}KIND({duration})", "DURATION")
-    book.test("Policy meeting from a cell", f"{t}KIND({policy})", "POLICY_MEETING")
-    book.test("Invalid tenor from a cell", f"{t}KIND({invalid})", ERROR)
+    book.test("Duration from a cell", f"{t}TO_STRING({duration})", "3m")
+    book.test("Policy meeting from a cell", f"{t}TO_STRING({policy})", "1ECB")
+    book.test("Invalid tenor from a cell", f"{t}TO_STRING({invalid})", ERROR)
     book.test("Canonical duration case", f'EXACT({t}TO_STRING({duration}),"3m")', True)
+
+    # market_tenor_kind is not bound: a label shows its kind by the functions that read
+    # it. A duration, an IMM offset and a policy meeting have none of them: OTHER.
+    saturday_sunday = book.setup(
+        "calendar", '=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY")'
+    )
+    trade = book.setup("trade date", D(2027, 1, 8))
+
+    def kind_of(text: str) -> str:
+        on = f'"{text}",{trade},{saturday_sunday},2'
+        return (
+            f'IF(ISNUMBER({t}YEAR("{text}")),"FUTURE",'
+            f'IF(ISNUMBER({t}MONTH_BOUNDARY("{text}",2027)),"NAMED_MONTH",'
+            f"IF(OR(ISNUMBER({t}SETTLEMENT_START({on})),ISNUMBER({t}SPOT_DATE({on}))),"
+            '"SETTLEMENT","OTHER")))'
+        )
+
     for text, kind in (
         ("3M", "DURATION"), ("-2B", "DURATION"), ("1Y", "DURATION"), ("2W", "DURATION"),
         ("ON", "SETTLEMENT"), ("TN", "SETTLEMENT"), ("SN", "SETTLEMENT"),
@@ -784,7 +801,8 @@ def tenors() -> Workbook:
         ("BJAN", "NAMED_MONTH"), ("EOCT", "NAMED_MONTH"),
         ("1ECB", "POLICY_MEETING"), ("-1ECB", "POLICY_MEETING"),
     ):  # fmt: skip
-        book.test(f"kind of {text}", f'{t}KIND("{text}")', kind)
+        shown = kind if kind in ("FUTURE", "NAMED_MONTH", "SETTLEMENT") else "OTHER"
+        book.test(f"kind of {text}", kind_of(text), shown)
 
     for text, label in (
         ("dec27", "Z27"), ("DEC27", "Z27"), ("mar27", "H27"), ("H27", "H27"),
@@ -807,7 +825,7 @@ def tenors() -> Workbook:
     book.test("different contracts differ", f'{t}EQUAL_TO("Z27","H27")', False)
     book.test("object equals its text", f'{t}EQUAL_TO({made},"Z27")', True)
     book.test("text equals an object", f'{t}EQUAL_TO("dec27",{made})', True)
-    book.test("object kind", f"{t}KIND({made})", "FUTURE")
+    book.test("object is a contract", f"{t}YEAR({made})", 2027)
     book.test("same text, same hash", f'{t}HASH("DEC27")-{t}HASH("Z27")', 0)
 
     book.test("start of October", f'{t}MONTH_BOUNDARY("BOCT",2027)', D(2027, 10, 1))
@@ -817,10 +835,6 @@ def tenors() -> Workbook:
     )
 
     # Settlement dates need a calendar
-    saturday_sunday = book.setup(
-        "calendar", '=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY")'
-    )
-    trade = book.setup("trade date", D(2027, 1, 8))
     book.test(
         "spot", f'{t}SPOT_DATE("SPOT",{trade},{saturday_sunday},2)', D(2027, 1, 12)
     )
@@ -836,11 +850,13 @@ def tenors() -> Workbook:
     )
 
     for text in ("3Q", "OCT", "1.5Y", "3 M", "QUARTERLY", "IM", "H2027", "ECB1"):
-        book.test(f"{text!r} is no tenor", f'{t}KIND("{text}")', ERROR)
+        book.test(f"{text!r} is no tenor", f'{t}TO_STRING("{text}")', ERROR)
     book.test(
-        "text with a colon is an object name", f'{t}KIND("market_tenor:gone-1")', ERROR
+        "text with a colon is an object name",
+        f'{t}TO_STRING("market_tenor:gone-1")',
+        ERROR,
     )
-    book.test("an empty cell is no tenor", f"{t}KIND(Setup!$Z$99)", ERROR)
+    book.test("an empty cell is no tenor", f"{t}TO_STRING(Setup!$Z$99)", ERROR)
     return book
 
 

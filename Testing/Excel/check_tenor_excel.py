@@ -187,6 +187,25 @@ LABELS = [
     ("-1FOMC", "POLICY_MEETING", "-1FOMC"),
     ("1CB[3]", "POLICY_MEETING", "1BOE"),
 ]
+
+
+def answers(form: object) -> set[str]:
+    """The kinds whose own functions read the label: market_tenor_kind is not bound,
+    so there is no DT.MARKET_TENOR.KIND. A duration, an IMM offset and a policy
+    meeting have none of them."""
+    day = serial(D(2027, 1, 8))
+    found = set()
+    if not is_error(
+        call("DT.MARKET_TENOR.SETTLEMENT_START", form, day, weekends, 2)
+    ) or not is_error(call("DT.MARKET_TENOR.SPOT_DATE", form, day, weekends, 2)):
+        found.add("SETTLEMENT")
+    if not is_error(call("DT.MARKET_TENOR.YEAR", form)):
+        found.add("FUTURE")
+    if not is_error(call("DT.MARKET_TENOR.MONTH_BOUNDARY", form, 2027)):
+        found.add("NAMED_MONTH")
+    return found
+
+
 for text, kind, canonical in LABELS:
     made = handle(text)
     ok(
@@ -195,7 +214,10 @@ for text, kind, canonical in LABELS:
     )
     # the text itself, and the object that it makes, are read the same way
     for form, how in ((text, "text"), (made, "object")):
-        ok(call("DT.MARKET_TENOR.KIND", form) == kind, f"{text} ({how}) is {kind}")
+        ok(
+            answers(form) == {kind} & {"SETTLEMENT", "FUTURE", "NAMED_MONTH"},
+            f"{text} ({how}) is {kind}",
+        )
         ok(
             call("DT.MARKET_TENOR.TO_STRING", form) == canonical,
             f"{text} ({how}) prints as {canonical}",
@@ -242,12 +264,12 @@ for text in [
     ok(is_error(bad), f"'{text}' is not a label ({bad})")
     ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' fails")
     # Read as the object a method is called on.
-    bad = call("DT.MARKET_TENOR.KIND", label(text))
+    bad = call("DT.MARKET_TENOR.TO_STRING", label(text))
     ok(is_error(bad), f"'{text}' is not a tenor to read ({bad})")
     ok(call("DT.LASTERROR") != "", f"DT.LASTERROR says why '{text}' is not read")
     bad = call("DT.MARKET_TENOR.EQUAL_TO", "3M", label(text))  # and as an argument
     ok(is_error(bad), f"'{text}' is not a tenor to compare ({bad})")
-call("DT.MARKET_TENOR.KIND", "3Q")
+call("DT.MARKET_TENOR.TO_STRING", "3Q")
 ok("'Q'" in call("DT.LASTERROR"), "the error names the unit")
 call("DT.MARKET_TENOR.EQUAL_TO", "3M", "3Q")
 ok("'Q'" in call("DT.LASTERROR"), "the error names the unit of an argument")
@@ -526,9 +548,15 @@ ok(
     is_error(call("DT.MARKET_TENOR.SPOT_DATE", label("SPOT"), friday, weekends, -1)),
     "spot with a negative lag",
 )
-for text in ("3M", "ON", "0IM", "Z27", "BJAN", "1ECB"):
+for text, kind in (
+    ("3M", "DURATION"),
+    ("ON", "SETTLEMENT"),
+    ("0IM", "IMM"),
+    ("Z27", "FUTURE"),
+    ("BJAN", "NAMED_MONTH"),
+    ("1ECB", "POLICY_MEETING"),
+):
     h = label(text)
-    kind = call("DT.MARKET_TENOR.KIND", h)
     if kind != "SETTLEMENT":
         ok(
             is_error(call("DT.MARKET_TENOR.SETTLEMENT_START", h, friday, weekends, 2)),
@@ -617,7 +645,7 @@ tenor_functions = sorted(
 ok(
     tenor_functions
     == sorted(
-        "NEW FROM_STRING TO_STRING KIND SETTLEMENT_START SETTLEMENT_END SPOT_DATE "
+        "NEW FROM_STRING TO_STRING SETTLEMENT_START SETTLEMENT_END SPOT_DATE "
         "YEAR MONTH MONTH_BOUNDARY EQUAL_TO HASH".split()
     ),
     f"the market tenor functions: {tenor_functions}",

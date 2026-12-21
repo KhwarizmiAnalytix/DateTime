@@ -13,7 +13,6 @@ from .conftest import kdt
 def test_contract_and_named_month() -> None:
     contract = kdt.MarketTenor("dec27")
     assert contract == kdt.MarketTenor("Z27")
-    assert contract.kind() == kdt.MarketTenorKind.FUTURE
     assert contract.year() == 2027
     assert contract.month() == 12
     assert kdt.MarketTenor("BOCT").month_boundary(2027) == date(2027, 10, 1)

@@ -120,31 +120,49 @@ public static class TenorCSharpCheck
 
     // ---- labels ----
 
-    static readonly (string Text, MarketTenorKind Kind, string Canonical)[] Labels =
+    /// <summary>market_tenor_kind is not bound: a label shows its kind by the accessors that answer.</summary>
+    enum Kind { Duration, Settlement, Imm, Future, NamedMonth, PolicyMeeting }
+
+    /// <summary>The kinds whose own accessors the label answers; a duration, an IMM offset and a meeting have none.</summary>
+    static SortedSet<Kind> Answers(MarketTenor label, Calendar calendar)
     {
-        ("3M", MarketTenorKind.Duration, "3m"), ("3m", MarketTenorKind.Duration, "3m"),
-        ("+3M", MarketTenorKind.Duration, "3m"), ("-3M", MarketTenorKind.Duration, "-3m"),
-        ("0D", MarketTenorKind.Duration, "0d"), ("30d", MarketTenorKind.Duration, "30d"),
-        ("5B", MarketTenorKind.Duration, "5b"), ("-2b", MarketTenorKind.Duration, "-2b"),
-        ("2W", MarketTenorKind.Duration, "2w"), ("1Y", MarketTenorKind.Duration, "1y"),
-        ("12M", MarketTenorKind.Duration, "12m"), ("007D", MarketTenorKind.Duration, "7d"),
-        ("ON", MarketTenorKind.Settlement, "ON"), ("on", MarketTenorKind.Settlement, "ON"),
-        ("O/N", MarketTenorKind.Settlement, "ON"), ("TN", MarketTenorKind.Settlement, "TN"),
-        ("T/N", MarketTenorKind.Settlement, "TN"), ("SN", MarketTenorKind.Settlement, "SN"),
-        ("s/n", MarketTenorKind.Settlement, "SN"), ("SPOT", MarketTenorKind.Settlement, "SPOT"),
-        ("Spot", MarketTenorKind.Settlement, "SPOT"),
-        ("0IM", MarketTenorKind.Imm, "0IM"), ("1IM", MarketTenorKind.Imm, "1IM"),
-        ("+2im", MarketTenorKind.Imm, "2IM"), ("-1IM", MarketTenorKind.Imm, "-1IM"),
-        ("12IM", MarketTenorKind.Imm, "12IM"),
-        ("F26", MarketTenorKind.Future, "F26"), ("Z27", MarketTenorKind.Future, "Z27"),
-        ("z27", MarketTenorKind.Future, "Z27"), ("DEC27", MarketTenorKind.Future, "Z27"),
-        ("jan26", MarketTenorKind.Future, "F26"), ("H00", MarketTenorKind.Future, "H00"),
-        ("Z99", MarketTenorKind.Future, "Z99"), ("OCT27", MarketTenorKind.Future, "V27"),
-        ("BJAN", MarketTenorKind.NamedMonth, "BJAN"), ("EJAN", MarketTenorKind.NamedMonth, "EJAN"),
-        ("bfeb", MarketTenorKind.NamedMonth, "BFEB"), ("EDEC", MarketTenorKind.NamedMonth, "EDEC"),
-        ("1ECB", MarketTenorKind.PolicyMeeting, "1ECB"), ("3boe", MarketTenorKind.PolicyMeeting, "3BOE"),
-        ("-1FOMC", MarketTenorKind.PolicyMeeting, "-1FOMC"), ("2RIKS", MarketTenorKind.PolicyMeeting, "2RIKS"),
-        ("1CB[3]", MarketTenorKind.PolicyMeeting, "1BOE"),
+        var friday = D(2027, 1, 8);
+        var found = new SortedSet<Kind>();
+        if (Thrown(() => label.SettlementStart(friday, calendar, 2)) == null || Thrown(() => label.SpotDate(friday, calendar, 2)) == null)
+            found.Add(Kind.Settlement);
+        if (Thrown(() => label.Year()) == null) found.Add(Kind.Future);
+        if (Thrown(() => label.MonthBoundary(2027)) == null) found.Add(Kind.NamedMonth);
+        return found;
+    }
+
+    static Kind[] OwnAccessors(Kind kind) =>
+        kind is Kind.Settlement or Kind.Future or Kind.NamedMonth ? new[] { kind } : Array.Empty<Kind>();
+
+    static readonly (string Text, Kind Kind, string Canonical)[] Labels =
+    {
+        ("3M", Kind.Duration, "3m"), ("3m", Kind.Duration, "3m"),
+        ("+3M", Kind.Duration, "3m"), ("-3M", Kind.Duration, "-3m"),
+        ("0D", Kind.Duration, "0d"), ("30d", Kind.Duration, "30d"),
+        ("5B", Kind.Duration, "5b"), ("-2b", Kind.Duration, "-2b"),
+        ("2W", Kind.Duration, "2w"), ("1Y", Kind.Duration, "1y"),
+        ("12M", Kind.Duration, "12m"), ("007D", Kind.Duration, "7d"),
+        ("ON", Kind.Settlement, "ON"), ("on", Kind.Settlement, "ON"),
+        ("O/N", Kind.Settlement, "ON"), ("TN", Kind.Settlement, "TN"),
+        ("T/N", Kind.Settlement, "TN"), ("SN", Kind.Settlement, "SN"),
+        ("s/n", Kind.Settlement, "SN"), ("SPOT", Kind.Settlement, "SPOT"),
+        ("Spot", Kind.Settlement, "SPOT"),
+        ("0IM", Kind.Imm, "0IM"), ("1IM", Kind.Imm, "1IM"),
+        ("+2im", Kind.Imm, "2IM"), ("-1IM", Kind.Imm, "-1IM"),
+        ("12IM", Kind.Imm, "12IM"),
+        ("F26", Kind.Future, "F26"), ("Z27", Kind.Future, "Z27"),
+        ("z27", Kind.Future, "Z27"), ("DEC27", Kind.Future, "Z27"),
+        ("jan26", Kind.Future, "F26"), ("H00", Kind.Future, "H00"),
+        ("Z99", Kind.Future, "Z99"), ("OCT27", Kind.Future, "V27"),
+        ("BJAN", Kind.NamedMonth, "BJAN"), ("EJAN", Kind.NamedMonth, "EJAN"),
+        ("bfeb", Kind.NamedMonth, "BFEB"), ("EDEC", Kind.NamedMonth, "EDEC"),
+        ("1ECB", Kind.PolicyMeeting, "1ECB"), ("3boe", Kind.PolicyMeeting, "3BOE"),
+        ("-1FOMC", Kind.PolicyMeeting, "-1FOMC"), ("2RIKS", Kind.PolicyMeeting, "2RIKS"),
+        ("1CB[3]", Kind.PolicyMeeting, "1BOE"),
     };
 
     static readonly string[] Invalid =
@@ -158,10 +176,11 @@ public static class TenorCSharpCheck
 
     static void TestLabels()
     {
+        var weekdays = Calendar.FromHolidays(Weekend.SaturdaySunday)!;
         foreach (var (text, kind, canonical) in Labels)
         {
             var label = new MarketTenor(text);
-            Check(label.Kind() == kind, text + " is " + kind);
+            Check(Answers(label, weekdays).SetEquals(OwnAccessors(kind)), text + " is " + kind);
             Check(label.ToString() == canonical, text + " prints as " + canonical + " (got " + label + ")");
             Check(new MarketTenor(canonical).Equals(label), canonical + " means the same as " + text);
             Check(MarketTenor.FromString(text).Equals(label), "FromString " + text);
@@ -176,7 +195,7 @@ public static class TenorCSharpCheck
             foreach (int year in new[] { 2000, 2026, 2099 })
             {
                 var label = new MarketTenor($"{codes[m - 1]}{year % 100:00}");
-                Check(label.Kind() == MarketTenorKind.Future && label.Year() == year && label.Month() == m, "futures " + label);
+                Check(label.Year() == year && label.Month() == m, "futures " + label);
                 Check(label.Equals(new MarketTenor($"{names[m - 1]}{year % 100:00}")), "long form of " + label);
             }
             foreach (int year in new[] { 1, 1900, 2000, 2024, 2025, 2100, 9999 })
@@ -397,18 +416,19 @@ public static class TenorCSharpCheck
         foreach (var text in new[] { "3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB" })
         {
             var label = new MarketTenor(text);
-            if (label.Kind() != MarketTenorKind.Settlement)
+            var kind = Labels.First(l => l.Text == text).Kind;
+            if (kind != Kind.Settlement)
             {
                 Throws<ArgumentException>(() => label.SettlementStart(friday, weekdays, 2), text + " settlement start");
                 Throws<ArgumentException>(() => label.SettlementEnd(friday, weekdays, 2), text + " settlement end");
                 Throws<ArgumentException>(() => label.SpotDate(friday, weekdays, 2), text + " spot date");
             }
-            if (label.Kind() != MarketTenorKind.Future)
+            if (kind != Kind.Future)
             {
                 Throws<ArgumentException>(() => label.Year(), text + " year");
                 Throws<ArgumentException>(() => label.Month(), text + " month");
             }
-            if (label.Kind() != MarketTenorKind.NamedMonth) Throws<ArgumentException>(() => label.MonthBoundary(2027), text + " month boundary");
+            if (kind != Kind.NamedMonth) Throws<ArgumentException>(() => label.MonthBoundary(2027), text + " month boundary");
         }
     }
 
@@ -427,7 +447,7 @@ public static class TenorCSharpCheck
         {
             Check(new MarketTenor("1" + banks[i]).Equals(new MarketTenor($"1CB[{i + 1}]")), banks[i] + " by index");
             Check(new MarketTenor($"1CB[{i + 1}]").ToString() == "1" + banks[i], banks[i] + " prints by name");
-            Check(new MarketTenor("2" + banks[i]).Kind() == MarketTenorKind.PolicyMeeting, banks[i] + " is a meeting");
+            Check(new MarketTenor("2" + banks[i]).ToString() == "2" + banks[i], banks[i] + " is a meeting");
         }
     }
 
@@ -461,11 +481,10 @@ public static class TenorCSharpCheck
         var names = typeof(MarketTenor).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(m => m.Name).ToHashSet();
         Check(!names.Any(n => n.StartsWith("op_") || n is "Add" or "Plus" or "Advance" or "Next"), "a market tenor has no arithmetic: " + string.Join(", ", names));
+        Check(!names.Contains("Kind"), "the kind stays in C++");
         Check(typeof(MarketTenor).GetMethods().All(m => !m.Name.StartsWith("op_")), "no operators");
-        Check(Enum.GetNames<MarketTenorKind>().SequenceEqual(new[] { "Duration", "Settlement", "Imm", "Future", "NamedMonth", "PolicyMeeting" }), "the kinds");
-        Check(Enum.GetValues<TenorUnit>().ToDictionary(u => u.ToString(), u => (int)u)
-            .OrderBy(p => p.Value).Select(p => p.Key + "=" + p.Value)
-            .SequenceEqual(new[] { "Invalid=-1", "Day=0", "BusinessDay=1", "Week=2", "Month=3", "Year=4" }), "the units");
+        foreach (var name in new[] { "MarketTenorKind", "TenorUnit" })
+            Check(assembly.GetType("Khwarizmi.Datetime." + name) == null, name + " is not bound");
     }
 
     public static int Main()

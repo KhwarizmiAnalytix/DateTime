@@ -119,32 +119,50 @@ public class TenorJavaCheck {
 
     // ---- labels ----
 
-    record Label(String text, MarketTenorKind kind, String canonical) {}
+    /** market_tenor_kind is not bound: a label shows its kind by the accessors that answer. */
+    enum Kind { DURATION, SETTLEMENT, IMM, FUTURE, NAMED_MONTH, POLICY_MEETING }
+
+    record Label(String text, Kind kind, String canonical) {}
+
+    /** The kinds whose own accessors the label answers; a duration, an IMM offset and a meeting have none. */
+    static Set<Kind> answers(MarketTenor l, Calendar calendar) {
+        var friday = d(2027, 1, 8);
+        Set<Kind> found = new HashSet<>();
+        if (thrown(() -> l.settlementStart(friday, calendar, 2)) == null || thrown(() -> l.spotDate(friday, calendar, 2)) == null)
+            found.add(Kind.SETTLEMENT);
+        if (thrown(l::year) == null) found.add(Kind.FUTURE);
+        if (thrown(() -> l.monthBoundary(2027)) == null) found.add(Kind.NAMED_MONTH);
+        return found;
+    }
+
+    static Set<Kind> ownAccessors(Kind kind) {
+        return kind == Kind.SETTLEMENT || kind == Kind.FUTURE || kind == Kind.NAMED_MONTH ? Set.of(kind) : Set.of();
+    }
 
     static final List<Label> LABELS = List.of(
-        new Label("3M", MarketTenorKind.DURATION, "3m"), new Label("3m", MarketTenorKind.DURATION, "3m"),
-        new Label("+3M", MarketTenorKind.DURATION, "3m"), new Label("-3M", MarketTenorKind.DURATION, "-3m"),
-        new Label("0D", MarketTenorKind.DURATION, "0d"), new Label("30d", MarketTenorKind.DURATION, "30d"),
-        new Label("5B", MarketTenorKind.DURATION, "5b"), new Label("-2b", MarketTenorKind.DURATION, "-2b"),
-        new Label("2W", MarketTenorKind.DURATION, "2w"), new Label("1Y", MarketTenorKind.DURATION, "1y"),
-        new Label("12M", MarketTenorKind.DURATION, "12m"), new Label("007D", MarketTenorKind.DURATION, "7d"),
-        new Label("ON", MarketTenorKind.SETTLEMENT, "ON"), new Label("on", MarketTenorKind.SETTLEMENT, "ON"),
-        new Label("O/N", MarketTenorKind.SETTLEMENT, "ON"), new Label("TN", MarketTenorKind.SETTLEMENT, "TN"),
-        new Label("T/N", MarketTenorKind.SETTLEMENT, "TN"), new Label("SN", MarketTenorKind.SETTLEMENT, "SN"),
-        new Label("s/n", MarketTenorKind.SETTLEMENT, "SN"), new Label("SPOT", MarketTenorKind.SETTLEMENT, "SPOT"),
-        new Label("Spot", MarketTenorKind.SETTLEMENT, "SPOT"),
-        new Label("0IM", MarketTenorKind.IMM, "0IM"), new Label("1IM", MarketTenorKind.IMM, "1IM"),
-        new Label("+2im", MarketTenorKind.IMM, "2IM"), new Label("-1IM", MarketTenorKind.IMM, "-1IM"),
-        new Label("12IM", MarketTenorKind.IMM, "12IM"),
-        new Label("F26", MarketTenorKind.FUTURE, "F26"), new Label("Z27", MarketTenorKind.FUTURE, "Z27"),
-        new Label("z27", MarketTenorKind.FUTURE, "Z27"), new Label("DEC27", MarketTenorKind.FUTURE, "Z27"),
-        new Label("jan26", MarketTenorKind.FUTURE, "F26"), new Label("H00", MarketTenorKind.FUTURE, "H00"),
-        new Label("Z99", MarketTenorKind.FUTURE, "Z99"), new Label("OCT27", MarketTenorKind.FUTURE, "V27"),
-        new Label("BJAN", MarketTenorKind.NAMED_MONTH, "BJAN"), new Label("EJAN", MarketTenorKind.NAMED_MONTH, "EJAN"),
-        new Label("bfeb", MarketTenorKind.NAMED_MONTH, "BFEB"), new Label("EDEC", MarketTenorKind.NAMED_MONTH, "EDEC"),
-        new Label("1ECB", MarketTenorKind.POLICY_MEETING, "1ECB"), new Label("3boe", MarketTenorKind.POLICY_MEETING, "3BOE"),
-        new Label("-1FOMC", MarketTenorKind.POLICY_MEETING, "-1FOMC"), new Label("2RIKS", MarketTenorKind.POLICY_MEETING, "2RIKS"),
-        new Label("1CB[3]", MarketTenorKind.POLICY_MEETING, "1BOE"));
+        new Label("3M", Kind.DURATION, "3m"), new Label("3m", Kind.DURATION, "3m"),
+        new Label("+3M", Kind.DURATION, "3m"), new Label("-3M", Kind.DURATION, "-3m"),
+        new Label("0D", Kind.DURATION, "0d"), new Label("30d", Kind.DURATION, "30d"),
+        new Label("5B", Kind.DURATION, "5b"), new Label("-2b", Kind.DURATION, "-2b"),
+        new Label("2W", Kind.DURATION, "2w"), new Label("1Y", Kind.DURATION, "1y"),
+        new Label("12M", Kind.DURATION, "12m"), new Label("007D", Kind.DURATION, "7d"),
+        new Label("ON", Kind.SETTLEMENT, "ON"), new Label("on", Kind.SETTLEMENT, "ON"),
+        new Label("O/N", Kind.SETTLEMENT, "ON"), new Label("TN", Kind.SETTLEMENT, "TN"),
+        new Label("T/N", Kind.SETTLEMENT, "TN"), new Label("SN", Kind.SETTLEMENT, "SN"),
+        new Label("s/n", Kind.SETTLEMENT, "SN"), new Label("SPOT", Kind.SETTLEMENT, "SPOT"),
+        new Label("Spot", Kind.SETTLEMENT, "SPOT"),
+        new Label("0IM", Kind.IMM, "0IM"), new Label("1IM", Kind.IMM, "1IM"),
+        new Label("+2im", Kind.IMM, "2IM"), new Label("-1IM", Kind.IMM, "-1IM"),
+        new Label("12IM", Kind.IMM, "12IM"),
+        new Label("F26", Kind.FUTURE, "F26"), new Label("Z27", Kind.FUTURE, "Z27"),
+        new Label("z27", Kind.FUTURE, "Z27"), new Label("DEC27", Kind.FUTURE, "Z27"),
+        new Label("jan26", Kind.FUTURE, "F26"), new Label("H00", Kind.FUTURE, "H00"),
+        new Label("Z99", Kind.FUTURE, "Z99"), new Label("OCT27", Kind.FUTURE, "V27"),
+        new Label("BJAN", Kind.NAMED_MONTH, "BJAN"), new Label("EJAN", Kind.NAMED_MONTH, "EJAN"),
+        new Label("bfeb", Kind.NAMED_MONTH, "BFEB"), new Label("EDEC", Kind.NAMED_MONTH, "EDEC"),
+        new Label("1ECB", Kind.POLICY_MEETING, "1ECB"), new Label("3boe", Kind.POLICY_MEETING, "3BOE"),
+        new Label("-1FOMC", Kind.POLICY_MEETING, "-1FOMC"), new Label("2RIKS", Kind.POLICY_MEETING, "2RIKS"),
+        new Label("1CB[3]", Kind.POLICY_MEETING, "1BOE"));
 
     static final String[] INVALID = {
         "", " ", "INVALID", "M", "D", "3", "3Q", "3 M", " 3M", "3M ", "1.5M", "1,5M", "--3M", "+-3M", "-+3M",
@@ -154,9 +172,10 @@ public class TenorJavaCheck {
         "ON1", "SPOTT", "S/T", "SS/N"};
 
     static void testLabels() {
+        var weekdays = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY);
         for (var l : LABELS) {
             var tenor = label(l.text());
-            check(tenor.kind() == l.kind(), l.text() + " is " + l.kind());
+            check(answers(tenor, weekdays).equals(ownAccessors(l.kind())), l.text() + " is " + l.kind());
             check(tenor.toString().equals(l.canonical()), l.text() + " prints as " + l.canonical() + " (got " + tenor + ")");
             check(label(l.canonical()).equals(tenor), l.canonical() + " means the same as " + l.text());
             check(MarketTenor.fromString(l.text()).equals(tenor), "fromString " + l.text());
@@ -169,7 +188,7 @@ public class TenorJavaCheck {
         for (int m = 1; m <= 12; m++) {
             for (int year : new int[] {2000, 2026, 2099}) {
                 var l = label(String.format("%c%02d", codes.charAt(m - 1), year % 100));
-                check(l.kind() == MarketTenorKind.FUTURE && l.year() == year && l.month() == m, "futures " + l);
+                check(l.year() == year && l.month() == m, "futures " + l);
                 check(l.equals(label(String.format("%s%02d", names[m - 1], year % 100))), "long form of " + l);
             }
             for (int year : new int[] {1, 1900, 2000, 2024, 2025, 2100, 9999}) {
@@ -377,16 +396,17 @@ public class TenorJavaCheck {
         // each accessor works for its own kind only
         for (var text : new String[] {"3M", "ON", "SPOT", "0IM", "Z27", "BJAN", "1ECB"}) {
             var l = label(text);
-            if (l.kind() != MarketTenorKind.SETTLEMENT) {
+            var kind = LABELS.stream().filter(x -> x.text().equals(text)).findFirst().orElseThrow().kind();
+            if (kind != Kind.SETTLEMENT) {
                 throwsA(IllegalArgumentException.class, () -> l.settlementStart(friday, weekdays, 2), text + " settlement start");
                 throwsA(IllegalArgumentException.class, () -> l.settlementEnd(friday, weekdays, 2), text + " settlement end");
                 throwsA(IllegalArgumentException.class, () -> l.spotDate(friday, weekdays, 2), text + " spot date");
             }
-            if (l.kind() != MarketTenorKind.FUTURE) {
+            if (kind != Kind.FUTURE) {
                 throwsA(IllegalArgumentException.class, l::year, text + " year");
                 throwsA(IllegalArgumentException.class, l::month, text + " month");
             }
-            if (l.kind() != MarketTenorKind.NAMED_MONTH)
+            if (kind != Kind.NAMED_MONTH)
                 throwsA(IllegalArgumentException.class, () -> l.monthBoundary(2027), text + " month boundary");
         }
     }
@@ -403,7 +423,7 @@ public class TenorJavaCheck {
         for (int i = 0; i < banks.length; i++) {
             check(label("1" + banks[i]).equals(label("1CB[" + (i + 1) + "]")), banks[i] + " by index");
             check(label("1CB[" + (i + 1) + "]").toString().equals("1" + banks[i]), banks[i] + " prints by name");
-            check(label("2" + banks[i]).kind() == MarketTenorKind.POLICY_MEETING, banks[i] + " is a meeting");
+            check(label("2" + banks[i]).toString().equals("2" + banks[i]), banks[i] + " is a meeting");
         }
     }
 
@@ -455,12 +475,14 @@ public class TenorJavaCheck {
 
         Set<String> names = new HashSet<>();
         for (Method method : MarketTenor.class.getDeclaredMethods()) if (Modifier.isPublic(method.getModifiers())) names.add(method.getName());
-        for (var name : List.of("add", "plus", "minus", "advance", "next", "roll"))
+        for (var name : List.of("add", "plus", "minus", "advance", "next", "roll", "kind"))
             check(!names.contains(name), "a market tenor has no " + name + ": " + names);
-        check(Arrays.stream(MarketTenorKind.values()).map(Enum::name).toList()
-            .equals(List.of("DURATION", "SETTLEMENT", "IMM", "FUTURE", "NAMED_MONTH", "POLICY_MEETING")), "the kinds");
-        check(Arrays.stream(TenorUnit.values()).map(Enum::name).sorted().toList()
-            .equals(List.of("BUSINESS_DAY", "DAY", "INVALID", "MONTH", "WEEK", "YEAR")), "the units");
+        // the kinds and the units stay in C++
+        for (var name : List.of("MarketTenorKind", "TenorUnit")) {
+            boolean bound = true;
+            try { Class.forName("khwarizmi.datetime." + name); } catch (ClassNotFoundException e) { bound = false; }
+            check(!bound, name + " is not bound");
+        }
     }
 
     public static void main(String[] args) throws Exception {

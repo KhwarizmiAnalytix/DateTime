@@ -17,8 +17,6 @@
 namespace datetime
 {
 
-// XBind needs module-level enums to preserve the existing binding names.
-#ifndef __XSIGMA_WRAP__
 /**
  * @brief Represents a time period or duration with a numeric value and unit.
  *
@@ -36,7 +34,6 @@ namespace datetime
 class DATETIME_VISIBILITY tenor
 {
 public:
-#endif
     enum class tenor_unit_enum : int
     {
         INVALID      = -1,
@@ -46,14 +43,6 @@ public:
         MONTH        = 3,
         YEAR         = 4
     };
-
-#ifndef __XSIGMA_WRAP__
-    // Already inside the owning class in the native API.
-#else
-class DATETIME_VISIBILITY tenor
-{
-public:
-#endif
 
     /**
      * @brief Default constructor creating an empty/invalid tenor.
@@ -221,9 +210,7 @@ private:
     tenor_unit_enum unit_ = tenor_unit_enum::INVALID;  ///< Unit type of the tenor
 };
 
-#ifndef __XSIGMA_WRAP__
 using tenor_unit_enum = tenor::tenor_unit_enum;
-#endif
 }  // namespace datetime
 
 namespace std
