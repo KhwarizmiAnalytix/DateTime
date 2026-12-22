@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "calendar/calendar.h"
+#include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
@@ -1283,11 +1284,28 @@ TEST(DayCountFraction, BuiltFromItsName)
 
     const auto weekdays =
         util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY));
-    EXPECT_DOUBLE_EQ(day_count_fraction::from_string("BUS/252", weekdays).fraction(start, end),
-        weekdays->number_of_business_days(start, end) / 252.0);
+    calendar_registry::register_calendar("DCF_WEEKDAYS", weekdays);
+    const auto bus = day_count_fraction::from_string("BUS/252,DCF_WEEKDAYS");
+    EXPECT_DOUBLE_EQ(
+        bus.fraction(start, end), weekdays->number_of_business_days(start, end) / 252.0);
+    EXPECT_EQ(bus.to_string(), "BUS/252,DCF_WEEKDAYS");
+    EXPECT_EQ(day_count_fraction::from_string(bus.to_string()), bus);
+    EXPECT_EQ(day_count_fraction::from_string("BUS/252,DCF_WEEKDAYS+DCF_WEEKDAYS").to_string(),
+        "BUS/252,DCF_WEEKDAYS+DCF_WEEKDAYS");
     EXPECT_ANY_THROW(static_cast<void>(day_count_fraction::from_string("BUS/252")));
+    EXPECT_THROW(static_cast<void>(day_count_fraction::from_string("BUS/252,DCF_NOT_REGISTERED")),
+        std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(day_count_fraction::from_string("ACT/360,DCF_WEEKDAYS")),
+        std::invalid_argument);
     EXPECT_THROW(
         static_cast<void>(day_count_fraction::from_string("act/360")), std::invalid_argument);
+    // The text comes from the calendar: its registered name, or none for an unnamed one.
+    EXPECT_EQ(day_count_fraction(day_count_fraction_enum::BUS_252, weekdays).to_string(),
+        "BUS/252,DCF_WEEKDAYS");
+    const auto unnamed =
+        util::make_ptr_const<calendar_single>(calendar_single(weekend_enum::SATURDAY_SUNDAY));
+    EXPECT_EQ(day_count_fraction(day_count_fraction_enum::BUS_252, unnamed).to_string(), "BUS/252");
+    calendar_registry::unregister_calendar("DCF_WEEKDAYS");
 }
 
 // Equality, hash and name: what the Python bindings show as ==, hash() and repr().

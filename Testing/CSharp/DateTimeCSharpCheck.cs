@@ -136,12 +136,19 @@ public static class DateTimeCSharpCheck
         Check(act.Equals(DayCountFraction.FromString("ACT/360")), "ACT/360 equals its text form");
         Check(act.ToString() == "ACT/360", "name is ACT/360");
         var copyOfCal = Calendar.FromHolidays(Weekend.SaturdaySunday, holidays);
-        var bus = new DayCountFraction("BUS/252", cal);
-        var busCopy = new DayCountFraction("BUS/252", copyOfCal);
-        Check(bus.ToString() == "BUS/252", "the text gives the day count");
+        Calendar.RegisterCalendar("DCF_CAL", cal);
+        Calendar.RegisterCalendar("DCF_COPY", copyOfCal);
+        Calendar.RegisterCalendar("DCF_PLAIN", plain);
+        var bus = new DayCountFraction("BUS/252,DCF_CAL");
+        var busCopy = new DayCountFraction("BUS/252,DCF_COPY");
+        Check(bus.ToString() == "BUS/252,DCF_CAL", "the text gives the day count and its calendar");
+        Check(bus.Equals(DayCountFraction.FromString(bus.ToString())), "BUS/252 reads back from its text");
         Check(bus.Equals(busCopy) && bus.GetHashCode() == busCopy.GetHashCode(), "BUS/252 with a content-equal calendar is equal, same hash");
-        Check(!bus.Equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
+        Check(!bus.Equals(new DayCountFraction("BUS/252,DCF_PLAIN")), "BUS/252 with different holidays is not equal");
         Check(!bus.Equals(act), "BUS/252 differs from ACT/360");
+        Calendar.UnregisterCalendar("DCF_CAL");
+        Calendar.UnregisterCalendar("DCF_COPY");
+        Calendar.UnregisterCalendar("DCF_PLAIN");
 
         // Errors map to .NET exceptions
         var bad = Thrown(() => DayCountFraction.FromString("NOPE/999"));

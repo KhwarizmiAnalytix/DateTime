@@ -36,6 +36,12 @@ namespace datetime
 business_day_convention::~business_day_convention() = default;
 
 //-----------------------------------------------------------------------------
+bool business_day_convention::is_unadjusted() const noexcept
+{
+    return false;
+}
+
+//-----------------------------------------------------------------------------
 date business_day_convention::roll(const date& d, const market_tenor& t) const
 {
     switch (t.kind())
@@ -488,6 +494,28 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     DATETIME_CHECK_VALUE(p.args_.empty(),
         "business_day_convention::from_string: unknown parameterized type '{}'",
         p.type_);
+
+    // FpML RollConventionEnum day and weekday rolls, which take no calendar:
+    // "15" is (15); "MON" is Strata's DayOfWeek roll, the same or next Monday: (NEXT_MON).
+    if (calendar_names.empty())
+    {
+        if (const auto day = try_parse_int(p.type_))
+        {
+            DATETIME_CHECK_VALUE(*day >= 1 && *day <= 30,
+                "business_day_convention::from_string: FpML day roll must be 1 through 30, got "
+                "'{}'; use EOM for month-end",
+                p.type_);
+            return keep(util::make_ptr_const<business_day_convention_roll_day>(*day, false));
+        }
+        for (const std::string_view weekday : {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"})
+        {
+            if (p.type_ == weekday)
+            {
+                return keep(util::make_ptr_const<business_day_convention_roll_weekday>(
+                    mode::NEXT, parse_weekday(weekday)));
+            }
+        }
+    }
 
     // FpML BusinessDayConventionEnum strings that differ from the internal enum names
     // (FOLLOWING / PRECEDING match directly and are handled by the fall-through below).

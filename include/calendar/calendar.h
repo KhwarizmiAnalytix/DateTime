@@ -136,12 +136,26 @@ public:
     /// Business days in calendar year @p year.
     DATETIME_NODISCARD DATETIME_API int number_of_business_days_in_year(int year) const;
 
+    /**
+     * @brief The text from_string() reads back to this calendar; empty for any other.
+     *
+     * A registered calendar gives the name it was last registered under, such as "GBLO".
+     * A combination that from_string() built gives its expression, such as "GBLO+USNY".
+     * A calendar built otherwise has no text, because a calendar object has no name.
+     */
+    DATETIME_NODISCARD DATETIME_API const std::string& to_string() const noexcept;
+
 protected:
     calendar()                           = default;
     calendar(const calendar&)            = default;
     calendar& operator=(const calendar&) = default;
     calendar(calendar&&)                 = default;
     calendar& operator=(calendar&&)      = default;
+
+private:
+    friend class calendar_registry;
+
+    mutable std::string source_text_;  ///< Set by calendar_registry; see to_string().
 };
 
 }  // namespace datetime

@@ -278,9 +278,8 @@ def day_counts() -> Workbook:
     """Build the day-count workbook from independently calculated examples."""
     book = Workbook("day_count_fraction")
 
-    def rule(name: str, *more: str) -> str:
-        arguments = ",".join([f'"{DAY_COUNT_TEXT[name]}"', *more])
-        return book.setup(name, f"=DT.DAY_COUNT_FRACTION.NEW({arguments})")
+    def rule(name: str) -> str:
+        return book.setup(name, f'=DT.DAY_COUNT_FRACTION.NEW("{DAY_COUNT_TEXT[name]}")')
 
     start = book.setup("start", D(2026, 1, 1))
     end = book.setup("end", D(2026, 7, 1))
@@ -344,12 +343,17 @@ def day_counts() -> Workbook:
         28 / 365,
     )
 
-    # BUS/252 with a calendar
+    # BUS/252 names its registered calendar in its text
     holidays = book.column("holiday", HOLIDAYS)
     calendar = book.setup(
         "calendar", f'=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY",{holidays})'
     )
-    bus = rule("BUS_252", calendar)
+    registered = book.setup(
+        "BUS calendar registered", f'=DT.CALENDAR.REGISTER_CALENDAR("XLBUS",{calendar})'
+    )
+    bus = book.setup(
+        "BUS_252", f'=DT.DAY_COUNT_FRACTION.NEW(IF({registered},"BUS/252,XLBUS"))'
+    )
     dec, jan = D(2026, 12, 1), D(2027, 1, 4)
     a, b = book.setup("BUS start", dec), book.setup("BUS end", jan)
     book.test("BUS_252", f"DT.YEARFRAC({bus},{a},{b})", business_days(dec, jan) / 252)

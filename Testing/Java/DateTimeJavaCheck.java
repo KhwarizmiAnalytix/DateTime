@@ -112,13 +112,20 @@ public class DateTimeJavaCheck {
         check(act.equals(DayCountFraction.fromString("ACT/360")), "ACT/360 equals its text form");
         check(act.toString().equals("ACT/360"), "name is ACT/360");
         var copyOfCal = Calendar.fromHolidays(Weekend.SATURDAY_SUNDAY, holidays);
-        var bus = new DayCountFraction("BUS/252", cal);
-        var busCopy = new DayCountFraction("BUS/252", copyOfCal);
-        check(bus.toString().equals("BUS/252"), "the text gives the day count");
-        check(bus.equals(busCopy) && bus.hashCode() == busCopy.hashCode(), "BUS/252 with a content-equal calendar object is equal, same hash");
-        check(!bus.equals(new DayCountFraction("BUS/252", plain)), "BUS/252 with different holidays is not equal");
+        Calendar.registerCalendar("DCF_CAL", cal);
+        Calendar.registerCalendar("DCF_COPY", copyOfCal);
+        Calendar.registerCalendar("DCF_PLAIN", plain);
+        var bus = new DayCountFraction("BUS/252,DCF_CAL");
+        var busCopy = new DayCountFraction("BUS/252,DCF_COPY");
+        check(bus.toString().equals("BUS/252,DCF_CAL"), "the text gives the day count and its calendar");
+        check(bus.equals(DayCountFraction.fromString(bus.toString())), "BUS/252 reads back from its text");
+        check(bus.equals(busCopy) && bus.hashCode() == busCopy.hashCode(), "BUS/252 with a content-equal calendar is equal, same hash");
+        check(!bus.equals(new DayCountFraction("BUS/252,DCF_PLAIN")), "BUS/252 with different holidays is not equal");
         check(!bus.equals(act), "BUS/252 differs from ACT/360");
         check(Math.abs(bus.fraction(d(2026, 12, 1), d(2027, 1, 4)) - busCopy.fraction(d(2026, 12, 1), d(2027, 1, 4))) < 1e-15, "both BUS/252 give the same fraction");
+        Calendar.unregisterCalendar("DCF_CAL");
+        Calendar.unregisterCalendar("DCF_COPY");
+        Calendar.unregisterCalendar("DCF_PLAIN");
 
         // Errors map to Java exceptions
         Throwable bad = thrown(() -> DayCountFraction.fromString("NOPE/999"));

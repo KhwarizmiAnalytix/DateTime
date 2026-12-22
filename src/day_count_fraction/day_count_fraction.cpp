@@ -13,6 +13,7 @@
 // for DATETIME_SERIAL...
 #include "../calendar/calendar_equality.h"
 #include "calendar/calendar.h"  // for calendar
+#include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
@@ -208,10 +209,18 @@ day_count_fraction::day_count_fraction(
 };
 
 //-----------------------------------------------------------------------------
-day_count_fraction day_count_fraction::from_string(
-    std::string_view str, ptr_const<calendar> holiday_list)
+day_count_fraction day_count_fraction::from_string(std::string_view str)
 {
-    return day_count_fraction(datetime::from_string(str), std::move(holiday_list));
+    const auto comma = str.find(',');
+    const auto type  = datetime::from_string(str.substr(0, comma));
+    if (comma == std::string_view::npos)
+    {
+        return day_count_fraction(type);
+    }
+    DATETIME_CHECK_VALUE(
+        type == day_count_fraction_enum::BUS_252, "Only BUS/252 takes a calendar, got '{}'", str);
+    return day_count_fraction(
+        type, calendar_registry::from_string(std::string(str.substr(comma + 1))));
 }
 
 //-----------------------------------------------------------------------------
@@ -542,9 +551,14 @@ double day_count_fraction::fraction(
 }
 
 //-----------------------------------------------------------------------------
-std::string_view day_count_fraction::to_string() const
+std::string day_count_fraction::to_string() const
 {
-    return ::datetime::to_string(type_);
+    std::string text(::datetime::to_string(type_));
+    if (calendar_ && !calendar_->to_string().empty())
+    {
+        text += "," + calendar_->to_string();
+    }
+    return text;
 }
 
 //-----------------------------------------------------------------------------

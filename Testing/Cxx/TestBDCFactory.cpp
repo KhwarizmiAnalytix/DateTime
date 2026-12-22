@@ -442,6 +442,22 @@ static void grouped_case_BDCFactory_FpML_None()
     // UNADJUSTED passes through unchanged
     const dt::date d = make_date(2023, 7, 15);
     EXPECT_EQ(bdc->adjust(d), d);
+    EXPECT_TRUE(bdc->is_unadjusted());
+    EXPECT_FALSE(dt::business_day_convention::from_string("EOM")->is_unadjusted());
+
+    // FpML day and weekday rolls: "15" is (15); "MON" is the same or next Monday.
+    const dt::date saturday = make_date(2024, 3, 9);
+    EXPECT_EQ(
+        dt::business_day_convention::from_string("15")->adjust(saturday), make_date(2024, 3, 15));
+    EXPECT_EQ(dt::business_day_convention::from_string("15")->to_string(), "15");
+    EXPECT_EQ(
+        dt::business_day_convention::from_string("MON")->adjust(saturday), make_date(2024, 3, 11));
+    EXPECT_EQ(dt::business_day_convention::from_string("MON")->adjust(make_date(2024, 3, 11)),
+        make_date(2024, 3, 11));
+    EXPECT_THROW((void)dt::business_day_convention::from_string("31"), std::invalid_argument);
+    EXPECT_THROW((void)dt::business_day_convention::from_string("0"), std::invalid_argument);
+    EXPECT_THROW(
+        (void)dt::business_day_convention::from_string("15,BDCF_WEEKENDS"), std::invalid_argument);
 }
 
 static void grouped_case_BDCFactory_FpML_NotApplicable()

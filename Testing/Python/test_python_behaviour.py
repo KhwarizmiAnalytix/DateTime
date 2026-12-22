@@ -274,13 +274,14 @@ def test_day_count_without_a_date() -> None:
     proc = run_python(
         f"""
 names = {DAY_COUNT_TEXT!r}
-calendar = kdt.Calendar.from_holidays(kdt.Weekend.NONE)
+kdt.Calendar.register_calendar('EVERY_DAY', kdt.Calendar.from_holidays(kdt.Weekend.NONE))
 for name in names:
     if name != 'ACT_ACT_ICMA':
         start = dt.date(2026, 1, 1)
         for dates in ((None, start), (start, None), (None, None)):
             for args in (dates, (*dates, kdt.DayCountContext())):
-                try: kdt.DayCountFraction(names[name], calendar).fraction(*args)
+                text = names[name] + (',EVERY_DAY' if name == 'BUS_252' else '')
+                try: kdt.DayCountFraction(text).fraction(*args)
                 except ValueError: continue
                 raise SystemExit(f'{{name}} accepts {{args}}')
 """,
@@ -290,8 +291,8 @@ for name in names:
 
 
 # ------------------------------------------------------------------ built from text
-def test_day_count_from_its_name() -> None:
-    cal = single(kdt.Weekend.SATURDAY_SUNDAY)
+def test_day_count_from_its_name(register: Callable[[str, object], object]) -> None:
+    register("WEEKDAYS", single(kdt.Weekend.SATURDAY_SUNDAY))
     for name, text in (
         ("ACT/360", "ACT/360"),
         ("ACT/365.FIXED", "ACT/365.FIXED"),
@@ -307,11 +308,9 @@ def test_day_count_from_its_name() -> None:
             kdt.DayCountFraction.from_string(name),
         ):
             assert type(rule) is kdt.DayCountFraction and rule.to_string() == text
-    assert (
-        kdt.DayCountFraction("BUS/252", cal).fraction(D(2026, 1, 5), D(2026, 1, 12))
-        == 5 / 252
-    )
-    assert kdt.DayCountFraction("BUS/252", holiday_list=cal).to_string() == "BUS/252"
+    bus252 = kdt.DayCountFraction("BUS/252,WEEKDAYS")
+    assert bus252.fraction(D(2026, 1, 5), D(2026, 1, 12)) == 5 / 252
+    assert bus252.to_string() == "BUS/252,WEEKDAYS"
     for bad in ("", "act/360", "NOPE", "INVALID"):
         with pytest.raises(ValueError, match="day"):
             kdt.DayCountFraction(bad)
@@ -347,7 +346,7 @@ def test_python_calendar_used_by_cpp(register: Callable[[str, object], object]) 
     same = single(kdt.Weekend.SATURDAY_SUNDAY)
     sequence = kdt.Calendar.from_string("MINE+EVERY_DAY")
     following = kdt.BusinessDayConvention.from_string("FOLLOWING,MINE")
-    bus252 = kdt.DayCountFraction("BUS/252", mine)
+    bus252 = kdt.DayCountFraction("BUS/252,MINE")
     for i in range(30):
         d = D(2026, 1, 1) + ONE * i
         assert sequence.is_business_day(d) is same.is_business_day(d)
@@ -513,6 +512,10 @@ def test_calendar_from_its_name_is_the_registered_calendar() -> None:
         assert not kdt.Calendar("PY_NAMED").is_business_day(saturday)
         assert kdt.Calendar("CPP_NAMED").is_business_day(saturday)
         assert not kdt.Calendar("CPP_NAMED").is_business_day(D(2026, 12, 25))
+        # to_string is the text that reads the calendar back.
+        assert mine.to_string() == "PY_NAMED"
+        assert kdt.Calendar("PY_NAMED+CPP_NAMED").to_string() == "PY_NAMED+CPP_NAMED"
+        assert single(kdt.Weekend.NONE).to_string() == ""
         # A combination reaches the Python calendar from C++.
         assert not kdt.Calendar("CPP_NAMED+PY_NAMED").is_business_day(saturday)
     finally:
@@ -583,35 +586,37 @@ def test_a_calendar_that_cpp_made_is_not_pickled() -> None:
         pickle.dumps(calendar)
 
 
-def test_pickle_day_count_fraction() -> None:
+def test_pickle_day_count_fraction(register: Callable[[str, object], object]) -> None:
     act = kdt.DayCountFraction("ACT/365.FIXED")
     assert roundtrip(act) == act
     assert roundtrip(kdt.DayCountFraction("ACT/360")).to_string() == "ACT/360"
 
-    # BUS/252 carries its calendar, so the copy counts the same business days.
-    rule = kdt.DayCountFraction("BUS/252", Weekdays())
+    # BUS/252 is pickled as its text, so the copy reads the same registered calendar.
+    register("PY_WEEKDAYS", Weekdays())
+    rule = kdt.DayCountFraction("BUS/252,PY_WEEKDAYS")
     copy = roundtrip(rule)
-    assert copy.to_string() == "BUS/252" and type(copy.holiday_list) is Weekdays
+    assert (
+        copy.to_string() == "BUS/252,PY_WEEKDAYS"
+        and type(copy.holiday_list) is Weekdays
+    )
     assert copy.fraction(D(2026, 12, 1), D(2027, 1, 4)) == rule.fraction(
         D(2026, 12, 1), D(2027, 1, 4)
     )
-    # A calendar that C++ made cannot go with it: refused now, not when read.
-    with pytest.raises(pickle.PicklingError):
-        pickle.dumps(kdt.DayCountFraction("BUS/252", single(kdt.Weekend.SUNDAY)))
+    register("SUNDAYS", single(kdt.Weekend.SUNDAY))
+    sundays = kdt.DayCountFraction("BUS/252,SUNDAYS")
+    assert roundtrip(sundays) == sundays
 
 
 def test_equal_rules_with_calendars(register: Callable[[str, object], object]) -> None:
     # Calendars of this library compare by content, so equal rules hash alike.
-    calendar = single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)])
-    rule = kdt.DayCountFraction("BUS/252", calendar)
-    same = kdt.DayCountFraction(
-        "BUS/252", single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)])
-    )
+    register("ONE", single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)]))
+    register("SAME", single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 25)]))
+    register("OTHER", single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 24)]))
+    rule = kdt.DayCountFraction("BUS/252,ONE")
+    same = kdt.DayCountFraction("BUS/252,SAME")
     assert same == rule and hash(same) == hash(rule)
-    other = single(kdt.Weekend.SATURDAY_SUNDAY, [D(2026, 12, 24)])
-    assert kdt.DayCountFraction("BUS/252", other) != rule
-    register("ONE", calendar)
-    assert kdt.DayCountFraction("BUS/252", kdt.Calendar("ONE+ONE")) != rule
+    assert kdt.DayCountFraction("BUS/252,OTHER") != rule
+    assert kdt.DayCountFraction("BUS/252,ONE+ONE") != rule
 
 
 def test_pickle_day_count_context() -> None:

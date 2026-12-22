@@ -132,6 +132,13 @@ public:
      * | `IMMCAD`         | IMMCAD                  |
      * | `IMMNZD`         | IMMNZD                  |
      *
+     * **FpML day and weekday rolls** (RollConventionEnum) — no calendar name:
+     *
+     * | FpML string      | Convention                                   |
+     * |------------------|----------------------------------------------|
+     * | `1` … `30`       | roll_day, as `(1)` … `(30)`; use `EOM` for 31 |
+     * | `MON` … `SUN`    | the same or next weekday, as `(NEXT_MON)`    |
+     *
      * Project-specific extensions (also accepted):
      * `UNADJUSTED`, `MODIFIED_FOLLOWING`, `MODIFIED_FOLLOWING_BI_MONTHLY`,
      * `ModifiedFollowingBiMonthly` (Strata alias; no FpML equivalent), `MODIFIED_PRECEDING`,
@@ -172,6 +179,13 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API static ptr_const<business_day_convention> from_string(
         std::string_view str);
+
+    /**
+     * @brief True if adjust() returns every date unchanged: UNADJUSTED, which "NONE" names.
+     *
+     * A schedule treats an unadjusted roll as no roll.
+     */
+    DATETIME_NODISCARD DATETIME_API virtual bool is_unadjusted() const noexcept;
 
     /**
      * @brief Virtual destructor to ensure proper cleanup of derived classes.

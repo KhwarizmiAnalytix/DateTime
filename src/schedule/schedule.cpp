@@ -378,7 +378,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
     {
         DATETIME_CHECK_VALUE(!explicit_stubs &&
                                  p.stub_period_type_ == stub_period_type_enum::NONE &&
-                                 !p.roll_convention_,
+                                 (!p.roll_convention_ || p.roll_convention_->is_unadjusted()),
             "Term frequency cannot have regular roll or stub terms");
         return {start, unadjusted_termination_date};
     }

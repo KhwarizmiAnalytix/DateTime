@@ -21,10 +21,16 @@ def test_all_rows_are_read() -> None:
 
 
 @pytest.mark.parametrize("convention", sorted({r[0] for r in DAY_COUNTS}))
-def test_day_count(convention: str, strata_calendars: dict[str, object]) -> None:
+def test_day_count(
+    convention: str,
+    strata_calendars: dict[str, object],
+    register: Callable[[str, object], object],
+) -> None:
+    for name, calendar in strata_calendars.items():
+        register(name, calendar)
     for name, calendar, start, end, expected in DAY_COUNTS:
         if name == convention:
-            rule = day_count(name, strata_calendars[calendar])
+            rule = day_count(name, calendar)
             tolerance = 32 * sys.float_info.epsilon * max(1.0, abs(float(expected)))
             assert rule.fraction(day(start), day(end)) == pytest.approx(
                 float(expected), rel=0, abs=tolerance

@@ -154,13 +154,16 @@ ok(
 cal2 = call(
     "DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 5)
 )
-bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal, cell=(2, 2))
-bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", cal2, cell=(2, 3))
 other = call("DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", cell=(1, 6))
-bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252", other, cell=(2, 4))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLDCF1", cal, cell=(1, 9))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLDCF2", cal2, cell=(1, 10))
+call("DT.CALENDAR.REGISTER_CALENDAR", "XLDCF3", other, cell=(1, 11))
+bus1 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252,XLDCF1", cell=(2, 2))
+bus2 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252,XLDCF2", cell=(2, 3))
+bus3 = call("DT.DAY_COUNT_FRACTION.NEW", "BUS/252,XLDCF3", cell=(2, 4))
 ok(
-    call("DT.DAY_COUNT_FRACTION.TO_STRING", bus1) == "BUS/252",
-    "the text gives the day count",
+    call("DT.DAY_COUNT_FRACTION.TO_STRING", bus1) == "BUS/252,XLDCF1",
+    "the text gives the day count and its calendar",
 )
 ok("DT.DAY_COUNT_FRACTION.TYPE" not in xl.functions, "the type stays in C++")
 ok(
@@ -180,6 +183,8 @@ ok(
     call("DT.DAY_COUNT_FRACTION.EQUAL_TO", bus1, act) is False,
     "BUS/252 differs from ACT/360",
 )
+for name in ("XLDCF1", "XLDCF2", "XLDCF3"):
+    call("DT.CALENDAR.UNREGISTER_CALENDAR", name)
 
 # Market labels
 for row, (label, canonical) in enumerate(

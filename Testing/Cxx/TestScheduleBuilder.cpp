@@ -91,6 +91,17 @@ TEST(ScheduleBuilder, ReusingOrSeedingABuilderPreservesPreviousSnapshots)
     const dt::schedule term_schedule(term);
     EXPECT_EQ(
         term_schedule.unadjusted_dates(), (std::vector<dt::date>{{2024, 1, 31}, {2025, 1, 31}}));
+    // An unadjusted roll ("NONE") is no roll, so a term schedule accepts it.
+    const auto unadjusted_roll =
+        dt::schedule_parameters_builder(term)
+            .with_roll_convention(dt::business_day_convention::from_string("NONE"))
+            .create();
+    EXPECT_EQ(dt::schedule(unadjusted_roll).unadjusted_dates(), term_schedule.unadjusted_dates());
+    const auto regular_roll =
+        dt::schedule_parameters_builder(term)
+            .with_roll_convention(dt::business_day_convention::from_string("EOM"))
+            .create();
+    EXPECT_THROW(dt::schedule{regular_roll}, std::invalid_argument);
     EXPECT_TRUE(term_schedule.payments().empty());
     EXPECT_TRUE(term_schedule.principal_exchanges().empty());
     const dt::schedule original_schedule(original);

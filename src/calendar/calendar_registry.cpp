@@ -166,6 +166,7 @@ void calendar_registry::register_calendar(const std::string& name, ptr_const<cal
         "Invalid calendar name '{}'",
         name);
     DATETIME_CHECK_VALUE(value != nullptr, "Calendar '{}' is null", name);
+    value->source_text_ = name;
     if (!registry().put_(name.data(), name.size(), &value))
     {
         throw std::bad_alloc();
@@ -201,6 +202,13 @@ std::string calendar_registry::name_of(const calendar& value)
 //-----------------------------------------------------------------------------
 ptr_const<calendar> calendar_registry::from_string(const std::string& registered_names)
 {
+    // A combination keeps the expression it was built from (calendar::to_string); one name
+    // returns the registered calendar, which keeps its registered name.
+    const auto keep = [&registered_names](ptr_const<calendar> result)
+    {
+        result->source_text_ = registered_names;
+        return result;
+    };
     // find_registered rejects an empty name ("", "+GBLO", "GBLO++USNY", "GBLO~").
     // Resolve common single names and flat combinations without temporary
     // expression trees. Look up each name anew so replacements remain visible.
@@ -218,9 +226,9 @@ ptr_const<calendar> calendar_registry::from_string(const std::string& registered
         pair.push_back(find_registered(detail::trim_calendar_name(text.substr(separator + 1))));
         if (text[separator] == '+')
         {
-            return util::make_ptr_const<calendar_sequence>(std::move(pair));
+            return keep(util::make_ptr_const<calendar_sequence>(std::move(pair)));
         }
-        return util::make_ptr_const<calendar_union>(std::move(pair));
+        return keep(util::make_ptr_const<calendar_union>(std::move(pair)));
     }
     const auto terms = detail::parse_calendar_expression(registered_names);
 
@@ -238,8 +246,8 @@ ptr_const<calendar> calendar_registry::from_string(const std::string& registered
                              ? std::move(sequence.front())
                              : util::make_ptr_const<calendar_sequence>(std::move(sequence)));
     }
-    return united.size() == 1 ? std::move(united.front())
-                              : util::make_ptr_const<calendar_union>(std::move(united));
+    return keep(united.size() == 1 ? std::move(united.front())
+                                   : util::make_ptr_const<calendar_union>(std::move(united)));
 }
 
 }  // namespace datetime

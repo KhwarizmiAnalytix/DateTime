@@ -13,7 +13,14 @@ from typing import Any
 
 import pytest
 
-from .conftest import cpp_enum, day_count, DAY_COUNT_TEXT, kdt, strata_rows
+from .conftest import (
+    cpp_enum,
+    day_count,
+    DAY_COUNT_TEXT,
+    day_count_text,
+    kdt,
+    strata_rows,
+)
 
 #: day_count_fraction_enum is not bound: its names come from the C++ header.
 T = enum.Enum(
@@ -25,10 +32,11 @@ NOT_IN_STRATA = {"ACT_29", "ACT_3656", "B_1_2", "B_1_4", "ACT_ACT_ICMA", "INVALI
 
 
 WEEKDAYS = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY)
+kdt.Calendar.register_calendar("DCF_WEEKDAYS", WEEKDAYS)
 
 
 def rule(type_: Any) -> Any:
-    return day_count(type_.name, WEEKDAYS)
+    return day_count(type_.name, "DCF_WEEKDAYS")
 
 
 def random_periods(n: int = 300) -> list[tuple[dt.date, dt.date]]:
@@ -48,10 +56,10 @@ def test_every_day_count_is_tested() -> None:
 def test_the_constructor_reads_the_text_of_every_day_count(type_: Any) -> None:
     """The binding constructor is from_string: the text gives the day count, and
     to_string gives the text back."""
-    text = DAY_COUNT_TEXT[type_.name]
-    r = day_count(type_.name, WEEKDAYS)
+    text = day_count_text(type_.name, "DCF_WEEKDAYS")
+    r = kdt.DayCountFraction(text)
     assert r.to_string() == str(r) == text
-    assert kdt.DayCountFraction.from_string(text, WEEKDAYS) == r
+    assert kdt.DayCountFraction.from_string(text) == r
 
 
 def test_the_text_names_every_day_count() -> None:
@@ -109,7 +117,7 @@ def test_actual_29() -> None:
 )
 def test_reversed_period_is_the_negative(type_: object) -> None:
     r = rule(type_)
-    assert r.to_string() == DAY_COUNT_TEXT[type_.name]
+    assert r.to_string() == day_count_text(type_.name, "DCF_WEEKDAYS")
     for start, end in random_periods(100):
         assert r.fraction(end, start) == -r.fraction(start, end)
         assert r.fraction(start, start) == 0.0
@@ -188,6 +196,10 @@ def test_invalid_rules() -> None:
             kdt.DayCountFraction(text)
     with pytest.raises(ValueError, match="calendar must be provided"):
         kdt.DayCountFraction("BUS/252")
+    with pytest.raises(ValueError, match="Only BUS/252 takes a calendar"):
+        kdt.DayCountFraction("ACT/360,DCF_WEEKDAYS")
+    with pytest.raises(ValueError):
+        kdt.DayCountFraction("BUS/252,DCF_NOT_REGISTERED")
 
 
 def test_only_the_text_constructs() -> None:

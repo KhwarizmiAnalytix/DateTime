@@ -5,6 +5,7 @@
 #define DATETIME_DAY_COUNT_FRACTION_DAY_COUNT_FRACTION_H
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 #include "common/datetime_export.h"
@@ -27,17 +28,18 @@ public:
         ptr_const<calendar>                                 holiday_list = nullptr);
 
     /**
-     * @brief Builds a day count from its name, such as "ACT/360" or "30E/360".
+     * @brief Builds a day count from its text, such as "ACT/360" or "BUS/252,BRBD".
      *
-     * The names are those of from_string(std::string_view) in
-     * day_count_fraction_enum.h (docs/day-count-fractions.md).
+     * The name is one of from_string(std::string_view) in day_count_fraction_enum.h
+     * (docs/day-count-fractions.md); case-sensitive. BUS/252 names its calendar after a
+     * comma, as a calendar_registry expression: "BUS/252,BRBD", "BUS/252,BRBD+USNY".
+     * Every other day count takes no calendar.
      *
-     * @param str          Name of the day count; case-sensitive.
-     * @param holiday_list Calendar, required by "BUS/252" only.
-     * @throws std::invalid_argument if the name is unknown.
+     * @param str Name of the day count, then ",CALENDARS" for BUS/252.
+     * @throws std::invalid_argument if the name is unknown, BUS/252 has no calendar, another
+     *         day count has one, or a calendar is not registered.
      */
-    DATETIME_NODISCARD DATETIME_API static day_count_fraction from_string(
-        std::string_view str, ptr_const<calendar> holiday_list = nullptr);
+    DATETIME_NODISCARD DATETIME_API static day_count_fraction from_string(std::string_view str);
 
     ~day_count_fraction() = default;
 
@@ -76,8 +78,14 @@ public:
 
     day_count_fraction_enum type() const noexcept { return type_; }
 
-    /// Canonical name of the convention, such as "ACT/360"; from_string() reads it back.
-    DATETIME_NODISCARD DATETIME_API std::string_view to_string() const;
+    /**
+     * @brief Canonical name of the convention, such as "ACT/360"; for BUS/252, followed by
+     * the calendar's calendar::to_string(): "BUS/252,BRBD".
+     *
+     * from_string(to_string()) rebuilds the day count, provided the calendars it names are
+     * registered. A BUS/252 on a calendar with no text gives "BUS/252" only.
+     */
+    DATETIME_NODISCARD DATETIME_API std::string to_string() const;
 
     /// Equal when the convention is the same and, for BUS/252, so is the calendar: calendars
     /// defined by this library (single, sequence, union) compare by content, any other by identity.

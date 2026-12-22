@@ -786,6 +786,7 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
     assert public(kdt.BusinessDayConvention) == {
         "adjust",
         "from_string",
+        "is_unadjusted",
         "roll",
         "to_string",
     }

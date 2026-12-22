@@ -370,11 +370,12 @@ Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
 `day_count_fraction::fraction(start, end)` returns the year fraction.
 `day_count_fraction::from_string` accepts FpML names such as
 `"Actual365Fixed"`, `"ACT/360"`, `"ACT/ACT.ISDA"`, `"30/360"`,
-`"30E/360"`, and `"BUS/252"`; `to_string` returns the canonical name.
-When a fraction is calendar-based, pass the relevant calendar to the
-constructor. Python, Java, C# and Excel make a day count from this text only:
-`DayCountFraction("ACT/360")`, `DayCountFraction("BUS/252", calendar)`; `to_string()` gives the
-text back. `day_count_fraction_enum`, the enum constructor and `type()` are C++ only. The same goes
+`"30E/360"`, and `"BUS/252,BRBD"`: BUS/252 names its registered calendar after a comma,
+as a `calendar_registry` expression. `to_string` returns the canonical name and, for BUS/252,
+the calendar's own `calendar::to_string()` (its registered name, or the expression
+`calendar_registry::from_string` built it from), so `from_string(to_string())` rebuilds it. Python, Java, C# and
+Excel make a day count from this text only: `DayCountFraction("ACT/360")`,
+`DayCountFraction("BUS/252,BRBD")`; `to_string()` gives the text back. `day_count_fraction_enum`, the enum constructor and `type()` are C++ only. The same goes
 for `tenor_unit_enum`, `market_tenor_kind` and `market_tenor::kind()`: `weekend_enum` is the only
 enum the bindings expose. ACT/ACT ICMA aliases are recognized, but they do not supply
 coupon-schedule semantics in the two-date API. ACT/ACT.ICMA now has a distinct

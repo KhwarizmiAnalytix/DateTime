@@ -194,10 +194,18 @@ static void grouped_case_CalendarSequence_FromRegisteredNames()
     EXPECT_EQ(seq->calendars().size(), 2U);
     EXPECT_EQ(ab->next_business_day(MON_), WED_);
 
-    // A registered sequence stays a sequence.
+    // to_string gives the text from_string reads back: the registered name or the expression.
+    EXPECT_EQ(a->to_string(), "CALSEQ_A");
+    EXPECT_EQ(ab->to_string(), "CALSEQ_A+CALSEQ_B");
+    EXPECT_EQ(dt::calendar_registry::from_string("CALSEQ_A~CALSEQ_B+CALSEQ_A")->to_string(),
+        "CALSEQ_A~CALSEQ_B+CALSEQ_A");
+    EXPECT_TRUE(make_cal(dt::weekend_enum::SATURDAY_SUNDAY, {MON_})->to_string().empty());
+
+    // A registered sequence stays a sequence, now under its name.
     dt::calendar_registry::register_calendar("CALSEQ_AB", ab);
     EXPECT_TRUE(dt::calendar_registry::is_registered("CALSEQ_AB"));
     EXPECT_EQ(dt::calendar_registry::from_string("CALSEQ_AB"), ab);
+    EXPECT_EQ(ab->to_string(), "CALSEQ_AB");
 }
 
 TEST(CalendarSequence, Errors)

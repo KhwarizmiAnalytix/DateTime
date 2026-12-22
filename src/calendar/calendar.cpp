@@ -124,4 +124,10 @@ std::string calendar::name() const
     return "custom";
 }
 
+//-----------------------------------------------------------------------------
+const std::string& calendar::to_string() const noexcept
+{
+    return source_text_;
+}
+
 }  // namespace datetime

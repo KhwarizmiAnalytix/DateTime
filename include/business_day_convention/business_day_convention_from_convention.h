@@ -209,6 +209,11 @@ public:
         return convention_;
     }
 
+    DATETIME_NODISCARD bool is_unadjusted() const noexcept override
+    {
+        return convention_ == business_day_convention_enum::UNADJUSTED;
+    }
+
 private:
     date adjust_valid(const date& d) const;
 

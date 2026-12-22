@@ -87,7 +87,8 @@ def cpp_enum(header: str, cpp: str) -> dict[str, int]:
 
 
 #: The text of each day count, by its name in day_count_fraction_enum: what
-#: DayCountFraction.to_string() gives, and the constructor reads back.
+#: DayCountFraction.to_string() gives, and the constructor reads back. BUS/252 also
+#: names its calendar after a comma: "BUS/252,BRBD".
 DAY_COUNT_TEXT = {
     "ACT_365": "ACT/365.FIXED",
     "ACT_360": "ACT/360",
@@ -120,14 +121,16 @@ DAY_COUNT_TEXT = {
 }
 
 
-def day_count(name: str, calendar: object = None) -> Any:
-    """The day count named by its day_count_fraction_enum name, built from its text."""
+def day_count_text(name: str, calendar: str | None = None) -> str:
+    """The text of the day count named by its day_count_fraction_enum name; BUS/252
+    names the registered @p calendar."""
     text = DAY_COUNT_TEXT[name]
-    return (
-        kdt.DayCountFraction(text)
-        if calendar is None
-        else kdt.DayCountFraction(text, calendar)
-    )
+    return f"{text},{calendar}" if name == "BUS_252" and calendar else text
+
+
+def day_count(name: str, calendar: str | None = None) -> Any:
+    """The day count named by its day_count_fraction_enum name, built from its text."""
+    return kdt.DayCountFraction(day_count_text(name, calendar))
 
 
 @pytest.fixture(scope="session")
