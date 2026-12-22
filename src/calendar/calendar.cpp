@@ -97,4 +97,31 @@ int calendar::number_of_business_days_in_year(int year) const
     return number_of_business_days(date(year, 1, 1), date(year + 1, 1, 1));
 }
 
+//-----------------------------------------------------------------------------
+std::string calendar::name() const
+{
+    if (auto registered = calendar_registry::name_of(*this); !registered.empty())
+    {
+        return registered;
+    }
+    const auto join = [](const std::vector<ptr_const<calendar>>& members, char separator)
+    {
+        std::string text;
+        for (const auto& member : members)
+        {
+            text += (text.empty() ? "" : std::string(1, separator)) + member->name();
+        }
+        return text;
+    };
+    if (const auto* sequence = dynamic_cast<const calendar_sequence*>(this))
+    {
+        return join(sequence->calendars(), '+');
+    }
+    if (const auto* combined = dynamic_cast<const calendar_union*>(this))
+    {
+        return join(combined->calendars(), '~');
+    }
+    return "custom";
+}
+
 }  // namespace datetime

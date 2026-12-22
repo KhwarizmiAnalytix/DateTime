@@ -288,7 +288,7 @@ ok(set(TEXT) == set(REFERENCE), "the text names every convention")
 
 follow = call(f"{NEW}.NEW", f"FOLLOWING,{CALENDAR}", cell=cell())
 ok(
-    isinstance(follow, str) and follow.startswith("business_day_convention:"),
+    isinstance(follow, str) and follow.startswith(f"BusinessDayConvention[FOLLOWING,{CALENDAR}] "),
     follow,
 )
 ok(call(f"{NEW}.TO_STRING", follow) == f"FOLLOWING,{CALENDAR}", "the text reads back")

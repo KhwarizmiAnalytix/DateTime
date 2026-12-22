@@ -48,6 +48,9 @@ public:
     /// True if a calendar is registered under @p name.
     DATETIME_NODISCARD DATETIME_API static bool is_registered(const std::string& name);
 
+    /// The first name (in alphabetical order) under which @p value is registered, or "" if none.
+    DATETIME_NODISCARD DATETIME_API static std::string name_of(const calendar& value);
+
     /**
      * @brief Returns the registered calendar(s) named by @p registered_names.
      *

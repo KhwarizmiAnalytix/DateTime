@@ -209,7 +209,7 @@ def answers(form: object) -> set[str]:
 for text, kind, canonical in LABELS:
     made = handle(text)
     ok(
-        isinstance(made, str) and made.startswith("market_tenor:"),
+        isinstance(made, str) and made.startswith("MarketTenor["),
         f"{text}: {made}",
     )
     # the text itself, and the object that it makes, are read the same way

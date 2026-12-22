@@ -60,7 +60,7 @@ cal = call(
     "DT.CALENDAR.FROM_HOLIDAYS", "SATURDAY_SUNDAY", [[xmas], [newyear]], cell=(1, 1)
 )
 ok(
-    isinstance(cal, str) and cal.startswith("calendar"),
+    isinstance(cal, str) and cal.startswith("Calendar[custom] "),
     f"calendar handle {cal}",
 )
 ok(

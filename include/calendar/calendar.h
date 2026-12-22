@@ -125,6 +125,14 @@ public:
     /// True if the calendar has at least one holiday.
     DATETIME_NODISCARD virtual bool has_holidays() const = 0;
 
+    /**
+     * @brief A readable name: the registered name, "GBLO+USNY" for a sequence of registered
+     * calendars, "GBLO~USNY" for a union, "custom" for a calendar that is neither registered
+     * nor a combination. A calendar registered under several names gives the first in
+     * alphabetical order.
+     */
+    DATETIME_NODISCARD DATETIME_API std::string name() const;
+
     /// Business days in calendar year @p year.
     DATETIME_NODISCARD DATETIME_API int number_of_business_days_in_year(int year) const;
 

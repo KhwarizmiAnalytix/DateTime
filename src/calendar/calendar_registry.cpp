@@ -6,10 +6,12 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <new>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -30,7 +32,7 @@ namespace
 // is found through every other. The functions do not throw, so that no exception crosses from
 // one module to another, and take a name as characters: only ptr_const<calendar> crosses,
 // as it already does between the modules of the bindings.
-constexpr std::uint32_t TABLE_VERSION = 1;  // change it when the table changes
+constexpr std::uint32_t TABLE_VERSION = 2;  // change it when the table changes
 
 struct registry_table
 {
@@ -39,6 +41,9 @@ struct registry_table
     bool (*put_)(const char* name, std::size_t size, ptr_const<calendar>* value) noexcept;
     void (*erase_)(const char* name, std::size_t size) noexcept;
     bool (*contains_)(const char* name, std::size_t size) noexcept;
+    // Length of the first name (in name order) under which @p value is registered, 0 if none;
+    // the name is copied to @p out up to @p capacity characters.
+    std::size_t (*name_of_)(const calendar* value, char* out, std::size_t capacity) noexcept;
 };
 
 std::map<std::string, ptr_const<calendar>, std::less<>>& named_calendars()
@@ -103,12 +108,27 @@ bool local_contains(const char* name, std::size_t size) noexcept
     return named_calendars().find(std::string_view(name, size)) != named_calendars().end();
 }
 
+std::size_t local_name_of(const calendar* value, char* out, std::size_t capacity) noexcept
+{
+    std::lock_guard<std::mutex> lock(calendar_mutex());
+    for (const auto& entry : named_calendars())
+    {
+        if (entry.second.get() == value)
+        {
+            const std::size_t size = entry.first.size();
+            std::memcpy(out, entry.first.data(), size < capacity ? size : capacity);
+            return size;
+        }
+    }
+    return 0;
+}
+
 const registry_table& registry()
 {
     static const registry_table* const table = []() noexcept
     {
         static const registry_table own{
-            TABLE_VERSION, &local_find, &local_put, &local_erase, &local_contains};
+            TABLE_VERSION, &local_find, &local_put, &local_erase, &local_contains, &local_name_of};
         void** const slot = detail::process_shared_slot("dtcal");
         if (slot == nullptr)
         {
@@ -162,6 +182,20 @@ void calendar_registry::unregister_calendar(const std::string& name)
 bool calendar_registry::is_registered(const std::string& name)
 {
     return registry().contains_(name.data(), name.size());
+}
+
+//-----------------------------------------------------------------------------
+std::string calendar_registry::name_of(const calendar& value)
+{
+    std::string name(64, '\0');
+    const auto  size = registry().name_of_(&value, name.data(), name.size());
+    if (size > name.size())
+    {
+        name.resize(size);
+        registry().name_of_(&value, name.data(), name.size());
+    }
+    name.resize(size);
+    return name;
 }
 
 //-----------------------------------------------------------------------------
