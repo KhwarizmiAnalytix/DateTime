@@ -377,8 +377,8 @@ DATETIMETEST(Util, Calendar)
 
 namespace
 {
-// Reference implementations, one calendar day at a time, of Strata's
-// HolidayCalendar::shift and HolidayCalendar::daysBetween.
+// The definitions of a shift and of a count, one calendar day at a time. xbench compares
+// both with Strata.
 date reference_shift(const calendar& cal, date d, int n)
 {
     for (; n > 0; --n)
@@ -402,22 +402,6 @@ int reference_count(const calendar& cal, const date& from, const date& to)
     return count;
 }
 }  // namespace
-
-TEST(Calendar, AddBusinessDaysFollowsStrataShift)
-{
-    const calendar_single weekends(weekend_enum::SATURDAY_SUNDAY);
-
-    // Saturday 21 November 2026.
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), -1), date(2026, 11, 20));
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 1), date(2026, 11, 23));
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 10), date(2026, 12, 4));
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), -10), date(2026, 11, 9));
-    // Zero returns the input, even on a weekend.
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 21), 0), date(2026, 11, 21));
-    // From a business day.
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 20), 1), date(2026, 11, 23));
-    EXPECT_EQ(weekends.add_business_days(date(2026, 11, 23), -1), date(2026, 11, 20));
-}
 
 TEST(Calendar, TimeOfDayDoesNotHideAHoliday)
 {

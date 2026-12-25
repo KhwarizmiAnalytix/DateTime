@@ -627,39 +627,6 @@ DATETIMETEST(Util, DayCountConvention)
     END_TEST();
 }
 
-static void grouped_case_DayCountConvention_Bus252CountsStartNotEnd()
-{
-    // [start, end), as Strata Bus/252 and QuantLib Business252.
-    const auto weekends = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
-    const day_count_fraction bus(day_count_fraction_enum::BUS_252, weekends);
-    EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 23), date(2024, 8, 24)), 1.0 / 252.0);  // Fri→Sat
-    EXPECT_DOUBLE_EQ(bus.fraction(date(2024, 8, 24), date(2024, 8, 26)), 0.0);          // Sat→Mon
-}
-
-static void grouped_case_DayCountConvention_ThirtyU360AppliesFebruaryRule()
-{
-    // Strata THIRTY_U_360 (two-arg yearFraction, end-of-month convention true).
-    const day_count_fraction u(day_count_fraction_enum::B_30U_360);
-    const day_count_fraction bond(day_count_fraction_enum::B_30_360);
-
-    // Last day of February start: d1 = 30, then d2 = 31 → 30.
-    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 2, 29), date(2024, 3, 31)), 30.0 / 360.0);
-    EXPECT_DOUBLE_EQ(bond.fraction(date(2024, 2, 29), date(2024, 3, 31)), 32.0 / 360.0);
-    EXPECT_DOUBLE_EQ(u.fraction(date(2023, 2, 28), date(2023, 3, 31)), 30.0 / 360.0);
-
-    // Both last day of February: d1 = d2 = 30.
-    EXPECT_DOUBLE_EQ(u.fraction(date(2023, 2, 28), date(2024, 2, 29)), 1.0);
-    EXPECT_DOUBLE_EQ(bond.fraction(date(2023, 2, 28), date(2024, 2, 29)), 361.0 / 360.0);
-
-    // End on the last day of February alone: no adjustment.
-    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 31), date(2024, 2, 29)), 29.0 / 360.0);
-
-    // Away from February, identical to Bond Basis.
-    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 31), date(2024, 3, 31)), 60.0 / 360.0);
-    EXPECT_DOUBLE_EQ(u.fraction(date(2024, 1, 15), date(2024, 7, 31)),
-        bond.fraction(date(2024, 1, 15), date(2024, 7, 31)));
-}
-
 static void grouped_case_DayCountConvention_ThirtyE360IsdaAppliesFebruaryRule()
 {
     // §4.16(f): last day of February is treated as 30 on both endpoints,
@@ -1149,10 +1116,6 @@ TEST(DayCountConvention, OverloadsAgreeWithEmptyContext)
 TEST(DayCountConvention, ActualAndBusinessDayRules)
 {
     {
-        SCOPED_TRACE("Bus252CountsStartNotEnd");
-        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Bus252CountsStartNotEnd());
-    }
-    {
         SCOPED_TRACE("Act29IsAntisymmetric");
         EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_Act29IsAntisymmetric());
     }
@@ -1188,10 +1151,6 @@ TEST(DayCountConvention, ActualAndBusinessDayRules)
 
 TEST(DayCountConvention, Thirty360EndpointRules)
 {
-    {
-        SCOPED_TRACE("ThirtyU360AppliesFebruaryRule");
-        EXPECT_NO_FATAL_FAILURE(grouped_case_DayCountConvention_ThirtyU360AppliesFebruaryRule());
-    }
     {
         SCOPED_TRACE("ThirtyE360IsdaAppliesFebruaryRule");
         EXPECT_NO_FATAL_FAILURE(

@@ -47,18 +47,16 @@ if os.environ.get("XBIND_TESTING"):
     kdt = importlib.import_module("khwarizmi.datetime")
 else:
     kdt = pytest.importorskip("khwarizmi.datetime")
-STRATA = REPO / "Testing" / "Reference" / "strata" / "fixtures"
+INPUTS = REPO / "Testing" / "Reference" / "xbench" / "inputs"
 
 
 def day(packed: str) -> dt.date:
     return dt.date(int(packed[:4]), int(packed[4:6]), int(packed[6:]))
 
 
-def strata_rows(file: str, macro: str) -> list[list[str]]:
-    """
-    Arguments of every ``macro(...)`` line of a file generated from OpenGamma Strata.
-    """
-    text = (STRATA / file).read_text(encoding="utf-8")
+def input_rows(file: str, macro: str) -> list[list[str]]:
+    """The arguments of every ``macro(...)`` line of an input file of the XBench suite."""
+    text = (INPUTS / file).read_text(encoding="utf-8")
     return [
         [a.strip() for a in m.split(",")]
         for m in re.findall(rf"^{macro}\((.*)\)", text, re.MULTILINE)
@@ -131,16 +129,6 @@ def day_count_text(name: str, calendar: str | None = None) -> str:
 def day_count(name: str, calendar: str | None = None) -> Any:
     """The day count named by its day_count_fraction_enum name, built from its text."""
     return kdt.DayCountFraction(day_count_text(name, calendar))
-
-
-@pytest.fixture(scope="session")
-def strata_calendars() -> dict[str, object]:
-    return {
-        name: kdt.Calendar.from_holidays(
-            getattr(kdt.Weekend, weekend), [day(h) for h in holidays]
-        )
-        for name, weekend, *holidays in strata_rows("calendars.inc", "STRATA_CALENDAR")
-    }
 
 
 @pytest.fixture

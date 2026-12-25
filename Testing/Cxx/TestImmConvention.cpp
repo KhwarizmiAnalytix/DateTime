@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 // IMM roll conventions (FpML RollConventionEnum IMM / IMMAUD / IMMCAD / IMMNZD / IMMCDS).
-// Expected values follow OpenGamma Strata's StandardRollConventions.
+// The xbench cases roll_adjust, roll_next and roll_previous compare them with OpenGamma Strata;
+// these tests cover what Strata does not have, or does differently.
 
 #include "tenor/market_tenor.h"
 #include <stdexcept>
@@ -51,25 +52,13 @@ DATETIMETEST(ImmConvention, UnregisteredCentresFallBackToWeekends)
     EXPECT_EQ(imm_adjust(bdc::IMMCAD, date(2021, 3, 1)), date(2021, 3, 15));
 }
 
-static void grouped_case_ImmConvention_ImmIsThirdWednesday()
-{
-    // Any day of the month maps to that month's third Wednesday.
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 1)), date(2021, 3, 17));
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 17)), date(2021, 3, 17));
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 3, 31)), date(2021, 3, 17));
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 6, 30)), date(2021, 6, 16));
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 12, 1)), date(2021, 12, 15));
-    // Month starting on a Wednesday: the 1st counts as the first Wednesday.
-    EXPECT_EQ(imm_adjust(bdc::IMM, date(2021, 9, 20)), date(2021, 9, 15));
-}
-
 static void grouped_case_ImmConvention_ImmNzdIsWednesdayAfterNinth()
 {
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 3, 1)), date(2021, 3, 10));   // 9th is Tue
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 9, 30)), date(2021, 9, 15));  // 9th is Thu
 
     // Boundary: the 9th is itself a Wednesday. FpML uses strictly after;
-    // a literal reading of FpML's "after the ninth" would give the 16th.
+    // Strata returns the 9th here, so xbench leaves these months out.
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2021, 6, 1)), date(2021, 6, 16));
     EXPECT_EQ(imm_adjust(bdc::IMMNZD, date(2026, 12, 31)), date(2026, 12, 16));
 }
@@ -185,7 +174,7 @@ static void grouped_case_ImmConvention_FromStringAcceptsFpmlNames()
 //
 // CDS IMM dates: 20-Mar, 20-Jun, 20-Sep, 20-Dec.
 // Rule: return the first CDS IMM date on or after the input date.
-// Expected values cross-checked against Strata StandardRollConventions.IMMCDS.
+// Strata 2.12.78 has no such roll convention.
 
 static void grouped_case_ImmConvention_ImmCds_OnImmDate()
 {
@@ -241,10 +230,6 @@ static void grouped_case_ImmConvention_ImmCds_FromString()
 // Related cases share scenario-level test results; each helper keeps fatal failures local.
 TEST(ImmConvention, StandardRollDates)
 {
-    {
-        SCOPED_TRACE("ImmIsThirdWednesday");
-        EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmIsThirdWednesday());
-    }
     {
         SCOPED_TRACE("ImmNzdIsWednesdayAfterNinth");
         EXPECT_NO_FATAL_FAILURE(grouped_case_ImmConvention_ImmNzdIsWednesdayAfterNinth());

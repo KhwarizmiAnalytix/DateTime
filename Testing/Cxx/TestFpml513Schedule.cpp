@@ -80,9 +80,9 @@ TEST(Fpml513Schedule, RelativeDatesResolveMonthlyImmButRejectSettlementAndContra
     end.reference_ = "effectiveDate";
     end.offset_    = dt::market_tenor("2IM").get<dt::imm_tenor>().months();
     auto p         = dt::schedule_parameters::builder()
-                         .with_effective_date(dt::date(2027, 1, 31))
-                         .with_termination_date(end)
-                         .create();
+                 .with_effective_date(dt::date(2027, 1, 31))
+                 .with_termination_date(end)
+                 .create();
     EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 3, 31));
     // March 31 rolls to June 20 under IMMCDS. Rolling to March 17 first would give March 20.
     end.date_adjustments_ = dt::business_day_convention::from_string("IMMCDS");
@@ -564,7 +564,7 @@ TEST(Fpml513Schedule, ExplicitIcmaContextSupportsTermAndRejectsGaps)
     dt::day_count_context context;
     context.coupons_per_year_  = 2.0;
     context.reference_periods_ = {{{2024, 1, 31}, {2024, 7, 31}}, {{2024, 7, 31}, {2025, 1, 31}}};
-    const auto p = dt::schedule_parameters::builder()
+    const auto p               = dt::schedule_parameters::builder()
                        .with_effective_date(dt::date(2024, 2, 29))
                        .with_termination_date(dt::date(2024, 8, 31))
                        .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
@@ -654,13 +654,7 @@ TEST(Fpml513Schedule, RollNextKeepsFrnMonthEndAndFallsBackOneMonth)
     EXPECT_EQ(modified.next(dt::date(2024, 4, 30), months(1)), dt::date(2024, 5, 30));
     EXPECT_EQ(frn.adjust(dt::date(2024, 6, 29)), modified.adjust(dt::date(2024, 6, 29)));
 
-    // Strata RollConvention::next: a sub-monthly step on a month-pinned rule
-    // falls back to one month, so the result is strictly after the input.
-    const bdc imm(rule::IMM);
-    EXPECT_EQ(imm.next(dt::date(2024, 3, 20), weeks(1)), dt::date(2024, 4, 17));
-    const bdc sfe(rule::SFE);
-    EXPECT_EQ(sfe.next(dt::date(2024, 3, 8), months(1)), dt::date(2024, 4, 12));
-    EXPECT_EQ(sfe.next(dt::date(2024, 3, 8), weeks(1)), dt::date(2024, 4, 12));
+    // xbench compares with Strata the rules that fall back to one month for a shorter step.
     // IMMCDS rolls forward on its own, so no fallback is needed.
     const bdc cds(rule::IMMCDS);
     EXPECT_EQ(cds.next(dt::date(2024, 3, 20), weeks(1)), dt::date(2024, 6, 20));
@@ -690,13 +684,6 @@ TEST(Fpml513Schedule, RollPreviousKeepsFrnMonthEndAndFallsBackOneMonth)
     const bdc modified(rule::MODIFIED_FOLLOWING, calendar());
     EXPECT_EQ(modified.previous(dt::date(2024, 6, 28), months(1)), dt::date(2024, 5, 28));
 
-    // Strata RollConvention::previous fallback.
-    const bdc imm(rule::IMM);
-    EXPECT_EQ(imm.previous(dt::date(2024, 3, 20), weeks(1)), dt::date(2024, 2, 21));
-    const bdc sfe(rule::SFE);
-    EXPECT_EQ(sfe.previous(dt::date(2024, 4, 12), months(1)), dt::date(2024, 3, 8));
-    const bdc last_day(rule::LAST_DAY);
-    EXPECT_EQ(last_day.previous(dt::date(2024, 3, 31), weeks(1)), dt::date(2024, 2, 29));
     // IMMCDS only rolls forward, so it cannot walk back by less than a
     // quarter: reject it rather than return a date that is not earlier.
     const bdc cds(rule::IMMCDS);

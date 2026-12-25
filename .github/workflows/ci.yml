@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install XBench
+        run: python -m pip install git+https://github.com/KhwarizmiAnalytix/XBench.git@e8fd719913e76066422328e92889cee4a778e7bc
       - name: Build and test
         run: >-
           python Scripts/setup.py config.build.test --build-dir=build --build-type=Release
@@ -78,6 +80,11 @@ jobs:
         sanitizer: [address, undefined]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install XBench
+        run: python -m pip install git+https://github.com/KhwarizmiAnalytix/XBench.git@e8fd719913e76066422328e92889cee4a778e7bc
       - name: Build and test with Clang sanitizers
         env:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -98,6 +105,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang llvm
       - name: Install coverage-tool
         run: python -m pip install coverage-tool
+      - name: Install XBench
+        run: python -m pip install git+https://github.com/KhwarizmiAnalytix/XBench.git@e8fd719913e76066422328e92889cee4a778e7bc
       - name: Build, test, and collect coverage
         run: >-
           python3 Scripts/setup.py config.build.test.coverage --build-dir=build

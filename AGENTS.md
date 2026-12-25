@@ -71,3 +71,8 @@ the standalone unit suite. Do not claim they passed without those dependencies.
   throws on a failure), `Testing/CSharp/<Name>Check.cs` (a `Main` that throws on a failure), `Testing/Excel/check_*.py` (the mock Excel host; arguments: the add-in
   and the folder of its DLLs) and `Testing/Excel/spreadsheets/*.xlsx` (the installed Excel).
   `ctest -L bindings` runs them only.
+- XBench is the only comparison with Strata: cases of the suite `datetime.xbench`
+  (`Testing/Cxx/RegressionDateTime.cpp`, `Testing/Python/regression_datetime.py`), never
+  expected values in a unit test or in the inputs (`Testing/Reference/xbench/inputs/`).
+  `Testing/Reference/xbench/<language>/<case>.json` holds Strata's value and the speeds: never
+  replace that value with a result of DateTime; accept only speeds.

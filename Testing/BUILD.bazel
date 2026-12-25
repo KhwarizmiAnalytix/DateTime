@@ -4,6 +4,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 package(default_visibility = ["//visibility:public"])
 filegroup(name = "integration_tests", srcs = ["Integration/TestHolidayGeneratorsMarket.cpp", "Integration/TestSchedule.cpp"])
-filegroup(name = "strata_fixtures", srcs = glob(["Reference/strata/fixtures/*.inc"]))
 filegroup(name = "fpml_fixtures", srcs = glob(["Reference/fpml/**/*.xml"]))
 cc_library(name = "test_support", srcs = ["fixture_path.cpp", "serialization_round_trip.cpp"], hdrs = ["datetimeTest.h", "datetimeTesting.h", "fixture_path.h", "quarismaTesting.h", "serialization_round_trip.h"], includes = ["."], defines = ["DATETIME_BAZEL_RUNFILES"], deps = ["//:DateTime", "@googletest//:gtest", "@rules_cc//cc/runfiles"])

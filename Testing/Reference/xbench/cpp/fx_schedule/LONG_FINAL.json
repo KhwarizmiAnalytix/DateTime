@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "suite": "datetime",
+  "case": "fx_schedule/LONG_FINAL",
+  "language": "cpp",
+  "tolerance": {
+    "absolute": 7.105427357601002e-15,
+    "relative": 7.105427357601002e-15,
+    "speed": 0.15
+  },
+  "value": {
+    "accrual_start": [
+      20240131.0,
+      20240430.0,
+      20240731.0
+    ],
+    "accrual_end": [
+      20240430.0,
+      20240731.0,
+      20241210.0
+    ],
+    "accrual_fixing": [
+      20240130.0,
+      20240429.0,
+      20240730.0
+    ],
+    "accrual_payment_index": [
+      0.0,
+      1.0,
+      2.0
+    ],
+    "payment_first_period": [
+      0.0,
+      1.0,
+      2.0
+    ],
+    "payment_period_count": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "payment": [
+      20240503.0,
+      20240802.0,
+      20241212.0
+    ],
+    "payment_fx_reset": [
+      20240131.0,
+      20240430.0,
+      20240731.0
+    ],
+    "payment_fx_fixing": [
+      20240128.0,
+      20240425.0,
+      20240729.0
+    ],
+    "exchange_payment_index": [
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      2.0,
+      2.0
+    ],
+    "exchange_type": [
+      0.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    "exchange": [
+      20240131.0,
+      20240503.0,
+      20240503.0,
+      20240802.0,
+      20240802.0,
+      20241212.0
+    ],
+    "exchange_fx_fixing": [
+      20240128.0,
+      20240128.0,
+      20240425.0,
+      20240425.0,
+      20240729.0,
+      20240729.0
+    ]
+  },
+  "speed": {
+    "Apple M4 Pro, Darwin arm64": {
+      "environment": "clang 23.1.7",
+      "cpu_time_ns": 2922.67
+    }
+  }
+}

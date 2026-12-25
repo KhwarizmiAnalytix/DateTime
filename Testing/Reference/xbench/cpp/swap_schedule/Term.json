@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "suite": "datetime",
+  "case": "swap_schedule/Term",
+  "language": "cpp",
+  "tolerance": {
+    "absolute": 0.0,
+    "relative": 4.440892098500626e-16,
+    "speed": 0.15
+  },
+  "value": {
+    "unadjusted_start": [
+      20240110.0
+    ],
+    "unadjusted_end": [
+      20250218.0
+    ],
+    "adjusted_start": [
+      20240110.0
+    ],
+    "adjusted_end": [
+      20250218.0
+    ],
+    "reset": [
+      20240110.0
+    ],
+    "fixing": [
+      20240108.0
+    ],
+    "payment_index": [
+      0.0
+    ],
+    "year_fraction": [
+      1.125
+    ],
+    "payment": [
+      20250220.0
+    ]
+  },
+  "speed": {
+    "Apple M4 Pro, Darwin arm64": {
+      "environment": "clang 23.1.7",
+      "cpu_time_ns": 612.725
+    }
+  }
+}

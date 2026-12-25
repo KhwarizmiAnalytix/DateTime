@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "suite": "datetime",
+  "case": "swap_schedule/WednesdayRoll",
+  "language": "cpp",
+  "tolerance": {
+    "absolute": 0.0,
+    "relative": 4.440892098500626e-16,
+    "speed": 0.15
+  },
+  "value": {
+    "unadjusted_start": [
+      20240103.0,
+      20240117.0
+    ],
+    "unadjusted_end": [
+      20240117.0,
+      20240131.0
+    ],
+    "adjusted_start": [
+      20240103.0,
+      20240117.0
+    ],
+    "adjusted_end": [
+      20240117.0,
+      20240131.0
+    ],
+    "reset": [
+      20240103.0,
+      20240117.0
+    ],
+    "fixing": [
+      20240101.0,
+      20240115.0
+    ],
+    "payment_index": [
+      0.0,
+      1.0
+    ],
+    "year_fraction": [
+      0.03888888888888889,
+      0.03888888888888889
+    ],
+    "payment": [
+      20240119.0,
+      20240202.0
+    ]
+  },
+  "speed": {
+    "Apple M4 Pro, Darwin arm64": {
+      "environment": "clang 23.1.7",
+      "cpu_time_ns": 1165.1
+    }
+  }
+}

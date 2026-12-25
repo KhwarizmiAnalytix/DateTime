@@ -18,8 +18,8 @@ from .conftest import (
     day_count,
     DAY_COUNT_TEXT,
     day_count_text,
+    input_rows,
     kdt,
-    strata_rows,
 )
 
 #: day_count_fraction_enum is not bound: its names come from the C++ header.
@@ -46,7 +46,7 @@ def random_periods(n: int = 300) -> list[tuple[dt.date, dt.date]]:
 
 
 def test_every_day_count_is_tested() -> None:
-    strata = {r[0] for r in strata_rows("day_counts.inc", "STRATA_DCF")}
+    strata = {r[0] for r in input_rows("day_counts.inc", "INPUT_DAY_COUNT")}
     assert strata | NOT_IN_STRATA == {t.name for t in T}
 
 

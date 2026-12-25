@@ -637,11 +637,10 @@ The standalone suite includes the calendar and schedule tests in
 The earlier tests for parent-project models and Market data are available at
 `9955a69`. The tests in `Testing/LegacyPython/` still need the parent bindings.
 
-BDC, DCF, vanilla and FX-reset schedule correctness fixtures can be regenerated
-using a pinned OpenGamma Strata reference. The C++ tests run offline;
-Java/Maven are needed only to
-regenerate the fixtures. See [reference tooling, mappings, and coverage
-limits](Testing/Reference/strata/README.md).
+The CTest `datetime.xbench` compares day counts, business days, rolls and schedules with
+OpenGamma Strata 2.12.78, in C++ and Python, and times every case. It needs
+[XBench](https://github.com/KhwarizmiAnalytix/XBench) and runs offline. See
+[the cases, mappings and what is left out](Testing/Reference/xbench/README.md).
 
 ## Related projects
 
