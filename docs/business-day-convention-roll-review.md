@@ -97,10 +97,9 @@ different calendars. Silently selecting one would be ambiguous.
 
 ## Where the caller needs a different maturity rule
 
-Market's `src/rate/rate_observation.cpp` and
-`src/curve/forecasting/forecasting_curve_options.cpp` both call `roll` with
-an effective date and an index tenor. The term index carries one
-`maturity_adjustment_` string. The choice of string matters.
+Market's `index_conventions::maturity_from` in `src/index/index_conventions.cpp`
+calls `maturity_adjustment_->roll` with an effective date and an index tenor.
+The adjustment rule determines how the index handles month-end dates.
 
 For the stored EUR-EURIBOR-1M observation effective 2023-12-29, plain
 `MODFOLLOWING,EUTA` produced 2024-01-29. The fixture expects 2024-01-31.

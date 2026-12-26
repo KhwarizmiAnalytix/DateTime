@@ -95,8 +95,9 @@ enum class day_count_fraction_enum : int
          otherwise 365. Distinct from ACT/ACT ISDA, which splits at 1 January. */
     ACT_ACT_AFB = 21,
 
-    /**< 30E/360 ISDA (ISDA 2006 §4.16(f)): like 30E/360 (Eurobond) but additionally
-         treats the last day of February as 30 for both endpoints, unconditionally. */
+    /**< 30E/360 ISDA (ISDA 2006 §4.16(h)): like 30E/360 (Eurobond) but additionally
+         treats the last day of February as 30 for both endpoints, except an end that is
+         the maturity date of the day_count_context. Without a context there is no exception. */
     B_30E_360_ISDA = 22,
 
     /**< ACT/365L (FpML §4.16(i)): denominator is 366 when the end-date's year is a leap
@@ -105,7 +106,7 @@ enum class day_count_fraction_enum : int
     ACT_365L = 23,
 
     /**< 30U/360 (Strata THIRTY_U_360, no EOM): identical to Bond Basis (ISDA US rules,
-         ISDA 2006 §4.16(a)). No February end-of-month adjustment. */
+         ISDA 2006 §4.16(f)). No February end-of-month adjustment. */
     B_30U_360_NOEOM = 24,
 
     /**< NL/360: actual days excluding any Feb-29 in (start, end], denominator 360. */

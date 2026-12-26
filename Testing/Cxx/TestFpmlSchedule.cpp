@@ -10,13 +10,14 @@
 #include "calendar/calendar_single.h"
 #include "fixture_path.h"
 
-#include "tinyxml2.h"
+#include "adapters/xml.h"
 #include <gtest/gtest.h>
 
 #include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -27,11 +28,23 @@
 namespace
 {
 namespace dt  = datetime;
-using element = tinyxml2::XMLElement;
+using element = serialization::adapters::xml_element;
+
+const element* find_child(const element& parent, std::string_view name)
+{
+    for (const auto& nested : parent.children)
+    {
+        if (nested.name == name)
+        {
+            return &nested;
+        }
+    }
+    return nullptr;
+}
 
 const element& child(const element& parent, const char* name)
 {
-    const auto* result = parent.FirstChildElement(name);
+    const auto* result = find_child(parent, name);
     if (!result)
     {
         throw std::invalid_argument(std::string("Missing FpML element: ") + name);
@@ -41,21 +54,21 @@ const element& child(const element& parent, const char* name)
 
 std::string text(const element& value)
 {
-    if (!value.GetText())
+    if (value.text.empty())
     {
-        throw std::invalid_argument(std::string("Empty FpML element: ") + value.Name());
+        throw std::invalid_argument("Empty FpML element: " + value.name);
     }
-    return value.GetText();
+    return value.text;
 }
 
 std::string attribute(const element& value, const char* name)
 {
-    const auto* result = value.Attribute(name);
-    if (!result)
+    const auto found = value.attributes.find(name);
+    if (found == value.attributes.end())
     {
         throw std::invalid_argument(std::string("Missing FpML attribute: ") + name);
     }
-    return result;
+    return found->second;
 }
 
 int integer(const element& value)
@@ -131,24 +144,19 @@ struct date_offset
     dt::ptr_const<dt::business_day_convention> adjustment_;
 };
 
-// Test-only adapter for the checked-in parametric FpML examples. XML parsing and
+// Test-only adapter for the checked-in parametric FpML examples. XML reading and
 // reference resolution stay outside the public DateTime schedule API.
 class fpml_fixture
 {
 public:
-    explicit fpml_fixture(std::string_view xml)
+    explicit fpml_fixture(std::string_view xml) : document_(serialization::adapters::read_xml(xml))
     {
-        if (document_.Parse(xml.data(), xml.size()) != tinyxml2::XML_SUCCESS)
-        {
-            throw std::invalid_argument("Malformed FpML XML");
-        }
-        const auto* root = document_.RootElement();
-        if (!root || std::string_view(root->Name()) != "dataDocument" ||
-            attribute(*root, "xmlns") != "http://www.fpml.org/FpML-5/confirmation")
+        if (document_->name != "dataDocument" ||
+            document_->namespace_uri != "http://www.fpml.org/FpML-5/confirmation")
         {
             throw std::invalid_argument("Expected FpML confirmation dataDocument");
         }
-        index(*root);
+        index(*document_);
         // Illustrative, explicit calendars, not historical market holiday data.
         calendars_.emplace("FRPA",
             dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY,
@@ -166,12 +174,13 @@ public:
 
     std::vector<loaded_leg> build() const
     {
-        const auto&             swap = child(child(*document_.RootElement(), "trade"), "swap");
         std::vector<loaded_leg> result;
-        for (auto* stream = swap.FirstChildElement("swapStream"); stream;
-            stream        = stream->NextSiblingElement("swapStream"))
+        for (const auto& stream : child(child(*document_, "trade"), "swap").children)
         {
-            result.push_back(build_leg(*stream));
+            if (stream.name == "swapStream")
+            {
+                result.push_back(build_leg(stream));
+            }
         }
         if (result.empty())
         {
@@ -183,24 +192,23 @@ public:
 private:
     void index(const element& node)
     {
-        if (const auto* id = node.Attribute("id"))
+        if (const auto id = node.attributes.find("id"); id != node.attributes.end())
         {
-            if (!ids_.emplace(id, &node).second)
+            if (!ids_.emplace(id->second, &node).second)
             {
                 throw std::invalid_argument("Duplicate FpML id");
             }
         }
-        for (const auto* nested = node.FirstChildElement(); nested;
-            nested              = nested->NextSiblingElement())
+        for (const auto& nested : node.children)
         {
-            index(*nested);
+            index(nested);
         }
     }
 
     const element& reference(const element& value, const char* expected) const
     {
         const auto found = ids_.find(attribute(value, "href"));
-        if (found == ids_.end() || std::string_view(found->second->Name()) != expected)
+        if (found == ids_.end() || found->second->name != expected)
         {
             throw std::invalid_argument("Unresolved or wrong-type FpML reference");
         }
@@ -209,8 +217,8 @@ private:
 
     dt::ptr_const<dt::calendar> calendar(const element& value) const
     {
-        const auto* centers = value.FirstChildElement("businessCenters");
-        if (const auto* ref = value.FirstChildElement("businessCentersReference"))
+        const auto* centers = find_child(value, "businessCenters");
+        if (const auto* ref = find_child(value, "businessCentersReference"))
         {
             centers = &reference(*ref, "businessCenters");
         }
@@ -219,10 +227,9 @@ private:
             return nullptr;
         }
         std::vector<dt::ptr_const<dt::calendar>> selected;
-        for (const auto* center = centers->FirstChildElement("businessCenter"); center;
-            center              = center->NextSiblingElement("businessCenter"))
+        for (const auto& center : centers->children)
         {
-            const auto found = calendars_.find(text(*center));
+            const auto found = calendars_.find(text(center));
             if (found == calendars_.end())
             {
                 throw std::invalid_argument("Unknown FpML business center");
@@ -300,7 +307,7 @@ private:
         result.reference_      = attribute(child(value, "dateRelativeTo"), "href");
         const auto  unit       = text(child(value, "period"));
         const auto  multiplier = integer(child(value, "periodMultiplier"));
-        const auto* day_type   = value.FirstChildElement("dayType");
+        const auto* day_type   = find_child(value, "dayType");
         if (unit == "D")
         {
             const bool business = day_type && text(*day_type) == "Business";
@@ -320,11 +327,11 @@ private:
             result.offset_ = frequency(value);
         }
         result.date_adjustments_ = adjustment(value);
-        if (const auto* extra = value.FirstChildElement("relativeDateAdjustments"))
+        if (const auto* extra = find_child(value, "relativeDateAdjustments"))
         {
             result.relative_date_adjustments_ = adjustment(*extra);
         }
-        if (const auto* cached = value.FirstChildElement("adjustedDate"))
+        if (const auto* cached = find_child(value, "adjustedDate"))
         {
             result.adjusted_date_ = dt::date::from_string(text(*cached));
         }
@@ -334,7 +341,7 @@ private:
     dt::adjustable_or_relative_date endpoint(
         const element& dates, const char* absolute, const char* relative) const
     {
-        if (const auto* value = dates.FirstChildElement(absolute))
+        if (const auto* value = find_child(dates, absolute))
         {
             return dt::date::from_string(text(child(*value, "unadjustedDate")));
         }
@@ -360,23 +367,23 @@ private:
             .with_roll_convention(dt::business_day_convention::from_string(roll))
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
                 dt::from_string(text(child(calculation, "dayCountFraction")))));
-        if (const auto* effective = dates.FirstChildElement("effectiveDate"))
+        if (const auto* effective = find_child(dates, "effectiveDate"))
         {
             builder.with_effective_date_adjustments(
                 adjustment(child(*effective, "dateAdjustments")));
         }
-        if (const auto* termination = dates.FirstChildElement("terminationDate"))
+        if (const auto* termination = find_child(dates, "terminationDate"))
         {
             builder.with_termination_date_adjustments(
                 adjustment(child(*termination, "dateAdjustments")));
         }
-        if (dates.FirstChildElement("relativeEffectiveDate") ||
-            dates.FirstChildElement("relativeTerminationDate"))
+        if (find_child(dates, "relativeEffectiveDate") ||
+            find_child(dates, "relativeTerminationDate"))
         {
             std::map<std::string, dt::adjustable_or_relative_date> inputs;
             for (const auto& [id, value] : ids_)
             {
-                const auto name = std::string_view(value->Name());
+                const auto& name = value->name;
                 if (name == "tradeDate")
                 {
                     inputs.emplace(id, dt::date::from_string(text(*value)));
@@ -388,7 +395,7 @@ private:
                 else if (name == "effectiveDate" || name == "terminationDate")
                 {
                     auto resolved = dt::date::from_string(text(child(*value, "unadjustedDate")));
-                    if (const auto* rule = value->FirstChildElement("dateAdjustments"))
+                    if (const auto* rule = find_child(*value, "dateAdjustments"))
                     {
                         resolved = adjustment(*rule)->adjust(resolved);
                     }
@@ -407,7 +414,7 @@ private:
         payments.payment_frequency_ = frequency(child(pay, "paymentFrequency"));
         payments.pay_relative_to_   = relative_to(child(pay, "payRelativeTo"));
         dt::ptr_const<dt::business_day_convention> payment_lag;
-        if (const auto* lag = pay.FirstChildElement("paymentDaysOffset"))
+        if (const auto* lag = find_child(pay, "paymentDaysOffset"))
         {
             const auto parsed = offset(*lag);
             payment_lag =
@@ -416,7 +423,7 @@ private:
         payments.payment_days_offset_ = dt::business_day_convention_sequence::compose(
             payment_lag, adjustment(child(pay, "paymentDatesAdjustments")));
         builder.with_payments(payments);
-        const auto*                    resets = stream.FirstChildElement("resetDates");
+        const auto*                    resets = find_child(stream, "resetDates");
         std::optional<dt::reset_dates> rate_resets;
         if (resets)
         {
@@ -445,7 +452,7 @@ private:
             builder.with_resets(rate_resets);
         }
         dt::principal_exchange_dates exchanges;
-        if (const auto* terms = stream.FirstChildElement("principalExchanges"))
+        if (const auto* terms = find_child(stream, "principalExchanges"))
         {
             exchanges.initial_exchange_      = boolean(child(*terms, "initialExchange"));
             exchanges.intermediate_exchange_ = boolean(child(*terms, "intermediateExchange"));
@@ -454,7 +461,7 @@ private:
         }
         std::string                currency;
         std::optional<std::string> reference_currency;
-        if (const auto* linked = calculation.FirstChildElement("fxLinkedNotionalSchedule"))
+        if (const auto* linked = find_child(calculation, "fxLinkedNotionalSchedule"))
         {
             const auto& notional =
                 reference(child(*linked, "constantNotionalScheduleReference"), "notionalSchedule");
@@ -479,7 +486,7 @@ private:
             fx.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
                 dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps)),
                 parsed.adjustment_);
-            fx.initial_notional_known_ = linked->FirstChildElement("initialValue") != nullptr;
+            fx.initial_notional_known_ = find_child(*linked, "initialValue") != nullptr;
             builder.with_fx_resets(fx);
             const auto& interim = child(*linked, "varyingNotionalInterimExchangePaymentDates");
             if (&reference(child(interim, "dateRelativeTo"), "paymentDates") != &pay)
@@ -497,11 +504,11 @@ private:
             currency = text(child(
                 child(child(calculation, "notionalSchedule"), "notionalStepSchedule"), "currency"));
         }
-        if (const auto* method = calculation.FirstChildElement("compoundingMethod");
+        if (const auto* method = find_child(calculation, "compoundingMethod");
             method && text(*method) != "None")
         {
             builder.with_compounding(true);
-            if (const auto* first = dates.FirstChildElement("firstCompoundingPeriodEndDate"))
+            if (const auto* first = find_child(dates, "firstCompoundingPeriodEndDate"))
             {
                 builder.with_first_compounding_period_end_date(dt::date::from_string(text(*first)));
             }
@@ -510,7 +517,7 @@ private:
             attribute(dates, "id"), currency, reference_currency, dt::schedule(builder.create())};
     }
 
-    tinyxml2::XMLDocument                                        document_;
+    std::unique_ptr<const element>                               document_;
     std::unordered_map<std::string, const element*>              ids_;
     std::unordered_map<std::string, dt::ptr_const<dt::calendar>> calendars_;
 };
@@ -824,7 +831,7 @@ TEST(FpmlSchedule, RejectsMalformedOrUnsupportedFpmlInput)
 {
     {
         SCOPED_TRACE("malformed or unsupported XML");
-        EXPECT_THROW((void)fpml_fixture("<dataDocument>"), std::invalid_argument);
+        EXPECT_THROW((void)fpml_fixture("<dataDocument>"), serialization::serialization_error);
         const auto original        = read_fixture("ird-ex01-vanilla-swap.xml");
         const auto wrong_namespace = replace_once(
             original, "xmlns=\"http://www.fpml.org/FpML-5/confirmation\"", "xmlns=\"urn:unknown\"");

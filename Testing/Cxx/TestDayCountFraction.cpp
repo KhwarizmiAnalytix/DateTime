@@ -629,8 +629,8 @@ DATETIMETEST(Util, DayCountConvention)
 
 static void grouped_case_DayCountConvention_ThirtyE360IsdaAppliesFebruaryRule()
 {
-    // §4.16(f): last day of February is treated as 30 on both endpoints,
-    // unconditionally. Plain 30E/360 (§4.16(e)) has no such rule.
+    // ISDA 2006 §4.16(h): last day of February is treated as 30 on both endpoints
+    // when no maturity date is given. Plain 30E/360 (§4.16(g)) has no such rule.
     const day_count_fraction e360_isda(day_count_fraction_enum::B_30E_360_ISDA);
     const day_count_fraction e360(day_count_fraction_enum::B_30E_360);
 

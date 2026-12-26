@@ -25,8 +25,8 @@ check using the archive's `confirmation/fpml-main-5-13.xsd` and its included/imp
 schemas. This proves XML schema validity of that fixture; the legacy test adapter
 is described below. The production reader performs this XSD validation at runtime.
 
-`Testing/Cxx/TestFpmlSchedule.cpp` parses the actual XML files at test runtime
-with TinyXML2 11.0.0, resolves IDs/`href` references and business-center lists,
+`Testing/Cxx/TestFpmlSchedule.cpp` reads the actual XML files at test runtime
+with the Serialization library, resolves IDs/`href` references and business-center lists,
 and maps the parametric terms into `schedule_parameters::builder()`. The adapter
 is local to the tests and supports these examples' date structures, including
 the 5.13 relative-date and differing-reset-frequency structures. The existing
@@ -58,11 +58,10 @@ unknown namespaces/calendars, and broken or wrong-type references. Parsing check
 well-formed XML and the mapped terms; the tests do not perform XSD validation,
 currency conversion, notional calculation, cashflow reconciliation or valuation.
 
-The legacy test adapter links TinyXML2 only to the unit-test executable. CMake uses an exact
-installed TinyXML2 11.0.0 package or fetches that pinned version's single-file
-parser; the fallback adds no third-party install rules. Bazel pins the same
-version and declares the XML files as test runfiles. Ordinary tests run offline
-once build dependencies are present. There is no Java/Maven requirement.
+The legacy test adapter links `Serialization::Xml` only to the unit-test executable. CMake uses
+an installed Serialization 2.0.0 package or fetches the pinned commit, which it leaves out of
+DateTime's install. Bazel pins the same commit and declares the XML files as test runfiles.
+Ordinary tests run offline once build dependencies are present. There is no Java/Maven requirement.
 
 Run from the repository root:
 

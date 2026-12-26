@@ -25,7 +25,7 @@ target_include_directories(
 )
 target_link_libraries(
   DateTimeCxxTests PRIVATE DateTime::DateTime GTest::gtest_main
-                           tinyxml2::tinyxml2
+                           Serialization::Xml
 )
 if(DATETIME_ENABLE_FPML)
   target_link_libraries(DateTimeCxxTests PRIVATE DateTime::Fpml)

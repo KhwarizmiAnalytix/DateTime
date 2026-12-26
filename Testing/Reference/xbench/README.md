@@ -66,7 +66,9 @@ event linkage, not cashflow amounts.
 
 - `IMMNZD` in a month whose 9th is a Wednesday. Strata rolls to the 9th; DateTime follows FpML,
   "the first Wednesday after the ninth", and rolls to the 16th (`TestImmConvention.cpp`).
-- `TBILL`. Strata takes the Monday on or after the date; DateTime takes the Monday of its week.
+- `TBILL`. Strata takes the Monday on or after the date, so a weekly roll skips the auction after a
+  Tuesday one. DateTime takes the Monday of the date's week, which gives every Treasury auction
+  (`TestIsdaFpmlReferences.cpp`).
 - `IMMCDS` and `FRN`, which Strata does not have.
 - `ACT_29`, `ACT_3656` (a 365.6 denominator), `B_1_2` and `B_1_4`, which have no Strata day count.
 - Annual ACT/365L and the maturity exception of 30E/360 ISDA: DateTime's two-date call cannot

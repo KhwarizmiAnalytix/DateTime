@@ -327,8 +327,8 @@ The core library generates dates and weights. `DateTime::Fpml` additionally read
 5.13 Confirmation XML and validates it against the official Recommendation 2
 schemas and implemented semantic checks. Complete business-rule coverage is still
 unfinished. Passing the unit suite is not a claim of 100% FpML conformance.
-The older TinyXML2 adapter remains local to the tests for the three 5.8 fixtures
-and the official 5.13 relative-date example.
+The older adapter, which reads XML through the Serialization library, remains local
+to the tests for the three 5.8 fixtures and the official 5.13 relative-date example.
 
 | FpML term | Public date control |
 | --- | --- |
@@ -519,8 +519,8 @@ Strata 2.12.78: every accrual, fixing, payment and principal exchange date. See
 [the comparison with Strata](../Testing/Reference/xbench/README.md).
 `Testing/Cxx/TestFpmlSchedule.cpp` also builds both legs directly from the actual
 FpML vanilla, cross-currency and FX-reset swap XML examples at test runtime.
-Its test-only TinyXML2 adapter resolves the supported references and maps terms
-into the public builder. Four scenario tests check dates, day counts and
+Its test-only adapter reads the XML through the Serialization library, resolves the
+supported references and maps terms into the public builder. Four scenario tests check dates, day counts and
 principal events, known initial notionals, relative references, compounding
 intervals and invalid XML/references. See the
 [FpML fixture sources, calendars and commands](../Testing/Reference/fpml/README.md).

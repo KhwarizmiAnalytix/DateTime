@@ -30,7 +30,7 @@ enum class dcc_30_360_type : int
     EUROPEAN      = 1,
     EUROPEAN_PLUS = 2,
     US_EOM        = 3,  // 30U/360: February rule, then the 30/360 ISDA rules
-    EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(f): like EUROPEAN + last-of-Feb on both endpoints
+    EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(h): like EUROPEAN + last-of-Feb on both endpoints
 };
 
 // ymd().ok() alone is true for the invalid sentinel.
@@ -87,8 +87,9 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 
     if (meth == dcc_30_360_type::EUROPEAN_ISDA)
     {
-        // §4.16(f): last day of February is treated as 30 for both endpoints,
-        // regardless of whether the other endpoint is also last-of-February.
+        // ISDA 2006 §4.16(h): last day of February is treated as 30 for both endpoints,
+        // regardless of whether the other endpoint is also last-of-February. The exception
+        // for the termination date needs the day_count_context overload of fraction().
         if (start_date.month() == 2 && start_date.is_end_of_month())
         {
             d1 = 30;
@@ -107,7 +108,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     switch (meth)
     {
     case dcc_30_360_type::EUROPEAN_PLUS:
-        // 30E+/360 (ISDA 2006 §4.16(g)): d2=31 rolls to 1st of next month.
+        // 30E+/360 (not an ISDA fraction): d2=31 rolls to 1st of next month.
         if (d2 == 31)
         {
             d2 = 1;

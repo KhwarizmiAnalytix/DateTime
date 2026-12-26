@@ -65,28 +65,25 @@ function(datetime_setup_fpml_xml)
   endif()
 endfunction()
 
-# Only the FpML tests use XML; DateTime's public target has no XML dependency.
+# Only the FpML tests read XML through Serialization; DateTime's public target
+# has no XML dependency.
 function(datetime_setup_test_xml)
-  if(NOT TARGET tinyxml2::tinyxml2)
-    find_package(tinyxml2 11.0.0 EXACT QUIET CONFIG)
+  if(NOT TARGET Serialization::Xml)
+    find_package(Serialization 2.0.0 EXACT QUIET CONFIG)
   endif()
-  if(NOT TARGET tinyxml2::tinyxml2)
+  if(NOT TARGET Serialization::Xml)
+    set(SERIALIZATION_BUILD_TESTING OFF)
     FetchContent_Declare(
-      datetime_tinyxml2
-      GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
-      GIT_TAG 11.0.0
-      GIT_SHALLOW TRUE
-      SOURCE_SUBDIR datetime-source-only
+      Serialization
+      GIT_REPOSITORY https://github.com/KhwarizmiAnalytix/Serialization.git
+      GIT_TAG 8a43033d912a1bc78004f757038fd5792ef3f759
+      GIT_SUBMODULES ""
     )
-    # Populate the single-file parser without adding its tests or install rules.
-    FetchContent_MakeAvailable(datetime_tinyxml2)
-    add_library(
-      datetime_test_xml STATIC "${datetime_tinyxml2_SOURCE_DIR}/tinyxml2.cpp"
+    FetchContent_MakeAvailable(Serialization)
+    # Build only what the tests link, and keep it out of DateTime's install.
+    set_property(
+      DIRECTORY "${serialization_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL ON
     )
-    target_include_directories(
-      datetime_test_xml SYSTEM PUBLIC "${datetime_tinyxml2_SOURCE_DIR}"
-    )
-    add_library(tinyxml2::tinyxml2 ALIAS datetime_test_xml)
   endif()
 endfunction()
 function(datetime_setup_gtest)

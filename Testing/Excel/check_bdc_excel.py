@@ -275,7 +275,9 @@ functions = sorted(
 )
 ok(
     functions
-    == sorted("NEW FROM_STRING ADJUST ROLL ROLL_MARKET_TENOR TO_STRING".split()),
+    == sorted(
+        "ADJUST FROM_STRING IS_UNADJUSTED NEW ROLL ROLL_MARKET_TENOR TO_STRING".split()
+    ),
     f"the functions of the class: {functions}",
 )
 ok(
@@ -288,7 +290,8 @@ ok(set(TEXT) == set(REFERENCE), "the text names every convention")
 
 follow = call(f"{NEW}.NEW", f"FOLLOWING,{CALENDAR}", cell=cell())
 ok(
-    isinstance(follow, str) and follow.startswith(f"BusinessDayConvention[FOLLOWING,{CALENDAR}] "),
+    isinstance(follow, str)
+    and follow.startswith(f"BusinessDayConvention[FOLLOWING,{CALENDAR}] "),
     follow,
 )
 ok(call(f"{NEW}.TO_STRING", follow) == f"FOLLOWING,{CALENDAR}", "the text reads back")

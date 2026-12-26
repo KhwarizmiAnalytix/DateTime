@@ -790,17 +790,20 @@ DATETIMETEST_VOID(IMMConventionTest, IMMThirdWednesday)
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 9, 10)), ::datetime::date(2023, 9, 20));
 }
 
-DATETIMETEST_VOID(IMMConventionTest, IMMNZDFirstWednesdayOnOrAfterNinth)
+DATETIMETEST_VOID(IMMConventionTest, IMMNZDFirstWednesdayAfterNinth)
 {
-    // IMMNZD: first Wednesday on or after the 9th (inclusive).
-    // July 2023: 9th is Sunday, first Wed on/after = 2023-07-12.
+    // IMMNZD (FpML): the first Wednesday after the ninth, which excludes the 9th itself.
+    // July 2023: 9th is Sunday, first Wed after = 2023-07-12.
     auto bdc = business_day_convention::from_string("IMMNZD");
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 1)), ::datetime::date(2023, 7, 12));
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 12)), ::datetime::date(2023, 7, 12));
-    // March 2023: 9th is Thursday, first Wed on/after = 2023-03-15.
+    // March 2023: 9th is Thursday, first Wed after = 2023-03-15.
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 3, 1)), ::datetime::date(2023, 3, 15));
-    // September 2023: 9th is Saturday, first Wed on/after = 2023-09-13.
+    // September 2023: 9th is Saturday, first Wed after = 2023-09-13.
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 9, 1)), ::datetime::date(2023, 9, 13));
+    // September 2026: 9th is a Wednesday, so the roll is a week later.
+    EXPECT_EQ(bdc->adjust(::datetime::date(2026, 9, 1)), ::datetime::date(2026, 9, 16));
+    EXPECT_EQ(bdc->adjust(::datetime::date(2026, 9, 9)), ::datetime::date(2026, 9, 16));
 }
 
 DATETIMETEST_VOID(IMMConventionTest, IMMCADWithUnregisteredCalendarsUsesSaturdaySunday)
@@ -1262,7 +1265,7 @@ DATETIMETEST(Util, DayAdjustment)
 
     // IMM roll convention adjust() paths
     DATETIMETEST_CALL(IMMConventionTest, IMMThirdWednesday)
-    DATETIMETEST_CALL(IMMConventionTest, IMMNZDFirstWednesdayOnOrAfterNinth)
+    DATETIMETEST_CALL(IMMConventionTest, IMMNZDFirstWednesdayAfterNinth)
     DATETIMETEST_CALL(IMMConventionTest, IMMCADWithUnregisteredCalendarsUsesSaturdaySunday)
     DATETIMETEST_CALL(IMMConventionTest, IMMAUDWithUnregisteredCalendarUsesSaturdaySunday)
 

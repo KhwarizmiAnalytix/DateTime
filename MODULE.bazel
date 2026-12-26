@@ -9,7 +9,9 @@ use_repo(cc_configure, "local_config_cc")
 bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "rules_pkg", version = "1.0.1")
 bazel_dep(name = "googletest", version = "1.17.0")
-bazel_dep(name = "tinyxml2", version = "11.0.0")
+# Only the tests read XML through Serialization.
+bazel_dep(name = "xsigma_serialization", version = "2.0.0", dev_dependency = True)
+git_override(module_name = "xsigma_serialization", remote = "https://github.com/KhwarizmiAnalytix/Serialization.git", commit = "8a43033d912a1bc78004f757038fd5792ef3f759")
 bazel_dep(name = "libxml2", version = "2.15.4")
 
 # Local only. Keep standalone builds independent of Logging and its submodules.

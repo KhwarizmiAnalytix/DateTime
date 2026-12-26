@@ -84,6 +84,10 @@ negating the forward result. It then calculates:
 
 after applying the endpoint adjustments below.
 
+In the 2006 ISDA Definitions, `30/360` is section 4.16(f), `30E/360` is 4.16(g)
+and `30E/360 (ISDA)` is 4.16(h). ISDA defines neither `30U/360 EOM` nor `30E+/360`.
+`TestIsdaFpmlReferences.cpp` checks the three against ISDA's own examples.
+
 ### US / Bond Basis
 
 Used by `B_30_360`, `B_30_360_1`, and `B_30U_360_NOEOM`:
@@ -122,7 +126,9 @@ Used by `B_30E_360_ISDA`:
 
 - Set an end or start day of 31 to 30.
 - Set the start day to 30 if it is the final day of February.
-- Set the end day to 30 if it is the final day of February.
+- Set the end day to 30 if it is the final day of February, unless it is the
+  maturity date. The two-date call has no maturity date; schedules pass it in a
+  `day_count_context`.
 
 ## ACT/ACT rules
 
