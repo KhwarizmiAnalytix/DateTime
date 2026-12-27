@@ -81,8 +81,9 @@ TEST(Schedule, CouponAndRatePeriodsShareThePaymentGrid)
     ASSERT_EQ(schedule.coupon_periods(0).size(), 2U);
     EXPECT_EQ(schedule.coupon_periods(0).data(), schedule.periods().data());
     EXPECT_TRUE(schedule.rate_periods(0).empty());
-    EXPECT_EQ(&schedule.rate_periods(1), &rates.periods());
-    EXPECT_EQ(&schedule.coupon_rates(0, 1).periods(), &rates.periods());
+    // Every copy shares the rows.
+    EXPECT_EQ(schedule.rate_periods(1).data(), rates.periods().data());
+    EXPECT_EQ(schedule.coupon_rates(0, 1).periods().data(), rates.periods().data());
     EXPECT_THROW((void)schedule.coupon_rates(0, 2), std::out_of_range);
     EXPECT_THROW((void)schedule.coupon_rates(1, 0), std::out_of_range);
     EXPECT_THROW((void)schedule.rate_periods(2), std::out_of_range);

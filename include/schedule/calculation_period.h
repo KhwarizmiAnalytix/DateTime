@@ -4,12 +4,12 @@
 #ifndef DATETIME_SCHEDULE_CALCULATION_PERIOD_H
 #define DATETIME_SCHEDULE_CALCULATION_PERIOD_H
 
+#include "common/short_vector.h"
 #include "date.h"
 #include "schedule/reset_period.h"
 
 #include <cstddef>
 #include <optional>
-#include <vector>
 
 namespace datetime
 {
@@ -22,9 +22,9 @@ struct calculation_period
     double                     year_fraction_;
     std::optional<std::size_t> payment_index_;
     /// Contractual resets, independent of the benchmark observation periods.
-    std::vector<reset_period> reset_periods_;
-    std::optional<date>       fx_fixing_date_;
-    bool                      is_stub_;
+    util::short_vector<reset_period> reset_periods_;
+    std::optional<date>              fx_fixing_date_;
+    bool                             is_stub_;
 };
 }  // namespace datetime
 

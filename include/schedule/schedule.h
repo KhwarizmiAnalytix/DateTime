@@ -53,7 +53,7 @@ public:
         }
         return rates_.at(group.first_period_ + accrual);
     }
-    const std::vector<rate_period>& rate_periods(std::size_t coupon) const
+    std::span<const rate_period> rate_periods(std::size_t coupon) const
     {
         return rates_.at(coupon).periods();
     }

@@ -135,7 +135,7 @@ Step 4 consists of:
 
 **One long constructor.** The `schedule` constructor resolves, generates, adjusts, classifies, counts and assigns payments in about 150 lines ([schedule.cpp:427](../src/schedule/schedule.cpp#L427)). Named phases would be easier to test. `frequency`, the valid-date check and the null-safe adjustment each exist twice, in `schedule.cpp` and `schedule_extensions.cpp`.
 
-**Reset storage.** Each accrual owns a vector of resets. This accounts for 120 of the remaining 134 allocations on the 30-year leg. One vector on the schedule with an offset per accrual would remove them, but `calculation_period::reset_periods_` is public and Instruments reads it. An accessor such as `resets(period)` should come first.
+**Reset storage (applied for one reset).** Each accrual owned a vector of resets. This accounted for 120 of the remaining 134 allocations on the 30-year leg. `calculation_period::reset_periods_` is now a [`short_vector`](../include/common/short_vector.h), which stores a single reset without allocating. An accrual with several resets still allocates once. One vector on the schedule with an offset per accrual would remove that too, but `reset_periods_` is public and Instruments reads it.
 
 **Not recommended.**
 
