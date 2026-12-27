@@ -1,0 +1,13 @@
+{
+  "kind": "timing",
+  "schema": 1,
+  "suite": "datetime",
+  "case": "day_count/ACT_365_25",
+  "language": "python",
+  "platform": "Apple M4 Pro, Darwin arm64",
+  "device": "cpu",
+  "environment": "CPython 3.13.9",
+  "timings": {
+    "cpu_time_ns": 25138.4
+  }
+}

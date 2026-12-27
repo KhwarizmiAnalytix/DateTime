@@ -1,0 +1,13 @@
+{
+  "kind": "timing",
+  "schema": 1,
+  "suite": "datetime",
+  "case": "swap_schedule/Term",
+  "language": "cpp",
+  "platform": "Apple M4 Pro, Darwin arm64",
+  "device": "cpu",
+  "environment": "clang 23.1.7",
+  "timings": {
+    "cpu_time_ns": 612.725
+  }
+}

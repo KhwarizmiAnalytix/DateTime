@@ -1232,11 +1232,5 @@
     20401011,
     20401108,
     20401213
-  ],
-  "speed": {
-    "Apple M4 Pro, Darwin arm64": {
-      "environment": "clang 23.1.7",
-      "cpu_time_ns": 53598.0
-    }
-  }
+  ]
 }

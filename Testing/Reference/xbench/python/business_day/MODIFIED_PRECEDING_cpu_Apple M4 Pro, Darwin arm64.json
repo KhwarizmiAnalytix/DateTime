@@ -1,0 +1,13 @@
+{
+  "kind": "timing",
+  "schema": 1,
+  "suite": "datetime",
+  "case": "business_day/MODIFIED_PRECEDING",
+  "language": "python",
+  "platform": "Apple M4 Pro, Darwin arm64",
+  "device": "cpu",
+  "environment": "CPython 3.13.9",
+  "timings": {
+    "cpu_time_ns": 226270.0
+  }
+}

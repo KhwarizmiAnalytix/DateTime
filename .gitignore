@@ -50,3 +50,7 @@ build.backup-*/
 
 # Logs emitted by the copied Logging setup pipeline
 logs/
+
+# Written by xbench run for review: xbench accept puts the new files in place
+*.new.json
+*.diff.json

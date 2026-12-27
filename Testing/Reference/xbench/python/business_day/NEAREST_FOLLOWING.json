@@ -1549,11 +1549,5 @@
     20250106,
     20261113,
     20261030
-  ],
-  "speed": {
-    "Apple M4 Pro, Darwin arm64": {
-      "environment": "CPython 3.13.9",
-      "cpu_time_ns": 232700.0
-    }
-  }
+  ]
 }

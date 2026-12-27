@@ -6,7 +6,9 @@ Strata 2.12.78, and times it.
 
 | Path | Holds |
 | --- | --- |
-| `<language>/<case>.json` | Strata's result (`value`), the tolerance, and the time of the case on each machine |
+| `<language>/<case>.json` | Strata's result (`value`) and tolerance |
+| `<language>/<case>_cpu_<platform>.json` | CPU timing on that platform |
+| `<language>/<case>_gpu_<platform>.json` | GPU timing on that platform |
 | `inputs/` | What the cases are given: dates, conventions, calendars and schedule terms. No results |
 
 `Testing/Cxx/RegressionDateTime.cpp` runs the C++ cases. `Testing/Python/regression_datetime.py` runs
@@ -29,13 +31,15 @@ library without instrumentation; other builds compare values only.
 
 ## Change a file
 
-**`value` is Strata's. Never replace it with a result of DateTime.** `xbench` writes a `.new.json` file for
-each case that differs, in its value or in its speed, and `xbench accept` puts all of them in place:
+**`value` is Strata's. Never replace it with a result of DateTime.** `xbench` writes a `.new.json` file
+beside a case when its value differs, and a separate platform timing file when its timing differs.
+Beside each new file, a `.diff.json` file lists only what it changes: the reference, the new number
+and how far apart they are. `xbench accept` puts the new files in place and removes the diffs:
 
 ```sh
 python3 -m xbench compare Testing/Reference/xbench
 python3 -m xbench accept Testing/Reference/xbench
-git diff Testing/Reference/xbench   # only `speed` may change
+git diff Testing/Reference/xbench   # only the timing files may change
 ```
 
 If a value differs, DateTime changed: fix it, or document the difference below. A new case, or a new
