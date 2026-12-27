@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_roll_day.h"
 #include "common/datetime_macros.h"
 #include "schedule/schedule.h"
 #include "schedule_detail.h"
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <variant>
@@ -19,16 +21,16 @@ namespace datetime::schedule_detail
 {
 namespace
 {
-bool valid(const date& value)
-{
-    return !value.invalid() && value.ymd().ok() && date(value.ymd()) == value;
-}
-
-date adjust(const ptr_const<business_day_convention>& rule, const date& value)
+date adjust(const business_day_convention* rule, const date& value)
 {
     const auto result = rule ? rule->adjust(value) : value;
     DATETIME_CHECK_VALUE(valid(result), "Schedule adjustment produced an invalid date");
     return result;
+}
+
+date adjust(const ptr_const<business_day_convention>& rule, const date& value)
+{
+    return adjust(rule.get(), value);
 }
 
 /// Whether @p rule names one day per week, as a weekday or TBILL rule does: over the week from
@@ -207,31 +209,38 @@ private:
     std::map<std::string, bool> visiting_;
 };
 
-std::vector<date> subperiod_grid(date  start,
-    date                               end,
-    const tenor&                       step,
-    std::size_t                        limit,
-    ptr_const<business_day_convention> roll = nullptr)
+std::vector<date> subperiod_grid(
+    date start, date end, const tenor& step, std::size_t limit, const business_day_convention* roll)
 {
-    schedule_parameters parameters;
-    parameters.effective_date_               = start;
-    parameters.termination_date_             = end;
-    parameters.calculation_period_frequency_ = step;
-    parameters.stub_period_type_             = stub_period_type_enum::SHORT_FINAL;
-    parameters.max_periods_                  = limit;
-    parameters.roll_convention_              = std::move(roll);
-    return schedule::generate_unadjusted_dates(parameters);
+    return generate_grid({start,
+        end,
+        std::nullopt,
+        std::nullopt,
+        &step,
+        roll,
+        stub_period_type_enum::SHORT_FINAL,
+        limit});
 }
 }  // namespace
 
 std::pair<date, date> resolve_endpoints(const schedule_parameters& parameters)
 {
+    // Stated dates need no resolver: its maps are keyed by strings.
+    const auto* first = std::get_if<date>(&parameters.effective_date_);
+    const auto* last  = std::get_if<date>(&parameters.termination_date_);
+    if (first && last && parameters.reference_dates_.empty())
+    {
+        DATETIME_CHECK_VALUE(
+            valid(*first) && valid(*last), "Date reference resolves to an invalid date");
+        return {*first, *last};
+    }
     date_resolver resolver(parameters);
     const auto    start = resolver.resolve("effectiveDate");
     return {start, resolver.resolve("terminationDate")};
 }
 
 double year_fraction(const schedule_parameters& parameters,
+    const std::optional<tenor>&                 frequency_terms,
     const calculation_period&                   period,
     bool                                        initial,
     const date&                                 maturity)
@@ -245,6 +254,12 @@ double year_fraction(const schedule_parameters& parameters,
                                                                        : period.unadjusted_start_date_;
     const auto  end     = parameters.use_adjusted_dates_for_day_count_ ? period.adjusted_end_date_
                                                                        : period.unadjusted_end_date_;
+    if (!parameters.day_count_context_ && counter.type() != day_count_fraction_enum::ACT_ACT_ICMA &&
+        counter.type() != day_count_fraction_enum::ACT_365L &&
+        counter.type() != day_count_fraction_enum::B_30E_360_ISDA)
+    {
+        return counter.fraction(start, end);  // Reads no coupon terms.
+    }
     day_count_context context;
     if (parameters.day_count_context_)
     {
@@ -280,9 +295,9 @@ double year_fraction(const schedule_parameters& parameters,
     }
     context.maturity_date_   = context.maturity_date_.value_or(maturity);
     context.coupon_end_date_ = context.coupon_end_date_.value_or(end);
-    if (context.coupons_per_year_ == 0.0 && parameters.calculation_period_frequency_)
+    if (context.coupons_per_year_ == 0.0 && frequency_terms)
     {
-        const auto& frequency_value = *parameters.calculation_period_frequency_;
+        const auto& frequency_value = *frequency_terms;
         const auto [months, count]  = frequency(frequency_value);
         context.coupons_per_year_ =
             months ? 12.0 / static_cast<double>(count)
@@ -292,7 +307,7 @@ double year_fraction(const schedule_parameters& parameters,
     if (counter.type() == day_count_fraction_enum::ACT_ACT_ICMA &&
         context.reference_periods_.empty())
     {
-        DATETIME_CHECK_VALUE(parameters.calculation_period_frequency_,
+        DATETIME_CHECK_VALUE(frequency_terms,
             "ICMA requires a periodic frequency or explicit nominal coupon context");
         if (!period.is_stub_)
         {
@@ -300,7 +315,7 @@ double year_fraction(const schedule_parameters& parameters,
         }
         else
         {
-            const auto& step = *parameters.calculation_period_frequency_;
+            const auto& step = *frequency_terms;
             const bool  backwards =
                 initial && parameters.stub_period_type_ != stub_period_type_enum::SHORT_FINAL &&
                 parameters.stub_period_type_ != stub_period_type_enum::LONG_FINAL;
@@ -497,6 +512,7 @@ groups group_calculation_periods(const schedule_parameters& parameters,
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const schedule_parameters&             parameters,
     const std::vector<date>&               dates,
+    const std::vector<std::size_t>&        kept,
     const std::vector<calculation_period>& periods)
 {
     if (!parameters.payments_)
@@ -511,7 +527,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     std::vector<std::pair<std::size_t, std::size_t>> result;
     if (payment.term_)
     {
-        return {{0, dates.size() - 1}};
+        return {{0, periods.size()}};
     }
     if (payment.group_calculation_periods_)
     {
@@ -521,7 +537,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     {
         DATETIME_CHECK_VALUE(!payment.first_payment_date_ && !payment.last_regular_payment_date_,
             "Payment stub boundaries require payment_frequency_");
-        for (std::size_t i = 0; i + 1 < dates.size(); ++i)
+        for (std::size_t i = 0; i < periods.size(); ++i)
         {
             result.emplace_back(i, 1);
         }
@@ -533,10 +549,9 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const auto pay     = frequency(*payment.payment_frequency_);
     DATETIME_CHECK_VALUE(pay.first == accrual.first && pay.second % accrual.second == 0,
         "Payment frequency must be an integral multiple of the calculation frequency");
-    auto grid_parameters                          = parameters;
-    grid_parameters.calculation_period_frequency_ = payment.payment_frequency_;
-    grid_parameters.explicit_unadjusted_dates_.clear();
-    grid_parameters.explicit_adjusted_dates_.clear();
+    std::optional<date> regular_start = parameters.first_regular_period_start_date_;
+    std::optional<date> regular_end   = parameters.last_regular_period_end_date_;
+    auto                stub          = parameters.stub_period_type_;
     if (payment.first_payment_date_ || payment.last_regular_payment_date_)
     {
         const bool in_advance =
@@ -545,33 +560,48 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
         {
             DATETIME_CHECK_VALUE(*payment.first_payment_date_ == dates.front(),
                 "An advance first payment must reference the first calculation start");
-            grid_parameters.first_regular_period_start_date_ =
-                parameters.first_regular_period_start_date_;
         }
         else
         {
-            grid_parameters.first_regular_period_start_date_ = payment.first_payment_date_;
+            regular_start = payment.first_payment_date_;
         }
-        grid_parameters.last_regular_period_end_date_ = payment.last_regular_payment_date_;
+        regular_end = payment.last_regular_payment_date_;
         if (in_advance && payment.last_regular_payment_date_)
         {
-            const auto regular_end = adjust(parameters.roll_convention_,
+            const auto end = adjust(parameters.roll_convention_,
                 *payment.last_regular_payment_date_ + *payment.payment_frequency_);
-            DATETIME_CHECK_VALUE(regular_end <= dates.back(),
-                "Last regular advance payment extends beyond termination");
-            grid_parameters.last_regular_period_end_date_ =
-                regular_end == dates.back() ? std::nullopt : std::optional<date>(regular_end);
+            DATETIME_CHECK_VALUE(
+                end <= dates.back(), "Last regular advance payment extends beyond termination");
+            regular_end = end == dates.back() ? std::nullopt : std::optional<date>(end);
         }
-        grid_parameters.stub_period_type_ = stub_period_type_enum::NONE;
+        stub = stub_period_type_enum::NONE;
     }
-    const auto  boundaries = schedule::generate_unadjusted_dates(grid_parameters);
-    std::size_t previous   = 0;
+    const auto boundaries = generate_grid({dates.front(),
+        dates.back(),
+        regular_start,
+        regular_end,
+        &*payment.payment_frequency_,
+        parameters.roll_convention_.get(),
+        stub,
+        parameters.max_periods_});
+    result.reserve(boundaries.size());
+    std::size_t previous = 0;
     for (std::size_t i = 1; i < boundaries.size(); ++i)
     {
         const auto found = std::lower_bound(dates.begin(), dates.end(), boundaries[i]);
         DATETIME_CHECK_VALUE(found != dates.end() && *found == boundaries[i],
             "Payment boundaries must coincide with calculation boundaries");
-        const auto end = static_cast<std::size_t>(found - dates.begin());
+        auto end = static_cast<std::size_t>(found - dates.begin());
+        if (!kept.empty())
+        {
+            // A dropped payment boundary moves to the one its accrual joined. A payment left
+            // without accruals joins the next payment in the same way.
+            end = kept[end];
+            if (end == previous)
+            {
+                continue;
+            }
+        }
         DATETIME_CHECK_VALUE(end > previous, "Payment groups must advance");
         result.emplace_back(previous, end - previous);
         previous = end;
@@ -610,33 +640,39 @@ void build_resets_per_period(const schedule_parameters& parameters,
             "Month-based resets require a month-based calculation period frequency");
         divided = !accrual || !same_frequency(*reset.reset_frequency_, *accrual);
     }
-    std::size_t observations = 0;
+    std::size_t                        observations = 0;
+    std::vector<std::pair<date, date>> intervals;
     for (std::size_t i = 0; i < periods.size(); ++i)
     {
         auto&      period = periods[i];
         const bool stub   = period.is_stub_ && (i == 0 || i + 1 == periods.size());
-        std::vector<std::pair<date, date>> intervals;
+        intervals.clear();
         if (divided && !stub)
         {
-            schedule_parameters sub;
-            sub.effective_date_                       = period.unadjusted_start_date_;
-            sub.termination_date_                     = period.unadjusted_end_date_;
-            sub.calculation_period_frequency_         = reset.reset_frequency_;
-            sub.stub_period_type_                     = stub_period_type_enum::SHORT_FINAL;
-            sub.calculation_period_dates_adjustments_ = reset.reset_dates_adjustments_;
-            sub.max_periods_                          = parameters.max_periods_;
-            if (month_based && !frequency(*reset.reset_frequency_).first)
+            const bool combine = month_based && !frequency(*reset.reset_frequency_).first;
+            auto       dates   = subperiod_grid(period.unadjusted_start_date_,
+                period.unadjusted_end_date_,
+                *reset.reset_frequency_,
+                parameters.max_periods_,
+                !combine && accrual ? parameters.roll_convention_.get() : nullptr);
+            for (auto& value : dates)
             {
-                sub.combine_equal_adjusted_dates_ = true;
+                value = reset.reset_dates_adjustments_
+                            ? reset.reset_dates_adjustments_->adjust(value)
+                            : value;
             }
-            else if (accrual)
+            if (combine && dates.front() != dates.back())
             {
-                sub.roll_convention_ = parameters.roll_convention_;
+                dates.erase(std::unique(dates.begin(), dates.end()), dates.end());
             }
-            const schedule parts(sub);
-            for (const auto& part : parts.periods())
+            for (std::size_t j = 0; j < dates.size(); ++j)
             {
-                intervals.emplace_back(part.adjusted_start_date_, part.adjusted_end_date_);
+                DATETIME_CHECK_VALUE(valid(dates[j]) && (j == 0 || dates[j] > dates[j - 1]),
+                    "Adjusted accrual boundaries must remain strictly increasing");
+                if (j != 0)
+                {
+                    intervals.emplace_back(dates[j - 1], dates[j]);
+                }
             }
         }
         else
@@ -803,7 +839,9 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
         bool prepend_start                       = false;
         if (adjust(parameters.roll_convention_, start) != start)
         {
-            if (parameters.first_regular_period_start_date_)
+            // Combining equal dates can drop the stated boundary, or move the start past it.
+            if (parameters.first_regular_period_start_date_ &&
+                *parameters.first_regular_period_start_date_ > start)
             {
                 reset_grid.effective_date_ = *parameters.first_regular_period_start_date_;
                 prepend_start              = true;
@@ -835,71 +873,81 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
             }
         }
     }
-    std::map<date, date>        known_fixings;
-    date                        previous_reset;
-    date                        previous_fixing;
-    std::size_t                 observations      = 0;
-    bool                        first_observation = true;
-    std::optional<reset_period> term_observation;
+    // Sorted by reset date. Adjusted resets normally ascend, so a new one is appended.
+    std::vector<std::pair<date, date>> known_fixings;
+    std::size_t                        observations      = 0;
+    bool                               first_observation = true;
+    std::optional<reset_period>        term_observation;
+    const bool                         in_advance =
+        reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
+    auto next_observation = observation_dates.begin();  // The first one after the period's start.
     for (auto& period : periods)
     {
-        const auto        start = period.adjusted_start_date_;
-        const auto        end   = period.adjusted_end_date_;
-        std::vector<date> boundaries{start, end};
-        const bool        in_advance =
-            reset.reset_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
+        const auto start = period.adjusted_start_date_;
+        const auto end   = period.adjusted_end_date_;
         if (reset.term_ && term_observation)
         {
             auto observation        = *term_observation;
             observation.start_date_ = start;
             observation.end_date_   = end;
             period.reset_periods_.push_back(observation);
+            continue;
         }
-        else
+        // Periods ascend, so one cursor over the ordered grid replaces a search per period.
+        while (next_observation != observation_dates.end() && *next_observation <= start)
         {
-            if (!observation_dates.empty())
+            ++next_observation;
+        }
+        const auto first = next_observation;
+        while (next_observation != observation_dates.end() && *next_observation < end)
+        {
+            ++next_observation;
+        }
+        const auto count = static_cast<std::size_t>(next_observation - first) + 1;
+        period.reset_periods_.reserve(count);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            DATETIME_CHECK_VALUE(
+                ++observations <= parameters.max_periods_, "Reset schedule exceeds max_periods");
+            const auto at     = static_cast<std::ptrdiff_t>(i);
+            const date from   = i == 0 ? start : first[at - 1];
+            const date to     = i + 1 == count ? end : first[at];
+            date       anchor = in_advance ? from : to;
+            if (!observation_dates.empty() && in_advance && i == 0)
             {
-                boundaries = {start};
-                const auto first =
-                    std::upper_bound(observation_dates.begin(), observation_dates.end(), start);
-                const auto last = std::lower_bound(first, observation_dates.end(), end);
-                boundaries.insert(boundaries.end(), first, last);
-                boundaries.push_back(end);
+                DATETIME_CHECK_VALUE(
+                    first != observation_dates.begin(), "Missing reset before accrual start");
+                anchor = *(first - 1);
             }
-            // Every interior boundary came directly from the observation grid.
-            period.reset_periods_.reserve(boundaries.size() - 1);
-            for (std::size_t i = 0; i + 1 < boundaries.size(); ++i)
+            else if (!observation_dates.empty() && !in_advance && i + 1 == count)
             {
-                DATETIME_CHECK_VALUE(++observations <= parameters.max_periods_,
-                    "Reset schedule exceeds max_periods");
-                date anchor = in_advance ? boundaries[i] : boundaries[i + 1];
-                if (!observation_dates.empty() &&
-                    (in_advance ? i == 0 : i + 2 == boundaries.size()))
-                {
-                    if (in_advance)
-                    {
-                        auto found = std::upper_bound(
-                            observation_dates.begin(), observation_dates.end(), anchor);
-                        DATETIME_CHECK_VALUE(found != observation_dates.begin(),
-                            "Missing reset before accrual start");
-                        anchor = *--found;
-                    }
-                    else
-                    {
-                        const auto found = std::lower_bound(
-                            observation_dates.begin(), observation_dates.end(), anchor);
-                        DATETIME_CHECK_VALUE(
-                            found != observation_dates.end(), "Missing reset after accrual end");
-                        anchor = *found;
-                    }
-                }
-                if (reset.term_)
-                {
-                    anchor = in_advance ? periods.front().adjusted_start_date_
-                                        : periods.back().adjusted_end_date_;
-                }
-                auto reset_date = adjust(reset.reset_dates_adjustments_, anchor);
-                auto fixing     = adjust(reset.fixing_dates_, reset_date);
+                DATETIME_CHECK_VALUE(
+                    next_observation != observation_dates.end(), "Missing reset after accrual end");
+                anchor = *next_observation;
+            }
+            if (reset.term_)
+            {
+                anchor = in_advance ? periods.front().adjusted_start_date_
+                                    : periods.back().adjusted_end_date_;
+            }
+            const auto reset_date = adjust(reset.reset_dates_adjustments_, anchor);
+            // Preserve the first fixing (including its override) on duplicate reset dates.
+            auto known = known_fixings.end();
+            if (!known_fixings.empty() && reset_date <= known_fixings.back().first)
+            {
+                known = std::lower_bound(known_fixings.begin(),
+                    known_fixings.end(),
+                    reset_date,
+                    [](const auto& entry, const date& value) { return entry.first < value; });
+            }
+            date fixing;
+            if (known != known_fixings.end() && known->first == reset_date)
+            {
+                fixing = known->second;
+            }
+            else
+            {
+                fixing = adjust(reset.fixing_dates_, reset_date);
                 if (first_observation)
                 {
                     if (reset.initial_fixing_date_)
@@ -913,29 +961,20 @@ void build_resets(const schedule_parameters& parameters, std::vector<calculation
                     DATETIME_CHECK_VALUE(valid(fixing), "Initial fixing date is invalid");
                     first_observation = false;
                 }
-                // Preserve the first fixing (including its override) on duplicate reset dates.
                 if (reset.reset_dates_adjustments_)
                 {
-                    // A custom adjustment may map nonadjacent anchors to the same day.
-                    fixing = known_fixings.try_emplace(reset_date, fixing).first->second;
-                }
-                else if (reset_date == previous_reset)
-                {
-                    fixing = previous_fixing;
+                    known_fixings.insert(known, {reset_date, fixing});
                 }
                 else
                 {
-                    // Unadjusted observations are ordered, so duplicates are adjacent.
-                    previous_reset  = reset_date;
-                    previous_fixing = fixing;
+                    known_fixings.assign(1, {reset_date, fixing});  // Duplicates are adjacent.
                 }
-                period.reset_periods_.push_back(
-                    {boundaries[i], boundaries[i + 1], reset_date, fixing});
             }
-            if (reset.term_)
-            {
-                term_observation = period.reset_periods_.front();
-            }
+            period.reset_periods_.push_back({from, to, reset_date, fixing});
+        }
+        if (reset.term_)
+        {
+            term_observation = period.reset_periods_.front();
         }
     }
 }
@@ -1112,6 +1151,34 @@ std::vector<principal_exchange> build_principal(const schedule_parameters& param
     return result;
 }
 
+namespace
+{
+/// The roll of a month-based grid that starts at @p start inside a leg without a roll convention.
+/// Such a leg steps from one anchor and so keeps its day: 31 Jan, 29 Feb, 31 Mar. A grid that
+/// starts again on the short month needs that day stated; a start off the leg's grid keeps its own.
+business_day_convention_roll_day anchor_roll(const schedule_parameters& parameters,
+    const std::vector<calculation_period>&                              periods,
+    const date&                                                         start)
+{
+    const auto& accrual = parameters.calculation_period_frequency_;
+    if (!accrual || frequency(*accrual).first)
+    {
+        const bool backwards =
+            parameters.stub_period_type_ == stub_period_type_enum::SHORT_INITIAL ||
+            parameters.stub_period_type_ == stub_period_type_enum::LONG_INITIAL;
+        const auto                       anchor = backwards ? periods.back().unadjusted_end_date_
+                                                            : parameters.first_regular_period_start_date_.value_or(
+                                            periods.front().unadjusted_start_date_);
+        business_day_convention_roll_day roll(anchor.day(), false);
+        if (roll.adjust(start) == start)
+        {
+            return roll;
+        }
+    }
+    return business_day_convention_roll_day(start.day(), false);
+}
+}  // namespace
+
 std::vector<compounding_period> build_compounding(const schedule_parameters& parameters,
     const std::vector<calculation_period>&                                   periods,
     const std::vector<payment_calculation_period>&                           payments)
@@ -1126,19 +1193,49 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
         return result;
     }
     DATETIME_CHECK_VALUE(parameters.payments_.has_value(), "Compounding requires payments");
-    const auto step = parameters.compounding_frequency_ ? parameters.compounding_frequency_
-                                                        : parameters.calculation_period_frequency_;
+    const auto& accrual = parameters.calculation_period_frequency_;
+    const auto  step =
+        parameters.compounding_frequency_ ? parameters.compounding_frequency_ : accrual;
     DATETIME_CHECK_VALUE(step, "Compounding requires a frequency");
-    (void)frequency(*step);
-    auto compounding_parameters                          = parameters;
-    compounding_parameters.calculation_period_frequency_ = step;
+    const bool month_based = frequency(*step).first;
+    // At the accrual frequency the compounding periods are the accruals themselves.
+    const bool per_accrual = accrual && same_frequency(*step, *accrual);
+    const bool unrolled =
+        !parameters.roll_convention_ || parameters.roll_convention_->is_unadjusted();
+    const auto add = [&](const calculation_period& compounding,
+                         std::size_t               index,
+                         std::optional<double>     fraction)
+    {
+        DATETIME_CHECK_VALUE(
+            result.size() < parameters.max_periods_, "Compounding schedule exceeds max_periods");
+        DATETIME_CHECK_VALUE(compounding.adjusted_start_date_ < compounding.adjusted_end_date_,
+            "Adjusted compounding period has collapsed");
+        if (!fraction)
+        {
+            fraction = year_fraction(parameters,
+                step,
+                compounding,
+                result.empty(),
+                parameters.use_adjusted_dates_for_day_count_ ? periods.back().adjusted_end_date_
+                                                             : periods.back().unadjusted_end_date_);
+        }
+        result.push_back({compounding.unadjusted_start_date_,
+            compounding.unadjusted_end_date_,
+            compounding.adjusted_start_date_,
+            compounding.adjusted_end_date_,
+            index,
+            *fraction});
+    };
+    result.reserve(periods.size());
+    std::vector<date> boundaries;
     for (std::size_t index = 0; index < payments.size(); ++index)
     {
-        const auto&       payment = payments[index];
-        const auto&       first   = periods[payment.first_period_];
-        const auto&       last    = periods[payment.first_period_ + payment.period_count_ - 1];
-        auto              start   = first.unadjusted_start_date_;
-        std::vector<date> boundaries;
+        const auto& payment = payments[index];
+        const auto group = std::span(periods).subspan(payment.first_period_, payment.period_count_);
+        const auto& first = group.front();
+        const auto& last  = group.back();
+        auto        start = first.unadjusted_start_date_;
+        boundaries.clear();
         if (index == 0 && parameters.first_compounding_period_end_date_)
         {
             const auto initial_end = *parameters.first_compounding_period_end_date_;
@@ -1148,46 +1245,50 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
             boundaries.push_back(start);
             start = initial_end;
         }
-        if (start == last.unadjusted_end_date_)
+        // The accruals from start on, unless a stated first end falls inside one.
+        const auto accruals = std::find_if(group.begin(),
+            group.end(),
+            [&](const calculation_period& period)
+            { return period.unadjusted_start_date_ == start; });
+        const bool reuse    = per_accrual && accruals != group.end();
+        std::optional<business_day_convention_roll_day> implied;
+        const business_day_convention*                  roll = parameters.roll_convention_.get();
+        if (unrolled && month_based)
+        {
+            roll = &implied.emplace(anchor_roll(parameters, periods, start));
+        }
+        if (reuse || start == last.unadjusted_end_date_)
         {
             boundaries.push_back(start);
         }
         else
         {
-            const auto rest = subperiod_grid(start,
-                last.unadjusted_end_date_,
-                *step,
-                parameters.max_periods_,
-                parameters.roll_convention_);
+            const auto rest = subperiod_grid(
+                start, last.unadjusted_end_date_, *step, parameters.max_periods_, roll);
             boundaries.insert(boundaries.end(), rest.begin(), rest.end());
         }
         for (std::size_t i = 0; i + 1 < boundaries.size(); ++i)
         {
-            DATETIME_CHECK_VALUE(result.size() < parameters.max_periods_,
-                "Compounding schedule exceeds max_periods");
-            const auto adjusted_start =
-                i == 0 ? first.adjusted_start_date_
-                       : adjust(parameters.calculation_period_dates_adjustments_, boundaries[i]);
-            const auto adjusted_end =
-                i + 2 == boundaries.size()
-                    ? last.adjusted_end_date_
-                    : adjust(parameters.calculation_period_dates_adjustments_, boundaries[i + 1]);
-            DATETIME_CHECK_VALUE(
-                adjusted_start < adjusted_end, "Adjusted compounding period has collapsed");
             calculation_period compounding{};
             compounding.unadjusted_start_date_ = boundaries[i];
             compounding.unadjusted_end_date_   = boundaries[i + 1];
-            compounding.adjusted_start_date_   = adjusted_start;
-            compounding.adjusted_end_date_     = adjusted_end;
-            compounding.is_stub_ =
-                adjust(parameters.roll_convention_, boundaries[i] + *step) != boundaries[i + 1];
-            const auto fraction = year_fraction(compounding_parameters,
-                compounding,
-                index == 0 && i == 0,
-                parameters.use_adjusted_dates_for_day_count_ ? periods.back().adjusted_end_date_
-                                                             : periods.back().unadjusted_end_date_);
-            result.push_back(
-                {boundaries[i], boundaries[i + 1], adjusted_start, adjusted_end, index, fraction});
+            compounding.adjusted_start_date_ =
+                i == 0 ? first.adjusted_start_date_
+                       : adjust(parameters.calculation_period_dates_adjustments_, boundaries[i]);
+            compounding.adjusted_end_date_ =
+                i + 2 < boundaries.size()
+                    ? adjust(parameters.calculation_period_dates_adjustments_, boundaries[i + 1])
+                : reuse ? accruals->adjusted_start_date_
+                        : last.adjusted_end_date_;
+            compounding.is_stub_ = adjust(roll, boundaries[i] + *step) != boundaries[i + 1];
+            add(compounding, index, std::nullopt);
+        }
+        if (reuse)
+        {
+            for (auto period = accruals; period != group.end(); ++period)
+            {
+                add(*period, index, period->year_fraction_);
+            }
         }
     }
     return result;

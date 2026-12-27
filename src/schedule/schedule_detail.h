@@ -6,18 +6,48 @@
 
 #include "schedule/schedule.h"
 
+#include "../date_range.h"
+
 #include <utility>
 
 namespace datetime::schedule_detail
 {
+/// A midnight in the supported range: the same test as a civil-date round trip.
+inline bool valid(const date& value) noexcept
+{
+    const auto day = value.to_sys_days();
+    return day >= detail::first_day && day <= detail::last_day && date(day) == value;
+}
+
+/// One unadjusted grid between resolved dates. The accruals, payments, resets and compounding
+/// periods each have their own; frequency_ and roll_ are borrowed for the call.
+struct grid_terms
+{
+    date                           start_;
+    date                           end_;
+    std::optional<date>            regular_start_;
+    std::optional<date>            regular_end_;
+    const tenor*                   frequency_   = nullptr;
+    const business_day_convention* roll_        = nullptr;
+    stub_period_type_enum          stub_        = stub_period_type_enum::NONE;
+    std::size_t                    max_periods_ = 0;
+};
+/// Throws std::invalid_argument for terms that do not give an ordered grid.
+std::vector<date> generate_grid(const grid_terms& terms);
+
 std::pair<date, date> resolve_endpoints(const schedule_parameters& parameters);
 double                year_fraction(const schedule_parameters& parameters,
+                   const std::optional<tenor>&                 step,
                    const calculation_period&                   period,
                    bool                                        initial,
                    const date&                                 maturity);
+/// The accruals of each payment, as {first, count} in @p periods. @p dates are the boundaries the
+/// terms generate and @p kept the index in @p periods' boundaries that each one became when equal
+/// adjusted dates were combined; empty when none were.
 std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const schedule_parameters&             parameters,
     const std::vector<date>&               dates,
+    const std::vector<std::size_t>&        kept,
     const std::vector<calculation_period>& periods);
 void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods);
 void finish_observations(const schedule_parameters& parameters,

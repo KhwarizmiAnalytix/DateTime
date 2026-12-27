@@ -172,13 +172,6 @@ date::date(double serial)
         static_cast<int>(std::round((serial - day) * seconds_per_day)), seconds_per_day - 1);
 }
 
-date::date(sys_days d) noexcept : days_(d) {}
-
-date::date(const std::chrono::year_month_day& ymd) noexcept
-    : days_(ymd.year().ok() && ymd.month().ok() ? sys_days{ymd} : invalid_days_)
-{
-}
-
 date::date(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
 
 date::date(int y, int m, int d, int hour, int minute, int second) noexcept : date(y, m, d)
@@ -191,55 +184,9 @@ date::date(int y, int m, int d, int hour, int minute, int second) noexcept : dat
     seconds_      = static_cast<int>((tp - days_).count());
 }
 
-date date::on_day(sys_days days) const noexcept
-{
-    date result{days};
-    result.seconds_ = seconds_;
-    return result;
-}
-
 //-----------------------------------------------------------------------------
 // Observers
 //-----------------------------------------------------------------------------
-bool date::invalid() const noexcept
-{
-    return days_ == invalid_days_;
-}
-
-date::sys_days date::to_sys_days() const noexcept
-{
-    return days_;
-}
-
-date::operator sys_days() const noexcept
-{
-    return days_;
-}
-
-std::chrono::year_month_day date::ymd() const noexcept
-{
-    return std::chrono::year_month_day{days_};
-}
-
-int date::year() const noexcept
-{
-    return static_cast<int>(ymd().year());
-}
-
-int date::month() const noexcept
-{
-    return static_cast<int>(static_cast<unsigned>(ymd().month()));
-}
-
-int date::day() const noexcept
-{
-    return static_cast<int>(static_cast<unsigned>(ymd().day()));
-}
-
-std::chrono::weekday date::weekday() const noexcept
-{
-    return std::chrono::weekday{days_};
-}
 
 //-----------------------------------------------------------------------------
 // Month and year queries
@@ -262,13 +209,6 @@ int date::days_in_year() const noexcept
 bool date::is_end_of_month(bool ignore_leap_years) const noexcept
 {
     return day() == days_in_month(ignore_leap_years);
-}
-
-bool date::same_month(const date& other) const noexcept
-{
-    const auto a = ymd();
-    const auto b = other.ymd();
-    return a.year() == b.year() && a.month() == b.month();
 }
 
 //-----------------------------------------------------------------------------
@@ -335,44 +275,10 @@ date date::next_or_same(std::chrono::weekday wd) const noexcept
 //-----------------------------------------------------------------------------
 // Arithmetic
 //-----------------------------------------------------------------------------
-date date::add_months(int n) const noexcept
-{
-    if (invalid())
-    {
-        return *this;
-    }
-    const auto ymd = this->ymd();
-    const auto ym  = ymd.year() / ymd.month() + std::chrono::months{n};
-    return on_day(sys_days{ym / std::min(ymd.day(), (ym / std::chrono::last).day())});
-}
 
 date date::add_years(int n) const noexcept
 {
     return add_months(date_constant::MONTHS_PER_YEAR * n);
-}
-
-date& date::operator+=(days n) noexcept
-{
-    if (!invalid())
-    {
-        days_ += n;
-    }
-    return *this;
-}
-
-date& date::operator-=(days n) noexcept
-{
-    return *this += -n;
-}
-
-date& date::operator++() noexcept
-{
-    return *this += days{1};
-}
-
-date& date::operator--() noexcept
-{
-    return *this -= days{1};
 }
 
 date date::operator++(int) noexcept
@@ -387,23 +293,6 @@ date date::operator--(int) noexcept
     auto tmp = *this;
     --*this;
     return tmp;
-}
-
-date date::operator+(days n) const noexcept
-{
-    auto tmp = *this;
-    return tmp += n;
-}
-
-date date::operator-(days n) const noexcept
-{
-    auto tmp = *this;
-    return tmp -= n;
-}
-
-date::days date::operator-(const date& rhs) const noexcept
-{
-    return days_ - rhs.days_;
 }
 
 //-----------------------------------------------------------------------------

@@ -312,6 +312,136 @@ TEST(Schedule, CombineEqualAdjustedDatesJoinsCollapsedPeriods)
             .combine_equal_adjusted_dates_);
 }
 
+TEST(Schedule, CombinedDatesKeepTheirPaymentGroups)
+{
+    // Saturday 10 and Sunday 11 January 2026 are dropped: they adjust to Monday 12.
+    auto p = parameters({2026, 1, 6}, {2026, 1, 22}, "1D", "NONE");
+    p.calculation_period_dates_adjustments_ =
+        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            dt::business_day_convention_enum::FOLLOWING,
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
+    p.combine_equal_adjusted_dates_ = true;
+    p.payments_.emplace();
+    const auto payment_dates = [&p]
+    {
+        std::vector<dt::date> result;
+        std::size_t           covered = 0;
+        const dt::schedule    value(p);
+        for (const auto& payment : value.payments())
+        {
+            EXPECT_EQ(payment.first_period_, covered);
+            covered += payment.period_count_;
+            result.push_back(payment.payment_date_);
+        }
+        EXPECT_EQ(covered, value.periods().size());
+        return result;
+    };
+    // The payment boundary on Saturday 10 joins Monday 12; those on 14, 18 and 22 follow.
+    p.payments_->payment_frequency_ = dt::tenor("4D");
+    EXPECT_EQ(payment_dates(),
+        (std::vector<dt::date>{{2026, 1, 12}, {2026, 1, 14}, {2026, 1, 19}, {2026, 1, 22}}));
+    // At the accrual frequency a payment whose accrual is dropped goes with it.
+    p.payments_->payment_frequency_ = dt::tenor("1D");
+    EXPECT_EQ(payment_dates().size(), dt::schedule(p).periods().size());
+    // Payments count from the stated start, here a dropped Saturday: 14, 18, 22.
+    p.effective_date_               = dt::date(2026, 1, 10);
+    p.payments_->payment_frequency_ = dt::tenor("4D");
+    EXPECT_EQ(
+        payment_dates(), (std::vector<dt::date>{{2026, 1, 14}, {2026, 1, 19}, {2026, 1, 22}}));
+    // A payment boundary that joins the termination date leaves no empty payment.
+    p.effective_date_               = dt::date(2026, 1, 6);
+    p.termination_date_             = dt::date(2026, 1, 12);
+    p.payments_->payment_frequency_ = dt::tenor("5D");
+    p.stub_period_type_             = dt::stub_period_type_enum::SHORT_FINAL;
+    EXPECT_EQ(payment_dates(), (std::vector<dt::date>{{2026, 1, 12}}));
+}
+
+TEST(Schedule, CompoundingKeepsTheMonthEndOfALegWithoutARoll)
+{
+    auto p = parameters({2024, 1, 31}, {2024, 7, 31}, "1M", "NONE");
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    p.payments_.emplace().payment_frequency_ = dt::tenor("3M");
+    p.compounding_                           = true;
+    const std::vector<dt::date> month_ends{{2024, 1, 31},
+        {2024, 2, 29},
+        {2024, 3, 31},
+        {2024, 4, 30},
+        {2024, 5, 31},
+        {2024, 6, 30},
+        {2024, 7, 31}};
+    const auto                  expect_months = [&](const dt::schedule& value)
+    {
+        const auto& periods = value.compounding_periods();
+        ASSERT_EQ(periods.size(), 6U);
+        for (std::size_t i = 0; i < periods.size(); ++i)
+        {
+            EXPECT_EQ(periods[i].unadjusted_start_date_, month_ends[i]);
+            EXPECT_EQ(periods[i].unadjusted_end_date_, month_ends[i + 1]);
+            EXPECT_EQ(periods[i].payment_index_, i / 3);
+            EXPECT_DOUBLE_EQ(periods[i].year_fraction_, 1.0 / 12.0);
+        }
+    };
+    // Compounding at the accrual frequency repeats the accruals.
+    expect_months(dt::schedule(p));
+    // UNADJUSTED states the same absence of a roll.
+    p.roll_convention_ = dt::business_day_convention::from_string("UNADJUSTED");
+    expect_months(dt::schedule(p));
+    p.roll_convention_ = nullptr;
+    // A finer grid starts again on 30 April and still finds 31 May.
+    p.calculation_period_frequency_ = dt::tenor("3M");
+    p.compounding_frequency_        = dt::tenor("1M");
+    expect_months(dt::schedule(p));
+    // A backward leg takes its day from the termination date.
+    p.stub_period_type_ = dt::stub_period_type_enum::SHORT_INITIAL;
+    expect_months(dt::schedule(p));
+}
+
+TEST(Schedule, CompoundingAtTheAccrualFrequencyFollowsStubsAndStatedDates)
+{
+    auto p              = parameters({2024, 1, 10}, {2024, 4, 30}, "1M", "EOM");
+    p.stub_period_type_ = dt::stub_period_type_enum::SHORT_INITIAL;
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    p.payments_.emplace().term_ = true;
+    p.compounding_              = true;
+    const auto expect_accruals  = [](const dt::schedule& value, std::size_t skipped)
+    {
+        const auto& accruals    = value.periods();
+        const auto& compounding = value.compounding_periods();
+        ASSERT_EQ(compounding.size() + skipped, accruals.size());
+        for (std::size_t i = skipped; i < accruals.size(); ++i)
+        {
+            const auto& actual = compounding[i - skipped];
+            EXPECT_EQ(actual.unadjusted_end_date_, accruals[i].unadjusted_end_date_);
+            EXPECT_EQ(actual.adjusted_end_date_, accruals[i].adjusted_end_date_);
+            if (i > skipped)
+            {
+                EXPECT_EQ(actual.unadjusted_start_date_, accruals[i].unadjusted_start_date_);
+                EXPECT_EQ(actual.adjusted_start_date_, accruals[i].adjusted_start_date_);
+                EXPECT_DOUBLE_EQ(actual.year_fraction_, accruals[i].year_fraction_);
+            }
+        }
+    };
+    // A stub start that is not a roll day is no longer rejected.
+    expect_accruals(dt::schedule(p), 0);
+    // A stated first compounding end merges the accruals before it.
+    p.first_compounding_period_end_date_ = dt::date(2024, 2, 29);
+    const dt::schedule merged(p);
+    expect_accruals(merged, 1);
+    EXPECT_EQ(merged.compounding_periods().front().unadjusted_start_date_, dt::date(2024, 1, 10));
+    p.first_compounding_period_end_date_.reset();
+    // Supplied adjusted dates are kept.
+    p.stub_period_type_          = dt::stub_period_type_enum::NONE;
+    p.explicit_unadjusted_dates_ = {
+        {2024, 1, 10}, {2024, 1, 31}, {2024, 2, 29}, {2024, 3, 31}, {2024, 4, 30}};
+    p.explicit_adjusted_dates_ = {
+        {2024, 1, 10}, {2024, 2, 1}, {2024, 3, 1}, {2024, 4, 2}, {2024, 5, 1}};
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
+    expect_accruals(dt::schedule(p), 0);
+}
+
 TEST(Schedule, StubByPeriodLengthIgnoresARegularBoundaryOfRegularLength)
 {
     auto p                          = parameters({2024, 1, 31}, {2024, 7, 31});

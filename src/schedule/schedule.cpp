@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -26,11 +27,9 @@ namespace
 // The FpML roll (FRN, SFE or TBILL) behind a convention, if it is one. Every
 // other convention, including other business_day_convention_from_convention
 // values, keeps the anchor-based grid.
-const business_day_convention_from_convention* fpml_roll(
-    const ptr_const<business_day_convention>& convention)
+const business_day_convention_from_convention* fpml_roll(const business_day_convention* convention)
 {
-    const auto* roll =
-        dynamic_cast<const business_day_convention_from_convention*>(convention.get());
+    const auto* roll = dynamic_cast<const business_day_convention_from_convention*>(convention);
     if (roll == nullptr)
     {
         return nullptr;
@@ -46,10 +45,7 @@ const business_day_convention_from_convention* fpml_roll(
     }
 }
 
-bool valid_date(const date& value)
-{
-    return !value.invalid() && value.ymd().ok() && date(value.ymd()) == value;
-}
+using schedule_detail::valid;
 
 struct frequency_step
 {
@@ -86,39 +82,47 @@ frequency_step frequency(const tenor& value)
 
 // Return no value when a step overshoots the requested interval. Check the
 // target month/day before constructing a date, including near chrono's limits.
-std::optional<date> next_date(const date&     anchor,
-    const date&                               limit,
-    frequency_step                            step,
-    std::int64_t                              index,
-    int                                       direction,
-    const ptr_const<business_day_convention>& convention)
+/// What every step of one grid shares.
+struct grid_rule
 {
-    const std::int64_t amount = direction * index * step.count_;
+    date                                           anchor_;
+    date                                           limit_;
+    frequency_step                                 step_;
+    int                                            direction_;
+    const business_day_convention*                 convention_;
+    const business_day_convention_from_convention* special_;
+    std::int64_t anchor_month_ = std::int64_t(anchor_.year()) * 12 + anchor_.month() - 1;
+    std::int64_t limit_month_  = std::int64_t(limit_.year()) * 12 + limit_.month() - 1;
+};
+
+std::optional<date> next_date(const grid_rule& rule, std::int64_t index)
+{
+    const auto         direction = rule.direction_;
+    const auto&        step      = rule.step_;
+    const auto&        limit     = rule.limit_;
+    const std::int64_t amount    = direction * index * step.count_;
     date               result;
     if (step.months_)
     {
-        const auto target =
-            static_cast<std::int64_t>(anchor.year()) * 12 + anchor.month() - 1 + amount;
-        const auto bound = static_cast<std::int64_t>(limit.year()) * 12 + limit.month() - 1;
-        if ((direction > 0 && target > bound) || (direction < 0 && target < bound))
+        const auto target = rule.anchor_month_ + amount;
+        if (direction > 0 ? target > rule.limit_month_ : target < rule.limit_month_)
         {
             return std::nullopt;
         }
         DATETIME_CHECK_VALUE(
             amount >= std::numeric_limits<int>::min() && amount <= std::numeric_limits<int>::max(),
             "Schedule step exceeds the supported range");
-        result = anchor.add_months(static_cast<int>(amount));
-        if (convention)
+        result = rule.anchor_.add_months(static_cast<int>(amount));
+        if (rule.convention_)
         {
-            result = convention->adjust(result);
+            result = rule.convention_->adjust(result);
         }
     }
     else
     {
-        const auto  distance = (limit - anchor).count();
-        const auto* special  = fpml_roll(convention);
-        const bool  treasury =
-            special && special->convention() == business_day_convention_enum::TBILL;
+        const auto distance = (limit - rule.anchor_).count();
+        const bool treasury =
+            rule.special_ && rule.special_->convention() == business_day_convention_enum::TBILL;
         DATETIME_CHECK_VALUE(
             !treasury || step.count_ % 7 == 0, "TBILL requires a whole-week frequency");
         if ((direction > 0 && amount > distance + (treasury ? 6 : 0)) ||
@@ -126,32 +130,32 @@ std::optional<date> next_date(const date&     anchor,
         {
             return std::nullopt;
         }
-        result = treasury
-                     ? anchor - date::days{anchor.weekday().iso_encoding() - 1} + date::days{amount}
-                     : anchor + date::days{amount};
+        result = treasury ? rule.anchor_ - date::days{rule.anchor_.weekday().iso_encoding() - 1} +
+                                date::days{amount}
+                          : rule.anchor_ + date::days{amount};
         if (treasury)
         {
             if ((direction > 0 && result > limit) || (direction < 0 && result < limit - 1))
             {
                 return std::nullopt;
             }
-            result = special->adjust(result);
+            result = rule.special_->adjust(result);
         }
     }
     if ((direction > 0 && result > limit) || (direction < 0 && result < limit))
     {
         return std::nullopt;
     }
-    DATETIME_CHECK_VALUE(valid_date(result), "Schedule roll produced an out-of-range date");
+    DATETIME_CHECK_VALUE(valid(result), "Schedule roll produced an out-of-range date");
     return result;
 }
 
-std::vector<date> grid(const date&            start,
-    const date&                               end,
-    frequency_step                            step,
-    const ptr_const<business_day_convention>& convention,
-    stub_period_type_enum                     stub,
-    std::size_t                               max_periods)
+std::vector<date> grid(const date& start,
+    const date&                    end,
+    frequency_step                 step,
+    const business_day_convention* convention,
+    stub_period_type_enum          stub,
+    std::size_t                    max_periods)
 {
     const bool backwards =
         stub == stub_period_type_enum::SHORT_INITIAL || stub == stub_period_type_enum::LONG_INITIAL;
@@ -167,12 +171,18 @@ std::vector<date> grid(const date&            start,
     const auto limit  = backwards ? start : end;
     DATETIME_CHECK_VALUE(!convention || convention->adjust(anchor) == anchor,
         "The regular schedule anchor does not match its roll convention");
-    std::vector<date> result{anchor};
-    bool              irregular = false;
+    const grid_rule   rule{anchor, limit, step, backwards ? -1 : 1, convention, special};
+    const auto        span     = std::int64_t{std::abs((limit - anchor).count())};
+    const auto        estimate = span / (std::int64_t{step.count_} * (step.months_ ? 28 : 1)) + 4;
+    std::vector<date> result;
+    result.reserve(static_cast<std::size_t>(
+        std::min<std::int64_t>(estimate, static_cast<std::int64_t>(max_periods) + 2)));
+    result.push_back(anchor);
+    bool irregular = false;
     for (std::int64_t index = 1;; ++index)
     {
         DATETIME_CHECK_VALUE(result.size() <= max_periods, "Schedule exceeds max_periods");
-        auto candidate = next_date(anchor, limit, step, index, backwards ? -1 : 1, convention);
+        auto candidate = next_date(rule, index);
         if (special && special->convention() == business_day_convention_enum::FRN)
         {
             DATETIME_CHECK_VALUE(step.months_, "FRN requires a month-based frequency");
@@ -188,7 +198,7 @@ std::vector<date> grid(const date&            start,
                 const tenor month_step(step.count_, tenor_unit_enum::MONTH);
                 const auto  next = backwards ? special->previous(result.back(), month_step)
                                              : special->next(result.back(), month_step);
-                DATETIME_CHECK_VALUE(valid_date(next), "FRN roll is out of range");
+                DATETIME_CHECK_VALUE(valid(next), "FRN roll is out of range");
                 candidate = (backwards ? next < limit : next > limit) ? std::nullopt
                                                                       : std::optional<date>(next);
             }
@@ -274,51 +284,42 @@ std::vector<date> adjusted_boundaries(
     return adjusted;
 }
 
-/// Strata combinePeriodsIfNecessary: of two consecutive boundaries that adjust to one date the
-/// earlier is dropped, so a period that adjusts to nothing joins its neighbour. The result
-/// states every boundary explicitly; a stated regular boundary that is no longer interior is
-/// dropped with it. Terms whose boundaries all adjust to one date are left for the strict check.
-schedule_parameters combine_equal_adjusted_dates(const schedule_parameters& parameters)
+/// The boundaries before equal adjusted dates were combined, and the index each one has
+/// afterwards, a dropped one that of the boundary it joins. Empty if none was dropped.
+struct combined_dates
 {
-    auto unadjusted = schedule::generate_unadjusted_dates(parameters);
-    auto adjusted   = adjusted_boundaries(parameters, unadjusted);
+    std::vector<date>        stated_;
+    std::vector<std::size_t> kept_;
+};
+
+/// Strata combinePeriodsIfNecessary: of two consecutive boundaries that adjust to one date the
+/// earlier is dropped, so a period that adjusts to nothing joins its neighbour. Boundaries that
+/// all adjust to one date are left for the strict check.
+/// Returns the stated boundaries and where each one went, or nothing if none is dropped.
+combined_dates combine_equal_adjusted_dates(
+    std::vector<date>& unadjusted, std::vector<date>& adjusted)
+{
+    combined_dates combined;
     if (adjusted.size() != unadjusted.size() || adjusted.front() == adjusted.back() ||
         std::adjacent_find(adjusted.begin(), adjusted.end()) == adjusted.end())
     {
-        return parameters;
+        return combined;
     }
-    for (std::size_t i = 0; i + 1 < adjusted.size();)
+    combined.stated_ = unadjusted;
+    combined.kept_.reserve(adjusted.size());
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < adjusted.size(); ++i)
     {
-        if (adjusted[i] == adjusted[i + 1])
+        combined.kept_.push_back(kept);
+        if (i + 1 == adjusted.size() || adjusted[i] != adjusted[i + 1])
         {
-            adjusted.erase(adjusted.begin() + static_cast<std::ptrdiff_t>(i));
-            unadjusted.erase(unadjusted.begin() + static_cast<std::ptrdiff_t>(i));
-        }
-        else
-        {
-            ++i;
+            adjusted[kept]     = adjusted[i];
+            unadjusted[kept++] = unadjusted[i];
         }
     }
-    auto       result   = parameters;
-    const auto interior = [&](const std::optional<date>& boundary)
-    {
-        return boundary && *boundary > unadjusted.front() && *boundary < unadjusted.back() &&
-               std::find(unadjusted.begin(), unadjusted.end(), *boundary) != unadjusted.end();
-    };
-    if (!interior(result.first_regular_period_start_date_))
-    {
-        result.first_regular_period_start_date_.reset();
-    }
-    if (!interior(result.last_regular_period_end_date_))
-    {
-        result.last_regular_period_end_date_.reset();
-    }
-    result.effective_date_   = unadjusted.front();
-    result.termination_date_ = unadjusted.back();
-    result.first_period_start_date_.reset();
-    result.explicit_unadjusted_dates_ = std::move(unadjusted);
-    result.explicit_adjusted_dates_   = std::move(adjusted);
-    return result;
+    adjusted.resize(kept);
+    unadjusted.resize(kept);
+    return combined;
 }
 
 /// The start of every period, then the end of the last one.
@@ -346,8 +347,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
     const auto& p = parameters;
     const auto [unadjusted_effective_date, unadjusted_termination_date] =
         schedule_detail::resolve_endpoints(p);
-    DATETIME_CHECK_VALUE(
-        valid_date(unadjusted_effective_date) && valid_date(unadjusted_termination_date),
+    DATETIME_CHECK_VALUE(valid(unadjusted_effective_date) && valid(unadjusted_termination_date),
         "Schedule requires valid effective and termination dates");
     DATETIME_CHECK_VALUE(unadjusted_effective_date < unadjusted_termination_date,
         "Effective date must precede termination date");
@@ -362,12 +362,12 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
                              p.stub_period_type_ == stub_period_type_enum::LONG_FINAL,
         "Invalid schedule stub type");
     const auto start = p.first_period_start_date_.value_or(unadjusted_effective_date);
-    DATETIME_CHECK_VALUE(valid_date(start) && start <= unadjusted_effective_date,
+    DATETIME_CHECK_VALUE(valid(start) && start <= unadjusted_effective_date,
         "firstPeriodStartDate must not follow effectiveDate");
     const auto regular_start = p.first_regular_period_start_date_.value_or(start);
     const auto regular_end = p.last_regular_period_end_date_.value_or(unadjusted_termination_date);
-    DATETIME_CHECK_VALUE(valid_date(regular_start) && valid_date(regular_end) &&
-                             start <= regular_start && regular_start < regular_end &&
+    DATETIME_CHECK_VALUE(valid(regular_start) && valid(regular_end) && start <= regular_start &&
+                             regular_start < regular_end &&
                              regular_end <= unadjusted_termination_date,
         "Regular schedule boundaries must lie within the accrual range");
     DATETIME_CHECK_VALUE(!p.first_regular_period_start_date_ || regular_start > start,
@@ -388,7 +388,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
             "Explicit accrual dates must match schedule endpoints");
         for (std::size_t i = 0; i < dates.size(); ++i)
         {
-            DATETIME_CHECK_VALUE(valid_date(dates[i]) && (i == 0 || dates[i] > dates[i - 1]),
+            DATETIME_CHECK_VALUE(valid(dates[i]) && (i == 0 || dates[i] > dates[i - 1]),
                 "Explicit accrual dates must be valid and strictly increasing");
         }
         return dates;
@@ -401,16 +401,42 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
             "Term frequency cannot have regular roll or stub terms");
         return {start, unadjusted_termination_date};
     }
-    const auto step  = frequency(*p.calculation_period_frequency_);
-    auto       dates = grid(
-        regular_start, regular_end, step, p.roll_convention_, p.stub_period_type_, p.max_periods_);
-    if (regular_start != start)
+    return schedule_detail::generate_grid({start,
+        unadjusted_termination_date,
+        p.first_regular_period_start_date_,
+        p.last_regular_period_end_date_,
+        &*p.calculation_period_frequency_,
+        p.roll_convention_.get(),
+        p.stub_period_type_,
+        p.max_periods_});
+}
+
+std::vector<date> schedule_detail::generate_grid(const grid_terms& p)
+{
+    DATETIME_CHECK_VALUE(
+        valid(p.start_) && valid(p.end_), "Date reference resolves to an invalid date");
+    DATETIME_CHECK_VALUE(p.start_ < p.end_, "Effective date must precede termination date");
+    const auto regular_start = p.regular_start_.value_or(p.start_);
+    const auto regular_end   = p.regular_end_.value_or(p.end_);
+    DATETIME_CHECK_VALUE(valid(regular_start) && valid(regular_end) && p.start_ <= regular_start &&
+                             regular_start < regular_end && regular_end <= p.end_,
+        "Regular schedule boundaries must lie within the accrual range");
+    DATETIME_CHECK_VALUE(!p.regular_start_ || regular_start > p.start_,
+        "firstRegularPeriodStartDate must define an initial stub");
+    DATETIME_CHECK_VALUE(!p.regular_end_ || regular_end < p.end_,
+        "lastRegularPeriodEndDate must define a final stub");
+    DATETIME_CHECK_VALUE(
+        (!p.regular_start_ && !p.regular_end_) || p.stub_ == stub_period_type_enum::NONE,
+        "Choose explicit regular boundaries or stubPeriodType, not both");
+    auto dates = grid(
+        regular_start, regular_end, frequency(*p.frequency_), p.roll_, p.stub_, p.max_periods_);
+    if (regular_start != p.start_)
     {
-        dates.insert(dates.begin(), start);
+        dates.insert(dates.begin(), p.start_);
     }
-    if (regular_end != unadjusted_termination_date)
+    if (regular_end != p.end_)
     {
-        dates.push_back(unadjusted_termination_date);
+        dates.push_back(p.end_);
     }
     DATETIME_CHECK_VALUE(dates.size() - 1 <= p.max_periods_, "Schedule exceeds max_periods");
     return dates;
@@ -427,13 +453,26 @@ schedule schedule::with_rate_periods(std::vector<rate_schedule> rates) &&
 schedule::schedule(const schedule_parameters& parameters)
     : trade_date_(parameters.trade_date_), value_date_(parameters.value_date_)
 {
-    std::optional<schedule_parameters> combined;
-    if (parameters.combine_equal_adjusted_dates_)
+    const auto&    p             = parameters;
+    auto           unadjusted    = generate_unadjusted_dates(p);
+    auto           adjusted      = adjusted_boundaries(p, unadjusted);
+    bool           initial_named = p.first_regular_period_start_date_.has_value();
+    bool           final_named   = p.last_regular_period_end_date_.has_value();
+    combined_dates combined;
+    if (p.combine_equal_adjusted_dates_)
     {
-        combined = combine_equal_adjusted_dates(parameters);
+        combined = combine_equal_adjusted_dates(unadjusted, adjusted);
     }
-    const auto& p          = combined ? *combined : parameters;
-    const auto  unadjusted = generate_unadjusted_dates(p);
+    if (!combined.kept_.empty())
+    {
+        const auto interior = [&](const std::optional<date>& boundary)
+        {
+            return boundary && *boundary > unadjusted.front() && *boundary < unadjusted.back() &&
+                   std::binary_search(unadjusted.begin(), unadjusted.end(), *boundary);
+        };
+        initial_named = interior(p.first_regular_period_start_date_);
+        final_named   = interior(p.last_regular_period_end_date_);
+    }
     DATETIME_CHECK_VALUE((!p.fx_resets_ && !p.principal_exchanges_) || p.payments_.has_value(),
         "FX resets and principal exchanges require payment dates");
     if (p.fx_resets_)
@@ -444,70 +483,84 @@ schedule::schedule(const schedule_parameters& parameters)
     auto do_adjust = [](const business_day_convention* bdc, const date& d) -> date
     { return bdc ? bdc->adjust(d) : d; };
 
-    DATETIME_CHECK_VALUE(p.explicit_adjusted_dates_.empty() ||
-                             p.explicit_adjusted_dates_.size() == unadjusted.size(),
+    DATETIME_CHECK_VALUE(adjusted.size() == unadjusted.size(),
         "Explicit adjusted dates must match the unadjusted boundary count");
-    const auto adjusted = adjusted_boundaries(p, unadjusted);
     for (std::size_t i = 0; i < adjusted.size(); ++i)
     {
-        DATETIME_CHECK_VALUE(valid_date(adjusted[i]) && (i == 0 || adjusted[i] > adjusted[i - 1]),
+        DATETIME_CHECK_VALUE(valid(adjusted[i]) && (i == 0 || adjusted[i] > adjusted[i - 1]),
             "Adjusted accrual boundaries must remain strictly increasing");
     }
 
     const day_count_fraction* counter = p.day_count_fraction_.get();
     periods_.reserve(unadjusted.size() - 1);
+    const auto  step = p.calculation_period_frequency_
+                           ? std::optional(frequency(*p.calculation_period_frequency_))
+                           : std::nullopt;
+    const auto* roll = p.roll_convention_.get();
+    // Whether each boundary is a fixed point of the roll; shared by the periods it separates.
+    bool start_rolled = step && do_adjust(roll, unadjusted.front()) == unadjusted.front();
     for (std::size_t i = 0; i + 1 < unadjusted.size(); ++i)
     {
-        calculation_period period{};
+        auto& period                  = periods_.emplace_back();
         period.unadjusted_start_date_ = unadjusted[i];
         period.unadjusted_end_date_   = unadjusted[i + 1];
         period.adjusted_start_date_   = adjusted[i];
         period.adjusted_end_date_     = adjusted[i + 1];
-        if (p.calculation_period_frequency_)
+        if (step)
         {
-            const auto step     = frequency(*p.calculation_period_frequency_);
-            const auto forward  = step.months_
-                                      ? period.unadjusted_start_date_.add_months(step.count_)
-                                      : period.unadjusted_start_date_ + date::days{step.count_};
-            const auto backward = step.months_
-                                      ? period.unadjusted_end_date_.add_months(-step.count_)
-                                      : period.unadjusted_end_date_ - date::days{step.count_};
-            const auto matches  = [&](const date& candidate, const date& expected)
+            const auto length = [&](const date& from, int sign)
             {
-                return valid_date(candidate) &&
-                       do_adjust(p.roll_convention_.get(), candidate) == expected;
+                return step->months_ ? from.add_months(sign * step->count_)
+                                     : from + date::days{sign * step->count_};
             };
-            const bool regular_length = matches(forward, period.unadjusted_end_date_) &&
-                                        matches(backward, period.unadjusted_start_date_);
-            period.is_stub_ =
-                (!matches(forward, period.unadjusted_end_date_) &&
-                    !matches(backward, period.unadjusted_start_date_)) ||
-                do_adjust(p.roll_convention_.get(), period.unadjusted_start_date_) !=
-                    period.unadjusted_start_date_ ||
-                do_adjust(p.roll_convention_.get(), period.unadjusted_end_date_) !=
-                    period.unadjusted_end_date_ ||
-                (i == 0 && p.first_regular_period_start_date_.has_value()) ||
-                (i + 2 == unadjusted.size() && p.last_regular_period_end_date_.has_value());
-            if (p.stub_by_period_length_ && regular_length)
+            const auto matches = [&](const date& candidate, const date& expected)
+            {
+                // An unrolled candidate that is already the boundary needs no second roll.
+                return valid(candidate) && do_adjust(roll, candidate) == expected;
+            };
+            const bool end_rolled =
+                do_adjust(roll, period.unadjusted_end_date_) == period.unadjusted_end_date_;
+            const auto forward         = length(period.unadjusted_start_date_, 1);
+            const bool forward_matches = forward == period.unadjusted_end_date_
+                                             ? end_rolled
+                                             : matches(forward, period.unadjusted_end_date_);
+            const bool named_stub =
+                (i == 0 && initial_named) || (i + 2 == unadjusted.size() && final_named);
+            const bool by_length = p.stub_by_period_length_;
+            // Only a length override, or a failed forward match, needs the backward step.
+            bool backward_matches = false;
+            if (!forward_matches || (by_length && (named_stub || !start_rolled || !end_rolled)))
+            {
+                const auto backward = length(period.unadjusted_end_date_, -1);
+                backward_matches    = backward == period.unadjusted_start_date_
+                                          ? start_rolled
+                                          : matches(backward, period.unadjusted_start_date_);
+            }
+            period.is_stub_ = (!forward_matches && !backward_matches) || !start_rolled ||
+                              !end_rolled || named_stub;
+            if (by_length && forward_matches && backward_matches)
             {
                 period.is_stub_ = false;
             }
+            start_rolled = end_rolled;
         }
         if (counter)
         {
             period.year_fraction_ = schedule_detail::year_fraction(p,
+                p.calculation_period_frequency_,
                 period,
                 i == 0,
                 p.use_adjusted_dates_for_day_count_ ? adjusted.back() : unadjusted.back());
         }
-        periods_.push_back(period);
     }
     rates_.resize(periods_.size());
     schedule_detail::build_resets(p, periods_);
     if (p.payments_)
     {
         const auto& payment = *p.payments_;
-        const auto  groups  = schedule_detail::payment_groups(p, unadjusted, periods_);
+        const auto  groups  = schedule_detail::payment_groups(
+            p, combined.kept_.empty() ? unadjusted : combined.stated_, combined.kept_, periods_);
+        payments_.reserve(groups.size());
         DATETIME_CHECK_VALUE(
             payment.reference_dates_.empty() || payment.reference_dates_.size() == groups.size(),
             "Payment reference dates must contain one date per payment");
@@ -541,7 +594,7 @@ schedule::schedule(const schedule_parameters& parameters)
             default:
                 DATETIME_THROW_VALUE("Invalid payment relative-to value");
             }
-            DATETIME_CHECK_VALUE(valid_date(base), "Invalid payment anchor date");
+            DATETIME_CHECK_VALUE(valid(base), "Invalid payment anchor date");
             const auto offset_base =
                 payment.payment_calendar_offset_ ? base + *payment.payment_calendar_offset_ : base;
             const auto payment_date = do_adjust(payment.payment_days_offset_.get(), offset_base);
@@ -561,9 +614,9 @@ schedule::schedule(const schedule_parameters& parameters)
                          : periods_[first + group - 1].adjusted_end_date_;
                 output.fx_fixing_date_ = do_adjust(fx.fixing_days_offset_.get(), anchor);
                 DATETIME_CHECK_VALUE(
-                    valid_date(*output.fx_fixing_date_), "FX fixing date is out of range");
+                    valid(*output.fx_fixing_date_), "FX fixing date is out of range");
             }
-            DATETIME_CHECK_VALUE(valid_date(payment_date), "Payment date is out of range");
+            DATETIME_CHECK_VALUE(valid(payment_date), "Payment date is out of range");
             payments_.push_back(output);
             for (std::size_t i = first; i < first + group; ++i)
             {

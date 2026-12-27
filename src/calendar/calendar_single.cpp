@@ -94,7 +94,7 @@ date calendar_single::add_business_days(const date& from, int n) const
     while (remaining > 0)
     {
         current += direction;
-        if (calendar_single::is_business_day(current))
+        if (!closed(current.to_sys_days()))
         {
             --remaining;
         }
@@ -108,23 +108,13 @@ bool calendar_single::is_business_day(const date& date) const
     // A bool cannot propagate an invalid date, and "business day" would be a silent wrong answer.
     DATETIME_CHECK_VALUE(!date.invalid(), "Business-day queries require a valid date");
 
-    // First check if date is in the holiday dates list
-    if (!dates_.empty() && !earlier_calendar_day(date, dates_.front()) &&
-        !earlier_calendar_day(dates_.back(), date))
-    {
-        if (std::binary_search(dates_.begin(), dates_.end(), date, earlier_calendar_day))
-        {
-            return false;
-        }
-    }
+    return !closed(date.to_sys_days());
+}
 
-    // Handle weekend configuration based on WeekendType
-    if (use_weekends_)
-    {
-        return !calendar_single::is_weekend(date);
-    }
-
-    return true;
+//-----------------------------------------------------------------------------
+bool calendar_single::is_listed(date::sys_days day) const noexcept
+{
+    return std::binary_search(dates_.begin(), dates_.end(), date{day}, earlier_calendar_day);
 }
 
 //-----------------------------------------------------------------------------
@@ -175,7 +165,7 @@ date calendar_single::next_business_day(const date& date) const
         return date;
     }
     auto d = date;
-    while (!calendar_single::is_business_day(d))
+    while (closed(d.to_sys_days()))
     {
         ++d;
     }
@@ -190,7 +180,7 @@ date calendar_single::previous_business_day(const date& date) const
         return date;
     }
     auto d = date;
-    while (!calendar_single::is_business_day(d))
+    while (closed(d.to_sys_days()))
     {
         --d;
     }
@@ -304,6 +294,52 @@ void calendar_single::initialize()
             "calendar_single: unsupported weekend enum value {}", static_cast<int>(weekend_type_));
     }
     number_of_business_days_per_week_ = static_cast<unsigned char>(per_week);
+    index_closed_days();
+}
+
+//-----------------------------------------------------------------------------
+void calendar_single::index_closed_days()
+{
+    weekend_days_ = 0;
+    const std::chrono::sys_days sunday{std::chrono::year{2023} / 1 / 1};
+    for (unsigned day = 0; day < 7; ++day)
+    {
+        if (calendar_single::is_weekend(date{sunday + date::days{static_cast<int>(day)}}))
+        {
+            weekend_days_ |= std::uint64_t{1} << day;
+        }
+    }
+    closed_days_.clear();
+    search_dates_ = false;
+    if (dates_.empty())
+    {
+        return;
+    }
+    const auto             first    = dates_.front().to_sys_days();
+    const std::int64_t     span     = std::int64_t{(dates_.back() - dates_.front()).count()} + 1;
+    constexpr std::int64_t max_span = std::int64_t{400} * 366;  // 18 KiB
+    if (span > max_span)
+    {
+        search_dates_ = true;
+        return;
+    }
+    first_closed_day_ = first.time_since_epoch().count();
+    closed_days_.resize(static_cast<std::size_t>((span + 63) / 64));
+    // The weekend repeats every 7 bits. A word holds 64 = 9 * 7 + 1 days, so each one starts a
+    // weekday later than the one before.
+    constexpr std::uint64_t every_week = 0x8102040810204081;
+    auto                    weekday    = std::chrono::weekday{first}.c_encoding();
+    for (auto& word : closed_days_)
+    {
+        const auto week = ((weekend_days_ >> weekday) | (weekend_days_ << (7 - weekday))) & 0x7FU;
+        word            = week * every_week;
+        weekday         = (weekday + 1) % 7;
+    }
+    for (const date& holiday : dates_)
+    {
+        const auto offset = static_cast<std::size_t>((holiday.to_sys_days() - first).count());
+        closed_days_[offset / 64] |= std::uint64_t{1} << (offset % 64);
+    }
 }
 
 //-----------------------------------------------------------------------------

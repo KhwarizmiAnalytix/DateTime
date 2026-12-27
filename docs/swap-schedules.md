@@ -405,6 +405,9 @@ payment references the first calculation start and the last regular payment
 references the start of its regular group. Offsets/adjustments are applied after
 group construction. Resolved valuation/pricing references are mandatory for those
 payment bases; they are never guessed from accrual dates.
+With `combine_equal_adjusted_dates_`, the payment grid counts from the stated
+dates. A payment boundary that is dropped moves to the boundary it joins, and a
+payment left without accruals joins the next one.
 
 `calculation_period::reset_periods_` contains every observation and its applicable
 `[start_date_, end_date_)` interval, retaining weekend weights. It is empty without
@@ -436,6 +439,11 @@ exchange dates and their calendars can now be configured independently.
 year fractions and payment indices. The first compounding end must lie in the
 first payment period. Compounding terms require `compounding_` to be enabled;
 they do not implement the monetary effects of `compoundingMethod`.
+At the accrual frequency the compounding periods are the accruals themselves,
+including their stubs and adjusted dates. At another frequency each payment
+period is divided from its own start. A month-based leg without a roll convention
+keeps the day it is generated from, so one that starts on 31 January compounds to
+31 May, not 30 May.
 
 For the FpML rolls that differ from existing aliases, use
 `business_day_convention_from_convention` with `business_day_convention_enum::FRN`,

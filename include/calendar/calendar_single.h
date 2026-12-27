@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -183,12 +184,38 @@ private:
      */
     DATETIME_API void initialize();
 
+    /// Whether @p day is a weekend day or a holiday. One bit per day over the span of the
+    /// holidays; outside it only the weekend closes a day.
+    bool closed(date::sys_days day) const noexcept
+    {
+        const auto offset = static_cast<std::uint64_t>(
+            std::int64_t{day.time_since_epoch().count()} - first_closed_day_);
+        if (offset < 64 * closed_days_.size())
+        {
+            return ((closed_days_[offset / 64] >> (offset % 64)) & 1U) != 0;
+        }
+        return ((weekend_days_ >> std::chrono::weekday{day}.c_encoding()) & 1U) != 0 ||
+               (search_dates_ && is_listed(day));
+    }
+
+    /// Whether @p day is in dates_, by binary search.
+    DATETIME_API bool is_listed(date::sys_days day) const noexcept;
+
+    /// Builds the bits that closed() reads from dates_ and weekend_type_.
+    void index_closed_days();
+
     std::vector<date> dates_{};                           ///< List of holiday/non-business dates
     weekend_enum      weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
 
     bool          use_weekends_{false};  ///< Flag indicating if weekends should be considered
     unsigned char number_of_business_days_per_week_{
         7};  ///< Number of business days per week (depends on weekend_type)
+
+    std::vector<std::uint64_t> closed_days_;          ///< Empty without holidays
+    std::int64_t               first_closed_day_{0};  ///< Epoch day of the first bit
+    std::uint64_t              weekend_days_{0};      ///< Bit c_encoding() of each weekend day
+    bool search_dates_{false};  ///< The holidays span too many years for one bit per day
+
     // A copy has its own cache. Invalidate it on assignment, even if the
     // holiday vector reuses storage. Concurrent readers may compute the
     // same value independently and only publish a complete hash.

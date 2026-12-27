@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "calendar/calendar.h"
@@ -513,5 +514,58 @@ TEST(Calendar, SingleCalendarExposesItsWeekendAndHolidays)
     for (auto day = ::datetime::date(2026, 12, 20); day < ::datetime::date(2027, 1, 5); day += 1)
     {
         EXPECT_EQ(rebuilt.is_business_day(day), calendar.is_business_day(day));
+    }
+}
+
+// Lookups read one bit per day over the span of the holidays, or search them when that span is
+// too long. Every day must agree with the definition: neither a weekend day nor in dates().
+TEST(Calendar, SingleCalendarLookupsMatchItsDefinitionAcrossTheHolidaySpan)
+{
+    const std::vector<std::vector<::datetime::date>> holiday_lists = {{},
+        {{2026, 3, 4}},
+        // 63, 64 and 65 days apart: the ends of a 64-day word.
+        {{2026, 1, 1}, {2026, 3, 5}, {2026, 3, 6}, {2026, 3, 7}},
+        // Longer than 400 years.
+        {{1700, 1, 1}, {2026, 1, 1}, {2026, 3, 5}, {2300, 1, 1}}};
+    for (const auto weekend : {weekend_enum::NONE,
+             weekend_enum::SATURDAY,
+             weekend_enum::SUNDAY,
+             weekend_enum::SATURDAY_SUNDAY,
+             weekend_enum::FRIDAY_SATURDAY,
+             weekend_enum::THURSDAY_FRIDAY,
+             weekend_enum::FRIDAY_SATURDAY_SUNDAY,
+             weekend_enum::THURSDAY_FRIDAY_SATURDAY,
+             weekend_enum::THURSDAY_FRIDAY_SUNDAY,
+             weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY})
+    {
+        for (const auto& holidays : holiday_lists)
+        {
+            calendar_single       replaced(weekend_enum::NONE, {{2026, 2, 2}});
+            const calendar_single built(weekend, holidays);
+            replaced = built;  // Assignment replaces the lookup with the holidays.
+            for (const calendar_single* calendar : {&built, &std::as_const(replaced)})
+            {
+                const auto open = [&](const ::datetime::date& day)
+                {
+                    return !calendar->is_weekend(day) &&
+                           std::find(holidays.begin(), holidays.end(), day) == holidays.end();
+                };
+                for (::datetime::date day(2025, 12, 1); day < ::datetime::date(2026, 6, 1); ++day)
+                {
+                    ASSERT_EQ(calendar->is_business_day(day), open(day)) << day;
+                    // The time of day does not hide a holiday.
+                    ASSERT_EQ(calendar->is_business_day(
+                                  ::datetime::date(day.year(), day.month(), day.day(), 9, 30, 0)),
+                        open(day))
+                        << day;
+                    auto next = day;
+                    while (!open(next))
+                    {
+                        ++next;
+                    }
+                    ASSERT_EQ(calendar->next_business_day(day), next) << day;
+                }
+            }
+        }
     }
 }

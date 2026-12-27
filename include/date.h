@@ -4,6 +4,7 @@
 #ifndef DATETIME_DATE_H
 #define DATETIME_DATE_H
 
+#include <algorithm>
 #include <chrono>
 #include <compare>
 #include <concepts>
@@ -311,6 +312,119 @@ private:
     /// Seconds since midnight, in [0, 86400).
     int seconds_ = 0;
 };
+
+inline date::date(sys_days d) noexcept : days_(d) {}
+
+inline date::date(const std::chrono::year_month_day& ymd) noexcept
+    : days_(ymd.year().ok() && ymd.month().ok() ? sys_days{ymd} : invalid_days_)
+{
+}
+
+inline date date::on_day(sys_days days) const noexcept
+{
+    date result{days};
+    result.seconds_ = seconds_;
+    return result;
+}
+
+inline bool date::invalid() const noexcept
+{
+    return days_ == invalid_days_;
+}
+
+inline date::sys_days date::to_sys_days() const noexcept
+{
+    return days_;
+}
+
+inline date::operator sys_days() const noexcept
+{
+    return days_;
+}
+
+inline std::chrono::year_month_day date::ymd() const noexcept
+{
+    return std::chrono::year_month_day{days_};
+}
+
+inline int date::year() const noexcept
+{
+    return static_cast<int>(ymd().year());
+}
+
+inline int date::month() const noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(ymd().month()));
+}
+
+inline int date::day() const noexcept
+{
+    return static_cast<int>(static_cast<unsigned>(ymd().day()));
+}
+
+inline std::chrono::weekday date::weekday() const noexcept
+{
+    return std::chrono::weekday{days_};
+}
+
+inline bool date::same_month(const date& other) const noexcept
+{
+    const auto a = ymd();
+    const auto b = other.ymd();
+    return a.year() == b.year() && a.month() == b.month();
+}
+
+inline date date::add_months(int n) const noexcept
+{
+    if (invalid())
+    {
+        return *this;
+    }
+    const auto ymd = this->ymd();
+    const auto ym  = ymd.year() / ymd.month() + std::chrono::months{n};
+    return on_day(sys_days{ym / std::min(ymd.day(), (ym / std::chrono::last).day())});
+}
+
+inline date& date::operator+=(days n) noexcept
+{
+    if (!invalid())
+    {
+        days_ += n;
+    }
+    return *this;
+}
+
+inline date& date::operator-=(days n) noexcept
+{
+    return *this += -n;
+}
+
+inline date& date::operator++() noexcept
+{
+    return *this += days{1};
+}
+
+inline date& date::operator--() noexcept
+{
+    return *this -= days{1};
+}
+
+inline date date::operator+(days n) const noexcept
+{
+    auto tmp = *this;
+    return tmp += n;
+}
+
+inline date date::operator-(days n) const noexcept
+{
+    auto tmp = *this;
+    return tmp -= n;
+}
+
+inline date::days date::operator-(const date& rhs) const noexcept
+{
+    return days_ - rhs.days_;
+}
 
 static_assert(std::is_trivially_copyable_v<date>, "date must be trivially copyable");
 static_assert(sizeof(date) >= sizeof(std::chrono::sys_days) + sizeof(int),
