@@ -110,6 +110,10 @@ public:
     DATETIME_API int number_of_business_days(
         const date& from_date, const date& to_date) const override;
 
+    /// calendar::business_days, with one lookup per calendar day.
+    DATETIME_API std::vector<date> business_days(
+        const date& from_date, const date& to_date) const override;
+
     /**
      * @brief Checks if a date falls on a weekend.
      *

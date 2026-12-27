@@ -201,6 +201,10 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API const std::string& to_string() const noexcept;
 
+    /// The calendar whose business days the convention uses; null if it needs none, and for a
+    /// sequence, whose members have their own.
+    DATETIME_NODISCARD const ptr_const<calendar>& holidays() const noexcept { return holidays_; }
+
 protected:
     /**
      * @brief Protected constructor for derived classes.
@@ -220,13 +224,6 @@ protected:
      * It is used by the roll() method when dealing with business day tenors.
      */
     ptr_const<calendar> holidays_;
-
-    /// The calendar of @p convention, for derived classes that combine conventions.
-    static const ptr_const<calendar>& holidays_of(
-        const business_day_convention& convention) noexcept
-    {
-        return convention.holidays_;
-    }
 
 private:
     mutable std::string source_text_;  ///< Set by from_string() on the object it returns.

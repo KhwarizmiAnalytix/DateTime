@@ -116,6 +116,18 @@ public:
     DATETIME_NODISCARD virtual int number_of_business_days(
         const date& from_date, const date& to_date) const = 0;
 
+    /**
+     * @brief The business days of the half-open interval [from_date, to_date), in order.
+     *
+     * Strata's HolidayCalendar::businessDays. Each keeps the time of day of @p from_date. Empty
+     * if to_date <= from_date. One call costs far less than stepping through the days with
+     * add_business_days.
+     *
+     * @throws std::invalid_argument if either date is invalid.
+     */
+    DATETIME_NODISCARD DATETIME_API virtual std::vector<date> business_days(
+        const date& from_date, const date& to_date) const;
+
     /// True if @p date falls on a weekend day.
     DATETIME_NODISCARD virtual bool is_weekend(const date& date) const = 0;
 

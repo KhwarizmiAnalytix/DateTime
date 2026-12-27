@@ -262,6 +262,28 @@ int calendar_single::number_of_business_days(const date& from_date, const date& 
 }
 
 //-----------------------------------------------------------------------------
+std::vector<date> calendar_single::business_days(const date& from_date, const date& to_date) const
+{
+    DATETIME_CHECK_VALUE(
+        !from_date.invalid() && !to_date.invalid(), "Business-day lists require valid dates");
+    std::vector<date> days;
+    const auto        end = to_date.to_sys_days();
+    if (from_date.to_sys_days() >= end)
+    {
+        return days;
+    }
+    days.reserve(static_cast<std::size_t>((to_date - from_date).count()));
+    for (date day = from_date; day.to_sys_days() < end; ++day)
+    {
+        if (!closed(day.to_sys_days()))
+        {
+            days.push_back(day);
+        }
+    }
+    return days;
+}
+
+//-----------------------------------------------------------------------------
 bool calendar_single::is_leap_year(int year)
 {
     return date::is_leap_year(year);

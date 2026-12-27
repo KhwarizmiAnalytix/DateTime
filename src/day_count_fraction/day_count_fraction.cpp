@@ -458,6 +458,11 @@ double day_count_fraction::fraction(const date& start_date, const date& end_date
         "ACT/ACT ICMA requires coupon schedule context");
     DATETIME_CHECK_VALUE(
         is_valid(start_date) && is_valid(end_date), "Day-count fractions require valid dates");
+    // The daily weights of an overnight coupon take this path thousands of times per swap.
+    if (type_ == day_count_fraction_enum::ACT_360 || type_ == day_count_fraction_enum::ACT_365)
+    {
+        return days_between(start_date, end_date) / denominator_;
+    }
     const auto days = days_between_dates(start_date, end_date);
 
     if (type_ == day_count_fraction_enum::ACT_29 || type_ == day_count_fraction_enum::ACT_ACT ||

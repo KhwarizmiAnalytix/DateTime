@@ -111,6 +111,9 @@ static void grouped_case_Date_WithDayClamps()
     EXPECT_EQ(dt::date(2024, 2, 10).with_day(29, true), dt::date(2024, 2, 28));
     EXPECT_EQ(dt::date(2024, 7, 10).with_day(15), dt::date(2024, 7, 15));
     EXPECT_EQ(dt::date(2024, 7, 10).with_day(0), dt::date(2024, 7, 1));
+    EXPECT_EQ(dt::date(2023, 3, 31).with_day(31), dt::date(2023, 3, 31));
+    EXPECT_EQ(dt::date(2024, 2, 29).with_day(31, true), dt::date(2024, 2, 28));
+    EXPECT_EQ(dt::date(1969, 12, 31, 9, 30, 0).with_day(2), dt::date(1969, 12, 2, 9, 30, 0));
     EXPECT_EQ(dt::date(2024, 7, 10).start_of_month(), dt::date(2024, 7, 1));
 }
 

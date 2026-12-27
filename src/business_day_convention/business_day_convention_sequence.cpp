@@ -96,7 +96,7 @@ void business_day_convention_sequence::collect_calendars(
         {
             nested->collect_calendars(out);
         }
-        else if (const auto& holidays = holidays_of(*adjustment))
+        else if (const auto& holidays = adjustment->holidays())
         {
             out.push_back(holidays);
         }

@@ -378,6 +378,7 @@ groups merge_regular(const std::vector<calculation_period>& periods, std::size_t
     const std::size_t begin     = initial ? 1 : 0;
     const std::size_t end       = periods.size() - (final ? 1 : 0);
     groups            result;
+    result.reserve(periods.size() / size + 1);
     if (initial)
     {
         result.emplace_back(0, 1);

@@ -235,10 +235,13 @@ date date::with_day(int day_of_month, bool ignore_leap_years) const noexcept
     {
         return *this;
     }
-    const auto ymd     = this->ymd();
-    const int  clamped = std::clamp(day_of_month, 1, days_in_month(ignore_leap_years));
-    return on_day(
-        sys_days{ymd.year() / ymd.month() / std::chrono::day{static_cast<unsigned>(clamped)}});
+    // The month does not change, so neither does its first day: move by the difference.
+    const auto ymd  = this->ymd();
+    const int  last = ignore_leap_years && ymd.month() == std::chrono::February
+                          ? 28
+                          : last_day_of(ymd.year() / ymd.month());
+    const int  day  = static_cast<int>(static_cast<unsigned>(ymd.day()));
+    return on_day(days_ + days{std::clamp(day_of_month, 1, last) - day});
 }
 
 date date::nth_weekday(int n, std::chrono::weekday wd) const noexcept

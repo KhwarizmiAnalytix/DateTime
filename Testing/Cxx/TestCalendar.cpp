@@ -10,6 +10,7 @@
 #include "calendar/calendar.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
+#include "calendar/calendar_union.h"
 #include "date.h"
 #include "datetimeTest.h"
 #include "datetimeTesting.h"
@@ -564,8 +565,89 @@ TEST(Calendar, SingleCalendarLookupsMatchItsDefinitionAcrossTheHolidaySpan)
                         ++next;
                     }
                     ASSERT_EQ(calendar->next_business_day(day), next) << day;
+                    auto previous = day;
+                    while (!open(previous))
+                    {
+                        --previous;
+                    }
+                    ASSERT_EQ(calendar->previous_business_day(day), previous) << day;
                 }
             }
         }
+    }
+}
+
+// Shifts read 64 days at a time. Walk across every edge of that window: the ends of the holiday
+// span, closures longer than a window, and days before 1970, whose serials are negative.
+TEST(Calendar, SingleCalendarShiftsMatchDayByDaySteps)
+{
+    using ::datetime::date;
+    std::vector<date> closure{{1969, 6, 2}, {1970, 6, 1}};
+    for (date day(1969, 12, 1); day < date(1970, 4, 20); ++day)
+    {
+        closure.push_back(day);
+    }
+    auto sparse = closure;
+    sparse.insert(sparse.end(), {{1500, 1, 1}, {2000, 1, 3}});  // Too long for one bit per day.
+    for (const auto weekend : {weekend_enum::NONE,
+             weekend_enum::SATURDAY_SUNDAY,
+             weekend_enum::THURSDAY_FRIDAY_SATURDAY_SUNDAY})
+    {
+        for (const auto& holidays : {std::vector<date>{}, closure, sparse})
+        {
+            const calendar_single calendar(weekend, holidays);
+            for (date day(1969, 2, 1, 9, 30, 0); day < date(1970, 10, 1); ++day)
+            {
+                for (const int direction : {-1, 1})
+                {
+                    auto expected = day;
+                    for (int n = 1; n <= 8; ++n)
+                    {
+                        do
+                        {
+                            expected += direction;
+                        } while (!calendar.is_business_day(expected));
+                        ASSERT_EQ(calendar.add_business_days(day, direction * n), expected)
+                            << day << " by " << direction * n;
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(Calendar, BusinessDaysListsTheOpenDaysOfAHalfOpenInterval)
+{
+    using ::datetime::date;
+    const auto single = util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY,
+        std::vector<date>{{2025, 12, 25}, {2025, 12, 26}, {2026, 1, 1}, {2026, 1, 6}});
+    const auto other  = util::make_ptr_const<calendar_single>(
+        weekend_enum::FRIDAY_SATURDAY, std::vector<date>{{2025, 12, 31}, {2026, 1, 6}});
+    const std::vector<ptr_const<calendar>> calendars{single,
+        other,
+        util::make_ptr_const<calendar_single>(),
+        util::make_ptr_const<calendar_sequence>(std::vector<ptr_const<calendar>>{single, other}),
+        util::make_ptr_const<calendar_union>(std::vector<ptr_const<calendar>>{single, other})};
+    const date                             first(2025, 12, 20, 9, 30, 0);
+    for (const auto& calendar : calendars)
+    {
+        for (int from = 0; from < 25; ++from)
+        {
+            for (int to = 0; to < 25; ++to)
+            {
+                std::vector<date> expected;
+                for (int i = from; i < to; ++i)
+                {
+                    if (calendar->is_business_day(first + i))
+                    {
+                        expected.push_back(first + i);
+                    }
+                }
+                ASSERT_EQ(calendar->business_days(first + from, first + to), expected)
+                    << from << " to " << to;
+            }
+        }
+        EXPECT_THROW((void)calendar->business_days(date(), first), std::invalid_argument);
+        EXPECT_THROW((void)calendar->business_days(first, date()), std::invalid_argument);
     }
 }

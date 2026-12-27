@@ -11,6 +11,7 @@
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
 #include "calendar_equality.h"
+#include "common/datetime_macros.h"
 
 namespace datetime
 {
@@ -89,6 +90,25 @@ void calendar::unregister_calendar(const std::string& name)
 bool calendar::is_registered(const std::string& name)
 {
     return calendar_registry::is_registered(name);
+}
+
+//-----------------------------------------------------------------------------
+std::vector<date> calendar::business_days(const date& from_date, const date& to_date) const
+{
+    DATETIME_CHECK_VALUE(
+        !from_date.invalid() && !to_date.invalid(), "Business-day lists require valid dates");
+    std::vector<date> days;
+    const auto        end = to_date.to_sys_days();
+    if (from_date.to_sys_days() >= end)
+    {
+        return days;
+    }
+    for (date day = next_business_day(from_date); day.to_sys_days() < end;
+        day       = next_business_day(day + 1))
+    {
+        days.push_back(day);
+    }
+    return days;
 }
 
 //-----------------------------------------------------------------------------

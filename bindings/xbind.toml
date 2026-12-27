@@ -42,6 +42,8 @@ enums = ["weekend_enum"]
 [annotations]
 date = ["value=ymd"]
 tenor = ["value=string"]
+"calendar::business_days" = ["hide"]  # bulk access for C++ schedules
+"business_day_convention::holidays" = ["hide"]  # for C++ callers that step through its calendar
 "tenor::tenor_unit_enum" = ["hide"]  # the unit stays in C++
 calendar = ["extensible", "excel_handle=Calendar[{name}] {time}"]
 business_day_convention = ["excel_handle=BusinessDayConvention[{to_string}] {time}"]
