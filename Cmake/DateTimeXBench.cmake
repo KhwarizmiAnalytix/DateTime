@@ -30,6 +30,9 @@ if(NOT XBench_FOUND)
 endif()
 
 add_executable(DateTimeRegression Testing/Cxx/RegressionDateTime.cpp)
+target_include_directories(
+  DateTimeRegression PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 target_link_libraries(
   DateTimeRegression PRIVATE DateTime::DateTime XBench::XBench
 )
@@ -46,7 +49,8 @@ datetime_target_apply_lto(DateTimeRegression)
 # The cases take microseconds, so 20 ms holds thousands of calls. The speeds in
 # the JSON are those of the default build: a shared library, no instrumentation.
 set(_datetime_xbench_args --min-time-ms 20)
-if(DATETIME_ENABLE_COVERAGE
+if(KHWARIZMI_ENABLE_PROFILER
+   OR DATETIME_ENABLE_COVERAGE
    OR DATETIME_ENABLE_SANITIZER
    OR NOT BUILD_SHARED_LIBS
    OR NOT DATETIME_LTO_MODE STREQUAL "off"
@@ -66,3 +70,21 @@ xbench_add_suite(
   ARGS
   ${_datetime_xbench_args}
 )
+
+# Run this diagnostic separately from the checked Strata references.
+if(NOT KHWARIZMI_ENABLE_PROFILER)
+  add_executable(
+    ProfileDateTimeAllocations EXCLUDE_FROM_ALL Testing/Cxx/ProfileDateTime.cpp
+  )
+  target_compile_definitions(
+    ProfileDateTimeAllocations PRIVATE KHWARIZMI_PROFILE_ALLOCATIONS=1
+  )
+  target_link_libraries(
+    ProfileDateTimeAllocations PRIVATE DateTime::DateTime XBench::XBench
+  )
+  set_target_properties(
+    ProfileDateTimeAllocations
+    PROPERTIES CXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY
+                                  "${CMAKE_BINARY_DIR}/bin"
+  )
+endif()

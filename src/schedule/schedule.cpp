@@ -4,6 +4,7 @@
 #include "schedule/schedule.h"
 #include "common/datetime_macros.h"
 #include "schedule_detail.h"
+#include "src/datetime_profiling.h"
 
 #include "business_day_convention/business_day_convention.h"
 #include "business_day_convention/business_day_convention_enum.h"
@@ -270,6 +271,7 @@ const business_day_convention* boundary_adjustment(
 std::vector<date> adjusted_boundaries(
     const schedule_parameters& p, const std::vector<date>& unadjusted)
 {
+    DATETIME_SCOPE("adjust_boundaries");
     if (!p.explicit_adjusted_dates_.empty())
     {
         return p.explicit_adjusted_dates_;
@@ -344,6 +346,7 @@ std::vector<date> boundaries(const std::vector<calculation_period>& periods,
 
 std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters& parameters)
 {
+    DATETIME_SCOPE("unadjusted");
     const auto& p = parameters;
     const auto [unadjusted_effective_date, unadjusted_termination_date] =
         schedule_detail::resolve_endpoints(p);
@@ -444,6 +447,7 @@ std::vector<date> schedule_detail::generate_grid(const grid_terms& p)
 
 schedule schedule::with_rate_periods(std::vector<rate_schedule> rates) &&
 {
+    DATETIME_SCOPE("attach_rates");
     DATETIME_CHECK_VALUE(
         rates.size() == periods_.size(), "Expected one rate schedule per coupon period");
     rates_ = std::move(rates);
@@ -453,6 +457,7 @@ schedule schedule::with_rate_periods(std::vector<rate_schedule> rates) &&
 schedule::schedule(const schedule_parameters& parameters)
     : trade_date_(parameters.trade_date_), value_date_(parameters.value_date_)
 {
+    DATETIME_SCOPE("schedule");
     const auto&    p             = parameters;
     auto           unadjusted    = generate_unadjusted_dates(p);
     auto           adjusted      = adjusted_boundaries(p, unadjusted);

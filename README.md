@@ -642,6 +642,34 @@ OpenGamma Strata 2.12.78, in C++ and Python, and times every case. It needs
 [XBench](https://github.com/KhwarizmiAnalytix/XBench) and runs offline. See
 [the cases, mappings and what is left out](Testing/Reference/xbench/README.md).
 
+## Profiling
+
+Tracing is off by default. With tests enabled, point `PROFILER_PREFIX` at
+a shared KhwarizmiAnalytix Profiler installation (native CPU backend).
+The driver builds a ten-year quarterly schedule with resets and semiannual payments.
+See the [schedule measurements](docs/performance-review.md#schedule-resolution-and-pricing-on-macos).
+
+```sh
+cmake -S . -B build-profile -DCMAKE_BUILD_TYPE=Release \
+  -DKHWARIZMI_ENABLE_PROFILER=ON -DCMAKE_PREFIX_PATH="$PROFILER_PREFIX"
+cmake --build build-profile --target ProfileDateTime
+ctest --test-dir build-profile -L Profiler --output-on-failure
+```
+
+Open `build-profile/profiles/DateTime.json` in a Chrome trace viewer.
+The adjacent CSV contains event timings. For Bazel, run
+`bazelisk run -c opt --config=profile --repo_env=PROFILER_PREFIX="$PROFILER_PREFIX" //Testing/Cxx:ProfileDateTime -- "$PWD/build-profile/profiles"`.
+Use an absolute installation path with headers in `include` and libraries in `lib`.
+
+For allocation counts, configure a separate static test build with XBench
+available and tracing off. Run the diagnostic independently of the regression suite.
+
+```sh
+cmake -S . -B build-alloc -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+cmake --build build-alloc --target ProfileDateTimeAllocations
+XBENCH_OUTPUT="$PWD/build-alloc/allocations.json" build-alloc/bin/ProfileDateTimeAllocations
+```
+
 ## Related projects
 
 - [Market](https://github.com/KhwarizmiAnalytix/Market): curves, fixings and rate indices

@@ -9,6 +9,8 @@ load("//bazel:datetime.bzl", "datetime_copts")
 load("//bazel:distribution.bzl", "datetime_distribution", "shared_consumer")
 load("@logging//:available.bzl", "HAS_LOGGING")
 package(default_visibility = ["//visibility:public"])
+config_setting(name = "profile", define_values = {"khwarizmi_profiler": "true"})
+_PROFILER = select({":profile": ["@profiler//:Profiler"], "//conditions:default": []})
 filegroup(name = "datetime_hdrs", srcs = glob(["include/**/*.h"]))
 cc_library(
     name = "datetime_lib",
@@ -17,8 +19,9 @@ cc_library(
     includes = ["include"],
     copts = datetime_copts(),
     defines = (["DATETIME_HAS_LOGGING=1"] if HAS_LOGGING else []) + select({"//bazel:shared_libs": ["DATETIME_SHARED_DEFINE"], "//conditions:default": ["DATETIME_STATIC_DEFINE"]}),
-    local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
+    local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}) + select({":profile": ["KHWARIZMI_ENABLE_PROFILER=1"], "//conditions:default": []}),
     deps = ["@logging//:Logging"] if HAS_LOGGING else [],
+    implementation_deps = _PROFILER,
     linkstatic = True,
 )
 cc_library(

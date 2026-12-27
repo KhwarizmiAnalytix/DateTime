@@ -172,3 +172,33 @@ Each triplet lists rounds 1, 2 and 3. Values below 1× indicate a slower median.
 | schedule 60 full ICMA | 1252840, 1240750, 1242400 | 84052.3, 83955.5, 81433.6 | 14.80× |
 
 </details>
+
+## Schedule resolution and pricing on macOS
+
+On 27 December 2026 the native CPU trace and a separate XBench allocation run
+covered a ten-year schedule from 3 January 2024. The standalone
+[DateTime driver](../Testing/Cxx/ProfileDateTime.cpp) produces 40 quarterly
+calculation periods, one reset each and 20 semiannual payments. It made
+52 allocations requesting 8,288 bytes per construction on macOS arm64 with
+Clang 23.1.7, C++20 and static Release libraries. See the
+[profiling instructions](../README.md#profiling) to repeat the run.
+
+For a separate annual-pay €STR swap on the same horizon, the floating leg's
+DateTime schedule took 0.95 µs. Building its overnight observations took
+51.28 µs out of 55.08 µs for full swap resolution. Turning off merging of
+equal adjusted dates yielded the same boundaries and 0.94 µs in this case.
+The EURIBOR 3M floating schedule took 3.60 µs with resets and 2.71 µs
+without resets and merging. These are isolated replay timings with tracing
+off. They overlap with the time to resolve both legs.
+
+The €STR schedule owned 2,561 daily rate periods in buffers sized for 3,653
+calendar days. At 64 bytes per row this left 69,888 bytes unused. The caller
+reserves those buffers before attaching them to DateTime. Adjust the producer's
+reservation policy first and preserve the immutable schedule as the source
+of resolved dates. A second date cache in the pricer would add storage and
+another consistency obligation.
+
+The new trace shows boundary generation, adjustment, reset and payment
+construction, compounding, principal dates, finalization and rate attachment.
+Use the combined Instruments driver for the overnight path. The DateTime
+driver isolates schedule construction without any market or trade dependencies.

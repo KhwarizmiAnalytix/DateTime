@@ -34,7 +34,7 @@ namespace datetime::regression
 enum class calendar_id : int
 {
 #define INPUT_CALENDAR(name, weekend, ...) name,
-#include "../Reference/xbench/inputs/calendars.inc"
+#include "Testing/Reference/xbench/inputs/calendars.inc"
 #undef INPUT_CALENDAR
 };
 
@@ -78,7 +78,7 @@ const dt::ptr_const<dt::calendar>& reference_calendar(calendar_id id)
 {
     static const std::array calendars{
 #define INPUT_CALENDAR(name, weekend, ...) make_calendar(dt::weekend_enum::weekend, {__VA_ARGS__}),
-#include "../Reference/xbench/inputs/calendars.inc"
+#include "Testing/Reference/xbench/inputs/calendars.inc"
 #undef INPUT_CALENDAR
     };
     return calendars.at(static_cast<std::size_t>(id));
@@ -103,7 +103,7 @@ struct day_count_row
 constexpr day_count_row kDayCountRows[] = {
 #define INPUT_DAY_COUNT(convention, calendar, start, end)                                          \
     {#convention, dt::day_count_fraction_enum::convention, calendar_id::calendar, start, end},
-#include "../Reference/xbench/inputs/day_counts.inc"
+#include "Testing/Reference/xbench/inputs/day_counts.inc"
 #undef INPUT_DAY_COUNT
 };
 
@@ -118,7 +118,7 @@ struct business_day_row
 constexpr business_day_row kBusinessDayRows[] = {
 #define INPUT_BUSINESS_DAY(convention, calendar, input)                                            \
     {#convention, dt::business_day_convention_enum::convention, calendar_id::calendar, input},
-#include "../Reference/xbench/inputs/business_days.inc"
+#include "Testing/Reference/xbench/inputs/business_days.inc"
 #undef INPUT_BUSINESS_DAY
 };
 
@@ -198,7 +198,7 @@ constexpr roll_row kRollRows[] = {
         roll_operation::operation,                                                                 \
         frequency,                                                                                 \
         input},
-#include "../Reference/xbench/inputs/rolls.inc"
+#include "Testing/Reference/xbench/inputs/rolls.inc"
 #undef INPUT_ROLL
 #undef INPUT_CENTER
 };
@@ -216,7 +216,7 @@ void register_centers()
     };
 #define INPUT_CENTER(name, ...) add(#name, {__VA_ARGS__});
 #define INPUT_ROLL(...)
-#include "../Reference/xbench/inputs/rolls.inc"
+#include "Testing/Reference/xbench/inputs/rolls.inc"
 #undef INPUT_ROLL
 #undef INPUT_CENTER
     for (const auto& [name, holidays] : centers)
@@ -287,7 +287,7 @@ struct business_day_count_row
 constexpr business_day_count_row kShiftRows[] = {
 #define INPUT_SHIFT(calendar, start, days) {#calendar, calendar_id::calendar, start, days, 0},
 #define INPUT_COUNT(...)
-#include "../Reference/xbench/inputs/business_day_counts.inc"
+#include "Testing/Reference/xbench/inputs/business_day_counts.inc"
 #undef INPUT_COUNT
 #undef INPUT_SHIFT
 };
@@ -295,7 +295,7 @@ constexpr business_day_count_row kShiftRows[] = {
 constexpr business_day_count_row kCountRows[] = {
 #define INPUT_SHIFT(...)
 #define INPUT_COUNT(calendar, start, end) {#calendar, calendar_id::calendar, start, 0, end},
-#include "../Reference/xbench/inputs/business_day_counts.inc"
+#include "Testing/Reference/xbench/inputs/business_day_counts.inc"
 #undef INPUT_COUNT
 #undef INPUT_SHIFT
 };
@@ -606,13 +606,13 @@ void run_schedules(xbench::runner& bench)
         first,                                                                                     \
         last,                                                                                      \
         dt::business_day_convention_enum::adjustment);
-#include "../Reference/xbench/inputs/schedules.inc"
+#include "Testing/Reference/xbench/inputs/schedules.inc"
 #undef INPUT_SCHEDULE
 
 #define INPUT_FX_SCHEDULE(name, start, end, accrual, payment, stub, ...)                           \
     run_fx_schedule(                                                                               \
         bench, #name, start, end, accrual, payment, dt::stub_period_type_enum::stub, __VA_ARGS__);
-#include "../Reference/xbench/inputs/fx_schedules.inc"
+#include "Testing/Reference/xbench/inputs/fx_schedules.inc"
 #undef INPUT_FX_SCHEDULE
 }
 }  // namespace

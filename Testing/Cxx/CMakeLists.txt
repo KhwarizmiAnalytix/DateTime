@@ -99,3 +99,18 @@ set_property(
   PROPERTY TEST_INCLUDE_FILES
            "${CMAKE_CURRENT_BINARY_DIR}/DateTimeTestLabels.cmake"
 )
+
+if(KHWARIZMI_ENABLE_PROFILER)
+  add_executable(ProfileDateTime ProfileDateTime.cpp)
+  target_link_libraries(
+    ProfileDateTime PRIVATE DateTime::DateTime Profiler::Profiler
+  )
+  set_target_properties(
+    ProfileDateTime PROPERTIES CXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY
+                                                  "${CMAKE_BINARY_DIR}/bin"
+  )
+  add_test(NAME DateTime.profile COMMAND ProfileDateTime
+                                         "${CMAKE_BINARY_DIR}/profiles"
+  )
+  set_tests_properties(DateTime.profile PROPERTIES LABELS "Profiler")
+endif()

@@ -1,10 +1,18 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_binary", "cc_test")
 load("//bazel:datetime.bzl", "datetime_copts")
 cc_test(name = "DateTimeCxxTests", srcs = glob(["Test*.cpp"]) + ["//Testing:integration_tests"], copts = datetime_copts(), data = ["//Testing:fpml_fixtures"], deps = ["//:DateTime", "//:Fpml", "//Testing:test_support", "@googletest//:gtest_main", "@xsigma_serialization//:SerializationXml"], size = "large", timeout = "long")
 
 # The annotated public headers must compile with the binding annotations switched on
 # (__XSIGMA_WRAP__, as when XBind parses them). Built by //...; not linked.
 cc_library(name = "binding_annotations_check", srcs = ["binding_annotations_check.cpp"], copts = datetime_copts() + select({"@platforms//os:windows": [], "//conditions:default": ["-Werror=ignored-attributes"]}), local_defines = ["__XSIGMA_WRAP__"], deps = ["//:DateTime"])
+
+cc_binary(
+    name = "ProfileDateTime",
+    srcs = ["ProfileDateTime.cpp"],
+    copts = datetime_copts(),
+    deps = ["//:DateTime", "@profiler//:Profiler"],
+    tags = ["manual"],
+)

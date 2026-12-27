@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 @PACKAGE_INIT@
+if(@KHWARIZMI_ENABLE_PROFILER@ AND NOT @BUILD_SHARED_LIBS@
+   AND NOT TARGET Profiler::Profiler
+)
+  include(CMakeFindDependencyMacro)
+  find_dependency(Profiler CONFIG)
+endif()
 if(@DATETIME_HAS_LOGGING@ AND NOT TARGET Logging::Logging)
   include(CMakeFindDependencyMacro)
   find_dependency(Logging CONFIG)

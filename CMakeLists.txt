@@ -89,6 +89,16 @@ file(GLOB_RECURSE datetime_headers CONFIGURE_DEPENDS
 )
 add_library(DateTime ${datetime_sources} ${datetime_headers})
 add_library(DateTime::DateTime ALIAS DateTime)
+option(KHWARIZMI_ENABLE_PROFILER "Trace financial calculations with Profiler"
+       OFF
+)
+if(KHWARIZMI_ENABLE_PROFILER)
+  if(NOT TARGET Profiler::Profiler)
+    find_package(Profiler CONFIG REQUIRED)
+  endif()
+  target_link_libraries(DateTime PRIVATE Profiler::Profiler)
+  target_compile_definitions(DateTime PRIVATE KHWARIZMI_ENABLE_PROFILER=1)
+endif()
 set(DATETIME_HAS_LOGGING OFF)
 if(KHWARIZMI_ENABLE_LOGGING AND TARGET Logging::Logging)
   target_link_libraries(DateTime PUBLIC Logging::Logging)
@@ -109,8 +119,9 @@ set_target_properties(
              SOVERSION 1
 )
 target_include_directories(
-  DateTime PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+  DateTime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 if(BUILD_SHARED_LIBS)

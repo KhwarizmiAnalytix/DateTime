@@ -11,7 +11,6 @@
 #include <vector>
 
 // for DATETIME_SERIAL...
-#include "../calendar/calendar_equality.h"
 #include "calendar/calendar.h"  // for calendar
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
@@ -19,6 +18,8 @@
 #include "calendar/calendar_union.h"
 #include "common/hash.h"
 #include "date.h"  // for date
+#include "src/calendar/calendar_equality.h"
+#include "src/date_range.h"
 
 namespace datetime
 {
@@ -33,10 +34,15 @@ enum class dcc_30_360_type : int
     EUROPEAN_ISDA = 4   // 30E/360 ISDA §4.16(h): like EUROPEAN + last-of-Feb on both endpoints
 };
 
-// ymd().ok() alone is true for the invalid sentinel.
+// ymd().ok() alone is true for the invalid sentinel. The calendar conversion costs more than
+// the fraction itself, so release builds reject the sentinel only.
 bool is_valid(const date& value) noexcept
 {
-    return !value.invalid() && value.ymd().ok();
+    if constexpr (detail::debug_range_checks)
+    {
+        return !value.invalid() && value.ymd().ok();
+    }
+    return !value.invalid();
 }
 
 // Day-count rules are defined on calendar days. A time of day must not flip a sign,

@@ -6,6 +6,7 @@
 #include "common/datetime_macros.h"
 #include "schedule/schedule.h"
 #include "schedule_detail.h"
+#include "src/datetime_profiling.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -515,6 +516,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
     const std::vector<std::size_t>&        kept,
     const std::vector<calculation_period>& periods)
 {
+    DATETIME_SCOPE("payment_groups");
     if (!parameters.payments_)
     {
         DATETIME_THROW_LOGIC("Payment grouping requires payment terms");
@@ -708,6 +710,7 @@ void build_resets_per_period(const schedule_parameters& parameters,
 
 void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods)
 {
+    DATETIME_SCOPE("resets");
     if (!parameters.resets_)
     {
         return;
@@ -983,6 +986,7 @@ void finish_observations(const schedule_parameters& parameters,
     std::vector<calculation_period>&                periods,
     std::vector<payment_calculation_period>&        payments)
 {
+    DATETIME_SCOPE("finish_observations");
     if (parameters.resets_ && parameters.resets_->rate_cut_off_days_offset_)
     {
         const auto& reset = *parameters.resets_;
@@ -1047,6 +1051,7 @@ std::vector<principal_exchange> build_principal(const schedule_parameters& param
     const std::vector<calculation_period>&                                 periods,
     const std::vector<payment_calculation_period>&                         payments)
 {
+    DATETIME_SCOPE("principal");
     std::vector<principal_exchange> result;
     if (!parameters.principal_exchanges_)
     {
@@ -1183,6 +1188,7 @@ std::vector<compounding_period> build_compounding(const schedule_parameters& par
     const std::vector<calculation_period>&                                   periods,
     const std::vector<payment_calculation_period>&                           payments)
 {
+    DATETIME_SCOPE("compounding");
     std::vector<compounding_period> result;
     DATETIME_CHECK_VALUE(
         parameters.compounding_ ||

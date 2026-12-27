@@ -7,3 +7,5 @@ test --test_output=errors
 build:asan --copt=-fsanitize=address --linkopt=-fsanitize=address --copt=-fno-omit-frame-pointer
 build:ubsan --copt=-fsanitize=undefined --linkopt=-fsanitize=undefined --copt=-fno-omit-frame-pointer
 coverage --combined_report=lcov --instrumentation_filter=//:datetime_lib
+
+build:profile --define=khwarizmi_profiler=true

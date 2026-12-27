@@ -21,3 +21,6 @@ logging_repo(name = "fmt", component = "fmt")
 logging_repo(name = "loguru", component = "loguru")
 logging_repo(name = "magic_enum", component = "magic_enum")
 logging_repo(name = "spdlog", component = "spdlog")
+
+profiler_repo = use_repo_rule("//bazel:local_profiler.bzl", "local_profiler")
+profiler_repo(name = "profiler")
