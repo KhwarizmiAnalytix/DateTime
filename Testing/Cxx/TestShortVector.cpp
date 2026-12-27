@@ -86,6 +86,22 @@ TEST(ShortVector, CopiesMovesAndCompares)
             words source = values;
             target       = std::move(source);
             expect_holds(target, expected);
+            // A moved-from sequence is empty and can be filled again.
+            expect_holds(source, {});  // NOLINT(bugprone-use-after-move)
+            source.push_back("r");
+            expect_holds(source, {"r"});
+            const words built = std::move(target);
+            expect_holds(built, expected);
+            expect_holds(target, {});  // NOLINT(bugprone-use-after-move)
+        }
+        words        self  = values;
+        const words& alias = self;
+        self               = alias;
+        expect_holds(self, expected);
+        if (!expected.empty())
+        {
+            self.clear();
+            expect_holds(self, {});
         }
     }
     EXPECT_NE(words{"a"}, words{"b"});

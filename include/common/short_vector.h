@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <optional>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -37,15 +38,36 @@ public:
             push_back(value);
         }
     }
+    short_vector(const short_vector&) = default;
+    /// Leaves @p other empty.
+    short_vector(short_vector&& other) noexcept { take(other); }
+    ~short_vector() = default;
 
-    size_type size() const noexcept
+    /// Changes nothing if copying throws.
+    short_vector& operator=(const short_vector& other)
     {
-        return many_.empty() ? static_cast<size_type>(one_.has_value()) : many_.size();
+        if (this != &other)
+        {
+            short_vector copy(other);
+            take(copy);
+        }
+        return *this;
     }
-    bool empty() const noexcept { return size() == 0; }
+    /// Leaves @p other empty.
+    short_vector& operator=(short_vector&& other) noexcept
+    {
+        if (this != &other)
+        {
+            take(other);
+        }
+        return *this;
+    }
 
-    T*       data() noexcept { return many_.empty() ? address(one_) : many_.data(); }
-    const T* data() const noexcept { return many_.empty() ? address(one_) : many_.data(); }
+    size_type size() const noexcept { return size_; }
+    bool      empty() const noexcept { return size_ == 0; }
+
+    T*       data() noexcept { return size_ == 1 ? &only(one_) : many_.data(); }
+    const T* data() const noexcept { return size_ == 1 ? &only(one_) : many_.data(); }
 
     iterator       begin() noexcept { return data(); }
     const_iterator begin() const noexcept { return data(); }
@@ -79,6 +101,7 @@ public:
 
     void clear() noexcept
     {
+        size_ = 0;
         one_.reset();
         many_.clear();
     }
@@ -86,17 +109,25 @@ public:
     /// Takes a copy, so that @p value may be an element of this sequence.
     T& push_back(T value)
     {
-        if (many_.empty())
+        if (size_ == 0)
         {
-            if (!one_)
-            {
-                return one_.emplace(std::move(value));
-            }
+            one_.emplace(std::move(value));
+            size_ = 1;
+            return *one_;
+        }
+        if (size_ == 1)
+        {
             many_.reserve(2);  // No allocation can fail once the first element has moved.
-            many_.push_back(std::move(*one_));
+            many_.push_back(std::move(only(one_)));
+            many_.push_back(std::move(value));
             one_.reset();
         }
-        return many_.emplace_back(std::move(value));
+        else
+        {
+            many_.push_back(std::move(value));
+        }
+        ++size_;
+        return many_.back();
     }
 
     bool operator==(const short_vector& other) const
@@ -105,12 +136,29 @@ public:
     }
 
 private:
-    template <class Optional> static auto address(Optional& value) noexcept
+    static_assert(std::is_nothrow_move_constructible_v<T>, "size_ must always match the elements");
+
+    /// The inline element, which exists whenever size_ is 1.
+    template <class Optional> static auto& only(Optional& one) noexcept
     {
-        return value ? &*value : nullptr;
+        return *one;  // NOLINT(bugprone-unchecked-optional-access)
     }
 
-    // At most one of these holds elements.
+    void take(short_vector& other) noexcept
+    {
+        one_.reset();
+        if (other.one_)
+        {
+            one_.emplace(std::move(*other.one_));
+        }
+        many_ = std::move(other.many_);
+        size_ = other.size_;
+        other.clear();
+    }
+
+    // First, so that reading a sequence does not touch the far end of one_. one_ holds the element
+    // when this is 1; many_ holds them when it is more.
+    size_type        size_ = 0;
     std::optional<T> one_;
     std::vector<T>   many_;
 };
