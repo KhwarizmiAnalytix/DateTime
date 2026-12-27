@@ -4,8 +4,8 @@
 #include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
 #include "fixture_path.h"
@@ -297,17 +297,20 @@ private:
         {
             throw std::invalid_argument("Unsupported FpML day type");
         }
-        result.shift_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(count, days);
+        result.shift_ = dt::util::make_ptr_const<dt::business_day_convention_offset>(
+            dt::tenor(count, dt::tenor_unit_enum::BUSINESS_DAY), days);
         return result;
     }
 
-    dt::relative_date_offset relative_input(const element& value) const
+    dt::relative_date_convention relative_input(const element& value) const
     {
-        dt::relative_date_offset result;
-        result.reference_      = attribute(child(value, "dateRelativeTo"), "href");
-        const auto  unit       = text(child(value, "period"));
-        const auto  multiplier = integer(child(value, "periodMultiplier"));
-        const auto* day_type   = find_child(value, "dayType");
+        dt::relative_date_convention result;
+        result.reference_                      = attribute(child(value, "dateRelativeTo"), "href");
+        const auto                  unit       = text(child(value, "period"));
+        const auto                  multiplier = integer(child(value, "periodMultiplier"));
+        const auto*                 day_type   = find_child(value, "dayType");
+        dt::tenor                   amount;
+        dt::ptr_const<dt::calendar> days;
         if (unit == "D")
         {
             const bool business = day_type && text(*day_type) == "Business";
@@ -315,18 +318,17 @@ private:
             {
                 throw std::invalid_argument("Unsupported relative date day type");
             }
-            result.offset_ = dt::tenor(multiplier,
+            amount = dt::tenor(multiplier,
                 business ? dt::tenor_unit_enum::BUSINESS_DAY : dt::tenor_unit_enum::DAY);
-            if (business)
-            {
-                result.calendar_ = calendar(value);
-            }
+            days   = business ? calendar(value) : nullptr;
         }
         else
         {
-            result.offset_ = frequency(value);
+            amount = frequency(value);
         }
-        result.date_adjustments_ = adjustment(value);
+        result.offset_ = dt::business_day_convention_sequence::compose(
+            dt::util::make_ptr_const<dt::business_day_convention_offset>(amount, days),
+            adjustment(value));
         if (const auto* extra = find_child(value, "relativeDateAdjustments"))
         {
             result.relative_date_adjustments_ = adjustment(*extra);
@@ -410,7 +412,7 @@ private:
         {
             throw std::invalid_argument("Payment reference points to another stream");
         }
-        dt::payment_dates payments;
+        dt::payment_convention payments;
         payments.payment_frequency_ = frequency(child(pay, "paymentFrequency"));
         payments.pay_relative_to_   = relative_to(child(pay, "payRelativeTo"));
         dt::ptr_const<dt::business_day_convention> payment_lag;
@@ -423,8 +425,8 @@ private:
         payments.payment_days_offset_ = dt::business_day_convention_sequence::compose(
             payment_lag, adjustment(child(pay, "paymentDatesAdjustments")));
         builder.with_payments(payments);
-        const auto*                    resets = find_child(stream, "resetDates");
-        std::optional<dt::reset_dates> rate_resets;
+        const auto*                         resets = find_child(stream, "resetDates");
+        std::optional<dt::reset_convention> rate_resets;
         if (resets)
         {
             if (&reference(child(*resets, "calculationPeriodDatesReference"),
@@ -451,7 +453,7 @@ private:
             }
             builder.with_resets(rate_resets);
         }
-        dt::principal_exchange_dates exchanges;
+        dt::principal_exchange_convention exchanges;
         if (const auto* terms = find_child(stream, "principalExchanges"))
         {
             exchanges.initial_exchange_      = boolean(child(*terms, "initialExchange"));
@@ -474,8 +476,8 @@ private:
             {
                 throw std::invalid_argument("Unsupported FX fixing reference/frequency");
             }
-            const auto         parsed = offset(fixing);
-            dt::fx_reset_dates fx;
+            const auto              parsed = offset(fixing);
+            dt::fx_reset_convention fx;
             fx.fixing_relative_to_ = rate_resets->reset_relative_to_;
             std::vector<dt::ptr_const<dt::business_day_convention>> steps{
                 rate_resets->reset_dates_adjustments_};
@@ -540,8 +542,12 @@ void check_dates(const loaded_leg& leg,
         EXPECT_EQ(value.periods()[i].adjusted_end_date_, boundaries[i + 1]);
         EXPECT_EQ(value.periods()[i].payment_index_, i);
         EXPECT_EQ(value.payments()[i].payment_date_, boundaries[i + 1]);
-        EXPECT_EQ(value.periods()[i].fixing_date_,
-            rate_fixings.empty() ? std::nullopt : std::optional<dt::date>(rate_fixings[i]));
+        const auto& resets = value.periods()[i].reset_periods_;
+        ASSERT_EQ(resets.empty(), rate_fixings.empty());
+        if (!resets.empty())
+        {
+            EXPECT_EQ(resets.front().fixing_date_, rate_fixings[i]);
+        }
         EXPECT_EQ(value.payments()[i].fx_fixing_date_,
             fx_fixings.empty() ? std::nullopt : std::optional<dt::date>(fx_fixings[i]));
     }
@@ -820,7 +826,7 @@ TEST(FpmlSchedule, BuildsFxResetSchedulesWithAndWithoutKnownInitialNotional)
         ASSERT_EQ(leg.principal_exchanges().size(), 40);
         EXPECT_FALSE(leg.payments()[0].fx_fixing_date_);
         EXPECT_EQ(leg.payments()[1].fx_fixing_date_, dt::date(2006, 4, 7));
-        EXPECT_EQ(leg.periods()[0].fixing_date_, dt::date(2006, 1, 9));
+        EXPECT_EQ(leg.periods()[0].reset_periods_.front().fixing_date_, dt::date(2006, 1, 9));
         EXPECT_FALSE(leg.principal_exchanges()[0].fx_fixing_date_);
         EXPECT_FALSE(leg.principal_exchanges()[1].fx_fixing_date_);
         EXPECT_EQ(leg.principal_exchanges()[2].fx_fixing_date_, dt::date(2006, 4, 7));

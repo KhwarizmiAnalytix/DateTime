@@ -255,7 +255,7 @@ throughout the API.
 ### Phase 5. Resolve financial date instructions
 
 **Date adjustment.** Extract shared offset and adjustment logic from
-[relative_date_offset](../include/schedule/relative_date_offset.h) and
+[relative_date_convention](../include/schedule/relative_date_convention.h) and
 [schedule extensions](../src/schedule/schedule_extensions.cpp) into a reusable
 value object. Capture the calendar and convention at construction. Apply the
 offset first and the chosen final adjustment once. Preserve any explicit second

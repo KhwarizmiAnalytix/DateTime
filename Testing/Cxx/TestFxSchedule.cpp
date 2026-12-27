@@ -4,8 +4,8 @@
 #include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_single.h"
 
 #include <gtest/gtest.h>
@@ -36,7 +36,6 @@ TEST(Schedule, OptionalFxDatesLeaveVanillaSchedulesUnchanged)
     EXPECT_TRUE(original.principal_exchanges().empty());
     for (const auto& payment : original.payments())
     {
-        EXPECT_FALSE(payment.fx_reset_date_);
         EXPECT_FALSE(payment.fx_fixing_date_);
     }
     p.fx_resets_.emplace();
@@ -48,9 +47,8 @@ TEST(Schedule, OptionalFxDatesLeaveVanillaSchedulesUnchanged)
     {
         EXPECT_EQ(observed.payments()[i].payment_date_, original.payments()[i].payment_date_);
         EXPECT_EQ(
-            observed.payments()[i].fx_reset_date_, original.periods()[i].adjusted_start_date_);
-        EXPECT_EQ(observed.payments()[i].fx_fixing_date_, observed.payments()[i].fx_reset_date_);
-        EXPECT_FALSE(observed.periods()[i].fixing_date_);
+            observed.payments()[i].fx_fixing_date_, original.periods()[i].adjusted_start_date_);
+        EXPECT_TRUE(observed.periods()[i].reset_periods_.empty());
     }
     p.principal_exchanges_.emplace();
     EXPECT_TRUE(dt::schedule(p).principal_exchanges().empty());
@@ -64,9 +62,7 @@ TEST(Schedule, KnownInitialNotionalSkipsEntireFirstPaymentGroup)
     p.fx_resets_->initial_notional_known_ = true;
     const dt::schedule value(p);
     ASSERT_EQ(value.payments().size(), 2);
-    EXPECT_FALSE(value.payments()[0].fx_reset_date_);
     EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
-    EXPECT_EQ(value.payments()[1].fx_reset_date_, dt::date(2024, 7, 31));
     EXPECT_EQ(value.payments()[1].fx_fixing_date_, dt::date(2024, 7, 31));
     EXPECT_EQ(value.periods()[0].payment_index_, 0);
     EXPECT_EQ(value.periods()[1].payment_index_, 0);
@@ -85,7 +81,7 @@ TEST(Schedule, InterimPrincipalDatesHaveIndependentOffsetsAndCalendars)
     const auto settlement = dt::util::make_ptr_const<dt::calendar_single>(
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 5, 1}});
     exchanges.intermediate_exchange_days_offset_ = dt::business_day_convention_sequence::compose(
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(1, all_days),
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), all_days),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, settlement));
     const dt::schedule value(p);

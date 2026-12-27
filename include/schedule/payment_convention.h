@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#ifndef DATETIME_SCHEDULE_PAYMENT_DATES_H
-#define DATETIME_SCHEDULE_PAYMENT_DATES_H
+#ifndef DATETIME_SCHEDULE_PAYMENT_CONVENTION_H
+#define DATETIME_SCHEDULE_PAYMENT_CONVENTION_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "schedule/schedule_enums.h"
@@ -13,7 +13,7 @@
 
 namespace datetime
 {
-struct payment_dates
+struct payment_convention
 {
     /// Unspecified means the calculation frequency. A coarser frequency must be
     /// an integral multiple. Payment stubs must identify calculation boundaries.
@@ -43,4 +43,4 @@ struct payment_dates
 };
 }  // namespace datetime
 
-#endif  // DATETIME_SCHEDULE_PAYMENT_DATES_H
+#endif  // DATETIME_SCHEDULE_PAYMENT_CONVENTION_H

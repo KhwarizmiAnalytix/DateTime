@@ -19,15 +19,12 @@ struct calculation_period
     date                       unadjusted_end_date_;
     date                       adjusted_start_date_;
     date                       adjusted_end_date_;
-    double                     year_fraction_ = 0.0;
+    double                     year_fraction_;
     std::optional<std::size_t> payment_index_;
-    std::optional<date>        reset_date_;
-    std::optional<date>        fixing_date_;
-    /// Complete observation schedule; the singular fields above retain its first observation.
+    /// Contractual resets, independent of the benchmark observation periods.
     std::vector<reset_period> reset_periods_;
-    std::optional<date>       fx_reset_date_;
     std::optional<date>       fx_fixing_date_;
-    bool                      is_stub_ = false;
+    bool                      is_stub_;
 };
 }  // namespace datetime
 

@@ -7,11 +7,11 @@
 #include "calendar/calendar.h"
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
-#include "schedule/fx_reset_dates.h"
-#include "schedule/payment_dates.h"
-#include "schedule/principal_exchange_dates.h"
-#include "schedule/relative_date_offset.h"
-#include "schedule/reset_dates.h"
+#include "schedule/fx_reset_convention.h"
+#include "schedule/payment_convention.h"
+#include "schedule/principal_exchange_convention.h"
+#include "schedule/relative_date_convention.h"
+#include "schedule/reset_convention.h"
 #include "tenor/tenor.h"
 
 #include <cstddef>
@@ -26,7 +26,7 @@ namespace datetime
 class schedule_parameters_builder;
 
 /// An absolute date, a convenience relative tenor, or an FpML reference/offset.
-using adjustable_or_relative_date = std::variant<date, tenor, relative_date_offset>;
+using adjustable_or_relative_date = std::variant<date, tenor, relative_date_convention>;
 
 /// Resolved FpML swap-leg terms. XML parsing and href resolution belong to the
 /// caller. Construct one schedule per fixed or floating leg.
@@ -58,12 +58,12 @@ struct schedule_parameters
     ptr_const<business_day_convention> first_period_start_date_adjustments_;
     ptr_const<day_count_fraction>      day_count_fraction_;
     bool                               use_adjusted_dates_for_day_count_ = true;
-    std::optional<payment_dates>       payments_;
-    std::optional<reset_dates>         resets_;
+    std::optional<payment_convention>  payments_;
+    std::optional<reset_convention>    resets_;
     std::size_t                        max_periods_ = 100000;
     /// Both optional extensions require payments_. Existing schedules are unchanged.
-    std::optional<fx_reset_dates>           fx_resets_;
-    std::optional<principal_exchange_dates> principal_exchanges_;
+    std::optional<fx_reset_convention>           fx_resets_;
+    std::optional<principal_exchange_convention> principal_exchanges_;
     /// External FpML IDs. Values may reference other IDs. effectiveDate and
     /// terminationDate are reserved references to this leg's input dates.
     std::map<std::string, adjustable_or_relative_date> reference_dates_;
@@ -85,6 +85,9 @@ struct schedule_parameters
     /// both directions is not a stub. Off by default: a period a stated regular boundary names
     /// is a stub whatever its length.
     bool stub_by_period_length_ = false;
+    /// Stated metadata. Neither date participates in rolling the schedule.
+    std::optional<date> trade_date_;
+    std::optional<date> value_date_;
 };
 
 /// Fluent parameter assembly. Each setter replaces one field. create() returns
@@ -193,13 +196,13 @@ public:
         return *this;
     }
 
-    schedule_parameters_builder& with_payments(std::optional<payment_dates> value)
+    schedule_parameters_builder& with_payments(std::optional<payment_convention> value)
     {
         parameters_.payments_ = std::move(value);
         return *this;
     }
 
-    schedule_parameters_builder& with_resets(std::optional<reset_dates> value)
+    schedule_parameters_builder& with_resets(std::optional<reset_convention> value)
     {
         parameters_.resets_ = std::move(value);
         return *this;
@@ -211,14 +214,14 @@ public:
         return *this;
     }
 
-    schedule_parameters_builder& with_fx_resets(std::optional<fx_reset_dates> value)
+    schedule_parameters_builder& with_fx_resets(std::optional<fx_reset_convention> value)
     {
         parameters_.fx_resets_ = std::move(value);
         return *this;
     }
 
     schedule_parameters_builder& with_principal_exchanges(
-        std::optional<principal_exchange_dates> value)
+        std::optional<principal_exchange_convention> value)
     {
         parameters_.principal_exchanges_ = std::move(value);
         return *this;
@@ -274,6 +277,18 @@ public:
         parameters_.combine_equal_adjusted_dates_ = value;
         return *this;
     }
+    schedule_parameters_builder& with_trade_date(std::optional<date> value)
+    {
+        parameters_.trade_date_ = value;
+        return *this;
+    }
+
+    schedule_parameters_builder& with_value_date(std::optional<date> value)
+    {
+        parameters_.value_date_ = value;
+        return *this;
+    }
+
     schedule_parameters_builder& with_stub_by_period_length(bool value)
     {
         parameters_.stub_by_period_length_ = value;

@@ -3,11 +3,11 @@
 
 #include "business_day_convention/business_day_convention.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
@@ -644,39 +644,66 @@ DATETIMETEST_VOID(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 }
 
 // ============================================================================
-// business_day_convention_shift
+// business_day_convention_offset
 // ============================================================================
 
-DATETIMETEST_VOID(BDCShiftTest, NullCalendarThrows)
+DATETIMETEST_VOID(BDCOffsetTest, NullCalendarThrows)
 {
-    ASSERT_ANY_THROW(business_day_convention_shift(2, nullptr));
+    ASSERT_ANY_THROW(business_day_convention_offset(tenor("2B"), nullptr));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, ZeroDaysIsNoOp)
+DATETIMETEST_VOID(BDCOffsetTest, MovesByEachUnitWithoutAdjusting)
+{
+    const auto weekends =
+        util::make_ptr_const<calendar_single>(::datetime::weekend_enum::SATURDAY_SUNDAY);
+    const ::datetime::date start(2024, 1, 31);  // Wednesday
+    EXPECT_EQ(business_day_convention_offset(tenor("0D")).adjust(start), start);
+    EXPECT_EQ(business_day_convention_offset(tenor("3D")).adjust(start),
+        ::datetime::date(2024, 2, 3));  // Saturday
+    EXPECT_EQ(
+        business_day_convention_offset(tenor("-1W")).adjust(start), ::datetime::date(2024, 1, 24));
+    EXPECT_EQ(
+        business_day_convention_offset(tenor("1M")).adjust(start), ::datetime::date(2024, 2, 29));
+    EXPECT_EQ(
+        business_day_convention_offset(tenor("2Y")).adjust(start), ::datetime::date(2026, 1, 31));
+    const tenor three_days(3, tenor_unit_enum::BUSINESS_DAY);
+    EXPECT_EQ(business_day_convention_offset(three_days, weekends).adjust(start),
+        ::datetime::date(2024, 2, 5));
+    EXPECT_TRUE(business_day_convention_offset(tenor("1M")).adjust(::datetime::date()).invalid());
+}
+
+DATETIMETEST_VOID(BDCOffsetTest, RejectsAnEmptyTenorAndBusinessDaysWithoutACalendar)
+{
+    EXPECT_THROW((void)business_day_convention_offset(tenor()), std::invalid_argument);
+    EXPECT_THROW((void)business_day_convention_offset(tenor(1, tenor_unit_enum::BUSINESS_DAY)),
+        std::invalid_argument);
+}
+
+DATETIMETEST_VOID(BDCOffsetTest, ZeroDaysIsNoOp)
 {
     auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
-    business_day_convention_shift shift(0, cal);
-    const ::datetime::date        d(2023, 7, 14);  // Friday
+    business_day_convention_offset shift(tenor("0B"), cal);
+    const ::datetime::date         d(2023, 7, 14);  // Friday
     EXPECT_EQ(shift.adjust(d), d);
 }
 
-DATETIMETEST_VOID(BDCShiftTest, ForwardShift)
+DATETIMETEST_VOID(BDCOffsetTest, ForwardShift)
 {
     auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
-    business_day_convention_shift shift(2, cal);
+    business_day_convention_offset shift(tenor("2B"), cal);
     // Friday 2023-07-14 + 2 business days → Tuesday 2023-07-18
     EXPECT_EQ(shift.adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, BackwardShift)
+DATETIMETEST_VOID(BDCOffsetTest, BackwardShift)
 {
     auto cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
-    business_day_convention_shift shift(-2, cal);
+    business_day_convention_offset shift(tenor("-2B"), cal);
     // Tuesday 2023-07-18 - 2 business days → Friday 2023-07-14
     EXPECT_EQ(shift.adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 14));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringForwardShift)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringForwardShift)
 {
     calendar_registry::register_calendar(
         "DAJ_SHIFT_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
@@ -685,7 +712,7 @@ DATETIMETEST_VOID(BDCShiftTest, FromStringForwardShift)
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 14)), ::datetime::date(2023, 7, 18));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringBackwardShift)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringBackwardShift)
 {
     calendar_registry::register_calendar(
         "DAJ_SHIFT_CAL2", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
@@ -694,12 +721,12 @@ DATETIMETEST_VOID(BDCShiftTest, FromStringBackwardShift)
     EXPECT_EQ(bdc->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringMissingCalendarThrows)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringMissingCalendarThrows)
 {
     ASSERT_ANY_THROW((void)business_day_convention::from_string("2B"));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringBdSuffixIsBusinessDay)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringBdSuffixIsBusinessDay)
 {
     calendar_registry::register_calendar(
         "DAJ_SHIFT_BD_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
@@ -713,12 +740,12 @@ DATETIMETEST_VOID(BDCShiftTest, FromStringBdSuffixIsBusinessDay)
     EXPECT_EQ(bdc_neg->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringBdMissingCalendarThrows)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringBdMissingCalendarThrows)
 {
     ASSERT_ANY_THROW((void)business_day_convention::from_string("2BD"));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringDSuffixIsBusinessDay)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringDSuffixIsBusinessDay)
 {
     calendar_registry::register_calendar(
         "DAJ_SHIFT_D_CAL", std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY));
@@ -732,7 +759,7 @@ DATETIMETEST_VOID(BDCShiftTest, FromStringDSuffixIsBusinessDay)
     EXPECT_EQ(bdc_neg->adjust(::datetime::date(2023, 7, 18)), ::datetime::date(2023, 7, 17));
 }
 
-DATETIMETEST_VOID(BDCShiftTest, FromStringDMissingCalendarThrows)
+DATETIMETEST_VOID(BDCOffsetTest, FromStringDMissingCalendarThrows)
 {
     ASSERT_ANY_THROW((void)business_day_convention::from_string("2D"));
 }
@@ -1246,14 +1273,16 @@ DATETIMETEST(Util, DayAdjustment)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesMonthBoundariesCorrectly)
     DATETIMETEST_CALL(DateAdjustmentFromConventionTest, HandlesLeapYearFebruary)
 
-    // business_day_convention_shift
-    DATETIMETEST_CALL(BDCShiftTest, NullCalendarThrows)
-    DATETIMETEST_CALL(BDCShiftTest, ZeroDaysIsNoOp)
-    DATETIMETEST_CALL(BDCShiftTest, ForwardShift)
-    DATETIMETEST_CALL(BDCShiftTest, BackwardShift)
-    DATETIMETEST_CALL(BDCShiftTest, FromStringForwardShift)
-    DATETIMETEST_CALL(BDCShiftTest, FromStringBackwardShift)
-    DATETIMETEST_CALL(BDCShiftTest, FromStringMissingCalendarThrows)
+    // business_day_convention_offset
+    DATETIMETEST_CALL(BDCOffsetTest, NullCalendarThrows)
+    DATETIMETEST_CALL(BDCOffsetTest, MovesByEachUnitWithoutAdjusting)
+    DATETIMETEST_CALL(BDCOffsetTest, RejectsAnEmptyTenorAndBusinessDaysWithoutACalendar)
+    DATETIMETEST_CALL(BDCOffsetTest, ZeroDaysIsNoOp)
+    DATETIMETEST_CALL(BDCOffsetTest, ForwardShift)
+    DATETIMETEST_CALL(BDCOffsetTest, BackwardShift)
+    DATETIMETEST_CALL(BDCOffsetTest, FromStringForwardShift)
+    DATETIMETEST_CALL(BDCOffsetTest, FromStringBackwardShift)
+    DATETIMETEST_CALL(BDCOffsetTest, FromStringMissingCalendarThrows)
 
     // roll_weekday wrong-mode constructor rejection
     DATETIMETEST_CALL(BDCRollWeekdayModeTest, TwoArgCtorRejectsBEFORE)

@@ -5,8 +5,8 @@
 #include "detail.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_sequence.h"
 #include "fpml/conventions.h"
 #include "schedule/schedule.h"
@@ -242,16 +242,15 @@ public:
         std::set<const xmlNode*> visiting;
         return resolved_date(node, visiting);
     }
-    relative_date_offset relative_input(const xmlNode* node) const
+    relative_date_convention relative_input(const xmlNode* node) const
     {
-        relative_date_offset result;
+        relative_date_convention result;
         result.reference_ = attribute(required(node, "dateRelativeTo"), "href");
-        result.offset_    = offset_amount(node);
-        if (result.offset_.unit() == tenor_unit_enum::BUSINESS_DAY)
-        {
-            result.calendar_ = calendar_for(node);
-        }
-        result.date_adjustments_          = adjustment(node);
+        const auto amount = offset_amount(node);
+        result.offset_    = business_day_convention_sequence::compose(
+            util::make_ptr_const<business_day_convention_offset>(amount,
+                amount.unit() == tenor_unit_enum::BUSINESS_DAY ? calendar_for(node) : nullptr),
+            adjustment(node));
         result.relative_date_adjustments_ = adjustment(child(node, "relativeDateAdjustments"));
         if (const auto* cached = child(node, "adjustedDate"))
         {
@@ -355,7 +354,7 @@ public:
             DATETIME_CHECK_VALUE(!ref || resolve(state_, ref) == dates,
                 "Payment calculation-period reference crosses streams");
         }
-        payment_dates payments;
+        payment_convention payments;
         payments.payment_frequency_   = frequency(required(pay, "paymentFrequency"));
         payments.term_                = !payments.payment_frequency_;
         payments.pay_relative_to_     = relative_to(value(pay, "payRelativeTo"));
@@ -382,8 +381,8 @@ public:
             DATETIME_CHECK_VALUE(
                 resolve(state_, required(resets, "calculationPeriodDatesReference")) == dates,
                 "Reset calculation-period reference crosses streams");
-            reset_dates terms;
-            const auto  basis = value(resets, "resetRelativeTo");
+            reset_convention terms;
+            const auto       basis = value(resets, "resetRelativeTo");
             if (!basis.empty())
             {
                 terms.reset_relative_to_ = relative_to(basis);
@@ -392,22 +391,30 @@ public:
             terms.reset_frequency_         = frequency(freq);
             terms.term_                    = !terms.reset_frequency_;
             terms.reset_dates_adjustments_ = adjustment(required(resets, "resetDatesAdjustments"));
-            terms.reset_calendar_          = calendar_for(child(resets, "resetDatesAdjustments"));
-            const auto weekly              = value(freq, "weeklyRollConvention");
+            const auto* adjustments        = child(resets, "resetDatesAdjustments");
+            if (terms.reset_frequency_ && terms.reset_frequency_->unit() == tenor_unit_enum::DAY)
+            {
+                terms.reset_roll_convention_ =
+                    util::make_ptr_const<business_day_convention_from_convention>(
+                        business_day_convention_enum::PRECEDING, calendar_for(adjustments));
+            }
+            const auto weekly = value(freq, "weeklyRollConvention");
             if (!weekly.empty())
             {
                 const std::vector<std::string> days = {
                     "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
                 if (weekly == "TBILL")
                 {
-                    terms.weekly_tbill_   = true;
-                    terms.reset_calendar_ = center("USNY");
+                    terms.reset_roll_convention_ =
+                        util::make_ptr_const<business_day_convention_from_convention>(
+                            business_day_convention_enum::TBILL, center("USNY"));
                 }
                 else
                 {
-                    const auto found = std::find(days.begin(), days.end(), weekly);
-                    DATETIME_CHECK_VALUE(found != days.end(), "Unknown FpML weekly reset roll");
-                    terms.weekly_roll_day_ = static_cast<unsigned>(found - days.begin() + 1);
+                    DATETIME_CHECK_VALUE(std::find(days.begin(), days.end(), weekly) != days.end(),
+                        "Unknown FpML weekly reset roll");
+                    terms.reset_roll_convention_ =
+                        business_day_convention::from_string("(NEXT_" + weekly + ")");
                 }
             }
             const auto* fixing = required(resets, "fixingDates");
@@ -433,7 +440,8 @@ public:
                 DATETIME_CHECK_VALUE(
                     amount.unit() == tenor_unit_enum::BUSINESS_DAY && !(amount.n() >= 0),
                     "Rate cutoff requires a negative business-day offset");
-                terms.rate_cut_off_days_offset_ = amount.n();
+                // Its business centers are those of resetDatesAdjustments (FpML ResetDates).
+                terms.rate_cut_off_days_offset_ = offset(cutoff, adjustments);
             }
             p.resets_ = terms;
         }
@@ -442,7 +450,7 @@ public:
             DATETIME_CHECK_VALUE(
                 !ref || resolve(state_, ref) == resets, "Payment reset reference crosses streams");
         }
-        principal_exchange_dates exchanges;
+        principal_exchange_convention exchanges;
         if (const auto* terms = child(stream, "principalExchanges"))
         {
             exchanges.initial_exchange_      = boolean(required(terms, "initialExchange"));
@@ -458,7 +466,7 @@ public:
             DATETIME_CHECK_VALUE(resets && p.resets_ &&
                                      resolve(state_, required(fixing, "dateRelativeTo")) == resets,
                 "FX fixing dates require their stream's reset reference");
-            fx_reset_dates fx;
+            fx_reset_convention fx;
             fx.frequency_          = fx_reset_frequency_enum::CALCULATION_PERIOD;
             fx.fixing_relative_to_ = p.resets_->reset_relative_to_;
             fx.fixing_days_offset_ = util::make_ptr_const<business_day_convention_sequence>(

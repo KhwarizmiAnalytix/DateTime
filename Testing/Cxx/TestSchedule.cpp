@@ -5,8 +5,8 @@
 #include "schedule/schedule.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 
 #include <charconv>
 #include <gtest/gtest.h>
@@ -63,8 +63,34 @@ TEST(Schedule, EndOfMonthAndDayRollDoNotDrift)
         EXPECT_EQ(value.adjusted_dates(), expected);
         EXPECT_EQ(value.periods().size(), 3);
         EXPECT_TRUE(value.payments().empty());
-        EXPECT_FALSE(value.periods().front().reset_date_);
+        EXPECT_TRUE(value.periods().front().reset_periods_.empty());
     }
+}
+
+TEST(Schedule, CouponAndRatePeriodsShareThePaymentGrid)
+{
+    auto terms                                  = parameters({2024, 1, 31}, {2024, 7, 31});
+    terms.payments_.emplace().term_             = true;
+    terms.payments_->group_calculation_periods_ = true;
+    terms.trade_date_                           = dt::date(2024, 1, 29);
+    terms.value_date_                           = dt::date(2024, 8, 1);
+    const dt::rate_schedule rates({dt::rate_period{.fixing_date_ = dt::date(2024, 4, 26)}});
+    const auto              schedule = dt::schedule(terms).with_rate_periods({{}, rates});
+    EXPECT_EQ(schedule.trade_date(), terms.trade_date_);
+    EXPECT_EQ(schedule.value_date(), terms.value_date_);
+    ASSERT_EQ(schedule.coupon_periods(0).size(), 2U);
+    EXPECT_EQ(schedule.coupon_periods(0).data(), schedule.periods().data());
+    EXPECT_TRUE(schedule.rate_periods(0).empty());
+    EXPECT_EQ(&schedule.rate_periods(1), &rates.periods());
+    EXPECT_EQ(&schedule.coupon_rates(0, 1).periods(), &rates.periods());
+    EXPECT_THROW((void)schedule.coupon_rates(0, 2), std::out_of_range);
+    EXPECT_THROW((void)schedule.coupon_rates(1, 0), std::out_of_range);
+    EXPECT_THROW((void)schedule.rate_periods(2), std::out_of_range);
+    EXPECT_THROW((void)schedule.coupon_periods(1), std::out_of_range);
+    EXPECT_THROW((void)dt::schedule(terms).with_rate_periods({rates}), std::invalid_argument);
+    const dt::schedule unresolved(terms);
+    EXPECT_TRUE(unresolved.rate_periods(1).empty());
+    EXPECT_THROW((void)unresolved.rate_periods(2), std::out_of_range);
 }
 
 TEST(Schedule, ShortAndLongInitialStubs)
@@ -126,11 +152,12 @@ TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
         dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
     p.payments_.emplace();
     p.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal),
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("2B"), cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal));
     p.resets_.emplace();
-    p.resets_->fixing_dates_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
+    p.resets_->fixing_dates_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
     const dt::schedule value(p);
     EXPECT_EQ(value.adjusted_dates(),
         (std::vector<dt::date>{
@@ -138,10 +165,9 @@ TEST(Schedule, AccrualAdjustmentsPaymentOffsetsAndFixingOffsetsAreIndependent)
     EXPECT_EQ(value.unadjusted_dates()[2], dt::date(2024, 3, 31));
     EXPECT_DOUBLE_EQ(value.periods()[1].year_fraction_, 33.0 / 360.0);
     ASSERT_EQ(value.payments().size(), 4);
-    EXPECT_EQ(value.payments()[1].base_date_, dt::date(2024, 4, 2));
     EXPECT_EQ(value.payments()[1].payment_date_, dt::date(2024, 4, 4));
-    EXPECT_EQ(value.periods()[2].reset_date_, dt::date(2024, 4, 2));
-    EXPECT_EQ(value.periods()[2].fixing_date_, dt::date(2024, 3, 28));
+    EXPECT_EQ(value.periods()[2].reset_periods_.front().reset_date_, dt::date(2024, 4, 2));
+    EXPECT_EQ(value.periods()[2].reset_periods_.front().fixing_date_, dt::date(2024, 3, 28));
     EXPECT_EQ(value.periods()[1].payment_index_, 1);
     p.use_adjusted_dates_for_day_count_ = false;
     EXPECT_DOUBLE_EQ(dt::schedule(p).periods()[1].year_fraction_, 31.0 / 360.0);
@@ -249,8 +275,9 @@ TEST(Schedule, RejectsMissingCalendarsAndCollapsedAccruals)
             dt::business_day_convention_enum::FOLLOWING,
             dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
-    // business_day_convention_shift requires a non-null calendar at construction
-    EXPECT_THROW((void)dt::business_day_convention_shift(1, nullptr), std::invalid_argument);
+    // business_day_convention_offset requires a non-null calendar at construction
+    EXPECT_THROW(
+        (void)dt::business_day_convention_offset(dt::tenor("1B"), nullptr), std::invalid_argument);
 }
 
 TEST(Schedule, CombineEqualAdjustedDatesJoinsCollapsedPeriods)
@@ -322,8 +349,8 @@ std::vector<std::pair<dt::date, dt::date>> reset_intervals(const dt::calculation
 dt::schedule_parameters per_period_resets(
     dt::date start, dt::date end, const char* accrual, const char* reset, const char* roll = "15")
 {
-    auto            p = parameters(start, end, accrual, roll);
-    dt::reset_dates resets;
+    auto                 p = parameters(start, end, accrual, roll);
+    dt::reset_convention resets;
     resets.per_calculation_period_ = true;
     resets.reset_frequency_        = dt::tenor(reset);
     p.resets_                      = resets;
@@ -372,7 +399,7 @@ TEST(Schedule, PerPeriodResetsObserveAStubOnceAndOverrideOnlyTheFirstFixing)
     const auto cal =
         dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
     p.resets_->initial_fixing_dates_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(-1, cal);
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1B"), cal);
     const dt::schedule shifted(p);
     const auto&        first = shifted.periods().front().reset_periods_;
     EXPECT_EQ(first[0].fixing_date_, dt::date(2024, 1, 12));
@@ -400,7 +427,7 @@ dt::schedule_parameters grouped(dt::date start, dt::date end, const char* paymen
 {
     auto p                   = parameters(start, end, "3M", "7");
     p.stub_by_period_length_ = true;
-    dt::payment_dates payments;
+    dt::payment_convention payments;
     payments.group_calculation_periods_ = true;
     payments.payment_frequency_         = dt::tenor(payment);
     p.payments_                         = payments;
@@ -443,10 +470,10 @@ TEST(Schedule, PaymentCalendarOffsetPrecedesTheDaysOffset)
     p.payments_->payment_calendar_offset_ = dt::tenor("1M");
     const dt::schedule shifted(p);
     EXPECT_EQ(shifted.payments().front().payment_date_, dt::date(2024, 5, 7));
-    EXPECT_EQ(shifted.payments().front().base_date_, dt::date(2024, 4, 7));
     // 7 June 2024 is a Friday; one business day later is Monday 10 June.
-    p.payments_->payment_days_offset_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(
-        1, dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
+    p.payments_->payment_days_offset_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"),
+            dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY));
     p.payments_->payment_calendar_offset_ = dt::tenor("2M");
     EXPECT_EQ(dt::schedule(p).payments().front().payment_date_, dt::date(2024, 6, 10));
 }

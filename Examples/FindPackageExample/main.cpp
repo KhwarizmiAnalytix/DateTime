@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
@@ -46,13 +47,13 @@ try
     {
         return 1;
     }
-    principal_exchange_dates exchanges;
+    principal_exchange_convention exchanges;
     exchanges.initial_exchange_      = true;
     exchanges.intermediate_exchange_ = true;
     exchanges.final_exchange_        = true;
     const schedule mtm(schedule_parameters_builder(parameters)
-            .with_payments(payment_dates{})
-            .with_fx_resets(fx_reset_dates{})
+            .with_payments(payment_convention{})
+            .with_fx_resets(fx_reset_convention{})
             .with_principal_exchanges(exchanges)
             .create());
     if (mtm.payments().size() != 3 || mtm.payments().front().fx_fixing_date_ != from ||
@@ -62,9 +63,9 @@ try
     {
         return 1;
     }
-    relative_date_offset relative_end;
+    relative_date_convention relative_end;
     relative_end.reference_ = "effectiveDate";
-    relative_end.offset_    = tenor("3M");
+    relative_end.offset_    = util::make_ptr_const<business_day_convention_offset>(tenor("3M"));
     const schedule                                icma(schedule_parameters_builder(parameters)
             .with_termination_date(relative_end)
             .with_day_count_fraction(

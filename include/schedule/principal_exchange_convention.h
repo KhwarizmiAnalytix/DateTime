@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#ifndef DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H
-#define DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H
+#ifndef DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_CONVENTION_H
+#define DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_CONVENTION_H
 
 #include "business_day_convention/business_day_convention.h"
 
@@ -11,7 +11,7 @@
 
 namespace datetime
 {
-struct principal_exchange_dates
+struct principal_exchange_convention
 {
     bool initial_exchange_      = false;
     bool intermediate_exchange_ = false;
@@ -32,4 +32,4 @@ struct principal_exchange_dates
 };
 }  // namespace datetime
 
-#endif  // DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_DATES_H
+#endif  // DATETIME_SCHEDULE_PRINCIPAL_EXCHANGE_CONVENTION_H

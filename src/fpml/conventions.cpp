@@ -4,6 +4,7 @@
 #include "fpml/conventions.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
 #include "calendar/calendar_sequence.h"
 #include "common/datetime_macros.h"
@@ -179,42 +180,6 @@ std::unique_ptr<xmlDoc, detail::doc_deleter> parse_section(std::string_view xml)
 {
     return detail::parse_xml(xml, std::size_t{64} * 1024);
 }
-
-// FpML Offset applied as a shift: business days on a calendar, otherwise
-// calendar days, weeks, months or years.
-class offset_rule final : public business_day_convention
-{
-public:
-    offset_rule(tenor amount, ptr_const<calendar> days)
-        : business_day_convention(std::move(days)), amount_(amount)
-    {
-    }
-    date adjust(const date& input) const override
-    {
-        if (amount_.unit() == tenor_unit_enum::BUSINESS_DAY)
-        {
-            DATETIME_CHECK_VALUE(holidays_, "Business offset needs calendars");
-            return holidays_->add_business_days(input, amount_.n());
-        }
-        const auto n = std::int64_t(amount_.n());
-        if (amount_.is_month_based_interval())
-        {
-            const auto months = n * (amount_.unit() == tenor_unit_enum::YEAR ? 12 : 1);
-            const auto target = std::int64_t(input.year()) * 12 + input.month() - 1 + months;
-            DATETIME_CHECK_VALUE(target >= -32767LL * 12 && target <= 32767LL * 12 + 11,
-                "Date offset exceeds supported range");
-            return input.add_months(static_cast<int>(months));
-        }
-        const auto days = n * (amount_.unit() == tenor_unit_enum::WEEK ? 7 : 1);
-        DATETIME_CHECK_VALUE(days >= (date(-32767, 1, 1) - input).count() &&
-                                 days <= (date(32767, 12, 31) - input).count(),
-            "Date offset exceeds supported range");
-        return input + date::days{days};
-    }
-
-private:
-    tenor amount_;
-};
 }  // namespace
 
 business_day_convention_enum business_day_convention_from_fpml(std::string_view code)
@@ -386,7 +351,7 @@ ptr_const<business_day_convention> to_business_day_convention(
     DATETIME_CHECK_VALUE(!business || !rule.business_centers_.empty(),
         "Business-day offsets require business centers");
     std::vector<ptr_const<business_day_convention>> steps;
-    steps.push_back(util::make_ptr_const<offset_rule>(amount,
+    steps.push_back(util::make_ptr_const<business_day_convention_offset>(amount,
         business ? detail::business_centers_calendar(rule.business_centers_, calendars) : nullptr));
     if (!rule.business_day_convention_.empty())
     {

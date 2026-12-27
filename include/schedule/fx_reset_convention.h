@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#ifndef DATETIME_SCHEDULE_FX_RESET_DATES_H
-#define DATETIME_SCHEDULE_FX_RESET_DATES_H
+#ifndef DATETIME_SCHEDULE_FX_RESET_CONVENTION_H
+#define DATETIME_SCHEDULE_FX_RESET_CONVENTION_H
 
 #include "business_day_convention/business_day_convention.h"
 #include "schedule/schedule_enums.h"
@@ -10,7 +10,7 @@
 namespace datetime
 {
 /// FX-linked notionals reset once per payment period, independently of rate resets.
-struct fx_reset_dates
+struct fx_reset_convention
 {
     pay_relative_to_enum fixing_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
     /// The FX index's resolved offset followed by its date adjustment (each with its
@@ -26,4 +26,4 @@ struct fx_reset_dates
 };
 }  // namespace datetime
 
-#endif  // DATETIME_SCHEDULE_FX_RESET_DATES_H
+#endif  // DATETIME_SCHEDULE_FX_RESET_CONVENTION_H

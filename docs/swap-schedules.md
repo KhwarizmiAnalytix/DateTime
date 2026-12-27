@@ -20,6 +20,38 @@ and [ResetDates](https://www.fpml.org/spec/fpml-5-3-2-wd-2/html/confirmation/sch
 components. It generates dates and year fractions, not interest amounts or
 valuations.
 
+## Coupon and rate periods
+
+A schedule is the date source for one leg. A coupon accrual is a
+`calculation_period`. Both `coupon_periods()` and `periods()` return the same
+vector. `coupon_periods(payment)` returns a span over the accruals grouped into
+one payment. The payment's `first_period_` is the index of its first coupon in
+the full vector.
+
+Each coupon has contractual `reset_periods_`. The schedule also holds one
+[rate schedule](../include/schedule/rate_schedule.h) per coupon, beside the
+accruals rather than inside `calculation_period`, because the benchmark dates
+are resolved after the grid is generated. A rate schedule contains one
+[rate period](../include/schedule/rate_period.h) per benchmark observation.
+Read the rows with `schedule.rate_periods(coupon)` using the leg-wide coupon
+index. For a payment and an accrual within it, use
+`schedule.coupon_rates(payment, accrual)`. This accessor checks both indices
+before returning the immutable rate schedule. Copying that handle lets a
+detached request keep the observations alive. Each row gives the fixing and publication dates,
+the effective and maturity dates for projection, and the interval and fraction
+used to weight a daily observation. A lockout can give successive rows the same
+fixing and projection dates while their weighting intervals advance.
+
+DateTime generates the contractual grid. A caller with the benchmark calendars
+can finish it with `std::move(schedule).with_rate_periods(std::move(rates))`.
+Supply one `rate_schedule` per coupon in order, including an empty one for each
+coupon without market observations. A different count throws
+`std::invalid_argument`. Standalone DateTime schedules initially have empty
+rate schedules. Copies of a rate schedule share its immutable rows.
+
+The optional `trade_date()` and `value_date()` preserve the stated dates.
+The generator leaves them absent when unspecified.
+
 ## Parameter builder
 
 ```cpp
@@ -34,8 +66,8 @@ int main()
         .with_termination_date(dt::date(2025, 1, 31))
         .with_calculation_period_frequency(dt::tenor("3M"))
         .with_roll_convention(dt::business_day_convention::from_string("EOM"))
-        .with_payments(dt::payment_dates{})
-        .with_fx_resets(dt::fx_reset_dates{})
+        .with_payments(dt::payment_convention{})
+        .with_fx_resets(dt::fx_reset_convention{})
         .create();
     const dt::schedule leg(parameters);
     return leg.periods().size() == 4 && leg.payments().size() == 4 ? 0 : 1;
@@ -65,7 +97,7 @@ actual financial business-centre holiday lists for a real trade.
 #include "schedule/schedule.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "calendar/calendar_single.h"
 
 #include <iomanip>
@@ -81,9 +113,9 @@ void print_leg(std::string_view name, const datetime::schedule& leg)
         std::cout << name << ',' << i << ',' << period.unadjusted_start_date_ << ','
                   << period.unadjusted_end_date_ << ',' << period.adjusted_start_date_ << ','
                   << period.adjusted_end_date_ << ',' << payment.payment_date_ << ',';
-        if (period.fixing_date_)
+        if (!period.reset_periods_.empty())
         {
-            std::cout << *period.fixing_date_;
+            std::cout << period.reset_periods_.front().fixing_date_;
         }
         std::cout << ',' << std::setprecision(17) << period.year_fraction_ << '\n';
     }
@@ -107,12 +139,12 @@ int main()
     floating.payments_.emplace();
     // Offset then adjustment, as one convention.
     floating.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(2, cal),
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("2B"), cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal));
     floating.resets_.emplace();
     floating.resets_->fixing_dates_ =
-        dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
 
     auto fixed = floating;
     fixed.calculation_period_frequency_ = dt::tenor("6M");
@@ -140,7 +172,7 @@ the FX fixing and interim settlement calendars can each be different.
 ```cpp
 floating.fx_resets_.emplace();
 floating.fx_resets_->fixing_days_offset_ = dt::business_day_convention_sequence::compose(
-    dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal),
+    dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal),
     dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING, cal));
 // Set true only when the caller supplies the first payment period's notional.
@@ -170,14 +202,13 @@ Without them, payment FX dates are empty and there are no principal events.
 FX resets occur once per **payment period**, including grouped or term payments.
 The anchor is its adjusted start (default) or end, selected by
 `fixing_relative_to_`; the FX offset and adjustment are independent of coupon
-and interest-rate fixing rules. Output is in the payment object's
-`fx_reset_date_` (anchor) and `fx_fixing_date_` (observation). Use the accrual's
+and interest-rate fixing rules. The observation is the payment object's
+`fx_fixing_date_`; the anchor is not kept. Use the accrual's
 `payment_index_` to find the FX observation applying to its notional.
-`initial_notional_known_` skips both dates for the entire first payment group.
+`initial_notional_known_` skips the observation for the entire first payment group.
 Null FX offsets mean zero; index-specific defaults must be supplied by the caller.
-For calendar-day offsets, use `business_day_convention_shift` with an empty
-`calendar_single(weekend_enum::NONE)`, then apply the actual FX calendar's
-fixing adjustment separately.
+For calendar-day offsets, use `business_day_convention_offset`, for example with
+`tenor("-2D")`, composed with the actual FX calendar's fixing adjustment.
 
 The initial principal exchange is at the adjusted accrual start without the
 coupon lag. Final exchange is on the last coupon payment date. As in Strata,
@@ -289,7 +320,7 @@ entirely; legs without payment configuration generate accruals only.
 
 ### Payment and reset adjustment fields
 
-`payment_dates` has two payment offsets because they are different kinds of value:
+`payment_convention` has two payment offsets because they are different kinds of value:
 
 - `payment_calendar_offset_` is a `tenor` (for example `1M`) added to the payment anchor by
   plain date arithmetic. It is FpML `paymentDaysOffset` with `dayType = Calendar`.
@@ -299,11 +330,11 @@ entirely; legs without payment configuration generate accruals only.
 
 The calendar offset applies first, then the business-day rule. FpML states only one
 `paymentDaysOffset`, so FpML input sets at most one of them. The DateTime FpML reader
-puts a calendar offset inside `payment_days_offset_` through its internal `offset_rule`.
+puts a calendar offset inside `payment_days_offset_` as a `business_day_convention_offset`.
 The Instruments resolver uses `payment_calendar_offset_`, because its string payment
 rule counts only business days.
 
-`reset_dates` has one reset adjustment, `reset_dates_adjustments_` (FpML
+`reset_convention` has one reset adjustment, `reset_dates_adjustments_` (FpML
 `resetDatesAdjustments`). A second field, `reset_period_dates_adjustments_`, used to
 adjust the boundaries that `per_calculation_period_` divides. It was removed because
 no published standard has it:
@@ -332,17 +363,17 @@ to the tests for the three 5.8 fixtures and the official 5.13 relative-date exam
 
 | FpML term | Public date control |
 | --- | --- |
-| `relativeEffectiveDate`, `relativeTerminationDate`, `dateRelativeTo` | `relative_date_offset` in the effective/termination variant; `reference_dates_` supplies named dates or reference chains |
-| `AdjustedRelativeDateOffset` | Offset, `date_adjustments_`, then `relative_date_adjustments_`, in that order |
+| `relativeEffectiveDate`, `relativeTerminationDate`, `dateRelativeTo` | `relative_date_convention` in the effective/termination variant; `reference_dates_` supplies named dates or reference chains |
+| `AdjustedRelativeDateOffset` | `offset_` (a `business_day_convention_offset` composed with its adjustment), then `relative_date_adjustments_` |
 | Explicit cashflow calculation dates | `explicit_unadjusted_dates_` and optional `explicit_adjusted_dates_` |
-| `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `payment_dates`; dates identify payment anchors before lag/adjustment |
+| `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `payment_convention`; dates identify payment anchors before lag/adjustment |
 | `payRelativeTo` | All five values: calculation start/end, reset, valuation and last pricing |
-| `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `payment_dates::reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
+| `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `payment_convention::reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
 | `resetFrequency` | `reset_frequency_`; omitted retains one reset per accrual, `term_` shares one observation across the leg |
-| `weeklyRollConvention` | `weekly_roll_day_` (ISO 1..7), `weekly_tbill_` with the New York `reset_calendar_`, or externally resolved `explicit_reset_dates_` |
+| `weeklyRollConvention` | `reset_roll_convention_`: a weekday rule such as `(NEXT_MON)`, or TBILL on the New York calendar; or externally resolved `explicit_reset_dates_` |
 | `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_dates_` rule (offset then its adjustment) |
-| `rateCutOffDaysOffset` | Negative `rate_cut_off_days_offset_`, using `reset_calendar_`; only the final calculation period contributing to each payment is affected |
-| Calculation-period FX notionals | `fx_reset_dates::frequency_ = CALCULATION_PERIOD`, independent of payment grouping |
+| `rateCutOffDaysOffset` | `rate_cut_off_days_offset_`, a shift back on the business centers of `resetDatesAdjustments`; only the final calculation period contributing to each payment is affected |
+| Calculation-period FX notionals | `fx_reset_convention::frequency_ = CALCULATION_PERIOD`, independent of payment grouping |
 | `firstCompoundingPeriodEndDate` | `first_compounding_period_end_date_` with `compounding_ = true`; `compounding_frequency_` defaults to calculation frequency |
 | Principal settlement references | Resolved initial/final exchange dates, independent endpoint offsets/adjustments, and existing interim offset/adjustment |
 | Non-FX notional steps | `notional_change_dates_` identifies internal adjusted accrual boundaries for paired principal movements |
@@ -376,12 +407,14 @@ group construction. Resolved valuation/pricing references are mandatory for thos
 payment bases; they are never guessed from accrual dates.
 
 `calculation_period::reset_periods_` contains every observation and its applicable
-`[start_date_, end_date_)` interval, retaining weekend weights. The original
-`reset_date_` and `fixing_date_` members expose the first observation. Daily resets
-require an explicit business calendar and use start-relative observations.
+`[start_date_, end_date_)` interval, retaining weekend weights. It is empty without
+rate resets, and its first entry is the period's first observation. Daily resets
+require `reset_roll_convention_`, PRECEDING on the reset calendar, and use
+start-relative observations.
 Daily, weekly and monthly reset grids keep one phase across calculation-period
 boundaries; coarser observations are shared rather than restarted at each accrual.
-Weekly resets require a weekday, TBILL, or explicit observation dates. TBILL uses
+Weekly resets require a `reset_roll_convention_` that names one day per week (a
+weekday or TBILL), or explicit observation dates. TBILL uses
 Monday, or Tuesday when that Monday is a New York holiday. Explicit dates can
 represent externally determined auction dates. Initial fixing rules apply once
 per leg. Rate cut-offs retain reset dates and weights, repeating the observation

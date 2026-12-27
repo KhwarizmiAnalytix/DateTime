@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
-#ifndef DATETIME_SCHEDULE_RESET_DATES_H
-#define DATETIME_SCHEDULE_RESET_DATES_H
+#ifndef DATETIME_SCHEDULE_RESET_CONVENTION_H
+#define DATETIME_SCHEDULE_RESET_CONVENTION_H
 
 #include "business_day_convention/business_day_convention.h"
-#include "calendar/calendar.h"
 #include "schedule/schedule_enums.h"
 
 #include <optional>
@@ -14,7 +13,7 @@
 namespace datetime
 {
 /// Interest-rate observation dates. Amount averaging/compounding remains caller-owned.
-struct reset_dates
+struct reset_convention
 {
     pay_relative_to_enum reset_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
     /// FpML resetDatesAdjustments. Null means UNADJUSTED.
@@ -26,20 +25,20 @@ struct reset_dates
     /// Absent means one reset per calculation period; term_ means one for the leg.
     std::optional<tenor> reset_frequency_;
     bool                 term_ = false;
-    /// Required for daily business-day resets and rate cut-off offsets.
-    ptr_const<calendar> reset_calendar_;
-    /// ISO weekday 1..7, required for weekly resets unless explicit dates are supplied.
-    std::optional<unsigned> weekly_roll_day_;
+    /// The day a daily or weekly reset lands on, as roll_convention_ is for the accruals.
+    /// Required with such a reset_frequency_ unless explicit dates are supplied; otherwise null.
+    /// Weekly: one day per week, "(NEXT_MON)" or TBILL on the New York calendar.
+    /// Daily: PRECEDING on the calendar whose business days are the resets.
+    ptr_const<business_day_convention> reset_roll_convention_;
     /// Resolved reset dates, including TBILL auction dates, before reset adjustment.
     std::vector<date> explicit_reset_dates_;
     /// A fully resolved initialFixingDate or a replacement first fixing rule.
     /// The rule is offset-then-adjustment relative to the first reset date, like fixing_dates_.
     std::optional<date>                initial_fixing_date_;
     ptr_const<business_day_convention> initial_fixing_dates_;
-    /// Negative business-day count; applies only to the last accrual of each payment.
-    int rate_cut_off_days_offset_ = 0;
-    /// FpML weeklyRollConvention TBILL; requires reset_calendar_ for New York holidays.
-    bool weekly_tbill_ = false;
+    /// From the adjusted end of the last accrual of each payment back to its rate cut-off, such
+    /// as a business_day_convention_offset of tenor("-2B"). Null means no cut-off.
+    ptr_const<business_day_convention> rate_cut_off_days_offset_;
     /// Strata ResetSchedule, instead of one observation grid for the leg: each accrual is
     /// divided from its own unadjusted start by reset_frequency_, with any short period last
     /// (SchedulePeriod.subSchedule). An initial or final stub accrual (is_stub_), an accrual
@@ -53,4 +52,4 @@ struct reset_dates
 };
 }  // namespace datetime
 
-#endif  // DATETIME_SCHEDULE_RESET_DATES_H
+#endif  // DATETIME_SCHEDULE_RESET_CONVENTION_H

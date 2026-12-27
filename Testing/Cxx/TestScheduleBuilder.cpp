@@ -5,7 +5,7 @@
 #include "schedule/schedule_parameters.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
-#include "business_day_convention/business_day_convention_shift.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "calendar/calendar_single.h"
 
 #include <gtest/gtest.h>
@@ -26,14 +26,16 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 4, 1}});
     const auto following = dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING, cal);
-    dt::payment_dates payments;
+    dt::payment_convention payments;
     payments.payment_frequency_ = dt::tenor("3M");
-    dt::reset_dates resets;
-    resets.fixing_dates_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(-1, cal);
-    dt::fx_reset_dates fx;
-    fx.fixing_days_offset_ = dt::util::make_ptr_const<dt::business_day_convention_shift>(-2, cal);
+    dt::reset_convention resets;
+    resets.fixing_dates_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1B"), cal);
+    dt::fx_reset_convention fx;
+    fx.fixing_days_offset_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
     fx.initial_notional_known_ = true;
-    dt::principal_exchange_dates exchanges;
+    dt::principal_exchange_convention exchanges;
     exchanges.initial_exchange_      = true;
     exchanges.intermediate_exchange_ = true;
     exchanges.final_exchange_        = true;
@@ -57,7 +59,7 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
     ASSERT_EQ(value.payments().size(), 4);
     ASSERT_EQ(value.principal_exchanges().size(), 8);
     EXPECT_EQ(value.periods()[1].adjusted_end_date_, dt::date(2024, 4, 2));
-    EXPECT_EQ(value.periods()[2].fixing_date_, dt::date(2024, 3, 29));
+    EXPECT_EQ(value.periods()[2].reset_periods_.front().fixing_date_, dt::date(2024, 3, 29));
     EXPECT_DOUBLE_EQ(value.periods()[1].year_fraction_, 33.0 / 360.0);
     EXPECT_EQ(value.payments()[0].period_count_, 3);
     EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
@@ -72,10 +74,10 @@ TEST(ScheduleBuilder, ReusingOrSeedingABuilderPreservesPreviousSnapshots)
     builder.with_effective_date(dt::date(2024, 1, 31))
         .with_termination_date(dt::date(2025, 1, 31))
         .with_calculation_period_frequency(dt::tenor("3M"))
-        .with_payments(dt::payment_dates{})
-        .with_resets(dt::reset_dates{})
-        .with_fx_resets(dt::fx_reset_dates{})
-        .with_principal_exchanges(dt::principal_exchange_dates{});
+        .with_payments(dt::payment_convention{})
+        .with_resets(dt::reset_convention{})
+        .with_fx_resets(dt::fx_reset_convention{})
+        .with_principal_exchanges(dt::principal_exchange_convention{});
     const auto original = builder.create();
     const auto term     = builder.with_effective_date(dt::tenor("2D"))
                           .with_termination_date(dt::tenor("1Y"))
@@ -169,7 +171,7 @@ TEST(ScheduleBuilder, ScheduleConstructionStillValidatesCreatedParameters)
     EXPECT_EQ(dt::schedule(builder.with_max_periods(4).create()).periods().size(), 4);
     EXPECT_THROW(
         (void)dt::schedule(
-            builder.with_payments(std::nullopt).with_fx_resets(dt::fx_reset_dates{}).create()),
+            builder.with_payments(std::nullopt).with_fx_resets(dt::fx_reset_convention{}).create()),
         std::invalid_argument);
 }
 }  // namespace

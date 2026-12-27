@@ -56,7 +56,7 @@ A trial annotation of the remaining headers (FpML aside) found three things it c
 
 | C++ | Used by | Proposal for Python |
 |---|---|---|
-| `std::variant<date, tenor, relative_date_offset>` | start and end of a schedule | accept any of the three, as pybind11 already can |
+| `std::variant<date, tenor, relative_date_convention>` | start and end of a schedule | accept any of the three, as pybind11 already can |
 | `std::chrono::weekday` | roll-to-weekday conventions | a `Weekday` enum |
 | `create() const&` and `create() &&` | schedule builder | bind the first; today the generated code does not compile |
 

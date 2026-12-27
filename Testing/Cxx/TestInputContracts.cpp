@@ -6,11 +6,11 @@
 
 #include "business_day_convention/business_day_convention.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
@@ -296,7 +296,7 @@ TEST(InputContracts, CalendarsPropagateInvalidDatesAndRejectInvalidCounts)
         EXPECT_THROW((void)cal->number_of_business_days(day, none), std::invalid_argument);
         EXPECT_THROW((void)cal->number_of_business_days(none, none), std::invalid_argument);
     }
-    const dt::business_day_convention_shift shift(10, single);
+    const dt::business_day_convention_offset shift(dt::tenor("10B"), single);
     EXPECT_TRUE(shift.adjust(none).invalid());
 }
 
@@ -642,11 +642,13 @@ TEST(InputContracts, AnchoredWeekdayMayFallInThePreviousMonthInEveryBuildType)
 // Daily reset grid
 //-----------------------------------------------------------------------------
 dt::schedule_parameters daily_resets(
-    const dt::date& start, const dt::date& end, int step, dt::ptr_const<dt::calendar> cal)
+    const dt::date& start, const dt::date& end, int step, const dt::ptr_const<dt::calendar>& cal)
 {
-    dt::reset_dates resets;
+    dt::reset_convention resets;
     resets.reset_frequency_ = dt::tenor(step, dt::tenor_unit_enum::DAY);
-    resets.reset_calendar_  = std::move(cal);
+    resets.reset_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            dt::business_day_convention_enum::PRECEDING, cal);
     return dt::schedule_parameters::builder()
         .with_effective_date(start)
         .with_termination_date(end)

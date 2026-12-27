@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 // Standalone release benchmark. See docs/performance-review.md for build and run commands.
+#include "business_day_convention/business_day_convention_from_convention.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
@@ -278,7 +279,9 @@ int run(int argc, char** argv)
         measure(tag + " merged BUS", build);
         p.day_count_fraction_.reset();
         p.resets_.emplace();
-        p.resets_->reset_calendar_  = joint;
+        p.resets_->reset_roll_convention_ =
+            std::make_shared<business_day_convention_from_convention>(
+                business_day_convention_enum::PRECEDING, joint);
         p.resets_->reset_frequency_ = tenor(1, tenor_unit_enum::DAY);
         measure(tag + " daily", build);
     }
@@ -334,7 +337,9 @@ int run(int argc, char** argv)
         }
         p.day_count_fraction_.reset();
         p.resets_.emplace();
-        p.resets_->reset_calendar_  = joint;
+        p.resets_->reset_roll_convention_ =
+            std::make_shared<business_day_convention_from_convention>(
+                business_day_convention_enum::PRECEDING, joint);
         p.resets_->reset_frequency_ = tenor(1, tenor_unit_enum::DAY);
         schedule s(p);
         size_t   n = 0, checksum = 0;

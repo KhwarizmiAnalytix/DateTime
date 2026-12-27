@@ -296,3 +296,47 @@ TEST(FpmlDocument, Bus252UsesTheCalculationPeriodBusinessCenters)
         }
     }
 }
+
+TEST(FpmlDocument, ReadsDailyAndWeeklyResetsWithACutOffOnTheResetCenters)
+{
+    // USNY is closed on 31 January and 1 February 2006, GBLO is not.
+    auto opts               = options();
+    opts.calendars_["USNY"] = dt::util::make_ptr_const<dt::calendar_single>(
+        dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2006, 1, 31}, {2006, 2, 1}});
+    // The last accrual of the first payment, 2 November 2005 to 2 February 2006.
+    const auto resets = [&](const std::string& frequency)
+    {
+        const auto               xml = std::regex_replace(corrected_fixture(),
+            std::regex("</fixingDates>\\s*<resetFrequency>[^]*?</resetFrequency>"),
+            "</fixingDates><rateCutOffDaysOffset><periodMultiplier>-2</periodMultiplier>"
+                          "<period>D</period><dayType>Business</dayType></rateCutOffDaysOffset>"
+                          "<resetFrequency><periodMultiplier>1</periodMultiplier>" +
+                frequency + "</resetFrequency>");
+        const dt::fpml::document input(xml, opts);
+        EXPECT_TRUE(input.validate().schema_valid_);
+        const auto legs = input.read_swap_legs();
+        return dt::schedule(legs.at(1).parameters_).periods().at(1).reset_periods_;
+    };
+    const auto weekly = [&](const std::string& roll)
+    {
+        return resets(
+            "<period>W</period><weeklyRollConvention>" + roll + "</weeklyRollConvention>");
+    };
+
+    // The cut-off is 31 January: 1 February repeats its fixing.
+    const auto daily = resets("<period>D</period>");
+    ASSERT_EQ(daily.size(), 66);
+    EXPECT_EQ(daily[65].reset_date_, dt::date(2006, 2, 1));
+    EXPECT_EQ(daily[65].fixing_date_, dt::date(2006, 1, 27));
+    EXPECT_EQ(daily[64].fixing_date_, dt::date(2006, 1, 27));
+
+    // On Wednesdays, 1 February repeats the fixing of 25 January.
+    const auto wednesdays = weekly("WED");
+    EXPECT_EQ(wednesdays.back().reset_date_, dt::date(2006, 2, 1));
+    EXPECT_EQ(wednesdays.back().fixing_date_, dt::date(2006, 1, 23));
+
+    // Counted on USNY, the cut-off would be 27 January and would drop the last auction.
+    const auto auctions = weekly("TBILL");
+    EXPECT_EQ(auctions.back().reset_date_, dt::date(2006, 1, 30));
+    EXPECT_EQ(auctions.back().fixing_date_, dt::date(2006, 1, 26));
+}

@@ -6,8 +6,8 @@
 // results; Testing/Reference/xbench/inputs holds only what the cases are given.
 // Testing/Python/regression_datetime.py runs the day_count and business_day cases too.
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_single.h"
@@ -377,7 +377,20 @@ void add_column(columns& result, const char* name, const Rows& rows, Field field
     }
 }
 
-columns swap_columns(const dt::schedule& value)
+std::optional<dt::date> first_reset(const dt::calculation_period& period)
+{
+    return period.reset_periods_.empty() ? std::nullopt
+                                         : std::optional(period.reset_periods_.front().reset_date_);
+}
+
+std::optional<dt::date> first_fixing(const dt::calculation_period& period)
+{
+    return period.reset_periods_.empty()
+               ? std::nullopt
+               : std::optional(period.reset_periods_.front().fixing_date_);
+}
+
+columns swap_columns(const dt::schedule& value, const dt::schedule_parameters& /*parameters*/)
 {
     using period = dt::calculation_period;
     columns     result;
@@ -386,15 +399,15 @@ columns swap_columns(const dt::schedule& value)
     add_column(result, "unadjusted_end", periods, &period::unadjusted_end_date_);
     add_column(result, "adjusted_start", periods, &period::adjusted_start_date_);
     add_column(result, "adjusted_end", periods, &period::adjusted_end_date_);
-    add_column(result, "reset", periods, &period::reset_date_);
-    add_column(result, "fixing", periods, &period::fixing_date_);
+    add_column(result, "reset", periods, first_reset);
+    add_column(result, "fixing", periods, first_fixing);
     add_column(result, "payment_index", periods, &period::payment_index_);
     add_column(result, "year_fraction", periods, &period::year_fraction_);
     add_column(result, "payment", value.payments(), &dt::payment_calculation_period::payment_date_);
     return result;
 }
 
-columns fx_columns(const dt::schedule& value)
+columns fx_columns(const dt::schedule& value, const dt::schedule_parameters& parameters)
 {
     using period   = dt::calculation_period;
     using payment  = dt::payment_calculation_period;
@@ -403,14 +416,26 @@ columns fx_columns(const dt::schedule& value)
     const auto& periods   = value.periods();
     const auto& payments  = value.payments();
     const auto& exchanges = value.principal_exchanges();
+    // The accrual boundary that the FX fixing is offset from: the schedule keeps the fixing only.
+    const auto fx_anchor = [&](const payment& paid) -> std::optional<dt::date>
+    {
+        if (!paid.fx_fixing_date_)
+        {
+            return std::nullopt;
+        }
+        return parameters.fx_resets_->fixing_relative_to_ ==
+                       dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
+                   ? periods[paid.first_period_].adjusted_start_date_
+                   : periods[paid.first_period_ + paid.period_count_ - 1].adjusted_end_date_;
+    };
     add_column(result, "accrual_start", periods, &period::adjusted_start_date_);
     add_column(result, "accrual_end", periods, &period::adjusted_end_date_);
-    add_column(result, "accrual_fixing", periods, &period::fixing_date_);
+    add_column(result, "accrual_fixing", periods, first_fixing);
     add_column(result, "accrual_payment_index", periods, &period::payment_index_);
     add_column(result, "payment_first_period", payments, &payment::first_period_);
     add_column(result, "payment_period_count", payments, &payment::period_count_);
     add_column(result, "payment", payments, &payment::payment_date_);
-    add_column(result, "payment_fx_reset", payments, &payment::fx_reset_date_);
+    add_column(result, "payment_fx_reset", payments, fx_anchor);
     add_column(result, "payment_fx_fixing", payments, &payment::fx_fixing_date_);
     add_column(result, "exchange_payment_index", exchanges, &exchange::payment_index_);
     add_column(result, "exchange_type", exchanges, &exchange::type_);
@@ -424,30 +449,34 @@ columns fx_columns(const dt::schedule& value)
 class recorded_schedule
 {
 public:
-    recorded_schedule(
-        const dt::schedule_parameters& parameters, columns (*to_columns)(const dt::schedule&))
-        : value_(parameters), to_columns_(to_columns)
+    using writer = columns (*)(const dt::schedule&, const dt::schedule_parameters&);
+
+    // parameters must outlive the record.
+    recorded_schedule(const dt::schedule_parameters& parameters, writer to_columns)
+        : value_(parameters), parameters_(&parameters), to_columns_(to_columns)
     {
     }
 
     auto begin() const
     {
-        columns_ = to_columns_(value_);
+        columns_ = to_columns_(value_, *parameters_);
         return columns_.cbegin();
     }
 
     auto end() const { return columns_.cend(); }
 
 private:
-    dt::schedule value_;
-    columns (*to_columns_)(const dt::schedule&);
-    mutable columns columns_;
+    dt::schedule                   value_;
+    const dt::schedule_parameters* parameters_;
+    writer                         to_columns_;
+    mutable columns                columns_;
 };
 
 dt::ptr_const<dt::business_day_convention> shift(
     int days, const dt::ptr_const<dt::calendar>& calendar)
 {
-    return dt::util::make_ptr_const<dt::business_day_convention_shift>(days, calendar);
+    return dt::util::make_ptr_const<dt::business_day_convention_offset>(
+        dt::tenor(days, dt::tenor_unit_enum::BUSINESS_DAY), calendar);
 }
 
 dt::ptr_const<dt::business_day_convention> adjust(

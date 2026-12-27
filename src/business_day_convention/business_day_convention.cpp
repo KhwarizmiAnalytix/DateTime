@@ -8,11 +8,11 @@
 #include "../calendar/calendar_expression.h"
 #include "business_day_convention/business_day_convention_enum.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
+#include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_roll_day.h"
 #include "business_day_convention/business_day_convention_roll_nth_weekday.h"
 #include "business_day_convention/business_day_convention_roll_weekday.h"
 #include "business_day_convention/business_day_convention_sequence.h"
-#include "business_day_convention/business_day_convention_shift.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_registry.h"
 #include "date.h"
@@ -398,7 +398,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
     // (business day in both) or "MODFOLLOWING,GBLO~USNY" (in either).
     const auto [convention_str, calendar_names] = split_calendars(trim(str));
 
-    // "NB,CAL[+CAL2…]", "NBD,CAL[+CAL2…]", or "ND,CAL[+CAL2…]" → business_day_convention_shift
+    // "NB,CAL[+CAL2…]", "NBD,CAL[+CAL2…]", or "ND,CAL[+CAL2…]" → business_day_convention_offset
     {
         const std::string upper = to_upper(trim(convention_str));
         // Determine suffix: "BD" > "B" > "D" (longest match first).
@@ -429,8 +429,8 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
                     "write '{}',<CALENDAR>",
                     upper,
                     upper);
-                return keep(util::make_ptr_const<business_day_convention_shift>(
-                    days, make_calendar(calendar_names)));
+                return keep(util::make_ptr_const<business_day_convention_offset>(
+                    tenor(days, tenor_unit_enum::BUSINESS_DAY), make_calendar(calendar_names)));
             }
         }
     }

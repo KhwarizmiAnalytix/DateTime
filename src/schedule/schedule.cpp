@@ -16,6 +16,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 namespace datetime
@@ -236,12 +237,12 @@ const business_day_convention* boundary_adjustment(
                                                    : p.effective_date_adjustments_;
     const business_day_convention* bdc = p.calculation_period_dates_adjustments_.get();
     if (index == 0 && !p.first_period_start_date_ && !first &&
-        std::holds_alternative<relative_date_offset>(p.effective_date_))
+        std::holds_alternative<relative_date_convention>(p.effective_date_))
     {
         bdc = nullptr;
     }
     if (index + 1 == count && !p.termination_date_adjustments_ &&
-        std::holds_alternative<relative_date_offset>(p.termination_date_))
+        std::holds_alternative<relative_date_convention>(p.termination_date_))
     {
         bdc = nullptr;
     }
@@ -320,6 +321,24 @@ schedule_parameters combine_equal_adjusted_dates(const schedule_parameters& para
     return result;
 }
 
+/// The start of every period, then the end of the last one.
+std::vector<date> boundaries(const std::vector<calculation_period>& periods,
+    date calculation_period::* start,
+    date calculation_period::* end)
+{
+    std::vector<date> result;
+    if (periods.empty())
+    {
+        return result;
+    }
+    result.reserve(periods.size() + 1);
+    for (const auto& period : periods)
+    {
+        result.push_back(period.*start);
+    }
+    result.push_back(periods.back().*end);
+    return result;
+}
 }  // namespace
 
 std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters& parameters)
@@ -397,15 +416,24 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_parameters&
     return dates;
 }
 
+schedule schedule::with_rate_periods(std::vector<rate_schedule> rates) &&
+{
+    DATETIME_CHECK_VALUE(
+        rates.size() == periods_.size(), "Expected one rate schedule per coupon period");
+    rates_ = std::move(rates);
+    return std::move(*this);
+}
+
 schedule::schedule(const schedule_parameters& parameters)
+    : trade_date_(parameters.trade_date_), value_date_(parameters.value_date_)
 {
     std::optional<schedule_parameters> combined;
     if (parameters.combine_equal_adjusted_dates_)
     {
         combined = combine_equal_adjusted_dates(parameters);
     }
-    const auto& p     = combined ? *combined : parameters;
-    unadjusted_dates_ = generate_unadjusted_dates(p);
+    const auto& p          = combined ? *combined : parameters;
+    const auto  unadjusted = generate_unadjusted_dates(p);
     DATETIME_CHECK_VALUE((!p.fx_resets_ && !p.principal_exchanges_) || p.payments_.has_value(),
         "FX resets and principal exchanges require payment dates");
     if (p.fx_resets_)
@@ -417,25 +445,24 @@ schedule::schedule(const schedule_parameters& parameters)
     { return bdc ? bdc->adjust(d) : d; };
 
     DATETIME_CHECK_VALUE(p.explicit_adjusted_dates_.empty() ||
-                             p.explicit_adjusted_dates_.size() == unadjusted_dates_.size(),
+                             p.explicit_adjusted_dates_.size() == unadjusted.size(),
         "Explicit adjusted dates must match the unadjusted boundary count");
-    adjusted_dates_ = adjusted_boundaries(p, unadjusted_dates_);
-    for (std::size_t i = 0; i < adjusted_dates_.size(); ++i)
+    const auto adjusted = adjusted_boundaries(p, unadjusted);
+    for (std::size_t i = 0; i < adjusted.size(); ++i)
     {
-        DATETIME_CHECK_VALUE(valid_date(adjusted_dates_[i]) &&
-                                 (i == 0 || adjusted_dates_[i] > adjusted_dates_[i - 1]),
+        DATETIME_CHECK_VALUE(valid_date(adjusted[i]) && (i == 0 || adjusted[i] > adjusted[i - 1]),
             "Adjusted accrual boundaries must remain strictly increasing");
     }
 
     const day_count_fraction* counter = p.day_count_fraction_.get();
-    periods_.reserve(unadjusted_dates_.size() - 1);
-    for (std::size_t i = 0; i + 1 < unadjusted_dates_.size(); ++i)
+    periods_.reserve(unadjusted.size() - 1);
+    for (std::size_t i = 0; i + 1 < unadjusted.size(); ++i)
     {
-        calculation_period period;
-        period.unadjusted_start_date_ = unadjusted_dates_[i];
-        period.unadjusted_end_date_   = unadjusted_dates_[i + 1];
-        period.adjusted_start_date_   = adjusted_dates_[i];
-        period.adjusted_end_date_     = adjusted_dates_[i + 1];
+        calculation_period period{};
+        period.unadjusted_start_date_ = unadjusted[i];
+        period.unadjusted_end_date_   = unadjusted[i + 1];
+        period.adjusted_start_date_   = adjusted[i];
+        period.adjusted_end_date_     = adjusted[i + 1];
         if (p.calculation_period_frequency_)
         {
             const auto step     = frequency(*p.calculation_period_frequency_);
@@ -460,7 +487,7 @@ schedule::schedule(const schedule_parameters& parameters)
                 do_adjust(p.roll_convention_.get(), period.unadjusted_end_date_) !=
                     period.unadjusted_end_date_ ||
                 (i == 0 && p.first_regular_period_start_date_.has_value()) ||
-                (i + 2 == unadjusted_dates_.size() && p.last_regular_period_end_date_.has_value());
+                (i + 2 == unadjusted.size() && p.last_regular_period_end_date_.has_value());
             if (p.stub_by_period_length_ && regular_length)
             {
                 period.is_stub_ = false;
@@ -471,16 +498,16 @@ schedule::schedule(const schedule_parameters& parameters)
             period.year_fraction_ = schedule_detail::year_fraction(p,
                 period,
                 i == 0,
-                p.use_adjusted_dates_for_day_count_ ? adjusted_dates_.back()
-                                                    : unadjusted_dates_.back());
+                p.use_adjusted_dates_for_day_count_ ? adjusted.back() : unadjusted.back());
         }
         periods_.push_back(period);
     }
+    rates_.resize(periods_.size());
     schedule_detail::build_resets(p, periods_);
     if (p.payments_)
     {
         const auto& payment = *p.payments_;
-        const auto  groups  = schedule_detail::payment_groups(p, unadjusted_dates_, periods_);
+        const auto  groups  = schedule_detail::payment_groups(p, unadjusted, periods_);
         DATETIME_CHECK_VALUE(
             payment.reference_dates_.empty() || payment.reference_dates_.size() == groups.size(),
             "Payment reference dates must contain one date per payment");
@@ -522,19 +549,17 @@ schedule::schedule(const schedule_parameters& parameters)
             payment_calculation_period output;
             output.first_period_ = first;
             output.period_count_ = group;
-            output.base_date_    = base;
             output.payment_date_ = payment_date;
             if (p.fx_resets_ &&
                 p.fx_resets_->frequency_ == fx_reset_frequency_enum::PAYMENT_PERIOD &&
                 !(index == 0 && p.fx_resets_->initial_notional_known_))
             {
                 const auto& fx = *p.fx_resets_;
-                output.fx_reset_date_ =
+                const auto  anchor =
                     fx.fixing_relative_to_ == pay_relative_to_enum::CALCULATION_PERIOD_START_DATE
-                        ? periods_[first].adjusted_start_date_
-                        : periods_[first + group - 1].adjusted_end_date_;
-                output.fx_fixing_date_ =
-                    do_adjust(fx.fixing_days_offset_.get(), *output.fx_reset_date_);
+                         ? periods_[first].adjusted_start_date_
+                         : periods_[first + group - 1].adjusted_end_date_;
+                output.fx_fixing_date_ = do_adjust(fx.fixing_days_offset_.get(), anchor);
                 DATETIME_CHECK_VALUE(
                     valid_date(*output.fx_fixing_date_), "FX fixing date is out of range");
             }
@@ -549,5 +574,19 @@ schedule::schedule(const schedule_parameters& parameters)
     schedule_detail::finish_observations(p, periods_, payments_);
     principal_exchanges_ = schedule_detail::build_principal(p, periods_, payments_);
     compounding_periods_ = schedule_detail::build_compounding(p, periods_, payments_);
+}
+
+std::vector<date> schedule::unadjusted_dates() const
+{
+    return boundaries(periods_,
+        &calculation_period::unadjusted_start_date_,
+        &calculation_period::unadjusted_end_date_);
+}
+
+std::vector<date> schedule::adjusted_dates() const
+{
+    return boundaries(periods_,
+        &calculation_period::adjusted_start_date_,
+        &calculation_period::adjusted_end_date_);
 }
 }  // namespace datetime
