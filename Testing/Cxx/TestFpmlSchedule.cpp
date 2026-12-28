@@ -488,7 +488,7 @@ private:
             fx.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
                 dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps)),
                 parsed.adjustment_);
-            fx.initial_notional_known_ = find_child(*linked, "initialValue") != nullptr;
+            builder.with_initial_notional_known(find_child(*linked, "initialValue") != nullptr);
             builder.with_fx_resets(fx);
             const auto& interim = child(*linked, "varyingNotionalInterimExchangePaymentDates");
             if (&reference(child(interim, "dateRelativeTo"), "paymentDates") != &pay)

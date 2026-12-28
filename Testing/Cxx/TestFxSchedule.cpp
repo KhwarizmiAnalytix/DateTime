@@ -59,7 +59,7 @@ TEST(Schedule, KnownInitialNotionalSkipsEntireFirstPaymentGroup)
     auto p                                   = fx_parameters();
     p.payments_.emplace().payment_frequency_ = dt::tenor("6M");
     p.fx_resets_.emplace();
-    p.fx_resets_->initial_notional_known_ = true;
+    p.initial_notional_known_ = true;
     const dt::schedule value(p);
     ASSERT_EQ(value.payments().size(), 2);
     EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
@@ -113,8 +113,8 @@ TEST(Schedule, FxConfigurationRequiresPaymentsAndAValidAnchor)
     p.fx_resets_->fixing_relative_to_ = static_cast<dt::pay_relative_to_enum>(-1);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // The anchor is validated even when the first (and only) FX reset is skipped.
-    p.payments_->term_                    = true;
-    p.fx_resets_->initial_notional_known_ = true;
+    p.payments_->term_        = true;
+    p.initial_notional_known_ = true;
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 }  // namespace

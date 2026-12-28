@@ -17,9 +17,6 @@ struct fx_reset_convention
     /// own calendar), as one convention (business_day_convention_sequence::compose).
     /// Null means no offset and UNADJUSTED.
     ptr_const<business_day_convention> fixing_days_offset_;
-    /// A supplied initial notional needs no FX observation in the first payment period.
-    /// The amount itself belongs to the caller, as do currencies and the FX rate source.
-    bool initial_notional_known_ = false;
     /// PAYMENT_PERIOD preserves the original API; FpML calculation-period notionals
     /// can reset independently of payment grouping with CALCULATION_PERIOD.
     fx_reset_frequency_enum frequency_ = fx_reset_frequency_enum::PAYMENT_PERIOD;

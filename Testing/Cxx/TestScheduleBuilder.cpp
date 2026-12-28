@@ -17,7 +17,7 @@ namespace
 {
 namespace dt = datetime;
 
-// Adding the factory must preserve aggregate and designated initialization.
+// The factory and the inherited conventions and dates must preserve aggregate initialization.
 static_assert(std::is_aggregate_v<dt::schedule_parameters>);
 
 TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
@@ -34,7 +34,6 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
     dt::fx_reset_convention fx;
     fx.fixing_days_offset_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
-    fx.initial_notional_known_ = true;
     dt::principal_exchange_convention exchanges;
     exchanges.initial_exchange_      = true;
     exchanges.intermediate_exchange_ = true;
@@ -52,6 +51,7 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
             .with_payments(payments)
             .with_resets(resets)
             .with_fx_resets(fx)
+            .with_initial_notional_known(true)
             .with_principal_exchanges(exchanges)
             .create();
     const dt::schedule value(parameters);

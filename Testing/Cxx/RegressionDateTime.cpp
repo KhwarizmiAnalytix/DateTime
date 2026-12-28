@@ -584,7 +584,7 @@ void run_fx_schedule(xbench::runner& bench,
             end_fixing ? CALCULATION_PERIOD_END_DATE : CALCULATION_PERIOD_START_DATE;
         resets.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
             shift(lag, business_days ? fx_cal : all_days), adjust(kFollowing, fx_cal));
-        resets.initial_notional_known_ = known;
+        p.initial_notional_known_ = known;
     }
     auto& exchanges                  = p.principal_exchanges_.emplace();
     exchanges.initial_exchange_      = (flags & 1U) != 0;

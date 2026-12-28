@@ -9,6 +9,7 @@
 #include "schedule/payment_calculation_period.h"
 #include "schedule/principal_exchange.h"
 #include "schedule/rate_schedule.h"
+#include "schedule/schedule_inputs.h"
 #include "schedule/schedule_parameters.h"
 
 #include <optional>
@@ -23,8 +24,12 @@ namespace datetime
 class schedule final
 {
 public:
+    /// Reads @p inputs during the call only. Throws std::invalid_argument for invalid terms.
+    DATETIME_API explicit schedule(const schedule_inputs& inputs);
     DATETIME_API explicit schedule(const schedule_parameters& parameters);
 
+    DATETIME_NODISCARD DATETIME_API static std::vector<date> generate_unadjusted_dates(
+        const schedule_inputs& inputs);
     DATETIME_NODISCARD DATETIME_API static std::vector<date> generate_unadjusted_dates(
         const schedule_parameters& parameters);
 

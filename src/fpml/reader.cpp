@@ -363,11 +363,11 @@ public:
             adjustment(required(pay, "paymentDatesAdjustments")));
         if (const auto* first = child(pay, "firstPaymentDate"))
         {
-            payments.first_payment_date_ = date_value(first);
+            p.first_payment_date_ = date_value(first);
         }
         if (const auto* last = child(pay, "lastRegularPaymentDate"))
         {
-            payments.last_regular_payment_date_ = date_value(last);
+            p.last_regular_payment_date_ = date_value(last);
         }
         DATETIME_CHECK_VALUE(
             !child(pay, "valuationDatesReference") &&
@@ -431,7 +431,7 @@ public:
                 }
                 else
                 {
-                    terms.initial_fixing_date_ = resolved_date(initial);
+                    p.initial_fixing_date_ = resolved_date(initial);
                 }
             }
             if (const auto* cutoff = child(resets, "rateCutOffDaysOffset"))
@@ -472,8 +472,8 @@ public:
             fx.fixing_days_offset_ = util::make_ptr_const<business_day_convention_sequence>(
                 std::vector<ptr_const<business_day_convention>>{
                     p.resets_->reset_dates_adjustments_, offset(fixing)});
-            fx.initial_notional_known_ = child(linked, "initialValue") != nullptr;
-            p.fx_resets_               = fx;
+            p.initial_notional_known_ = child(linked, "initialValue") != nullptr;
+            p.fx_resets_              = fx;
             const auto* interim = required(linked, "varyingNotionalInterimExchangePaymentDates");
             DATETIME_CHECK_VALUE(resolve(state_, required(interim, "dateRelativeTo")) == pay,
                 "FX interim exchange dates require their payment reference");
@@ -488,17 +488,17 @@ public:
         {
             const auto* notional = required(calc, "notionalSchedule/notionalStepSchedule");
             currency             = value(notional, "currency");
+            std::vector<date> changes;
             for (auto* step = notional->children; step; step = step->next)
             {
                 if (named(step, "step"))
                 {
-                    exchanges.notional_change_dates_.push_back(
-                        date_value(required(step, "stepDate")));
+                    changes.push_back(date_value(required(step, "stepDate")));
                 }
             }
             if (p.principal_exchanges_)
             {
-                p.principal_exchanges_ = exchanges;
+                p.notional_change_dates_ = std::move(changes);
             }
         }
         const auto method = value(calc, "compoundingMethod");

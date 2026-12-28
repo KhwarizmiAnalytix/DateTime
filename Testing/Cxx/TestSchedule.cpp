@@ -584,14 +584,111 @@ TEST(Schedule, GroupedPaymentsMergeExistingAccruals)
     // Stated boundaries select calculation boundaries and enclose whole groups.
     p = grouped({2024, 1, 7}, {2025, 1, 7}, "6M");
     ASSERT_TRUE(p.payments_.has_value());
-    p.payments_->first_payment_date_        = dt::date(2024, 4, 7);
-    p.payments_->last_regular_payment_date_ = dt::date(2024, 10, 7);
+    p.first_payment_date_        = dt::date(2024, 4, 7);
+    p.last_regular_payment_date_ = dt::date(2024, 10, 7);
     EXPECT_EQ(groups_of(dt::schedule(p)), (groups{{0, 1}, {1, 2}, {3, 1}}));
-    p.payments_->last_regular_payment_date_ = dt::date(2024, 7, 7);
+    p.last_regular_payment_date_ = dt::date(2024, 7, 7);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // A payment frequency must be a multiple of the accrual frequency.
     p = grouped({2024, 1, 7}, {2025, 1, 7}, "4M");
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+}
+
+TEST(Schedule, BorrowedInputsMatchTheOwningParameters)
+{
+    const auto cal =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const dt::day_count_fraction      counter(dt::day_count_fraction_enum::ACT_360);
+    dt::calculation_period_convention periods;
+    periods.calculation_period_frequency_ = dt::tenor("3M");
+    periods.roll_convention_              = dt::business_day_convention::from_string("EOM");
+    periods.calculation_period_dates_adjustments_ =
+        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            dt::business_day_convention_enum::MODIFIED_FOLLOWING, cal);
+    dt::payment_convention payments;
+    payments.payment_frequency_ = dt::tenor("6M");
+    dt::reset_convention resets;
+    resets.fixing_dates_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
+    const dt::fx_reset_convention     fx;
+    dt::principal_exchange_convention exchanges;
+    exchanges.initial_exchange_ = exchanges.intermediate_exchange_ = exchanges.final_exchange_ =
+        true;
+
+    dt::schedule_parameters owned;
+    static_cast<dt::calculation_period_convention&>(owned) = periods;
+    owned.effective_date_                                  = dt::date(2024, 1, 31);
+    owned.termination_date_                                = dt::date(2026, 1, 31);
+    owned.initial_fixing_date_                             = dt::date(2024, 1, 25);
+    owned.day_count_fraction_     = dt::util::make_ptr_const<dt::day_count_fraction>(counter);
+    owned.payments_               = payments;
+    owned.resets_                 = resets;
+    owned.fx_resets_              = fx;
+    owned.principal_exchanges_    = exchanges;
+    owned.initial_notional_known_ = true;
+    const dt::schedule expected(owned);
+
+    // One set of conventions serves every trade; only the dates differ.
+    const dt::schedule_dates& dates = owned;
+    const dt::schedule        value(dt::schedule_inputs{.periods_ = periods,
+               .dates_                                            = dates,
+               .day_count_fraction_                               = &counter,
+               .payments_                                         = &payments,
+               .resets_                                           = &resets,
+               .fx_resets_                                        = &fx,
+               .principal_exchanges_                              = &exchanges,
+               .initial_notional_known_                           = true});
+    EXPECT_EQ(value.unadjusted_dates(), expected.unadjusted_dates());
+    EXPECT_EQ(value.adjusted_dates(), expected.adjusted_dates());
+    ASSERT_EQ(value.periods().size(), 8U);
+    for (std::size_t i = 0; i < value.periods().size(); ++i)
+    {
+        const auto& left  = value.periods()[i];
+        const auto& right = expected.periods()[i];
+        EXPECT_EQ(left.year_fraction_, right.year_fraction_);
+        EXPECT_EQ(left.payment_index_, right.payment_index_);
+        ASSERT_EQ(left.reset_periods_.size(), 1U);
+        EXPECT_EQ(
+            left.reset_periods_.front().fixing_date_, right.reset_periods_.front().fixing_date_);
+    }
+    EXPECT_EQ(value.periods()[0].reset_periods_.front().fixing_date_, dt::date(2024, 1, 25));
+    ASSERT_EQ(value.payments().size(), 4U);
+    EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
+    for (std::size_t i = 0; i < value.payments().size(); ++i)
+    {
+        EXPECT_EQ(value.payments()[i].payment_date_, expected.payments()[i].payment_date_);
+        EXPECT_EQ(value.payments()[i].fx_fixing_date_, expected.payments()[i].fx_fixing_date_);
+    }
+    ASSERT_EQ(value.principal_exchanges().size(), expected.principal_exchanges().size());
+    for (std::size_t i = 0; i < value.principal_exchanges().size(); ++i)
+    {
+        EXPECT_EQ(value.principal_exchanges()[i].payment_date_,
+            expected.principal_exchanges()[i].payment_date_);
+    }
+}
+
+TEST(Schedule, DatesWithoutTheirConventionAreRejected)
+{
+    const dt::date          on(2024, 7, 31);
+    dt::schedule_parameters base;
+    base.effective_date_               = dt::date(2024, 1, 31);
+    base.termination_date_             = dt::date(2025, 1, 31);
+    base.calculation_period_frequency_ = dt::tenor("3M");
+    base.payments_.emplace();
+    EXPECT_NO_THROW((void)dt::schedule(base));
+    const auto rejected = [](const dt::schedule_parameters& p)
+    { EXPECT_THROW((void)dt::schedule(p), std::invalid_argument); };
+    rejected(dt::schedule_parameters_builder(base).with_explicit_reset_dates({on}).create());
+    rejected(dt::schedule_parameters_builder(base).with_initial_fixing_date(on).create());
+    rejected(dt::schedule_parameters_builder(base).with_initial_exchange_date(on).create());
+    rejected(dt::schedule_parameters_builder(base).with_final_exchange_date(on).create());
+    rejected(dt::schedule_parameters_builder(base).with_notional_change_dates({on}).create());
+    rejected(dt::schedule_parameters_builder(base).with_initial_notional_known(true).create());
+    base.payments_.reset();
+    EXPECT_NO_THROW((void)dt::schedule(base));
+    rejected(dt::schedule_parameters_builder(base).with_first_payment_date(on).create());
+    rejected(dt::schedule_parameters_builder(base).with_last_regular_payment_date(on).create());
+    rejected(dt::schedule_parameters_builder(base).with_payment_reference_dates({on}).create());
 }
 
 TEST(Schedule, PaymentCalendarOffsetPrecedesTheDaysOffset)

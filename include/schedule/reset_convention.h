@@ -8,11 +8,11 @@
 #include "schedule/schedule_enums.h"
 
 #include <optional>
-#include <vector>
 
 namespace datetime
 {
-/// Interest-rate observation dates. Amount averaging/compounding remains caller-owned.
+/// Static interest-rate observation rules; resolved reset and fixing dates are in schedule_dates.
+/// Amount averaging/compounding remains caller-owned.
 struct reset_convention
 {
     pay_relative_to_enum reset_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
@@ -30,11 +30,8 @@ struct reset_convention
     /// Weekly: one day per week, "(NEXT_MON)" or TBILL on the New York calendar.
     /// Daily: PRECEDING on the calendar whose business days are the resets.
     ptr_const<business_day_convention> reset_roll_convention_;
-    /// Resolved reset dates, including TBILL auction dates, before reset adjustment.
-    std::vector<date> explicit_reset_dates_;
-    /// A fully resolved initialFixingDate or a replacement first fixing rule.
-    /// The rule is offset-then-adjustment relative to the first reset date, like fixing_dates_.
-    std::optional<date>                initial_fixing_date_;
+    /// A replacement first fixing rule: offset-then-adjustment relative to the first reset date,
+    /// like fixing_dates_. A resolved date is schedule_dates::initial_fixing_date_ instead.
     ptr_const<business_day_convention> initial_fixing_dates_;
     /// From the adjusted end of the last accrual of each payment back to its rate cut-off, such
     /// as a business_day_convention_offset of tenor("-2B"). Null means no cut-off.

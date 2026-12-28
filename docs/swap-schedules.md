@@ -78,8 +78,9 @@ int main()
 Every parameter field has a matching one-argument `with_<field>(value)` setter,
 without the data member's trailing underscore. Optional fields accept either a
 value or `std::nullopt`; convention pointers accept `nullptr` to clear them.
-The defaults match aggregate construction, which remains supported, including
-designated initializers. Effective/termination inputs accept `date` or `tenor`.
+The defaults match aggregate construction, which remains supported. Set the
+fields by name or with the builder: C++ does not allow designated initializers
+for the inherited fields. Effective/termination inputs accept `date` or `tenor`.
 
 `create()` returns a `schedule_parameters` value snapshot. It neither consumes
 the builder nor generates dates: `schedule(parameters)` performs the existing
@@ -87,6 +88,32 @@ validation and throws for invalid terms. A later setter or creation does not
 change an earlier parameter value. Convention/calendar pointers keep their
 existing shared ownership. Use `schedule_parameters_builder(existing_parameters)`
 to start from an existing configuration and change selected fields.
+
+## Rules and dates
+
+Static rules and trade dates are separate types, so one market convention serves
+every trade:
+
+| Type | Holds |
+| --- | --- |
+| `calculation_period_convention` | Accrual frequency, roll, stub type and adjustments |
+| `payment_convention`, `reset_convention`, `fx_reset_convention`, `principal_exchange_convention` | The rules of each optional part |
+| `schedule_dates` | Every date of one leg: endpoints, stub boundaries, reference, payment, reset, fixing, exchange and notional-change dates |
+| `schedule_parameters` | All of the above by value. It inherits `calculation_period_convention` and `schedule_dates` |
+| `schedule_inputs` | References to all of the above, for one call |
+
+Use `schedule_parameters` for a standalone leg. A caller that already holds its
+conventions passes `schedule_inputs`, which copies none of them:
+
+```cpp
+const dt::schedule leg(dt::schedule_inputs{
+    .periods_ = periods, .dates_ = dates, .payments_ = &payments});
+```
+
+`schedule_inputs` owns nothing. Build it in the call and never store or return it.
+
+A payment, reset, fixing, exchange or notional-change date without the convention that
+uses it throws `std::invalid_argument`, as does `initial_notional_known_` without `fx_resets_`.
 
 ## Fixed and floating example
 
@@ -177,7 +204,7 @@ floating.fx_resets_->fixing_days_offset_ = dt::business_day_convention_sequence:
     dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING, cal));
 // Set true only when the caller supplies the first payment period's notional.
-floating.fx_resets_->initial_notional_known_ = false;
+floating.initial_notional_known_ = false;
 floating.principal_exchanges_.emplace();
 floating.principal_exchanges_->initial_exchange_ = true;
 floating.principal_exchanges_->intermediate_exchange_ = true;
@@ -259,7 +286,7 @@ Class and struct data members, including public configuration fields, end in
 | `resetDatesAdjustments` | `resets_->reset_dates_adjustments_` |
 | `fixingDates` | `resets_->fixing_dates_` (offset then its adjustment) |
 | `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_` and `fixing_days_offset_` (offset then its adjustment), after reference resolution |
-| `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; set `fx_resets_->initial_notional_known_ = true` |
+| `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; set `initial_notional_known_ = true` |
 | `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_days_offset_` (offset then its adjustment), relative to preceding coupon payment |
 | `principalExchanges` | `principal_exchanges_->initial_exchange_`, `intermediate_exchange_`, `final_exchange_` |
 | `constantNotionalScheduleReference`, `varyingNotionalCurrency`, `fxSpotRateSource` | Caller-owned amounts, currency linkage and FX source; no date-generation input |
@@ -368,9 +395,9 @@ to the tests for the three 5.8 fixtures and the official 5.13 relative-date exam
 | `relativeEffectiveDate`, `relativeTerminationDate`, `dateRelativeTo` | `relative_date_convention` in the effective/termination variant; `reference_dates_` supplies named dates or reference chains |
 | `AdjustedRelativeDateOffset` | `offset_` (a `business_day_convention_offset` composed with its adjustment), then `relative_date_adjustments_` |
 | Explicit cashflow calculation dates | `explicit_unadjusted_dates_` and optional `explicit_adjusted_dates_` |
-| `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `payment_convention`; dates identify payment anchors before lag/adjustment |
+| `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `schedule_dates`; dates identify payment anchors before lag/adjustment |
 | `payRelativeTo` | All five values: calculation start/end, reset, valuation and last pricing |
-| `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `payment_convention::reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
+| `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `schedule_dates::payment_reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
 | `resetFrequency` | `reset_frequency_`; omitted retains one reset per accrual, `term_` shares one observation across the leg |
 | `weeklyRollConvention` | `reset_roll_convention_`: a weekday rule such as `(NEXT_MON)`, or TBILL on the New York calendar; or externally resolved `explicit_reset_dates_` |
 | `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_dates_` rule (offset then its adjustment) |

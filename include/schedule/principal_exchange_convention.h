@@ -6,11 +6,10 @@
 
 #include "business_day_convention/business_day_convention.h"
 
-#include <optional>
-#include <vector>
-
 namespace datetime
 {
+/// Which principal movements a leg makes and the rules that date them. Stated exchange dates and
+/// notional-change dates are in schedule_dates.
 struct principal_exchange_convention
 {
     bool initial_exchange_      = false;
@@ -21,14 +20,8 @@ struct principal_exchange_convention
     /// Each *_days_offset_ is an offset followed by its date adjustment, as one
     /// convention (business_day_convention_sequence::compose); null is identity.
     ptr_const<business_day_convention> intermediate_exchange_days_offset_;
-    /// Resolved overrides; otherwise the original initial/final anchors are used.
-    std::optional<date>                initial_exchange_date_;
-    std::optional<date>                final_exchange_date_;
     ptr_const<business_day_convention> initial_exchange_days_offset_;
     ptr_const<business_day_convention> final_exchange_days_offset_;
-    /// Non-FX notional-change dates. Emit paired return/reset events at these
-    /// adjusted calculation boundaries; amounts and netting belong to the caller.
-    std::vector<date> notional_change_dates_;
 };
 }  // namespace datetime
 

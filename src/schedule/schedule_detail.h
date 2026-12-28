@@ -35,30 +35,29 @@ struct grid_terms
 /// Throws std::invalid_argument for terms that do not give an ordered grid.
 std::vector<date> generate_grid(const grid_terms& terms);
 
-std::pair<date, date> resolve_endpoints(const schedule_parameters& parameters);
-double                year_fraction(const schedule_parameters& parameters,
-                   const std::optional<tenor>&                 step,
-                   const calculation_period&                   period,
-                   bool                                        initial,
-                   const date&                                 maturity);
+std::pair<date, date> resolve_endpoints(const schedule_inputs& inputs);
+double                year_fraction(const schedule_inputs& inputs,
+                   const std::optional<tenor>&             step,
+                   const calculation_period&               period,
+                   bool                                    initial,
+                   const date&                             maturity);
 /// The accruals of each payment, as {first, count} in @p periods. @p dates are the boundaries the
 /// terms generate and @p kept the index in @p periods' boundaries that each one became when equal
 /// adjusted dates were combined; empty when none were.
-std::vector<std::pair<std::size_t, std::size_t>> payment_groups(
-    const schedule_parameters&             parameters,
-    const std::vector<date>&               dates,
-    const std::vector<std::size_t>&        kept,
-    const std::vector<calculation_period>& periods);
-void build_resets(const schedule_parameters& parameters, std::vector<calculation_period>& periods);
-void finish_observations(const schedule_parameters& parameters,
-    std::vector<calculation_period>&                periods,
-    std::vector<payment_calculation_period>&        payments);
-std::vector<principal_exchange> build_principal(const schedule_parameters& parameters,
-    const std::vector<calculation_period>&                                 periods,
-    const std::vector<payment_calculation_period>&                         payments);
-std::vector<compounding_period> build_compounding(const schedule_parameters& parameters,
-    const std::vector<calculation_period>&                                   periods,
-    const std::vector<payment_calculation_period>&                           payments);
+std::vector<std::pair<std::size_t, std::size_t>> payment_groups(const schedule_inputs& inputs,
+    const std::vector<date>&                                                           dates,
+    const std::vector<std::size_t>&                                                    kept,
+    const std::vector<calculation_period>&                                             periods);
+void build_resets(const schedule_inputs& inputs, std::vector<calculation_period>& periods);
+void finish_observations(const schedule_inputs& inputs,
+    std::vector<calculation_period>&            periods,
+    std::vector<payment_calculation_period>&    payments);
+std::vector<principal_exchange> build_principal(const schedule_inputs& inputs,
+    const std::vector<calculation_period>&                             periods,
+    const std::vector<payment_calculation_period>&                     payments);
+std::vector<compounding_period> build_compounding(const schedule_inputs& inputs,
+    const std::vector<calculation_period>&                               periods,
+    const std::vector<payment_calculation_period>&                       payments);
 }  // namespace datetime::schedule_detail
 
 #endif  // DATETIME_SRC_SCHEDULE_SCHEDULE_DETAIL_H
