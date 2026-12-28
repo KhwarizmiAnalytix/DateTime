@@ -6,9 +6,10 @@
 #include "calendar/calendar_single.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
-#include "schedule/schedule_parameters.h"
 
 #include <gtest/gtest.h>
+
+#include <optional>
 
 namespace
 {
@@ -19,24 +20,45 @@ TEST(SwapSchedule, AnnualFixedAndSemiannualFloatingLegs)
     // Explicit EUR-style fixture: weekend-only adjustment and a two-day fixing lag.
     const auto calendar =
         dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
-    auto builder = dt::schedule_parameters::builder();
-    builder.with_effective_date(dt::date(2023, 2, 3))
-        .with_termination_date(dt::date(2033, 2, 3))
-        .with_calculation_period_dates_roll_convention(
-            dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-                dt::business_day_convention_enum::MODIFIED_FOLLOWING, calendar));
-    const dt::schedule   fixed(builder.with_calculation_period_frequency(dt::tenor("1Y"))
-            .with_day_count_fraction(
-                dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ISMA))
-            .create());
+    dt::schedule_dates dates;
+    dates.effective_date_   = dt::date(2023, 2, 3);
+    dates.termination_date_ = dt::date(2033, 2, 3);
+    dt::calculation_period_convention annual;
+    annual.calculation_period_frequency_ = dt::tenor("1Y");
+    annual.calculation_period_dates_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            dt::business_day_convention_enum::MODIFIED_FOLLOWING, calendar);
+    auto semiannual                          = annual;
+    semiannual.calculation_period_frequency_ = dt::tenor("6M");
     dt::reset_convention resets;
     resets.fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), calendar);
-    const dt::schedule floating(builder.with_calculation_period_frequency(dt::tenor("6M"))
-            .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
-                dt::day_count_fraction_enum::ACT_360))
-            .with_resets(resets)
-            .create());
+    const dt::day_count_fraction isma(dt::day_count_fraction_enum::ISMA);
+    const dt::day_count_fraction act_360(dt::day_count_fraction_enum::ACT_360);
+    const dt::schedule           fixed(annual,
+        dates,
+        &isma,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        false,
+        false,
+        false,
+        false,
+        std::nullopt);
+    const dt::schedule           floating(semiannual,
+        dates,
+        &act_360,
+        nullptr,
+        &resets,
+        nullptr,
+        nullptr,
+        false,
+        false,
+        false,
+        false,
+        std::nullopt);
 
     ASSERT_EQ(fixed.periods().size(), 10);
     ASSERT_EQ(floating.periods().size(), 20);

@@ -19,6 +19,7 @@
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 #include "tenor/market_tenor.h"
 #include "tenor/tenor.h"
 
@@ -187,37 +188,6 @@ TEST(InputContracts, RollSequencesApplyOnePeriodAndRequireAnUnambiguousShiftCale
         std::invalid_argument);
     dt::calendar_registry::unregister_calendar("ROLLWK");
     dt::calendar_registry::unregister_calendar("ROLLOTHER");
-}
-
-//-----------------------------------------------------------------------------
-// Builder snapshots
-//-----------------------------------------------------------------------------
-static_assert(
-    std::is_same_v<decltype(std::declval<const dt::schedule_parameters_builder&>().create()),
-        dt::schedule_parameters>,
-    "create() must return a value: a reference would dangle or alias the builder");
-static_assert(std::is_same_v<decltype(std::declval<dt::schedule_parameters_builder>().create()),
-    dt::schedule_parameters>);
-
-TEST(InputContracts, BuilderSnapshotOutlivesAndIsIndependentOfTheBuilder)
-{
-    dt::schedule_parameters_builder builder;
-    builder.with_effective_date(dt::date(2024, 1, 15))
-        .with_termination_date(dt::date(2026, 1, 15))
-        .with_calculation_period_frequency(dt::tenor("3M"));
-    const auto& snapshot = builder.create();
-    builder.with_calculation_period_frequency(dt::tenor("6M"));
-    EXPECT_EQ(dt::schedule(snapshot).periods().size(), 8);
-
-    const auto& temporary = dt::schedule_parameters::builder()
-                                .with_effective_date(dt::date(2024, 1, 15))
-                                .with_termination_date(dt::date(2026, 1, 15))
-                                .with_calculation_period_frequency(dt::tenor("3M"))
-                                .create();
-    EXPECT_EQ(dt::schedule(temporary).periods().size(), 8);
-
-    const auto moved = std::move(builder).create();
-    EXPECT_EQ(dt::schedule(moved).periods().size(), 4);
 }
 
 //-----------------------------------------------------------------------------
@@ -641,7 +611,7 @@ TEST(InputContracts, AnchoredWeekdayMayFallInThePreviousMonthInEveryBuildType)
 //-----------------------------------------------------------------------------
 // Daily reset grid
 //-----------------------------------------------------------------------------
-dt::schedule_parameters daily_resets(
+dt::testing::schedule_terms daily_resets(
     const dt::date& start, const dt::date& end, int step, const dt::ptr_const<dt::calendar>& cal)
 {
     dt::reset_convention resets;
@@ -649,11 +619,11 @@ dt::schedule_parameters daily_resets(
     resets.reset_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::PRECEDING, cal);
-    return dt::schedule_parameters::builder()
-        .with_effective_date(start)
-        .with_termination_date(end)
-        .with_resets(resets)
-        .create();
+    dt::testing::schedule_terms result;
+    result.effective_date_   = start;
+    result.termination_date_ = end;
+    result.resets_           = resets;
+    return result;
 }
 
 // The rule written directly from is_business_day: stop, adding end, once at
@@ -697,7 +667,7 @@ TEST(InputContracts, DailyResetsMatchTheCountBasedRule)
                 const dt::date start = dt::date(2023, 12, 27) + i;
                 const dt::date end   = end_base + i;
                 const auto     grid  = reference_observations(start, end, step, *cal);
-                const auto     value = dt::schedule(daily_resets(start, end, step, cal));
+                const auto value = dt::testing::make_schedule(daily_resets(start, end, step, cal));
                 ASSERT_EQ(value.periods().size(), 1);
                 const auto& actual = value.periods().front().reset_periods_;
                 ASSERT_EQ(actual.size() + 1, grid.size())
@@ -777,9 +747,9 @@ TEST(InputContracts, CombinedCalendarsPassOnErrors)
 
 TEST(InputContracts, DailyResetsDoWorkLinearInTheNumberOfResets)
 {
-    const auto         cal = dt::util::make_ptr_const<counting_calendar>();
-    const auto&        use = dynamic_cast<const counting_calendar&>(*cal);
-    const dt::schedule value(daily_resets({2024, 1, 2}, {2054, 1, 2}, 1, cal));
+    const auto  cal  = dt::util::make_ptr_const<counting_calendar>();
+    const auto& use  = dynamic_cast<const counting_calendar&>(*cal);
+    const auto value = dt::testing::make_schedule(daily_resets({2024, 1, 2}, {2054, 1, 2}, 1, cal));
     const auto resets = static_cast<long long>(value.periods().front().reset_periods_.size());
     EXPECT_GT(resets, 7000);
     EXPECT_EQ(use.counts_, 0);
@@ -787,7 +757,7 @@ TEST(InputContracts, DailyResetsDoWorkLinearInTheNumberOfResets)
 
     // A step beyond the leg must not be walked day by day.
     use.shifted_ = 0;
-    (void)dt::schedule(
+    (void)dt::testing::make_schedule(
         daily_resets({2024, 1, 2}, {2025, 1, 2}, std::numeric_limits<int>::max(), cal));
     EXPECT_EQ(use.counts_, 0);
     EXPECT_EQ(use.shifted_, 0);

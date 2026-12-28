@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 #include "tenor/market_tenor.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
@@ -24,15 +25,15 @@ auto calendar()
     return dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
 }
 
-dt::schedule_parameters parameters()
+dt::testing::schedule_terms parameters()
 {
-    return dt::schedule_parameters::builder()
-        .with_effective_date(dt::date(2024, 1, 31))
-        .with_termination_date(dt::date(2025, 1, 31))
-        .with_calculation_period_frequency(dt::tenor("3M"))
-        .with_roll_convention(dt::business_day_convention::from_string("EOM"))
-        .with_payments(dt::payment_convention{})
-        .create();
+    dt::testing::schedule_terms result;
+    result.effective_date_               = dt::date(2024, 1, 31);
+    result.termination_date_             = dt::date(2025, 1, 31);
+    result.calculation_period_frequency_ = dt::tenor("3M");
+    result.roll_convention_              = dt::business_day_convention::from_string("EOM");
+    result.payments_                     = dt::payment_convention{};
+    return result;
 }
 
 // PRECEDING on the calendar: every business day resets.
@@ -54,7 +55,7 @@ dt::ptr_const<dt::business_day_convention> offset(
     return dt::util::make_ptr_const<dt::business_day_convention_offset>(amount, days);
 }
 
-dt::payment_convention& payment_terms(dt::schedule_parameters& parameters)
+dt::payment_convention& payment_terms(dt::testing::schedule_terms& parameters)
 {
     if (!parameters.payments_)
     {
@@ -76,14 +77,12 @@ TEST(Fpml513Schedule, RelativeDateReferencesResolveForwardChainsAndIndependentCa
     dt::relative_date_convention termination;
     termination.reference_              = "effectiveDate";
     termination.offset_roll_convention_ = offset(dt::tenor("1Y"));
-    const auto p =
-        dt::schedule_parameters::builder()
-            .with_effective_date(effective)
-            .with_termination_date(termination)
-            .with_reference_dates({{"spotDate", spot}, {"tradeDate", dt::date(2024, 1, 5)}})
-            .create();
-    EXPECT_EQ(
-        dt::schedule(p).unadjusted_dates(), (std::vector<dt::date>{{2024, 1, 9}, {2025, 1, 9}}));
+    dt::testing::schedule_terms p;
+    p.effective_date_   = effective;
+    p.termination_date_ = termination;
+    p.reference_dates_  = {{"spotDate", spot}, {"tradeDate", dt::date(2024, 1, 5)}};
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates(),
+        (std::vector<dt::date>{{2024, 1, 9}, {2025, 1, 9}}));
     auto  adjusted = p;
     auto& rule     = std::get<dt::relative_date_convention>(adjusted.effective_date_);
     rule.offset_roll_convention_ =
@@ -91,7 +90,8 @@ TEST(Fpml513Schedule, RelativeDateReferencesResolveForwardChainsAndIndependentCa
             dt::business_day_convention_enum::FOLLOWING, cal);
     rule.relative_date_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), cal);
-    EXPECT_EQ(dt::schedule(adjusted).unadjusted_dates().front(), dt::date(2024, 1, 9));
+    EXPECT_EQ(
+        dt::testing::make_schedule(adjusted).unadjusted_dates().front(), dt::date(2024, 1, 9));
 }
 
 TEST(Fpml513Schedule, RelativeDatesResolveMonthlyImmButRejectSettlementAndContractLabels)
@@ -99,16 +99,15 @@ TEST(Fpml513Schedule, RelativeDatesResolveMonthlyImmButRejectSettlementAndContra
     dt::relative_date_convention end;
     end.reference_              = "effectiveDate";
     end.offset_roll_convention_ = offset(dt::market_tenor("2IM").get<dt::imm_tenor>().months());
-    auto p                      = dt::schedule_parameters::builder()
-                 .with_effective_date(dt::date(2027, 1, 31))
-                 .with_termination_date(end)
-                 .create();
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 3, 31));
+    dt::testing::schedule_terms p;
+    p.effective_date_   = dt::date(2027, 1, 31);
+    p.termination_date_ = end;
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates().back(), dt::date(2027, 3, 31));
     // March 31 rolls to June 20 under IMMCDS. Rolling to March 17 first would give March 20.
     end.offset_roll_convention_ = dt::business_day_convention_sequence::compose(
         end.offset_roll_convention_, dt::business_day_convention::from_string("IMMCDS"));
     p.termination_date_ = end;
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2027, 6, 20));
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates().back(), dt::date(2027, 6, 20));
     for (const auto* label : {"ON", "TN", "SN", "SPOT", "H27"})
     {
         EXPECT_THROW((void)dt::tenor(label), std::invalid_argument) << label;
@@ -121,20 +120,20 @@ TEST(Fpml513Schedule, RelativeDateErrorsRejectCyclesMissingReferencesAndOverflow
     dt::relative_date_convention rule;
     rule.reference_   = "missing";
     p.effective_date_ = rule;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.reference_dates_["missing"] = rule;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     rule.reference_     = "terminationDate";
     p.effective_date_   = rule;
     rule.reference_     = "effectiveDate";
     p.termination_date_ = rule;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p               = parameters();
     rule.reference_ = "effectiveDate";
     rule.offset_roll_convention_ =
         offset(dt::tenor(std::numeric_limits<int>::max(), dt::tenor_unit_enum::YEAR));
     p.termination_date_ = rule;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     // A business-day offset cannot be built without its calendar.
     EXPECT_THROW(
         (void)offset(dt::tenor(1, dt::tenor_unit_enum::BUSINESS_DAY)), std::invalid_argument);
@@ -142,7 +141,7 @@ TEST(Fpml513Schedule, RelativeDateErrorsRejectCyclesMissingReferencesAndOverflow
 
 TEST(Fpml513Schedule, RelativeOffsetsReferenceAdjustedEndpointsAndCheckCachedDates)
 {
-    dt::schedule_parameters p;
+    dt::testing::schedule_terms p;
     p.effective_date_ = dt::date(2024, 6, 29);
     p.effective_date_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
@@ -152,12 +151,12 @@ TEST(Fpml513Schedule, RelativeOffsetsReferenceAdjustedEndpointsAndCheckCachedDat
     end.offset_roll_convention_ = offset(dt::tenor("1M"));
     end.adjusted_date_          = dt::date(2024, 8, 1);
     p.termination_date_         = end;
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2024, 8, 1));
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates().back(), dt::date(2024, 8, 1));
     end.adjusted_date_  = dt::date(2024, 7, 29);
     p.termination_date_ = end;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.termination_date_ = dt::tenor("1M");
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(2024, 7, 29));
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates().back(), dt::date(2024, 7, 29));
 
     dt::relative_date_convention start;
     start.reference_                = "tradeDate";
@@ -172,7 +171,7 @@ TEST(Fpml513Schedule, RelativeOffsetsReferenceAdjustedEndpointsAndCheckCachedDat
             dt::business_day_convention_enum::FOLLOWING, other_calendar);
     end.adjusted_date_.reset();
     p.termination_date_ = end;
-    EXPECT_EQ(dt::schedule(p).adjusted_dates().front(), dt::date(2024, 7, 1));
+    EXPECT_EQ(dt::testing::make_schedule(p).adjusted_dates().front(), dt::date(2024, 7, 1));
 }
 
 TEST(Fpml513Schedule, DateControlsRetainChronoRangeWithoutDebugOnlyTenorRestrictions)
@@ -180,32 +179,31 @@ TEST(Fpml513Schedule, DateControlsRetainChronoRangeWithoutDebugOnlyTenorRestrict
     auto p              = parameters();
     p.effective_date_   = dt::date(1500, 1, 31);
     p.termination_date_ = dt::date(1501, 1, 31);
-    EXPECT_EQ(dt::schedule(p).periods().size(), 4);
+    EXPECT_EQ(dt::testing::make_schedule(p).periods().size(), 4);
     dt::relative_date_convention termination;
     termination.reference_              = "effectiveDate";
     termination.offset_roll_convention_ = offset(dt::tenor(1, dt::tenor_unit_enum::YEAR));
     p.termination_date_                 = termination;
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates().back(), dt::date(1501, 1, 31));
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates().back(), dt::date(1501, 1, 31));
 }
 
 TEST(Fpml513Schedule, ExplicitCashflowDatesRetainAuthoritativeAdjustedDates)
 {
-    const auto p = dt::schedule_parameters::builder()
-                       .with_effective_date(dt::date(2024, 1, 1))
-                       .with_termination_date(dt::date(2024, 3, 1))
-                       .with_explicit_unadjusted_dates({{2024, 1, 1}, {2024, 1, 20}, {2024, 3, 1}})
-                       .with_explicit_adjusted_dates({{2024, 1, 2}, {2024, 1, 22}, {2024, 3, 1}})
-                       .with_payments(dt::payment_convention{})
-                       .create();
-    const dt::schedule value(p);
+    dt::testing::schedule_terms p;
+    p.effective_date_            = dt::date(2024, 1, 1);
+    p.termination_date_          = dt::date(2024, 3, 1);
+    p.explicit_unadjusted_dates_ = {{2024, 1, 1}, {2024, 1, 20}, {2024, 3, 1}};
+    p.explicit_adjusted_dates_   = {{2024, 1, 2}, {2024, 1, 22}, {2024, 3, 1}};
+    p.payments_                  = dt::payment_convention{};
+    const auto value             = dt::testing::make_schedule(p);
     EXPECT_EQ(value.periods().size(), 2);
     EXPECT_EQ(value.payments()[0].payment_date_, dt::date(2024, 1, 22));
     auto invalid = p;
     invalid.explicit_adjusted_dates_.pop_back();
-    EXPECT_THROW((void)dt::schedule(invalid), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(invalid), std::invalid_argument);
     invalid                               = p;
     invalid.explicit_unadjusted_dates_[1] = dt::date(2023, 12, 31);
-    EXPECT_THROW((void)dt::schedule(invalid), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(invalid), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, ExplicitPaymentStubsGroupWholeAccrualsAtUnadjustedAnchors)
@@ -219,7 +217,7 @@ TEST(Fpml513Schedule, ExplicitPaymentStubsGroupWholeAccrualsAtUnadjustedAnchors)
     payment_terms(p).payment_frequency_ = dt::tenor("3M");
     p.first_payment_date_               = dt::date(2024, 4, 30);
     p.last_regular_payment_date_        = dt::date(2024, 10, 31);
-    const dt::schedule value(p);
+    const auto value                    = dt::testing::make_schedule(p);
     ASSERT_EQ(value.payments().size(), 4);
     EXPECT_EQ(value.payments()[0].period_count_, 4);
     EXPECT_EQ(value.payments()[0].payment_date_, dt::date(2024, 4, 30));
@@ -229,7 +227,7 @@ TEST(Fpml513Schedule, ExplicitPaymentStubsGroupWholeAccrualsAtUnadjustedAnchors)
     EXPECT_TRUE(value.periods().back().is_stub_);
     EXPECT_FALSE(value.periods()[1].is_stub_);
     p.first_payment_date_ = dt::date(2024, 4, 15);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, ResetValuationAndLastPricingPaymentReferencesAreDistinct)
@@ -240,7 +238,7 @@ TEST(Fpml513Schedule, ResetValuationAndLastPricingPaymentReferencesAreDistinct)
     p.resets_->reset_dates_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1B"), calendar());
     payment_terms(p).pay_relative_to_ = dt::pay_relative_to_enum::RESET_DATE;
-    EXPECT_EQ(dt::schedule(p).payments()[0].payment_date_, dt::date(2024, 4, 29));
+    EXPECT_EQ(dt::testing::make_schedule(p).payments()[0].payment_date_, dt::date(2024, 4, 29));
     payment_terms(p).payment_frequency_ = dt::tenor("6M");
     for (const auto basis : {dt::pay_relative_to_enum::RESET_DATE,
              dt::pay_relative_to_enum::VALUATION_DATE,
@@ -248,12 +246,12 @@ TEST(Fpml513Schedule, ResetValuationAndLastPricingPaymentReferencesAreDistinct)
     {
         payment_terms(p).pay_relative_to_ = basis;
         p.payment_reference_dates_        = {{2024, 8, 1}, {2025, 2, 3}};
-        const dt::schedule value(p);
+        const auto value                  = dt::testing::make_schedule(p);
         EXPECT_EQ(value.payments()[0].payment_date_, dt::date(2024, 8, 1));
         EXPECT_EQ(value.payments()[1].payment_date_, dt::date(2025, 2, 3));
     }
     p.payment_reference_dates_.clear();
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, AdvancePaymentStubDatesIdentifyStartsRatherThanGroupEnds)
@@ -266,7 +264,7 @@ TEST(Fpml513Schedule, AdvancePaymentStubDatesIdentifyStartsRatherThanGroupEnds)
     payment_terms(p).pay_relative_to_   = dt::pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
     p.first_payment_date_               = dt::date(2024, 1, 31);
     p.last_regular_payment_date_        = dt::date(2024, 7, 31);
-    const dt::schedule value(p);
+    const auto value                    = dt::testing::make_schedule(p);
     ASSERT_EQ(value.payments().size(), 4);
     EXPECT_EQ(value.payments()[0].payment_date_, dt::date(2024, 1, 31));
     EXPECT_EQ(value.payments()[2].payment_date_, dt::date(2024, 7, 31));
@@ -289,9 +287,9 @@ TEST(Fpml513Schedule, DailyObservationsCarryWeekendWeightsAndCutOffOnlyAtPayment
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), calendar());
     p.initial_fixing_date_                   = dt::date(2024, 1, 4);
     p.resets_->rate_cut_off_roll_convention_ = cut_off(-2);
-    const dt::schedule value(p);
-    const auto&        first  = value.periods()[0].reset_periods_;
-    const auto&        second = value.periods()[1].reset_periods_;
+    const auto  value                        = dt::testing::make_schedule(p);
+    const auto& first                        = value.periods()[0].reset_periods_;
+    const auto& second                       = value.periods()[1].reset_periods_;
     ASSERT_EQ(first.size(), 5);
     ASSERT_EQ(second.size(), 5);
     EXPECT_EQ(first.front().fixing_date_, dt::date(2024, 1, 4));
@@ -310,7 +308,7 @@ TEST(Fpml513Schedule, InitialFixingRuleAndTermResetAreAppliedOnceForTheLeg)
     p.resets_->term_ = true;
     p.resets_->initial_fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-3B"), calendar());
-    const dt::schedule value(p);
+    const auto value = dt::testing::make_schedule(p);
     ASSERT_EQ(value.periods().size(), 4);
     for (const auto& period : value.periods())
     {
@@ -320,9 +318,9 @@ TEST(Fpml513Schedule, InitialFixingRuleAndTermResetAreAppliedOnceForTheLeg)
     }
     p.resets_->term_            = false;
     p.resets_->reset_frequency_ = dt::tenor("1M");
-    EXPECT_EQ(dt::schedule(p).periods()[0].reset_periods_.size(), 3);
-    EXPECT_EQ(
-        dt::schedule(p).periods()[1].reset_periods_.front().fixing_date_, dt::date(2024, 4, 30));
+    EXPECT_EQ(dt::testing::make_schedule(p).periods()[0].reset_periods_.size(), 3);
+    EXPECT_EQ(dt::testing::make_schedule(p).periods()[1].reset_periods_.front().fixing_date_,
+        dt::date(2024, 4, 30));
 }
 
 TEST(Fpml513Schedule, WeeklyResetsUseTheRequestedWeekdayAndResolvedAuctionDates)
@@ -335,13 +333,13 @@ TEST(Fpml513Schedule, WeeklyResetsUseTheRequestedWeekdayAndResolvedAuctionDates)
     p.resets_.emplace();
     p.resets_->reset_frequency_       = dt::tenor("1W");
     p.resets_->reset_roll_convention_ = dt::business_day_convention::from_string("(NEXT_TUE)");
-    const dt::schedule weekly(p);
+    const auto weekly                 = dt::testing::make_schedule(p);
     ASSERT_EQ(weekly.periods()[0].reset_periods_.size(), 3);
     EXPECT_EQ(weekly.periods()[0].reset_periods_[0].reset_date_, dt::date(2024, 1, 2));
     EXPECT_EQ(weekly.periods()[0].reset_periods_[1].reset_date_, dt::date(2024, 1, 9));
     p.resets_->reset_roll_convention_.reset();
     p.explicit_reset_dates_ = {{2024, 1, 8}, {2024, 1, 16}};
-    const dt::schedule auctions(p);
+    const auto auctions     = dt::testing::make_schedule(p);
     ASSERT_EQ(auctions.periods()[0].reset_periods_.size(), 2);
     EXPECT_EQ(auctions.periods()[0].reset_periods_[1].reset_date_, dt::date(2024, 1, 16));
 }
@@ -351,7 +349,7 @@ TEST(Fpml513Schedule, MonthlyResetGridPreservesMonthEndsAcrossAccrualsAndSharesC
     auto p = parameters();
     p.resets_.emplace();
     p.resets_->reset_frequency_ = dt::tenor("1M");
-    const dt::schedule monthly(p);
+    const auto monthly          = dt::testing::make_schedule(p);
     for (const auto& period : monthly.periods())
     {
         EXPECT_EQ(period.reset_periods_.size(), 3);
@@ -359,7 +357,7 @@ TEST(Fpml513Schedule, MonthlyResetGridPreservesMonthEndsAcrossAccrualsAndSharesC
     EXPECT_EQ(monthly.periods()[1].reset_periods_[1].reset_date_, dt::date(2024, 5, 31));
     p.resets_->reset_frequency_ = dt::tenor("6M");
     p.initial_fixing_date_      = dt::date(2024, 1, 20);
-    const dt::schedule coarser(p);
+    const auto coarser          = dt::testing::make_schedule(p);
     EXPECT_EQ(coarser.periods()[0].reset_periods_.front().fixing_date_, dt::date(2024, 1, 20));
     EXPECT_EQ(coarser.periods()[1].reset_periods_.front().fixing_date_, dt::date(2024, 1, 20));
     EXPECT_EQ(coarser.periods()[2].reset_periods_.front().fixing_date_, dt::date(2024, 7, 31));
@@ -375,13 +373,13 @@ TEST(Fpml513Schedule, MultiDayAndMultiWeekObservationPhaseDoesNotRestartAtAccrua
     p.resets_.emplace();
     p.resets_->reset_frequency_       = dt::tenor("2W");
     p.resets_->reset_roll_convention_ = dt::business_day_convention::from_string("(NEXT_TUE)");
-    const dt::schedule weekly(p);
+    const auto weekly                 = dt::testing::make_schedule(p);
     EXPECT_EQ(weekly.periods()[0].reset_periods_.front().reset_date_, dt::date(2024, 1, 2));
     EXPECT_EQ(weekly.periods()[1].reset_periods_.front().reset_date_, dt::date(2024, 1, 2));
     EXPECT_EQ(weekly.periods()[1].reset_periods_.back().reset_date_, dt::date(2024, 1, 16));
     p.resets_->reset_frequency_       = dt::tenor("2D");
     p.resets_->reset_roll_convention_ = daily_roll();
-    const dt::schedule daily(p);
+    const auto daily                  = dt::testing::make_schedule(p);
     EXPECT_EQ(daily.periods()[1].reset_periods_.front().reset_date_, dt::date(2024, 1, 12));
     EXPECT_EQ(daily.periods()[1].reset_periods_[1].reset_date_, dt::date(2024, 1, 16));
 }
@@ -391,34 +389,34 @@ TEST(Fpml513Schedule, InvalidObservationTermsAndAggregateWorkLimitsAreRejected)
     auto p = parameters();
     p.resets_.emplace();
     p.resets_->reset_frequency_ = dt::tenor("1D");
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.resets_->reset_roll_convention_ = daily_roll();
     p.max_periods_                    = 4;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.resets_->reset_frequency_ = dt::tenor("1W");
     p.max_periods_              = 100000;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     for (const auto* not_weekly : {"NONE", "EOM", "IMM", "(15)"})
     {
         p.resets_->reset_roll_convention_ = dt::business_day_convention::from_string(not_weekly);
-        EXPECT_THROW((void)dt::schedule(p), std::invalid_argument) << not_weekly;
+        EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument) << not_weekly;
     }
     p.resets_->reset_roll_convention_ = dt::business_day_convention::from_string("(NEXT_MON)");
-    EXPECT_NO_THROW((void)dt::schedule(p));
+    EXPECT_NO_THROW((void)dt::testing::make_schedule(p));
     p.resets_->reset_frequency_ = dt::tenor("1M");
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.resets_->reset_frequency_              = dt::tenor("1W");
     p.resets_->rate_cut_off_roll_convention_ = cut_off(2);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.resets_->rate_cut_off_roll_convention_.reset();
     p.initial_fixing_date_ = dt::date(2024, 1, 20);
     p.resets_->initial_fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), calendar());
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.initial_fixing_date_.reset();
     p.resets_->initial_fixing_roll_convention_.reset();
     p.resets_->rate_cut_off_roll_convention_ = cut_off(-1000);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, CalculationPeriodFxResetsRemainIndependentOfGroupedPayments)
@@ -432,7 +430,7 @@ TEST(Fpml513Schedule, CalculationPeriodFxResetsRemainIndependentOfGroupedPayment
     p.principal_exchanges_->initial_exchange_      = true;
     p.principal_exchanges_->intermediate_exchange_ = true;
     p.principal_exchanges_->final_exchange_        = true;
-    const dt::schedule value(p);
+    const auto value                               = dt::testing::make_schedule(p);
     ASSERT_EQ(value.payments().size(), 2);
     ASSERT_EQ(value.principal_exchanges().size(), 8);
     EXPECT_FALSE(value.periods()[0].fx_fixing_date_);
@@ -460,7 +458,7 @@ TEST(Fpml513Schedule, NonFxNotionalChangesAndEndpointSettlementRulesGeneratePrin
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), calendar());
     principal.final_exchange_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), calendar());
-    const dt::schedule value(p);
+    const auto value = dt::testing::make_schedule(p);
     ASSERT_EQ(value.principal_exchanges().size(), 4);
     EXPECT_EQ(value.principal_exchanges()[0].payment_date_, dt::date(2024, 2, 2));
     EXPECT_EQ(value.principal_exchanges()[1].payment_date_, dt::date(2024, 7, 31));
@@ -468,7 +466,7 @@ TEST(Fpml513Schedule, NonFxNotionalChangesAndEndpointSettlementRulesGeneratePrin
     EXPECT_EQ(value.principal_exchanges()[2].calculation_period_index_, 2);
     EXPECT_EQ(value.principal_exchanges()[3].payment_date_, dt::date(2025, 2, 4));
     p.notional_change_dates_ = {{2024, 8, 1}};
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, CompoundingDatesHonorInitialBoundaryRollAndDayCount)
@@ -481,17 +479,17 @@ TEST(Fpml513Schedule, CompoundingDatesHonorInitialBoundaryRollAndDayCount)
     p.first_compounding_period_end_date_ = dt::date(2024, 2, 29);
     p.day_count_fraction_ =
         dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
-    const dt::schedule value(p);
+    const auto value = dt::testing::make_schedule(p);
     ASSERT_EQ(value.compounding_periods().size(), 6);
     EXPECT_EQ(value.compounding_periods()[0].unadjusted_end_date_, dt::date(2024, 2, 29));
     EXPECT_EQ(value.compounding_periods()[1].unadjusted_end_date_, dt::date(2024, 3, 31));
     EXPECT_EQ(value.compounding_periods()[5].unadjusted_end_date_, dt::date(2024, 7, 31));
     EXPECT_DOUBLE_EQ(value.compounding_periods()[1].year_fraction_, 31.0 / 360.0);
     p.compounding_ = false;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.compounding_                       = true;
     p.first_compounding_period_end_date_ = dt::date(2024, 8, 1);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, IcmaUsesNominalCouponsForRegularShortAndLongStubPeriods)
@@ -499,17 +497,17 @@ TEST(Fpml513Schedule, IcmaUsesNominalCouponsForRegularShortAndLongStubPeriods)
     auto p = parameters();
     p.day_count_fraction_ =
         dt::util::make_ptr_const<dt::day_count_fraction>(dt::from_string("ACT/ACT.ICMA"));
-    EXPECT_DOUBLE_EQ(dt::schedule(p).periods()[0].year_fraction_, 0.25);
+    EXPECT_DOUBLE_EQ(dt::testing::make_schedule(p).periods()[0].year_fraction_, 0.25);
     p.effective_date_   = dt::date(2023, 11, 15);
     p.termination_date_ = dt::date(2024, 7, 31);
     p.stub_period_type_ = dt::stub_period_type_enum::LONG_INITIAL;
-    const dt::schedule initial(p);
+    const auto initial  = dt::testing::make_schedule(p);
     ASSERT_EQ(initial.periods().size(), 2);
     EXPECT_DOUBLE_EQ(initial.periods()[0].year_fraction_, 77.0 / (92.0 * 4.0) + 0.25);
     p.effective_date_   = dt::date(2024, 1, 31);
     p.termination_date_ = dt::date(2024, 5, 15);
     p.stub_period_type_ = dt::stub_period_type_enum::SHORT_FINAL;
-    const dt::schedule final(p);
+    const auto final    = dt::testing::make_schedule(p);
     EXPECT_DOUBLE_EQ(final.periods()[1].year_fraction_, 15.0 / (92.0 * 4.0));
     EXPECT_THROW(
         (void)p.day_count_fraction_->fraction(dt::date(2024, 1, 31), dt::date(2024, 4, 30)),
@@ -524,15 +522,15 @@ TEST(Fpml513Schedule, DayCountContextDistinguishesAnnualLeapDaysAndFebruaryMatur
     p.calculation_period_frequency_ = dt::tenor("1Y");
     p.day_count_fraction_ =
         dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_365L);
-    EXPECT_DOUBLE_EQ(dt::schedule(p).periods()[0].year_fraction_, 1.0);
+    EXPECT_DOUBLE_EQ(dt::testing::make_schedule(p).periods()[0].year_fraction_, 1.0);
     p.effective_date_   = dt::date(2023, 2, 28);
     p.termination_date_ = dt::date(2024, 2, 29);
-    EXPECT_DOUBLE_EQ(dt::schedule(p).periods()[0].year_fraction_, 1.0);
+    EXPECT_DOUBLE_EQ(dt::testing::make_schedule(p).periods()[0].year_fraction_, 1.0);
     p.effective_date_               = dt::date(2023, 8, 31);
     p.calculation_period_frequency_ = dt::tenor("6M");
     p.day_count_fraction_           = dt::util::make_ptr_const<dt::day_count_fraction>(
         dt::day_count_fraction_enum::B_30E_360_ISDA);
-    EXPECT_DOUBLE_EQ(dt::schedule(p).periods()[0].year_fraction_, 179.0 / 360.0);
+    EXPECT_DOUBLE_EQ(dt::testing::make_schedule(p).periods()[0].year_fraction_, 179.0 / 360.0);
     EXPECT_DOUBLE_EQ(
         p.day_count_fraction_->fraction(dt::date(2023, 8, 31), dt::date(2024, 2, 29)), 0.5);
     dt::day_count_context context;
@@ -552,7 +550,7 @@ TEST(Fpml513Schedule, RepeatedResetAnchorsKeepInitialFixing)
                                            : dt::pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
         p.explicit_reset_dates_  = {{2024, 1, 31}, {2024, 8, 1}, {2025, 1, 31}};
         p.initial_fixing_date_   = dt::date(2024, 1, 29);
-        const dt::schedule schedule(p);
+        const auto schedule      = dt::testing::make_schedule(p);
         ASSERT_EQ(schedule.periods().size(), 4U);
         EXPECT_EQ(
             schedule.periods()[1].reset_periods_.front().fixing_date_, p.initial_fixing_date_);
@@ -575,7 +573,7 @@ TEST(Fpml513Schedule, SuppliedIcmaGridValidatesUnusedTailAndSlicesOverlaps)
     context.reference_periods_ = {{{2023, 12, 1}, {2024, 6, 1, 18, 0, 0}},
         {{2024, 6, 1}, {2024, 12, 1}},
         {{2024, 12, 1}, {2025, 6, 1}}};
-    const dt::schedule s(p);
+    const auto s               = dt::testing::make_schedule(p);
     ASSERT_EQ(s.periods().size(), 4U);
     for (const auto& period : s.periods())
     {
@@ -584,9 +582,9 @@ TEST(Fpml513Schedule, SuppliedIcmaGridValidatesUnusedTailAndSlicesOverlaps)
                 period.adjusted_start_date_, period.adjusted_end_date_, context));
     }
     context.reference_periods_.emplace_back(dt::date(2025, 6, 2), dt::date(2025, 12, 1));
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     context.reference_periods_.resize(2);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, ExplicitIcmaContextSupportsTermAndRejectsGaps)
@@ -594,18 +592,18 @@ TEST(Fpml513Schedule, ExplicitIcmaContextSupportsTermAndRejectsGaps)
     dt::day_count_context context;
     context.coupons_per_year_  = 2.0;
     context.reference_periods_ = {{{2024, 1, 31}, {2024, 7, 31}}, {{2024, 7, 31}, {2025, 1, 31}}};
-    const auto p               = dt::schedule_parameters::builder()
-                       .with_effective_date(dt::date(2024, 2, 29))
-                       .with_termination_date(dt::date(2024, 8, 31))
-                       .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
-                           dt::day_count_fraction_enum::ACT_ACT_ICMA))
-                       .with_day_count_context(context)
-                       .create();
-    EXPECT_DOUBLE_EQ(
-        dt::schedule(p).periods()[0].year_fraction_, 153.0 / (182.0 * 2.0) + 31.0 / (184.0 * 2.0));
+    dt::testing::schedule_terms p;
+    p.effective_date_   = dt::date(2024, 2, 29);
+    p.termination_date_ = dt::date(2024, 8, 31);
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    p.day_count_context_ = context;
+    EXPECT_DOUBLE_EQ(dt::testing::make_schedule(p).periods()[0].year_fraction_,
+        153.0 / (182.0 * 2.0) + 31.0 / (184.0 * 2.0));
     context.reference_periods_[1].first = dt::date(2024, 8, 1);
-    auto invalid = dt::schedule_parameters_builder(p).with_day_count_context(context).create();
-    EXPECT_THROW((void)dt::schedule(invalid), std::invalid_argument);
+    auto invalid                        = p;
+    invalid.day_count_context_          = context;
+    EXPECT_THROW((void)dt::testing::make_schedule(invalid), std::invalid_argument);
 }
 
 TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
@@ -621,7 +619,7 @@ TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
     p.calculation_period_frequency_ = dt::tenor("1M");
     p.roll_convention_ = dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         rule::FRN, calendar());
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 31}, {2024, 2, 29}, {2024, 3, 29}, {2024, 4, 30}}));
     p.effective_date_               = dt::date(2024, 1, 8);
     p.termination_date_             = dt::date(2024, 1, 22);
@@ -630,7 +628,7 @@ TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 1, 15}});
     p.roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(rule::TBILL, ny);
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 8}, {2024, 1, 16}, {2024, 1, 22}}));
     p.calculation_period_frequency_ = dt::tenor("2W");
     p.roll_convention_.reset();
@@ -638,7 +636,7 @@ TEST(Fpml513Schedule, FpmlRollsPreserveStrictNzdSfeFrnAndTreasuryRules)
     p.resets_->reset_frequency_ = dt::tenor("1W");
     p.resets_->reset_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(rule::TBILL, ny);
-    const dt::schedule value(p);
+    const auto value = dt::testing::make_schedule(p);
     ASSERT_EQ(value.periods()[0].reset_periods_.size(), 2);
     EXPECT_EQ(value.periods()[0].reset_periods_[1].reset_date_, dt::date(2024, 1, 16));
     EXPECT_THROW(
@@ -802,7 +800,7 @@ TEST(Fpml513Schedule, MergedRollCalendarsAndOrdinaryConventionsKeepTheGrid)
     p.termination_date_             = dt::date(2024, 1, 22);
     p.calculation_period_frequency_ = dt::tenor("1W");
     p.roll_convention_              = dt::util::make_ptr_const<bdc>(rule::FOLLOWING, calendar());
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 8}, {2024, 1, 15}, {2024, 1, 22}}));
 
     // A backward FRN schedule chains through previous() from the end date.
@@ -811,7 +809,7 @@ TEST(Fpml513Schedule, MergedRollCalendarsAndOrdinaryConventionsKeepTheGrid)
     p.calculation_period_frequency_ = dt::tenor("1M");
     p.stub_period_type_             = dt::stub_period_type_enum::SHORT_INITIAL;
     p.roll_convention_              = dt::util::make_ptr_const<bdc>(rule::FRN, calendar());
-    EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
+    EXPECT_EQ(dt::testing::make_schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{{2024, 1, 31}, {2024, 2, 29}, {2024, 3, 29}, {2024, 4, 30}}));
 }
 }  // namespace

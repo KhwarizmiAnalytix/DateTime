@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_offset.h"
@@ -18,9 +19,9 @@ namespace
 {
 namespace dt = datetime;
 
-dt::schedule_parameters fx_parameters()
+dt::testing::schedule_terms fx_parameters()
 {
-    dt::schedule_parameters p;
+    dt::testing::schedule_terms p;
     p.effective_date_               = dt::date(2024, 1, 31);
     p.termination_date_             = dt::date(2025, 1, 31);
     p.calculation_period_frequency_ = dt::tenor("3M");
@@ -31,15 +32,15 @@ dt::schedule_parameters fx_parameters()
 
 TEST(Schedule, OptionalFxDatesLeaveVanillaSchedulesUnchanged)
 {
-    auto               p = fx_parameters();
-    const dt::schedule original(p);
+    auto       p        = fx_parameters();
+    const auto original = dt::testing::make_schedule(p);
     EXPECT_TRUE(original.principal_exchanges().empty());
     for (const auto& payment : original.payments())
     {
         EXPECT_FALSE(payment.fx_fixing_date_);
     }
     p.fx_resets_.emplace();
-    const dt::schedule observed(p);
+    const auto observed = dt::testing::make_schedule(p);
     EXPECT_EQ(observed.adjusted_dates(), original.adjusted_dates());
     EXPECT_TRUE(observed.principal_exchanges().empty());
     ASSERT_EQ(observed.payments().size(), original.payments().size());
@@ -51,7 +52,7 @@ TEST(Schedule, OptionalFxDatesLeaveVanillaSchedulesUnchanged)
         EXPECT_TRUE(observed.periods()[i].reset_periods_.empty());
     }
     p.principal_exchanges_.emplace();
-    EXPECT_TRUE(dt::schedule(p).principal_exchanges().empty());
+    EXPECT_TRUE(dt::testing::make_schedule(p).principal_exchanges().empty());
 }
 
 TEST(Schedule, KnownInitialNotionalSkipsEntireFirstPaymentGroup)
@@ -60,7 +61,7 @@ TEST(Schedule, KnownInitialNotionalSkipsEntireFirstPaymentGroup)
     p.payments_.emplace().payment_frequency_ = dt::tenor("6M");
     p.fx_resets_.emplace();
     p.initial_notional_known_ = true;
-    const dt::schedule value(p);
+    const auto value          = dt::testing::make_schedule(p);
     ASSERT_EQ(value.payments().size(), 2);
     EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
     EXPECT_EQ(value.payments()[1].fx_fixing_date_, dt::date(2024, 7, 31));
@@ -85,7 +86,7 @@ TEST(Schedule, InterimPrincipalDatesHaveIndependentOffsetsAndCalendars)
             dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), all_days),
             dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
                 dt::business_day_convention_enum::FOLLOWING, settlement));
-    const dt::schedule value(p);
+    const auto value = dt::testing::make_schedule(p);
     ASSERT_EQ(value.principal_exchanges().size(), 8);
     EXPECT_EQ(value.principal_exchanges()[0].payment_date_, dt::date(2024, 1, 31));
     EXPECT_EQ(value.payments()[0].payment_date_, dt::date(2024, 4, 30));
@@ -105,17 +106,63 @@ TEST(Schedule, FxConfigurationRequiresPaymentsAndAValidAnchor)
     auto p = fx_parameters();
     p.payments_.reset();
     p.fx_resets_.emplace();
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.fx_resets_.reset();
     p.principal_exchanges_.emplace();
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     p.payments_.emplace();
     p.fx_resets_.emplace();
     p.fx_resets_->fixing_relative_to_ = static_cast<dt::pay_relative_to_enum>(-1);
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
     // The anchor is validated even when the first (and only) FX reset is skipped.
     p.payments_->payment_term_ = true;
     p.initial_notional_known_  = true;
-    EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    EXPECT_THROW((void)dt::testing::make_schedule(p), std::invalid_argument);
+}
+
+TEST(Schedule, FxAndRateDatesUseIndependentPaymentGroups)
+{
+    const auto cal = dt::util::make_ptr_const<dt::calendar_single>(
+        dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 4, 1}});
+    const auto following = dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+        dt::business_day_convention_enum::FOLLOWING, cal);
+    dt::payment_convention payments;
+    payments.payment_frequency_ = dt::tenor("3M");
+    dt::reset_convention resets;
+    resets.fixing_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1B"), cal);
+    dt::fx_reset_convention fx;
+    fx.fixing_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
+    dt::principal_exchange_convention exchanges;
+    exchanges.initial_exchange_      = true;
+    exchanges.intermediate_exchange_ = true;
+    exchanges.final_exchange_        = true;
+
+    dt::testing::schedule_terms parameters;
+    parameters.effective_date_               = dt::date(2024, 1, 31);
+    parameters.termination_date_             = dt::date(2025, 1, 31);
+    parameters.calculation_period_frequency_ = dt::tenor("1M");
+    parameters.roll_convention_              = dt::business_day_convention::from_string("EOM");
+    parameters.calculation_period_dates_roll_convention_ = following;
+    parameters.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
+    parameters.payments_               = payments;
+    parameters.resets_                 = resets;
+    parameters.fx_resets_              = fx;
+    parameters.initial_notional_known_ = true;
+    parameters.principal_exchanges_    = exchanges;
+    const auto value                   = dt::testing::make_schedule(parameters);
+    ASSERT_EQ(value.periods().size(), 12);
+    ASSERT_EQ(value.payments().size(), 4);
+    ASSERT_EQ(value.principal_exchanges().size(), 8);
+    EXPECT_EQ(value.periods()[1].adjusted_end_date_, dt::date(2024, 4, 2));
+    EXPECT_EQ(value.periods()[2].reset_periods_.front().fixing_date_, dt::date(2024, 3, 29));
+    EXPECT_DOUBLE_EQ(value.periods()[1].year_fraction_, 33.0 / 360.0);
+    EXPECT_EQ(value.payments()[0].period_count_, 3);
+    EXPECT_FALSE(value.payments()[0].fx_fixing_date_);
+    EXPECT_EQ(value.payments()[1].fx_fixing_date_, dt::date(2024, 4, 26));
+    EXPECT_EQ(value.principal_exchanges()[1].fx_fixing_date_, std::nullopt);
+    EXPECT_EQ(value.principal_exchanges()[2].fx_fixing_date_, dt::date(2024, 4, 26));
 }
 }  // namespace

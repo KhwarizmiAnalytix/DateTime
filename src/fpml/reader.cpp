@@ -261,23 +261,26 @@ public:
     }
     swap_leg leg(const xmlNode* stream) const
     {
-        const auto*         dates   = required(stream, "calculationPeriodDates");
-        const auto*         periods = required(dates, "calculationPeriodFrequency");
-        const auto*         calc    = required(stream, "calculationPeriodAmount/calculation");
-        schedule_parameters p;
-        p.max_periods_                  = state_.options_.max_periods_;
-        p.calculation_period_frequency_ = frequency(periods);
-        p.calculation_period_dates_roll_convention_ =
+        const auto* dates   = required(stream, "calculationPeriodDates");
+        const auto* periods = required(dates, "calculationPeriodFrequency");
+        const auto* calc    = required(stream, "calculationPeriodAmount/calculation");
+        swap_leg    result;
+        auto&       period_rules                   = result.calculation_period_convention_;
+        auto&       stated_dates                   = result.schedule_dates_;
+        result.max_periods_                        = state_.options_.max_periods_;
+        period_rules.calculation_period_frequency_ = frequency(periods);
+        period_rules.calculation_period_dates_roll_convention_ =
             adjustment_roll_convention(required(dates, "calculationPeriodDatesAdjustments"));
         for (bool termination : {false, true})
         {
             const auto* absolute = child(dates, termination ? "terminationDate" : "effectiveDate");
-            auto&       destination = termination ? p.termination_date_ : p.effective_date_;
+            auto&       destination =
+                termination ? stated_dates.termination_date_ : stated_dates.effective_date_;
             if (absolute)
             {
                 destination = date_value(required(absolute, "unadjustedDate"));
-                (termination ? p.termination_date_roll_convention_
-                             : p.effective_date_roll_convention_) =
+                (termination ? period_rules.termination_date_roll_convention_
+                             : period_rules.effective_date_roll_convention_) =
                     adjustment_roll_convention(required(absolute, "dateAdjustments"));
                 (void)resolved_date(absolute);
             }
@@ -287,31 +290,33 @@ public:
                     dates, termination ? "relativeTerminationDate" : "relativeEffectiveDate");
                 destination            = relative_input(relative);
                 const auto* referenced = resolve(state_, required(relative, "dateRelativeTo"));
-                p.reference_dates_[attribute(referenced, "id")] = resolved_date(referenced);
+                stated_dates.reference_dates_[attribute(referenced, "id")] =
+                    resolved_date(referenced);
             }
         }
         const auto roll = value(periods, "rollConvention");
         if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
         {
-            p.roll_convention_ = fpml_roll_convention(roll,
+            period_rules.roll_convention_ = fpml_roll_convention(roll,
                 roll == "TBILL" ? center("USNY")
                 : roll == "FRN" ? calendar_for(child(dates, "calculationPeriodDatesAdjustments"))
                                 : nullptr);
         }
         else if (roll == "IMMAUD")
         {
-            p.roll_convention_ = util::make_ptr_const<market_roll>(true, center("AUSY"), nullptr);
+            period_rules.roll_convention_ =
+                util::make_ptr_const<market_roll>(true, center("AUSY"), nullptr);
         }
         else if (roll == "IMMCAD")
         {
-            p.roll_convention_ = util::make_ptr_const<market_roll>(false,
+            period_rules.roll_convention_ = util::make_ptr_const<market_roll>(false,
                 center("GBLO"),
                 util::make_ptr_const<calendar_sequence>(
                     std::vector<ptr_const<calendar>>{center("CATO"), center("CAMO")}));
         }
         else
         {
-            p.roll_convention_ = business_day_convention::from_string(
+            period_rules.roll_convention_ = business_day_convention::from_string(
                 !roll.empty() && roll.front() >= '0' && roll.front() <= '9' ? "(" + roll + ")"
                                                                             : roll);
         }
@@ -322,21 +327,21 @@ public:
             {"LongFinal", stub_period_type_enum::LONG_FINAL}};
         if (const auto* stub = child(dates, "stubPeriodType"))
         {
-            p.stub_period_type_ = stubs.at(content(stub));
+            period_rules.stub_period_type_ = stubs.at(content(stub));
         }
         if (const auto* first = child(dates, "firstPeriodStartDate"))
         {
-            p.first_period_start_date_ = date_value(required(first, "unadjustedDate"));
-            p.first_period_start_date_roll_convention_ =
+            stated_dates.first_period_start_date_ = date_value(required(first, "unadjustedDate"));
+            period_rules.first_period_start_date_roll_convention_ =
                 adjustment_roll_convention(required(first, "dateAdjustments"));
         }
         if (const auto* first = child(dates, "firstRegularPeriodStartDate"))
         {
-            p.first_regular_period_start_date_ = date_value(first);
+            stated_dates.first_regular_period_start_date_ = date_value(first);
         }
         if (const auto* last = child(dates, "lastRegularPeriodEndDate"))
         {
-            p.last_regular_period_end_date_ = date_value(last);
+            stated_dates.last_regular_period_end_date_ = date_value(last);
         }
         // BUS/252 counts business days, so it needs a calendar. FpML names none for the day
         // count: use the business centers of the calculation period dates adjustments, the
@@ -349,7 +354,7 @@ public:
             DATETIME_CHECK_VALUE(fraction_calendar != nullptr,
                 "BUS/252 requires business centers in calculationPeriodDatesAdjustments");
         }
-        p.day_count_fraction_ =
+        result.day_count_fraction_ =
             util::make_ptr_const<day_count_fraction>(fraction_type, std::move(fraction_calendar));
         const auto* pay = required(stream, "paymentDates");
         {
@@ -367,19 +372,19 @@ public:
             adjustment_roll_convention(required(pay, "paymentDatesAdjustments")));
         if (const auto* first = child(pay, "firstPaymentDate"))
         {
-            p.first_payment_date_ = date_value(first);
+            stated_dates.first_payment_date_ = date_value(first);
         }
         if (const auto* last = child(pay, "lastRegularPaymentDate"))
         {
-            p.last_regular_payment_date_ = date_value(last);
+            stated_dates.last_regular_payment_date_ = date_value(last);
         }
         DATETIME_CHECK_VALUE(
             !child(pay, "valuationDatesReference") &&
                 payments.pay_relative_to_ != pay_relative_to_enum::VALUATION_DATE &&
                 payments.pay_relative_to_ != pay_relative_to_enum::LAST_PRICING_DATE,
             "Valuation/pricing payment anchors require a resolved external schedule");
-        p.payments_        = payments;
-        const auto* resets = child(stream, "resetDates");
+        result.payment_convention_ = payments;
+        const auto* resets         = child(stream, "resetDates");
         if (resets)
         {
             DATETIME_CHECK_VALUE(
@@ -436,7 +441,7 @@ public:
                 }
                 else
                 {
-                    p.initial_fixing_date_ = resolved_date(initial);
+                    stated_dates.initial_fixing_date_ = resolved_date(initial);
                 }
             }
             if (const auto* cutoff = child(resets, "rateCutOffDaysOffset"))
@@ -448,7 +453,7 @@ public:
                 // Its business centers are those of resetDatesAdjustments (FpML ResetDates).
                 terms.rate_cut_off_roll_convention_ = offset_roll_convention(cutoff, adjustments);
             }
-            p.resets_ = terms;
+            result.reset_convention_ = terms;
         }
         {
             const auto* ref = child(pay, "resetDatesReference");
@@ -461,33 +466,35 @@ public:
             exchanges.initial_exchange_      = boolean(required(terms, "initialExchange"));
             exchanges.final_exchange_        = boolean(required(terms, "finalExchange"));
             exchanges.intermediate_exchange_ = boolean(required(terms, "intermediateExchange"));
-            p.principal_exchanges_           = exchanges;
+            result.principal_exchange_convention_ = exchanges;
         }
         std::string currency;
         if (const auto* linked = child(calc, "fxLinkedNotionalSchedule"))
         {
             currency           = value(linked, "varyingNotionalCurrency");
             const auto* fixing = required(linked, "varyingNotionalFixingDates");
-            DATETIME_CHECK_VALUE(resets && p.resets_ &&
+            DATETIME_CHECK_VALUE(resets && result.reset_convention_ &&
                                      resolve(state_, required(fixing, "dateRelativeTo")) == resets,
                 "FX fixing dates require their stream's reset reference");
             fx_reset_convention fx;
             fx.frequency_              = fx_reset_frequency_enum::CALCULATION_PERIOD;
-            fx.fixing_relative_to_     = p.resets_->reset_relative_to_;
+            fx.fixing_relative_to_     = result.reset_convention_->reset_relative_to_;
             fx.fixing_roll_convention_ = util::make_ptr_const<business_day_convention_sequence>(
                 std::vector<ptr_const<business_day_convention>>{
-                    p.resets_->reset_dates_roll_convention_, offset_roll_convention(fixing)});
-            p.initial_notional_known_ = child(linked, "initialValue") != nullptr;
-            p.fx_resets_              = fx;
+                    result.reset_convention_->reset_dates_roll_convention_,
+                    offset_roll_convention(fixing)});
+            result.initial_notional_known_ = child(linked, "initialValue") != nullptr;
+            result.fx_reset_convention_    = fx;
             const auto* interim = required(linked, "varyingNotionalInterimExchangePaymentDates");
             DATETIME_CHECK_VALUE(resolve(state_, required(interim, "dateRelativeTo")) == pay,
                 "FX interim exchange dates require their payment reference");
-            DATETIME_CHECK_VALUE(payments.payment_frequency_ == p.calculation_period_frequency_ &&
-                                     !payments.payment_term_,
+            DATETIME_CHECK_VALUE(
+                payments.payment_frequency_ == period_rules.calculation_period_frequency_ &&
+                    !payments.payment_term_,
                 "FX interim payment-relative offsets require matching calculation/payment "
                 "frequencies");
             exchanges.intermediate_exchange_roll_convention_ = offset_roll_convention(interim);
-            p.principal_exchanges_                           = exchanges;
+            result.principal_exchange_convention_            = exchanges;
         }
         else
         {
@@ -501,24 +508,40 @@ public:
                     changes.push_back(date_value(required(step, "stepDate")));
                 }
             }
-            if (p.principal_exchanges_)
+            if (result.principal_exchange_convention_)
             {
-                p.notional_change_dates_ = std::move(changes);
+                stated_dates.notional_change_dates_ = std::move(changes);
             }
         }
-        const auto method = value(calc, "compoundingMethod");
-        p.compounding_    = !method.empty() && method != "None";
+        const auto method   = value(calc, "compoundingMethod");
+        result.compounding_ = !method.empty() && method != "None";
         if (const auto* first = child(dates, "firstCompoundingPeriodEndDate"))
         {
-            p.first_compounding_period_end_date_ = date_value(first);
+            stated_dates.first_compounding_period_end_date_ = date_value(first);
         }
         {
             const auto* flows = child(stream, "cashflows");
             DATETIME_CHECK_VALUE(!flows || boolean(required(flows, "cashflowsMatchParameters")),
                 "Explicit nonmatching cashflows require an explicit cashflow importer");
         }
-        (void)schedule(p);  // Validate the complete date mapping before returning it.
-        return {attribute(stream, "id"), std::move(currency), std::move(p)};
+        result.id_       = attribute(stream, "id");
+        result.currency_ = std::move(currency);
+        const auto part  = [](const auto& rules) { return rules ? &*rules : nullptr; };
+        // Validate the complete date mapping before returning it.
+        (void)schedule(period_rules,
+            stated_dates,
+            result.day_count_fraction_.get(),
+            part(result.payment_convention_),
+            part(result.reset_convention_),
+            part(result.fx_reset_convention_),
+            part(result.principal_exchange_convention_),
+            result.initial_notional_known_,
+            false,
+            false,
+            result.compounding_,
+            std::nullopt,
+            result.max_periods_);
+        return result;
     }
 
 private:
@@ -544,51 +567,52 @@ std::vector<swap_leg> read_legs(const state& state)
 
 std::vector<date> implied_grid(const state& state, const xmlNode* stream)
 {
-    const reader        parser(state);
-    const auto*         dates          = required(stream, "calculationPeriodDates");
-    const auto*         frequency_node = required(dates, "calculationPeriodFrequency");
-    schedule_parameters p;
-    p.max_periods_                  = state.options_.max_periods_;
-    p.calculation_period_frequency_ = frequency(frequency_node);
-    const auto* effective           = path(dates, "effectiveDate/unadjustedDate");
-    const auto* termination         = path(dates, "terminationDate/unadjustedDate");
-    p.effective_date_               = effective ? date_value(effective)
-                                                : parser.resolved_date(required(dates, "relativeEffectiveDate"));
-    p.termination_date_             = termination
-                                          ? date_value(termination)
-                                          : parser.resolved_date(required(dates, "relativeTerminationDate"));
-    const auto roll                 = value(frequency_node, "rollConvention");
+    const reader                  parser(state);
+    const auto*                   dates          = required(stream, "calculationPeriodDates");
+    const auto*                   frequency_node = required(dates, "calculationPeriodFrequency");
+    calculation_period_convention period_rules;
+    schedule_dates                stated_dates;
+    period_rules.calculation_period_frequency_ = frequency(frequency_node);
+    const auto* effective                      = path(dates, "effectiveDate/unadjustedDate");
+    const auto* termination                    = path(dates, "terminationDate/unadjustedDate");
+    stated_dates.effective_date_ =
+        effective ? date_value(effective)
+                  : parser.resolved_date(required(dates, "relativeEffectiveDate"));
+    stated_dates.termination_date_ =
+        termination ? date_value(termination)
+                    : parser.resolved_date(required(dates, "relativeTerminationDate"));
+    const auto roll = value(frequency_node, "rollConvention");
     if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
     {
-        p.roll_convention_ = fpml_roll_convention(roll,
+        period_rules.roll_convention_ = fpml_roll_convention(roll,
             roll == "TBILL" ? parser.center("USNY")
             : roll == "FRN" ? parser.calendar_for(child(dates, "calculationPeriodDatesAdjustments"))
                             : nullptr);
     }
     else if (roll == "IMMAUD")
     {
-        p.roll_convention_ =
+        period_rules.roll_convention_ =
             util::make_ptr_const<market_roll>(true, parser.center("AUSY"), nullptr);
     }
     else if (roll == "IMMCAD")
     {
-        p.roll_convention_ = util::make_ptr_const<market_roll>(false,
+        period_rules.roll_convention_ = util::make_ptr_const<market_roll>(false,
             parser.center("GBLO"),
             util::make_ptr_const<calendar_sequence>(
                 std::vector<ptr_const<calendar>>{parser.center("CATO"), parser.center("CAMO")}));
     }
     else
     {
-        p.roll_convention_ = business_day_convention::from_string(
+        period_rules.roll_convention_ = business_day_convention::from_string(
             !roll.empty() && roll.front() >= '0' && roll.front() <= '9' ? "(" + roll + ")" : roll);
     }
     if (const auto* first = child(dates, "firstRegularPeriodStartDate"))
     {
-        p.first_regular_period_start_date_ = date_value(first);
+        stated_dates.first_regular_period_start_date_ = date_value(first);
     }
     if (const auto* last = child(dates, "lastRegularPeriodEndDate"))
     {
-        p.last_regular_period_end_date_ = date_value(last);
+        stated_dates.last_regular_period_end_date_ = date_value(last);
     }
     const auto                                         stub  = value(dates, "stubPeriodType");
     const std::map<std::string, stub_period_type_enum> stubs = {
@@ -598,12 +622,14 @@ std::vector<date> implied_grid(const state& state, const xmlNode* stream)
         {"LongFinal", stub_period_type_enum::LONG_FINAL}};
     if (!stub.empty())
     {
-        p.stub_period_type_ = stubs.at(stub);
+        period_rules.stub_period_type_ = stubs.at(stub);
     }
-    auto       result = schedule(p).unadjusted_dates();
-    const auto first =
-        p.first_regular_period_start_date_.value_or(std::get<date>(p.effective_date_));
-    const auto last = p.last_regular_period_end_date_.value_or(std::get<date>(p.termination_date_));
+    auto result = schedule::generate_unadjusted_dates(
+        period_rules, stated_dates, state.options_.max_periods_);
+    const auto first = stated_dates.first_regular_period_start_date_.value_or(
+        std::get<date>(stated_dates.effective_date_));
+    const auto last = stated_dates.last_regular_period_end_date_.value_or(
+        std::get<date>(stated_dates.termination_date_));
     std::erase_if(result, [&](const auto& d) { return d < first || d > last; });
     return result;
 }

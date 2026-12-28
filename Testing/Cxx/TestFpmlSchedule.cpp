@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_offset.h"
@@ -360,24 +361,24 @@ private:
             roll = "(" + roll + ")";
         }
         const auto& calculation = child(child(stream, "calculationPeriodAmount"), "calculation");
-        auto        builder     = dt::schedule_parameters::builder();
-        builder.with_effective_date(endpoint(dates, "effectiveDate", "relativeEffectiveDate"))
-            .with_termination_date(endpoint(dates, "terminationDate", "relativeTerminationDate"))
-            .with_calculation_period_dates_roll_convention(
-                adjustment(child(dates, "calculationPeriodDatesAdjustments")))
-            .with_calculation_period_frequency(frequency(periods))
-            .with_roll_convention(dt::business_day_convention::from_string(roll))
-            .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
-                dt::from_string(text(child(calculation, "dayCountFraction")))));
+        dt::testing::schedule_terms terms;
+        terms.effective_date_   = endpoint(dates, "effectiveDate", "relativeEffectiveDate");
+        terms.termination_date_ = endpoint(dates, "terminationDate", "relativeTerminationDate");
+        terms.calculation_period_dates_roll_convention_ =
+            adjustment(child(dates, "calculationPeriodDatesAdjustments"));
+        terms.calculation_period_frequency_ = frequency(periods);
+        terms.roll_convention_              = dt::business_day_convention::from_string(roll);
+        terms.day_count_fraction_           = dt::util::make_ptr_const<dt::day_count_fraction>(
+            dt::from_string(text(child(calculation, "dayCountFraction"))));
         if (const auto* effective = find_child(dates, "effectiveDate"))
         {
-            builder.with_effective_date_roll_convention(
-                adjustment(child(*effective, "dateAdjustments")));
+            terms.effective_date_roll_convention_ =
+                adjustment(child(*effective, "dateAdjustments"));
         }
         if (const auto* termination = find_child(dates, "terminationDate"))
         {
-            builder.with_termination_date_roll_convention(
-                adjustment(child(*termination, "dateAdjustments")));
+            terms.termination_date_roll_convention_ =
+                adjustment(child(*termination, "dateAdjustments"));
         }
         if (find_child(dates, "relativeEffectiveDate") ||
             find_child(dates, "relativeTerminationDate"))
@@ -404,7 +405,7 @@ private:
                     inputs.emplace(id, resolved);
                 }
             }
-            builder.with_reference_dates(std::move(inputs));
+            terms.reference_dates_ = std::move(inputs);
         }
         const auto& pay = child(stream, "paymentDates");
         if (&reference(child(pay, "calculationPeriodDatesReference"), "calculationPeriodDates") !=
@@ -424,7 +425,7 @@ private:
         }
         payments.payment_dates_roll_convention_ = dt::business_day_convention_sequence::compose(
             payment_lag, adjustment(child(pay, "paymentDatesAdjustments")));
-        builder.with_payments(payments);
+        terms.payments_                            = payments;
         const auto*                         resets = find_child(stream, "resetDates");
         std::optional<dt::reset_convention> rate_resets;
         if (resets)
@@ -451,15 +452,15 @@ private:
             {
                 rate_resets->reset_frequency_ = reset_frequency;
             }
-            builder.with_resets(rate_resets);
+            terms.resets_ = rate_resets;
         }
         dt::principal_exchange_convention exchanges;
-        if (const auto* terms = find_child(stream, "principalExchanges"))
+        if (const auto* exchange = find_child(stream, "principalExchanges"))
         {
-            exchanges.initial_exchange_      = boolean(child(*terms, "initialExchange"));
-            exchanges.intermediate_exchange_ = boolean(child(*terms, "intermediateExchange"));
-            exchanges.final_exchange_        = boolean(child(*terms, "finalExchange"));
-            builder.with_principal_exchanges(exchanges);
+            exchanges.initial_exchange_      = boolean(child(*exchange, "initialExchange"));
+            exchanges.intermediate_exchange_ = boolean(child(*exchange, "intermediateExchange"));
+            exchanges.final_exchange_        = boolean(child(*exchange, "finalExchange"));
+            terms.principal_exchanges_       = exchanges;
         }
         std::string                currency;
         std::optional<std::string> reference_currency;
@@ -488,8 +489,8 @@ private:
             fx.fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
                 dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps)),
                 parsed.adjustment_);
-            builder.with_initial_notional_known(find_child(*linked, "initialValue") != nullptr);
-            builder.with_fx_resets(fx);
+            terms.initial_notional_known_ = find_child(*linked, "initialValue") != nullptr;
+            terms.fx_resets_              = fx;
             const auto& interim = child(*linked, "varyingNotionalInterimExchangePaymentDates");
             if (&reference(child(interim, "dateRelativeTo"), "paymentDates") != &pay)
             {
@@ -499,7 +500,7 @@ private:
             exchanges.intermediate_exchange_roll_convention_ =
                 dt::business_day_convention_sequence::compose(
                     interim_offset.shift_, interim_offset.adjustment_);
-            builder.with_principal_exchanges(exchanges);
+            terms.principal_exchanges_ = exchanges;
         }
         else
         {
@@ -509,14 +510,16 @@ private:
         if (const auto* method = find_child(calculation, "compoundingMethod");
             method && text(*method) != "None")
         {
-            builder.with_compounding(true);
+            terms.compounding_ = true;
             if (const auto* first = find_child(dates, "firstCompoundingPeriodEndDate"))
             {
-                builder.with_first_compounding_period_end_date(dt::date::from_string(text(*first)));
+                terms.first_compounding_period_end_date_ = dt::date::from_string(text(*first));
             }
         }
-        return {
-            attribute(dates, "id"), currency, reference_currency, dt::schedule(builder.create())};
+        return {attribute(dates, "id"),
+            currency,
+            reference_currency,
+            dt::testing::make_schedule(terms)};
     }
 
     std::unique_ptr<const element>                               document_;

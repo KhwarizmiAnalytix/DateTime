@@ -27,7 +27,7 @@ is described below. The production reader performs this XSD validation at runtim
 
 `Testing/Cxx/TestFpmlSchedule.cpp` reads the actual XML files at test runtime
 with the Serialization library, resolves IDs/`href` references and business-center lists,
-and maps the parametric terms into `schedule_parameters::builder()`. The adapter
+and maps the parametric terms into the arguments of `schedule`. The adapter
 is local to the tests and supports these examples' date structures, including
 the 5.13 relative-date and differing-reset-frequency structures. The existing
 public API continues to accept resolved parameters. Embedded cashflow sections

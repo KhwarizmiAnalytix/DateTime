@@ -1,11 +1,8 @@
 # Swap schedules from resolved FpML terms
 
 Include `schedule/schedule.h` and construct one `datetime::schedule` for each swap leg.
-`schedule/schedule_parameters.h` contains the parameters and fluent builder;
-payment/reset configuration, period records and enums each have their own header
+The conventions, the dates, period records and enums each have their own header
 under `schedule/`. The implementation lives in `src/schedule/`.
-Include `schedule/schedule.h`. Aggregate initialization of `schedule_parameters`
-remains supported.
 The generator accepts resolved dates, frequencies, conventions and calendars;
 callers can supply parameters directly or use the optional `DateTime::Fpml`
 XML component described below. Holiday calendars remain caller-supplied.
@@ -53,42 +50,6 @@ rate schedules. Copies of a rate schedule share its immutable rows.
 The optional `trade_date()` and `value_date()` preserve the stated dates.
 The generator leaves them absent when unspecified.
 
-## Parameter builder
-
-```cpp
-#include "schedule/schedule.h"
-#include "schedule/schedule_parameters.h"
-
-int main()
-{
-    namespace dt = datetime;
-    const auto parameters = dt::schedule_parameters::builder()
-        .with_effective_date(dt::date(2024, 1, 31))
-        .with_termination_date(dt::date(2025, 1, 31))
-        .with_calculation_period_frequency(dt::tenor("3M"))
-        .with_roll_convention(dt::business_day_convention::from_string("EOM"))
-        .with_payments(dt::payment_convention{})
-        .with_fx_resets(dt::fx_reset_convention{})
-        .create();
-    const dt::schedule leg(parameters);
-    return leg.periods().size() == 4 && leg.payments().size() == 4 ? 0 : 1;
-}
-```
-
-Every parameter field has a matching one-argument `with_<field>(value)` setter,
-without the data member's trailing underscore. Optional fields accept either a
-value or `std::nullopt`; convention pointers accept `nullptr` to clear them.
-The defaults match aggregate construction, which remains supported. Set the
-fields by name or with the builder: C++ does not allow designated initializers
-for the inherited fields. Effective/termination inputs accept `date` or `tenor`.
-
-`create()` returns a `schedule_parameters` value snapshot. It neither consumes
-the builder nor generates dates: `schedule(parameters)` performs the existing
-validation and throws for invalid terms. A later setter or creation does not
-change an earlier parameter value. Convention/calendar pointers keep their
-existing shared ownership. Use `schedule_parameters_builder(existing_parameters)`
-to start from an existing configuration and change selected fields.
-
 ## Rules and dates
 
 Static rules and trade dates are separate types, so one market convention serves
@@ -99,21 +60,47 @@ every trade:
 | `calculation_period_convention` | Accrual frequency, roll, stub type and adjustments |
 | `payment_convention`, `reset_convention`, `fx_reset_convention`, `principal_exchange_convention` | The rules of each optional part |
 | `schedule_dates` | Every date of one leg: endpoints, stub boundaries, reference, payment, reset, fixing, exchange and notional-change dates |
-| `schedule_parameters` | All of the above by value. It inherits `calculation_period_convention` and `schedule_dates` |
-| `schedule_inputs` | References to all of the above, for one call |
 
-Use `schedule_parameters` for a standalone leg. A caller that already holds its
-conventions passes `schedule_inputs`, which copies none of them:
+The constructor takes these parts directly and copies none of them:
 
 ```cpp
-const dt::schedule leg(dt::schedule_inputs{
-    .periods_ = periods, .dates_ = dates, .payments_ = &payments});
+#include "schedule/schedule.h"
+
+int main()
+{
+    namespace dt = datetime;
+    dt::calculation_period_convention periods;
+    periods.calculation_period_frequency_ = dt::tenor("3M");
+    periods.roll_convention_ = dt::business_day_convention::from_string("EOM");
+    dt::schedule_dates dates;
+    dates.effective_date_ = dt::date(2024, 1, 31);
+    dates.termination_date_ = dt::date(2025, 1, 31);
+    const dt::payment_convention payments;
+    const dt::fx_reset_convention fx_resets;
+
+    const dt::schedule leg(periods,
+        dates,
+        /*day_count=*/nullptr,
+        &payments,
+        /*reset_rules=*/nullptr,
+        &fx_resets,
+        /*exchange_rules=*/nullptr,
+        /*initial_notional_known=*/false,
+        /*combine_equal_adjusted_periods=*/false,
+        /*stub_by_period_length=*/false,
+        /*compounding=*/false,
+        /*compounding_frequency=*/std::nullopt);
+    return leg.periods().size() == 4 && leg.payments().size() == 4 ? 0 : 1;
+}
 ```
 
-`schedule_inputs` owns nothing. Build it in the call and never store or return it.
+A null pointer means the leg does not have that part. Only `max_periods` has a default,
+100,000. The schedule keeps no reference to its arguments, so they need to live only for the
+call. Endpoints accept a `date`, a `tenor` or a `relative_date_convention`.
+`schedule::generate_unadjusted_dates(periods, dates)` gives the unadjusted boundaries alone.
 
 A payment, reset, fixing, exchange or notional-change date without the convention that
-uses it throws `std::invalid_argument`, as does `initial_notional_known_` without `fx_resets_`.
+uses it throws `std::invalid_argument`, as does `initial_notional_known` without FX reset rules.
 
 ## Fixed and floating example
 
@@ -154,36 +141,39 @@ int main()
     namespace dt = datetime;
     const auto cal = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
 
-    dt::schedule_parameters floating;
-    floating.effective_date_ = dt::date(2024, 1, 31);
-    floating.termination_date_ = dt::date(2025, 1, 31);
-    floating.calculation_period_frequency_ = dt::tenor("3M");
-    floating.roll_convention_ = dt::business_day_convention::from_string("EOM");
-    floating.calculation_period_dates_roll_convention_ =
+    dt::schedule_dates dates;
+    dates.effective_date_ = dt::date(2024, 1, 31);
+    dates.termination_date_ = dt::date(2025, 1, 31);
+    dt::calculation_period_convention quarterly;
+    quarterly.calculation_period_frequency_ = dt::tenor("3M");
+    quarterly.roll_convention_ = dt::business_day_convention::from_string("EOM");
+    quarterly.calculation_period_dates_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::MODIFIED_FOLLOWING, cal);
-    floating.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(
-        dt::day_count_fraction_enum::ACT_360);
-    floating.payments_.emplace();
+    auto semiannual = quarterly;
+    semiannual.calculation_period_frequency_ = dt::tenor("6M");
+    dt::payment_convention payments;
     // Offset then adjustment, as one convention.
-    floating.payments_->payment_dates_roll_convention_ = dt::business_day_convention_sequence::compose(
+    payments.payment_dates_roll_convention_ = dt::business_day_convention_sequence::compose(
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("2B"), cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal));
-    floating.resets_.emplace();
-    floating.resets_->fixing_roll_convention_ =
+    dt::reset_convention resets;
+    resets.fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
+    const dt::day_count_fraction act_360(dt::day_count_fraction_enum::ACT_360);
+    const dt::day_count_fraction b_30e_360(dt::day_count_fraction_enum::B_30E_360);
 
-    auto fixed = floating;
-    fixed.calculation_period_frequency_ = dt::tenor("6M");
-    fixed.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(
-        dt::day_count_fraction_enum::B_30E_360);
-    fixed.resets_.reset();
+    // Both legs share the dates and the payment rules.
+    const dt::schedule fixed(semiannual, dates, &b_30e_360, &payments, nullptr, nullptr, nullptr,
+        false, false, false, false, std::nullopt);
+    const dt::schedule floating(quarterly, dates, &act_360, &payments, &resets, nullptr, nullptr,
+        false, false, false, false, std::nullopt);
 
     std::cout << "leg,period,unadjusted_start,unadjusted_end,accrual_start,accrual_end,"
                  "payment_date,fixing_date,year_fraction\n";
-    print_leg("fixed", dt::schedule(fixed));
-    print_leg("floating", dt::schedule(floating));
+    print_leg("fixed", fixed);
+    print_leg("floating", floating);
 }
 ```
 
@@ -193,23 +183,24 @@ schedule API through the installed package.
 
 ## Optional FX resets and principal exchanges
 
-Starting with the floating-leg parameters above, add the following before
-constructing the schedule. This snippet reuses the illustrative calendar;
-the FX fixing and interim settlement calendars can each be different.
+Starting with the floating leg above, add the following rules. This snippet reuses
+the illustrative calendar; the FX fixing and interim settlement calendars can each be
+different.
 
 ```cpp
-floating.fx_resets_.emplace();
-floating.fx_resets_->fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
+dt::fx_reset_convention fx_resets;
+fx_resets.fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
     dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal),
     dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING, cal));
-// Set true only when the caller supplies the first payment period's notional.
-floating.initial_notional_known_ = false;
-floating.principal_exchanges_.emplace();
-floating.principal_exchanges_->initial_exchange_ = true;
-floating.principal_exchanges_->intermediate_exchange_ = true;
-floating.principal_exchanges_->final_exchange_ = true;
-const dt::schedule mtm(floating);
+dt::principal_exchange_convention exchanges;
+exchanges.initial_exchange_ = true;
+exchanges.intermediate_exchange_ = true;
+exchanges.final_exchange_ = true;
+const dt::schedule mtm(quarterly, dates, &act_360, &payments, &resets, &fx_resets, &exchanges,
+    // True only when the caller supplies the first payment period's notional.
+    /*initial_notional_known=*/false,
+    false, false, false, std::nullopt);
 
 for (const auto& payment : mtm.payments())
 {
@@ -225,7 +216,7 @@ for (const auto& exchange : mtm.principal_exchanges())
 }
 ```
 
-Both extensions require `payments_`; either may be omitted independently.
+Both extensions require payment rules; either may be omitted independently.
 Without them, payment FX dates are empty and there are no principal events.
 FX resets occur once per **payment period**, including grouped or term payments.
 The anchor is its adjusted start (default) or end, selected by
@@ -233,7 +224,7 @@ The anchor is its adjusted start (default) or end, selected by
 and interest-rate fixing rules. The observation is the payment object's
 `fx_fixing_date_`; the anchor is not kept. Use the accrual's
 `payment_index_` to find the FX observation applying to its notional.
-`initial_notional_known_` skips the observation for the entire first payment group.
+`initial_notional_known` skips the observation for the entire first payment group.
 Null FX offsets mean zero; index-specific defaults must be supplied by the caller.
 For calendar-day offsets, use `business_day_convention_offset`, for example with
 `tenor("-2D")`, composed with the actual FX calendar's fixing adjustment.
@@ -277,18 +268,18 @@ Class and struct data members, including public configuration fields, end in
 | `lastRegularPeriodEndDate` | `last_regular_period_end_date_` |
 | `calculationPeriodDatesAdjustments` | `calculation_period_dates_roll_convention_` |
 | Effective/termination date adjustments | Optional `effective_date_roll_convention_` / `termination_date_roll_convention_` |
-| `dayCountFraction` | `day_count_fraction_`, constructed with the basis and optional BUS/252 calendar |
-| `paymentDates` | Optional `payments_` configuration |
-| `paymentFrequency` | `payments_->payment_frequency_`; omitted = accrual frequency; `payment_term_ = true` means `T` |
-| `payRelativeTo` | `payments_->pay_relative_to_`, calculation period start or end |
-| `paymentDaysOffset` + `paymentDatesAdjustments` | `payments_->payment_dates_roll_convention_`, composed in that order |
-| `resetRelativeTo` | `resets_->reset_relative_to_`, calculation period start or end |
-| `resetDatesAdjustments` | `resets_->reset_dates_roll_convention_` |
-| `fixingDates` | `resets_->fixing_roll_convention_` (offset then its adjustment) |
-| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_` and `fixing_roll_convention_` (offset then its adjustment), after reference resolution |
-| `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; set `initial_notional_known_ = true` |
-| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_roll_convention_` (offset then its adjustment), relative to preceding coupon payment |
-| `principalExchanges` | `principal_exchanges_->initial_exchange_`, `intermediate_exchange_`, `final_exchange_` |
+| `dayCountFraction` | `day_count`, constructed with the basis and optional BUS/252 calendar |
+| `paymentDates` | `payment_convention`, optional |
+| `paymentFrequency` | `payment_convention::payment_frequency_`; omitted = accrual frequency; `payment_term_ = true` means `T` |
+| `payRelativeTo` | `payment_convention::pay_relative_to_`, calculation period start or end |
+| `paymentDaysOffset` + `paymentDatesAdjustments` | `payment_convention::payment_dates_roll_convention_`, composed in that order |
+| `resetRelativeTo` | `reset_convention::reset_relative_to_`, calculation period start or end |
+| `resetDatesAdjustments` | `reset_convention::reset_dates_roll_convention_` |
+| `fixingDates` | `reset_convention::fixing_roll_convention_` (offset then its adjustment) |
+| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_reset_convention::fixing_relative_to_` and `fixing_roll_convention_` (offset then its adjustment), after reference resolution |
+| `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; pass `initial_notional_known = true` |
+| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchange_convention::intermediate_exchange_roll_convention_` (offset then its adjustment), relative to preceding coupon payment |
+| `principalExchanges` | `principal_exchange_convention::initial_exchange_`, `intermediate_exchange_`, `final_exchange_` |
 | `constantNotionalScheduleReference`, `varyingNotionalCurrency`, `fxSpotRateSource` | Caller-owned amounts, currency linkage and FX source; no date-generation input |
 
 The FX mapping follows FpML's
@@ -328,7 +319,7 @@ boundaries must enclose at least one regular period. They win over
 `stub_period_type_`, which is then ignored everywhere, including ICMA nominal periods,
 payment grouping and compounding. With `NONE`, an irregular remainder is an error; stubs are never
 introduced silently. `first_period_start_date_` can precede the effective date.
-`max_periods_` bounds generation work and output size, with a default of 100,000.
+`max_periods` bounds generation work and output size, with a default of 100,000.
 
 Accrual boundary adjustments default to the calculation-period adjustment;
 endpoint overrides apply independently. Adjusted dates must remain strictly
@@ -418,7 +409,7 @@ to the tests for the three 5.8 fixtures and the official 5.13 relative-date exam
 | `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_roll_convention_` rule (offset then its adjustment) |
 | `rateCutOffDaysOffset` | `rate_cut_off_roll_convention_`, a shift back on the business centers of `resetDatesAdjustments`; only the final calculation period contributing to each payment is affected |
 | Calculation-period FX notionals | `fx_reset_convention::frequency_ = CALCULATION_PERIOD`, independent of payment grouping |
-| `firstCompoundingPeriodEndDate` | `first_compounding_period_end_date_` with `compounding_ = true`; `compounding_frequency_` defaults to calculation frequency |
+| `firstCompoundingPeriodEndDate` | `first_compounding_period_end_date_` with `compounding = true`; an absent `compounding_frequency` means the calculation frequency |
 | Principal settlement references | Resolved initial/final exchange dates, independent endpoint offsets/adjustments, and existing interim offset/adjustment |
 | Non-FX notional steps | `notional_change_dates_` identifies internal adjusted accrual boundaries for paired principal movements |
 | Schedule-dependent day counts | `day_count_context`, inferred from the leg or supplied explicitly with `with_day_count_context` |
@@ -449,7 +440,7 @@ payment references the first calculation start and the last regular payment
 references the start of its regular group. Offsets/adjustments are applied after
 group construction. Resolved valuation/pricing references are mandatory for those
 payment bases; they are never guessed from accrual dates.
-With `combine_equal_adjusted_periods_`, the payment grid counts from the stated
+With `combine_equal_adjusted_periods`, the payment grid counts from the stated
 dates. A payment boundary that is dropped moves to the boundary it joins, and a
 payment left without accruals joins the next one.
 
@@ -466,7 +457,7 @@ Monday, or Tuesday when that Monday is a New York holiday. Explicit dates can
 represent externally determined auction dates. Initial fixing rules apply once
 per leg. Rate cut-offs retain reset dates and weights, repeating the observation
 in effect at the cut-off. Observation counts across the leg are bounded by
-`max_periods_`. Rate averaging, observation-shift methodologies and rate formulas
+`max_periods`. Rate averaging, observation-shift methodologies and rate formulas
 remain the caller's responsibility.
 
 The original FX default remains one observation per payment period. In
@@ -481,7 +472,7 @@ exchange dates and their calendars can now be configured independently.
 
 `compounding_periods()` provides unadjusted/adjusted subperiod boundaries,
 year fractions and payment indices. The first compounding end must lie in the
-first payment period. Compounding terms require `compounding_` to be enabled;
+first payment period. Compounding terms require `compounding` to be enabled;
 they do not implement the monetary effects of `compoundingMethod`.
 At the accrual frequency the compounding periods are the accruals themselves,
 including their stubs and adjusted dates. At another frequency each payment
@@ -540,7 +531,21 @@ const auto report = input.validate();
 // schema_valid_ is only the XSD result. Inspect diagnostics_, incomplete_checks_
 // and fully_valid() separately before treating the document as fully validated.
 const auto legs = input.read_swap_legs();
-datetime::schedule dates(legs.front().parameters_);
+const auto& leg = legs.front();
+const auto part = [](const auto& rules) { return rules ? &*rules : nullptr; };
+const datetime::schedule dates(leg.calculation_period_convention_,
+    leg.schedule_dates_,
+    leg.day_count_fraction_.get(),
+    part(leg.payment_convention_),
+    part(leg.reset_convention_),
+    part(leg.fx_reset_convention_),
+    part(leg.principal_exchange_convention_),
+    leg.initial_notional_known_,
+    /*combine_equal_adjusted_periods=*/false,
+    /*stub_by_period_length=*/false,
+    leg.compounding_,
+    /*compounding_frequency=*/std::nullopt,
+    leg.max_periods_);
 ```
 
 The reader accepts namespace prefixes, resolves same-document references and
@@ -552,7 +557,7 @@ the input tree before XSD processing, so repeated and concurrent validation do
 not modify the indexed document. A private `fpml513:///` libxml2 input scheme
 serves only immutable embedded schemas; caller XML uses a deny-all resource loader.
 
-`read_swap_legs()` returns parameters for supported parametric swap streams after
+`read_swap_legs()` returns the conventions and dates of supported parametric swap streams after
 XSD and implemented-rule checks. It maps relative endpoints, endpoint adjustments,
 stubs, payment anchors/lags, reset frequencies/weekly rolls/cutoffs/initial fixings,
 FX fixing/interim settlement rules, notional step dates and compounding dates.
@@ -623,7 +628,7 @@ python3 Scripts/setup_bazel.py build.test --batch --output-root /tmp/datetime-fx
   --target //Testing/Cxx:DateTimeCxxTests --target //:datetime_consumer_test --jobs 4
 python3 Testing/CMake/verify_integration.py --build-dir build-strata-cmake
 python3 Testing/CMake/verify_integration.py --build-dir build-schedule-shared
-clang-tidy src/schedule/schedule.cpp src/schedule/schedule_parameters.cpp --quiet \
+clang-tidy src/schedule/schedule.cpp src/schedule/schedule_extensions.cpp --quiet \
   -- -std=c++20 -Iinclude -DDATETIME_STATIC_DEFINE
 git diff --check
 ```

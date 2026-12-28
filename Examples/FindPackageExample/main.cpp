@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 #include <iostream>
+#include <optional>
 
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_offset.h"
 #include "calendar/calendar.h"
 #include "calendar/calendar_single.h"
 #include "date.h"
+#include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
-#include "schedule/schedule_parameters.h"
 #include "tenor/tenor.h"
 #ifdef DATETIME_EXAMPLE_FPML
 #include "fpml/document.h"
@@ -36,12 +37,24 @@ try
     {
         return 1;
     }
-    const auto parameters = schedule_parameters::builder()
-                                .with_effective_date(from)
-                                .with_termination_date(to)
-                                .with_calculation_period_frequency(tenor("1M"))
-                                .create();
-    const schedule accruals(parameters);
+    calculation_period_convention monthly;
+    monthly.calculation_period_frequency_ = tenor("1M");
+    schedule_dates dates;
+    dates.effective_date_   = from;
+    dates.termination_date_ = to;
+    // Conventions a leg does not have are null; the flags and the compounding frequency are stated.
+    const schedule accruals(monthly,
+        dates,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        false,
+        false,
+        false,
+        false,
+        std::nullopt);
     if (accruals.periods().size() != 3 || accruals.unadjusted_dates().front() != from ||
         accruals.unadjusted_dates().back() != to)
     {
@@ -51,11 +64,20 @@ try
     exchanges.initial_exchange_      = true;
     exchanges.intermediate_exchange_ = true;
     exchanges.final_exchange_        = true;
-    const schedule mtm(schedule_parameters_builder(parameters)
-            .with_payments(payment_convention{})
-            .with_fx_resets(fx_reset_convention{})
-            .with_principal_exchanges(exchanges)
-            .create());
+    const payment_convention  payments;
+    const fx_reset_convention fx_resets;
+    const schedule            mtm(monthly,
+        dates,
+        nullptr,
+        &payments,
+        nullptr,
+        &fx_resets,
+        &exchanges,
+        false,
+        false,
+        false,
+        false,
+        std::nullopt);
     if (mtm.payments().size() != 3 || mtm.payments().front().fx_fixing_date_ != from ||
         mtm.principal_exchanges().size() != 6 ||
         mtm.principal_exchanges().front().payment_date_ != from ||
@@ -67,11 +89,20 @@ try
     relative_end.reference_ = "effectiveDate";
     relative_end.offset_roll_convention_ =
         util::make_ptr_const<business_day_convention_offset>(tenor("3M"));
-    const schedule                                icma(schedule_parameters_builder(parameters)
-            .with_termination_date(relative_end)
-            .with_day_count_fraction(
-                util::make_ptr_const<day_count_fraction>(day_count_fraction_enum::ACT_ACT_ICMA))
-            .create());
+    dates.termination_date_ = relative_end;
+    const day_count_fraction act_act_icma(day_count_fraction_enum::ACT_ACT_ICMA);
+    const schedule           icma(monthly,
+        dates,
+        &act_act_icma,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        false,
+        false,
+        false,
+        false,
+        std::nullopt);
     const business_day_convention_from_convention sfe(business_day_convention_enum::SFE);
     if (icma.periods().size() != 3 || icma.periods()[0].year_fraction_ != 1.0 / 12.0 ||
         sfe.adjust(::datetime::date(2024, 3, 1)) != ::datetime::date(2024, 3, 8))

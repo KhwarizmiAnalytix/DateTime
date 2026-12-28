@@ -9,6 +9,7 @@
 #include "day_count_fraction/day_count_context.h"
 #include "day_count_fraction/day_count_fraction.h"
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 #include "tenor/tenor.h"
 
 #include <gtest/gtest.h>
@@ -168,16 +169,13 @@ TEST(FpmlReferences, TbillRollsMatchTreasuryAuctions)
 
 TEST(FpmlReferences, WeeklyTbillScheduleIsTheTreasuryAuctions)
 {
-    const auto auctions = treasury_bill_auctions();
-    const auto terms =
-        dt::schedule_parameters::builder()
-            .with_effective_date(auctions.front())
-            .with_termination_date(auctions.back())
-            .with_calculation_period_frequency(dt::tenor("1W"))
-            .with_roll_convention(
-                dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-                    dt::business_day_convention_enum::TBILL, new_york_mondays()))
-            .create();
-    EXPECT_EQ(dt::schedule(terms).unadjusted_dates(), auctions);
+    const auto                  auctions = treasury_bill_auctions();
+    dt::testing::schedule_terms terms;
+    terms.effective_date_               = auctions.front();
+    terms.termination_date_             = auctions.back();
+    terms.calculation_period_frequency_ = dt::tenor("1W");
+    terms.roll_convention_ = dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+        dt::business_day_convention_enum::TBILL, new_york_mondays());
+    EXPECT_EQ(dt::testing::make_schedule(terms).unadjusted_dates(), auctions);
 }
 }  // namespace

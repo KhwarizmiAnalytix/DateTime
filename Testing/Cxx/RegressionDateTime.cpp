@@ -5,6 +5,7 @@
 // xbench compares with the files of Testing/Reference/xbench/cpp. Those files hold Strata's
 // results; Testing/Reference/xbench/inputs holds only what the cases are given.
 // Testing/Python/regression_datetime.py runs the day_count and business_day cases too.
+#include "Testing/schedule_terms.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "business_day_convention/business_day_convention_offset.h"
 #include "business_day_convention/business_day_convention_sequence.h"
@@ -390,7 +391,7 @@ std::optional<dt::date> first_fixing(const dt::calculation_period& period)
                : std::optional(period.reset_periods_.front().fixing_date_);
 }
 
-columns swap_columns(const dt::schedule& value, const dt::schedule_parameters& /*parameters*/)
+columns swap_columns(const dt::schedule& value, const dt::testing::schedule_terms& /*parameters*/)
 {
     using period = dt::calculation_period;
     columns     result;
@@ -407,7 +408,7 @@ columns swap_columns(const dt::schedule& value, const dt::schedule_parameters& /
     return result;
 }
 
-columns fx_columns(const dt::schedule& value, const dt::schedule_parameters& parameters)
+columns fx_columns(const dt::schedule& value, const dt::testing::schedule_terms& parameters)
 {
     using period   = dt::calculation_period;
     using payment  = dt::payment_calculation_period;
@@ -449,11 +450,12 @@ columns fx_columns(const dt::schedule& value, const dt::schedule_parameters& par
 class recorded_schedule
 {
 public:
-    using writer = columns (*)(const dt::schedule&, const dt::schedule_parameters&);
+    using writer = columns (*)(const dt::schedule&, const dt::testing::schedule_terms&);
 
     // parameters must outlive the record.
-    recorded_schedule(const dt::schedule_parameters& parameters, writer to_columns)
-        : value_(parameters), parameters_(&parameters), to_columns_(to_columns)
+    recorded_schedule(const dt::testing::schedule_terms& parameters, writer to_columns)
+        : value_(dt::testing::make_schedule(parameters)), parameters_(&parameters),
+          to_columns_(to_columns)
     {
     }
 
@@ -466,10 +468,10 @@ public:
     auto end() const { return columns_.cend(); }
 
 private:
-    dt::schedule                   value_;
-    const dt::schedule_parameters* parameters_;
-    writer                         to_columns_;
-    mutable columns                columns_;
+    dt::schedule                       value_;
+    const dt::testing::schedule_terms* parameters_;
+    writer                             to_columns_;
+    mutable columns                    columns_;
 };
 
 dt::ptr_const<dt::business_day_convention> shift(
@@ -508,8 +510,8 @@ void run_swap_schedule(xbench::runner& bench,
     int                                last_regular,
     dt::business_day_convention_enum   adjustment)
 {
-    static const auto       weekends = make_calendar(dt::weekend_enum::SATURDAY_SUNDAY);
-    dt::schedule_parameters p;
+    static const auto           weekends = make_calendar(dt::weekend_enum::SATURDAY_SUNDAY);
+    dt::testing::schedule_terms p;
     p.effective_date_   = unpack(start);
     p.termination_date_ = unpack(end);
     if (frequency != "T")
@@ -551,12 +553,12 @@ void run_fx_schedule(xbench::runner& bench,
 {
     using enum dt::pay_relative_to_enum;
     using enum dt::weekend_enum;
-    constexpr auto          kFollowing  = dt::business_day_convention_enum::FOLLOWING;
-    static const auto       accrual_cal = make_calendar(SATURDAY_SUNDAY, {20240401});
-    static const auto       payment_cal = make_calendar(SATURDAY_SUNDAY, {20240502, 20240702});
-    static const auto       fx_cal      = make_calendar(FRIDAY_SATURDAY, {20240129, 20240429});
-    static const auto       all_days    = make_calendar(NONE);
-    dt::schedule_parameters p;
+    constexpr auto              kFollowing  = dt::business_day_convention_enum::FOLLOWING;
+    static const auto           accrual_cal = make_calendar(SATURDAY_SUNDAY, {20240401});
+    static const auto           payment_cal = make_calendar(SATURDAY_SUNDAY, {20240502, 20240702});
+    static const auto           fx_cal      = make_calendar(FRIDAY_SATURDAY, {20240129, 20240429});
+    static const auto           all_days    = make_calendar(NONE);
+    dt::testing::schedule_terms p;
     p.effective_date_                           = unpack(start);
     p.termination_date_                         = unpack(end);
     p.calculation_period_frequency_             = dt::tenor(accrual);

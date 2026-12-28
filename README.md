@@ -580,9 +580,8 @@ uses Logging's LLVM-native collection and LCOV validation.
 `datetime::schedule` generates accrual, payment, reset and fixing dates from
 resolved FpML swap-leg terms, using the existing calendars, BDCs and DCFs.
 The public API lives under `include/schedule/`; include `schedule/schedule.h`
-and use `schedule_parameters::builder().with_...(...).create()` to assemble
-parameters. Aggregate initialization of `schedule_parameters` remains
-available.
+and pass the constructor the leg's accrual rules, dates and optional conventions.
+Every argument is stated except `max_periods`, which has a default.
 Optional FX resets add independent fixing dates per payment period and principal
 exchange events for MTM cross-currency schedules. Amounts and valuation belong
 to the caller.

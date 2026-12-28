@@ -11,6 +11,7 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -18,17 +19,31 @@ namespace
 {
 void workload(auto&& measure)
 {
-    datetime::schedule_parameters terms;
-    terms.effective_date_                                = datetime::date(2024, 1, 3);
-    terms.termination_date_                              = datetime::date(2034, 1, 3);
-    terms.calculation_period_frequency_                  = datetime::tenor("3M");
-    terms.resets_.emplace().per_calculation_period_      = true;
-    terms.payments_.emplace().group_calculation_periods_ = true;
-    terms.payments_->payment_frequency_                  = datetime::tenor("6M");
+    datetime::calculation_period_convention periods;
+    periods.calculation_period_frequency_ = datetime::tenor("3M");
+    datetime::schedule_dates dates;
+    dates.effective_date_   = datetime::date(2024, 1, 3);
+    dates.termination_date_ = datetime::date(2034, 1, 3);
+    datetime::payment_convention payments;
+    payments.group_calculation_periods_ = true;
+    payments.payment_frequency_         = datetime::tenor("6M");
+    datetime::reset_convention resets;
+    resets.per_calculation_period_ = true;
     measure("quarterly_schedule",
         [&]
         {
-            const datetime::schedule schedule(terms);
+            const datetime::schedule schedule(periods,
+                dates,
+                nullptr,
+                &payments,
+                &resets,
+                nullptr,
+                nullptr,
+                false,
+                false,
+                false,
+                false,
+                std::nullopt);
             if (schedule.periods().size() != 40 || schedule.payments().size() != 20 ||
                 schedule.periods().front().reset_periods_.size() != 1)
             {

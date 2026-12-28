@@ -4,11 +4,21 @@
 #ifndef DATETIME_FPML_DOCUMENT_H
 #define DATETIME_FPML_DOCUMENT_H
 
+#include "calendar/calendar.h"
 #include "common/datetime_export.h"
-#include "schedule/schedule_parameters.h"
+#include "day_count_fraction/day_count_fraction.h"
+#include "schedule/calculation_period_convention.h"
+#include "schedule/fx_reset_convention.h"
+#include "schedule/payment_convention.h"
+#include "schedule/principal_exchange_convention.h"
+#include "schedule/reset_convention.h"
+#include "schedule/schedule_dates.h"
 
+#include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,11 +74,24 @@ struct read_options
     std::function<std::optional<bool>(std::string_view, std::string_view)> coding_scheme_validator_;
 };
 
+/// The resolved terms of one swapStream: what schedule's constructor takes, plus the stream's
+/// identity. An absent convention is a part the stream does not have.
 struct swap_leg
 {
-    std::string         id_;
-    std::string         currency_;
-    schedule_parameters parameters_;
+    std::string                                  id_;
+    std::string                                  currency_;
+    calculation_period_convention                calculation_period_convention_;
+    schedule_dates                               schedule_dates_;
+    ptr_const<day_count_fraction>                day_count_fraction_;
+    std::optional<payment_convention>            payment_convention_;
+    std::optional<reset_convention>              reset_convention_;
+    std::optional<fx_reset_convention>           fx_reset_convention_;
+    std::optional<principal_exchange_convention> principal_exchange_convention_;
+    /// The stream states its first notional, so it needs no FX observation.
+    bool initial_notional_known_ = false;
+    bool compounding_            = false;
+    /// read_options::max_periods_, for the schedule built from this leg.
+    std::size_t max_periods_ = 100000;
 };
 
 /// Immutable, namespace-aware FpML 5.13 Confirmation document. External XML

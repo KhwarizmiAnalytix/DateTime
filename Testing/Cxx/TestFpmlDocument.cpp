@@ -12,12 +12,32 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <optional>
 #include <regex>
 #include <sstream>
 
 namespace
 {
 namespace dt = datetime;
+
+dt::schedule make_schedule(const dt::fpml::swap_leg& leg)
+{
+    const auto part = [](const auto& rules) { return rules ? &*rules : nullptr; };
+    return dt::schedule(leg.calculation_period_convention_,
+        leg.schedule_dates_,
+        leg.day_count_fraction_.get(),
+        part(leg.payment_convention_),
+        part(leg.reset_convention_),
+        part(leg.fx_reset_convention_),
+        part(leg.principal_exchange_convention_),
+        leg.initial_notional_known_,
+        false,
+        false,
+        leg.compounding_,
+        std::nullopt,
+        leg.max_periods_);
+}
+
 std::string fixture()
 {
     const auto    path = dt::test_support::fpml_fixture_directory();
@@ -98,7 +118,8 @@ TEST(FpmlDocument, ReadsResolvedRelativeDateSchedulesWithExplicitCalendars)
     EXPECT_FALSE(report.coding_schemes_complete_);
     const auto legs = input.read_swap_legs();
     ASSERT_EQ(legs.size(), 2);
-    const dt::schedule fixed(legs[0].parameters_), floating(legs[1].parameters_);
+    const auto fixed    = make_schedule(legs[0]);
+    const auto floating = make_schedule(legs[1]);
     EXPECT_EQ(fixed.periods().size(), 4);
     EXPECT_EQ(floating.periods().size(), 8);
     EXPECT_EQ(floating.payments().size(), 4);
@@ -286,7 +307,7 @@ TEST(FpmlDocument, Bus252UsesTheCalculationPeriodBusinessCenters)
     const auto calendar = opts.calendars_.at("GBLO");
     for (const auto& leg : legs)
     {
-        const dt::schedule value(leg.parameters_);
+        const auto value = make_schedule(leg);
         for (const auto& period : value.periods())
         {
             const int days = calendar->number_of_business_days(
@@ -315,7 +336,7 @@ TEST(FpmlDocument, ReadsDailyAndWeeklyResetsWithACutOffOnTheResetCenters)
         const dt::fpml::document input(xml, opts);
         EXPECT_TRUE(input.validate().schema_valid_);
         const auto legs = input.read_swap_legs();
-        return dt::schedule(legs.at(1).parameters_).periods().at(1).reset_periods_;
+        return make_schedule(legs.at(1)).periods().at(1).reset_periods_;
     };
     const auto weekly = [&](const std::string& roll)
     {

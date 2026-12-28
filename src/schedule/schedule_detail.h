@@ -22,19 +22,21 @@ inline bool valid(const date& value) noexcept
 /// The payment or reset rule @p stated_roll_convention, else the accrual rule. A stated NONE is not
 /// null and so is kept.
 inline const business_day_convention* inherited_roll_convention(
-    const ptr_const<business_day_convention>& stated_roll_convention, const schedule_inputs& inputs)
+    const ptr_const<business_day_convention>& stated_roll_convention,
+    const calculation_period_convention&      period_rules)
 {
     return stated_roll_convention ? stated_roll_convention.get()
-                                  : inputs.periods_.calculation_period_dates_roll_convention_.get();
+                                  : period_rules.calculation_period_dates_roll_convention_.get();
 }
 
 /// The stub type in force: stated regular boundaries already place the stubs, so they win over it.
-inline stub_period_type_enum stub_period_type(const schedule_inputs& inputs)
+inline stub_period_type_enum stub_period_type(
+    const calculation_period_convention& period_rules, const schedule_dates& stated_dates)
 {
-    return inputs.dates_.first_regular_period_start_date_ ||
-                   inputs.dates_.last_regular_period_end_date_
+    return stated_dates.first_regular_period_start_date_ ||
+                   stated_dates.last_regular_period_end_date_
                ? stub_period_type_enum::NONE
-               : inputs.periods_.stub_period_type_;
+               : period_rules.stub_period_type_;
 }
 
 /// One unadjusted grid between resolved dates. The accruals, payments, resets and compounding
@@ -53,29 +55,51 @@ struct grid_terms
 /// Throws std::invalid_argument for terms that do not give an ordered grid.
 std::vector<date> generate_grid(const grid_terms& terms);
 
-std::pair<date, date> resolve_endpoints(const schedule_inputs& inputs);
-double                year_fraction(const schedule_inputs& inputs,
-                   const std::optional<tenor>&             step,
-                   const calculation_period&               period,
-                   bool                                    initial,
-                   const date&                             maturity);
+std::pair<date, date> resolve_endpoints(
+    const calculation_period_convention& period_rules, const schedule_dates& stated_dates);
+double year_fraction(const day_count_fraction& counter,
+    const calculation_period_convention&       period_rules,
+    const schedule_dates&                      stated_dates,
+    std::size_t                                max_periods,
+    const std::optional<tenor>&                step,
+    const calculation_period&                  period,
+    bool                                       initial,
+    const date&                                maturity);
 /// The accruals of each payment, as {first, count} in @p periods. @p dates are the boundaries the
 /// terms generate and @p kept the index in @p periods' boundaries that each one became when equal
 /// adjusted dates were combined; empty when none were.
-std::vector<std::pair<std::size_t, std::size_t>> payment_groups(const schedule_inputs& inputs,
-    const std::vector<date>&                                                           dates,
-    const std::vector<std::size_t>&                                                    kept,
-    const std::vector<calculation_period>&                                             periods);
-void build_resets(const schedule_inputs& inputs, std::vector<calculation_period>& periods);
-void finish_observations(const schedule_inputs& inputs,
-    std::vector<calculation_period>&            periods,
-    std::vector<payment_calculation_period>&    payments);
-std::vector<principal_exchange> build_principal(const schedule_inputs& inputs,
-    const std::vector<calculation_period>&                             periods,
-    const std::vector<payment_calculation_period>&                     payments);
-std::vector<compounding_period> build_compounding(const schedule_inputs& inputs,
-    const std::vector<calculation_period>&                               periods,
-    const std::vector<payment_calculation_period>&                       payments);
+std::vector<std::pair<std::size_t, std::size_t>> payment_groups(const payment_convention& payment,
+    const calculation_period_convention&   period_rules,
+    const schedule_dates&                  stated_dates,
+    std::size_t                            max_periods,
+    const std::vector<date>&               dates,
+    const std::vector<std::size_t>&        kept,
+    const std::vector<calculation_period>& periods);
+void                                             build_resets(const reset_convention& reset,
+                                                bool                                  has_payments,
+                                                const calculation_period_convention&  period_rules,
+                                                const schedule_dates&                 stated_dates,
+                                                std::size_t                           max_periods,
+                                                std::vector<calculation_period>&      periods);
+/// The rate cut-off and FX fixing of each period; a null rule leaves its part alone.
+void                            finish_observations(const reset_convention* reset_rules,
+                               const fx_reset_convention*                   fx_reset_rules,
+                               bool                                         initial_notional_known,
+                               std::vector<calculation_period>&             periods,
+                               std::vector<payment_calculation_period>&     payments);
+std::vector<principal_exchange> build_principal(const principal_exchange_convention& terms,
+    const fx_reset_convention*                                                       fx_reset_rules,
+    const schedule_dates&                                                            stated_dates,
+    const std::vector<calculation_period>&                                           periods,
+    const std::vector<payment_calculation_period>&                                   payments);
+/// Without @p compounding_frequency the accrual frequency applies.
+std::vector<compounding_period> build_compounding(const std::optional<tenor>& compounding_frequency,
+    const day_count_fraction*                                                 day_count,
+    const calculation_period_convention&                                      period_rules,
+    const schedule_dates&                                                     stated_dates,
+    std::size_t                                                               max_periods,
+    const std::vector<calculation_period>&                                    periods,
+    const std::vector<payment_calculation_period>&                            payments);
 }  // namespace datetime::schedule_detail
 
 #endif  // DATETIME_SRC_SCHEDULE_SCHEDULE_DETAIL_H

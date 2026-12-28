@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 // Standalone release benchmark. See docs/performance-review.md for build and run commands.
+#include "Testing/schedule_terms.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
@@ -95,8 +96,26 @@ void benchmark_swap(const char* path)
         {
             throw std::runtime_error("Unexpected leg count");
         }
-        const schedule fixed(legs[0].parameters_), floating(legs[1].parameters_);
-        std::size_t    resets = 0;
+        const auto leg_schedule = [](const fpml::swap_leg& leg)
+        {
+            const auto part = [](const auto& rules) { return rules ? &*rules : nullptr; };
+            return schedule(leg.calculation_period_convention_,
+                leg.schedule_dates_,
+                leg.day_count_fraction_.get(),
+                part(leg.payment_convention_),
+                part(leg.reset_convention_),
+                part(leg.fx_reset_convention_),
+                part(leg.principal_exchange_convention_),
+                leg.initial_notional_known_,
+                false,
+                false,
+                leg.compounding_,
+                std::nullopt,
+                leg.max_periods_);
+        };
+        const auto  fixed    = leg_schedule(legs[0]);
+        const auto  floating = leg_schedule(legs[1]);
+        std::size_t resets   = 0;
         for (const auto& period : floating.periods())
         {
             resets += period.reset_periods_.size();
@@ -260,13 +279,13 @@ int run(int argc, char** argv)
         { return calendar_registry::from_string("A")->is_business_day(start + i % 365); });
     for (int yrs : {1, 10, 30})
     {
-        schedule_parameters p;
+        testing::schedule_terms p;
         p.effective_date_               = start;
         p.termination_date_             = start.add_years(yrs);
         p.calculation_period_frequency_ = tenor(3, tenor_unit_enum::MONTH);
         auto build                      = [&](int)
         {
-            schedule s(p);
+            const auto s = testing::make_schedule(p);
             return s.periods().size() + s.periods().back().reset_periods_.size();
         };
         std::string tag = "schedule " + std::to_string(yrs);
@@ -288,27 +307,27 @@ int run(int argc, char** argv)
     measure("setup merged", [&](int) { return calendar_single(w, all).dates().size(); });
     for (int yrs : {1, 10, 30, 60})
     {
-        schedule_parameters p;
+        testing::schedule_terms p;
         p.effective_date_               = start;
         p.termination_date_             = start.add_years(yrs);
         p.calculation_period_frequency_ = tenor(3, tenor_unit_enum::MONTH);
         auto build                      = [&](int)
         {
-            schedule s(p);
+            const auto s = testing::make_schedule(p);
             return s.periods().size() + s.periods().back().reset_periods_.size();
         };
         std::string tag = "schedule " + std::to_string(yrs);
         p.day_count_fraction_ =
             std::make_shared<day_count_fraction>(day_count_fraction_enum::ACT_ACT_ICMA);
         measure(tag + " auto ICMA", build);
-        schedule automatic(p);
+        const auto automatic = testing::make_schedule(p);
         p.day_count_context_.emplace();
         for (const auto& item : automatic.periods())
         {
             p.day_count_context_->reference_periods_.emplace_back(
                 item.adjusted_start_date_, item.adjusted_end_date_);
         }
-        schedule supplied(p);
+        const auto supplied = testing::make_schedule(p);
         for (int j = 0; j < yrs * 4; ++j)
         {
             if (automatic.periods()[j].year_fraction_ != supplied.periods()[j].year_fraction_)
@@ -324,10 +343,10 @@ int run(int argc, char** argv)
         p.day_count_context_.reset();
         p.day_count_fraction_ =
             std::make_shared<day_count_fraction>(day_count_fraction_enum::BUS_252, seq);
-        schedule s1(p);
+        const auto s1 = testing::make_schedule(p);
         p.day_count_fraction_ =
             std::make_shared<day_count_fraction>(day_count_fraction_enum::BUS_252, joint);
-        schedule s2(p);
+        const auto s2 = testing::make_schedule(p);
         for (int j = 0; j < yrs * 4; ++j)
         {
             if (s1.periods()[j].year_fraction_ != s2.periods()[j].year_fraction_)
@@ -341,8 +360,8 @@ int run(int argc, char** argv)
             std::make_shared<business_day_convention_from_convention>(
                 business_day_convention_enum::PRECEDING, joint);
         p.resets_->reset_frequency_ = tenor(1, tenor_unit_enum::DAY);
-        schedule s(p);
-        size_t   n = 0, checksum = 0;
+        const auto s                = testing::make_schedule(p);
+        size_t     n = 0, checksum = 0;
         for (const auto& per : s.periods())
         {
             for (const auto& r : per.reset_periods_)
