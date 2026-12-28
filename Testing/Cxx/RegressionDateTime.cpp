@@ -526,11 +526,11 @@ void run_swap_schedule(xbench::runner& bench,
     {
         p.last_regular_period_end_date_ = unpack(last_regular);
     }
-    p.calculation_period_dates_adjustments_ = adjust(adjustment, weekends);
+    p.calculation_period_dates_roll_convention_ = adjust(adjustment, weekends);
     p.day_count_fraction_ =
         dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_360);
-    p.payments_.emplace().payment_days_offset_ = shift(2, weekends);
-    p.resets_.emplace().fixing_dates_          = shift(-2, weekends);
+    p.payments_.emplace().payment_dates_roll_convention_ = shift(2, weekends);
+    p.resets_.emplace().fixing_roll_convention_          = shift(-2, weekends);
     bench.run("swap_schedule/" + name, [&p] { return recorded_schedule(p, swap_columns); });
 }
 
@@ -557,17 +557,17 @@ void run_fx_schedule(xbench::runner& bench,
     static const auto       fx_cal      = make_calendar(FRIDAY_SATURDAY, {20240129, 20240429});
     static const auto       all_days    = make_calendar(NONE);
     dt::schedule_parameters p;
-    p.effective_date_                       = unpack(start);
-    p.termination_date_                     = unpack(end);
-    p.calculation_period_frequency_         = dt::tenor(accrual);
-    p.roll_convention_                      = roll("EOM");
-    p.stub_period_type_                     = stub;
-    p.calculation_period_dates_adjustments_ = adjust(kFollowing, accrual_cal);
+    p.effective_date_                           = unpack(start);
+    p.termination_date_                         = unpack(end);
+    p.calculation_period_frequency_             = dt::tenor(accrual);
+    p.roll_convention_                          = roll("EOM");
+    p.stub_period_type_                         = stub;
+    p.calculation_period_dates_roll_convention_ = adjust(kFollowing, accrual_cal);
 
     auto& payments = p.payments_.emplace();
     if (payment == "T")
     {
-        payments.term_ = true;
+        payments.payment_term_ = true;
     }
     else
     {
@@ -575,14 +575,14 @@ void run_fx_schedule(xbench::runner& bench,
     }
     payments.pay_relative_to_ =
         pay_at_start ? CALCULATION_PERIOD_START_DATE : CALCULATION_PERIOD_END_DATE;
-    payments.payment_days_offset_     = shift(2, payment_cal);
-    p.resets_.emplace().fixing_dates_ = shift(-1, accrual_cal);
+    payments.payment_dates_roll_convention_     = shift(2, payment_cal);
+    p.resets_.emplace().fixing_roll_convention_ = shift(-1, accrual_cal);
     if (fx)
     {
         auto& resets = p.fx_resets_.emplace();
         resets.fixing_relative_to_ =
             end_fixing ? CALCULATION_PERIOD_END_DATE : CALCULATION_PERIOD_START_DATE;
-        resets.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
+        resets.fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
             shift(lag, business_days ? fx_cal : all_days), adjust(kFollowing, fx_cal));
         p.initial_notional_known_ = known;
     }

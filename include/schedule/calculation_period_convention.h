@@ -18,18 +18,20 @@ struct calculation_period_convention
 {
     /// Unspecified means FpML frequency T (one calculation period).
     std::optional<tenor> calculation_period_frequency_;
+    /// FpML rollConvention: places the regular dates, which the other rules then adjust.
     /// Null means no rolling (NONE). Use business_day_convention::from_string for EOM, IMM, etc.
     ptr_const<business_day_convention> roll_convention_;
     stub_period_type_enum              stub_period_type_ = stub_period_type_enum::NONE;
-    /// Null means UNADJUSTED.
-    ptr_const<business_day_convention> calculation_period_dates_adjustments_;
-    /// Null means not set (falls back to calculation_period_dates_adjustments_).
-    ptr_const<business_day_convention> effective_date_adjustments_;
-    /// Null means not set.
-    ptr_const<business_day_convention> termination_date_adjustments_;
-    /// Null means not set (overrides effective_date_adjustments_ when first_period_start_date_ is
-    /// set).
-    ptr_const<business_day_convention> first_period_start_date_adjustments_;
+    /// FpML calculationPeriodDatesAdjustments. Null means UNADJUSTED.
+    ptr_const<business_day_convention> calculation_period_dates_roll_convention_;
+    /// FpML effectiveDate/dateAdjustments. Null means not set (falls back to
+    /// calculation_period_dates_roll_convention_).
+    ptr_const<business_day_convention> effective_date_roll_convention_;
+    /// FpML terminationDate/dateAdjustments. Null means not set.
+    ptr_const<business_day_convention> termination_date_roll_convention_;
+    /// FpML firstPeriodStartDate/dateAdjustments. Null means not set (overrides
+    /// effective_date_roll_convention_ when first_period_start_date_ is set).
+    ptr_const<business_day_convention> first_period_start_date_roll_convention_;
     /// Count days between the adjusted boundaries if true, the unadjusted ones if false.
     bool use_adjusted_dates_for_day_count_ = true;
 };

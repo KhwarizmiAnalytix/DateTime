@@ -65,7 +65,8 @@ try
     }
     relative_date_convention relative_end;
     relative_end.reference_ = "effectiveDate";
-    relative_end.offset_    = util::make_ptr_const<business_day_convention_offset>(tenor("3M"));
+    relative_end.offset_roll_convention_ =
+        util::make_ptr_const<business_day_convention_offset>(tenor("3M"));
     const schedule                                icma(schedule_parameters_builder(parameters)
             .with_termination_date(relative_end)
             .with_day_count_fraction(

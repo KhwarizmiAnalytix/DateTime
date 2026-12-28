@@ -20,17 +20,17 @@ inline bool valid(const date& value) noexcept
 }
 
 /// One unadjusted grid between resolved dates. The accruals, payments, resets and compounding
-/// periods each have their own; frequency_ and roll_ are borrowed for the call.
+/// periods each have their own; frequency_ and roll_convention_ are borrowed for the call.
 struct grid_terms
 {
     date                           start_;
     date                           end_;
     std::optional<date>            regular_start_;
     std::optional<date>            regular_end_;
-    const tenor*                   frequency_   = nullptr;
-    const business_day_convention* roll_        = nullptr;
-    stub_period_type_enum          stub_        = stub_period_type_enum::NONE;
-    std::size_t                    max_periods_ = 0;
+    const tenor*                   frequency_       = nullptr;
+    const business_day_convention* roll_convention_ = nullptr;
+    stub_period_type_enum          stub_            = stub_period_type_enum::NONE;
+    std::size_t                    max_periods_     = 0;
 };
 /// Throws std::invalid_argument for terms that do not give an ordered grid.
 std::vector<date> generate_grid(const grid_terms& terms);

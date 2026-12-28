@@ -19,12 +19,12 @@ struct payment_convention
     /// an integral multiple. Payment stubs must identify calculation boundaries.
     std::optional<tenor> payment_frequency_;
     /// FpML paymentFrequency T: one payment covering the entire leg.
-    bool                 term_            = false;
+    bool                 payment_term_    = false;
     pay_relative_to_enum pay_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
     /// paymentDaysOffset followed by paymentDatesAdjustments, as one convention.
     /// Build it with business_day_convention_sequence::compose(offset, adjustment).
     /// Null means no offset and UNADJUSTED.
-    ptr_const<business_day_convention> payment_days_offset_;
+    ptr_const<business_day_convention> payment_dates_roll_convention_;
     /// Strata PaymentSchedule, instead of a generated payment grid: the existing calculation
     /// periods are grouped. An initial or final stub (is_stub_) is paid alone, and a partial
     /// regular group comes first after an initial stub, otherwise last (Schedule.mergeRegular).
@@ -33,7 +33,7 @@ struct payment_convention
     /// (Schedule.merge).
     bool group_calculation_periods_ = false;
     /// A calendar-period offset such as 1M, added to the payment anchor before
-    /// payment_days_offset_ (FpML paymentDaysOffset in calendar periods).
+    /// payment_dates_roll_convention_ (FpML paymentDaysOffset in calendar periods).
     std::optional<tenor> payment_calendar_offset_;
 };
 }  // namespace datetime

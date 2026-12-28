@@ -17,11 +17,11 @@ struct reset_convention
 {
     pay_relative_to_enum reset_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
     /// FpML resetDatesAdjustments. Null means UNADJUSTED.
-    ptr_const<business_day_convention> reset_dates_adjustments_;
+    ptr_const<business_day_convention> reset_dates_roll_convention_;
     /// FpML fixingDates: offset from the adjusted reset date followed by its date
     /// adjustment, as one convention (business_day_convention_sequence::compose).
     /// Null means no offset and UNADJUSTED.
-    ptr_const<business_day_convention> fixing_dates_;
+    ptr_const<business_day_convention> fixing_roll_convention_;
     /// Absent means one reset per calculation period; term_ means one for the leg.
     std::optional<tenor> reset_frequency_;
     bool                 term_ = false;
@@ -30,12 +30,14 @@ struct reset_convention
     /// Weekly: one day per week, "(NEXT_MON)" or TBILL on the New York calendar.
     /// Daily: PRECEDING on the calendar whose business days are the resets.
     ptr_const<business_day_convention> reset_roll_convention_;
-    /// A replacement first fixing rule: offset-then-adjustment relative to the first reset date,
-    /// like fixing_dates_. A resolved date is schedule_dates::initial_fixing_date_ instead.
-    ptr_const<business_day_convention> initial_fixing_dates_;
-    /// From the adjusted end of the last accrual of each payment back to its rate cut-off, such
-    /// as a business_day_convention_offset of tenor("-2B"). Null means no cut-off.
-    ptr_const<business_day_convention> rate_cut_off_days_offset_;
+    /// FpML initialFixingDate as a replacement first fixing rule: offset-then-adjustment relative
+    /// to the first reset date, like fixing_roll_convention_. A resolved date is
+    /// schedule_dates::initial_fixing_date_ instead.
+    ptr_const<business_day_convention> initial_fixing_roll_convention_;
+    /// FpML rateCutOffDaysOffset: from the adjusted end of the last accrual of each payment back to
+    /// its rate cut-off, such as a business_day_convention_offset of tenor("-2B"). Null means no
+    /// cut-off.
+    ptr_const<business_day_convention> rate_cut_off_roll_convention_;
     /// Strata ResetSchedule, instead of one observation grid for the leg: each accrual is
     /// divided from its own unadjusted start by reset_frequency_, with any short period last
     /// (SchedulePeriod.subSchedule). An initial or final stub accrual (is_stub_), an accrual
@@ -43,7 +45,7 @@ struct reset_convention
     /// once over the adjusted accrual. Dividing boundaries roll like the accruals, except that
     /// day- or week-based resets of a month-based accrual take no roll and boundaries that
     /// adjust to one date are combined. Excludes term_, explicit_reset_dates_ and weekly rolls.
-    /// reset_dates_adjustments_ adjusts every dividing boundary, including the accrual's own
+    /// reset_dates_roll_convention_ adjusts every dividing boundary, including the accrual's own
     /// ends, as FpML has no separate boundary adjustment.
     bool per_calculation_period_ = false;
 };

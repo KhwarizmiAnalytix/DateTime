@@ -159,19 +159,19 @@ int main()
     floating.termination_date_ = dt::date(2025, 1, 31);
     floating.calculation_period_frequency_ = dt::tenor("3M");
     floating.roll_convention_ = dt::business_day_convention::from_string("EOM");
-    floating.calculation_period_dates_adjustments_ =
+    floating.calculation_period_dates_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::MODIFIED_FOLLOWING, cal);
     floating.day_count_fraction_ = dt::util::make_ptr_const<dt::day_count_fraction>(
         dt::day_count_fraction_enum::ACT_360);
     floating.payments_.emplace();
     // Offset then adjustment, as one convention.
-    floating.payments_->payment_days_offset_ = dt::business_day_convention_sequence::compose(
+    floating.payments_->payment_dates_roll_convention_ = dt::business_day_convention_sequence::compose(
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("2B"), cal),
         dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
             dt::business_day_convention_enum::FOLLOWING, cal));
     floating.resets_.emplace();
-    floating.resets_->fixing_dates_ =
+    floating.resets_->fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
 
     auto fixed = floating;
@@ -199,7 +199,7 @@ the FX fixing and interim settlement calendars can each be different.
 
 ```cpp
 floating.fx_resets_.emplace();
-floating.fx_resets_->fixing_days_offset_ = dt::business_day_convention_sequence::compose(
+floating.fx_resets_->fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
     dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal),
     dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
         dt::business_day_convention_enum::FOLLOWING, cal));
@@ -250,7 +250,7 @@ and are not sorted or netted. The caller converts notionals before netting.
 If there are no FX observations, the notional is treated as constant and
 intermediate exchanges are omitted. Initial/final exchanges remain available.
 
-`intermediate_exchange_days_offset_` shifts and then adjusts the interim date
+`intermediate_exchange_roll_convention_` shifts and then adjusts the interim date
 from the preceding coupon payment date (compose the offset and its adjustment
 with `business_day_convention_sequence::compose`). Resolve FpML `href` references into
 that supported anchor before supplying the offset; arbitrary reference graphs
@@ -275,19 +275,19 @@ Class and struct data members, including public configuration fields, end in
 | `firstPeriodStartDate` | `first_period_start_date_` and its optional adjustment |
 | `firstRegularPeriodStartDate` | `first_regular_period_start_date_` |
 | `lastRegularPeriodEndDate` | `last_regular_period_end_date_` |
-| `calculationPeriodDatesAdjustments` | `calculation_period_dates_adjustments_` |
-| Effective/termination date adjustments | Optional `effective_date_adjustments_` / `termination_date_adjustments_` |
+| `calculationPeriodDatesAdjustments` | `calculation_period_dates_roll_convention_` |
+| Effective/termination date adjustments | Optional `effective_date_roll_convention_` / `termination_date_roll_convention_` |
 | `dayCountFraction` | `day_count_fraction_`, constructed with the basis and optional BUS/252 calendar |
 | `paymentDates` | Optional `payments_` configuration |
-| `paymentFrequency` | `payments_->payment_frequency_`; omitted = accrual frequency; `term_ = true` means `T` |
+| `paymentFrequency` | `payments_->payment_frequency_`; omitted = accrual frequency; `payment_term_ = true` means `T` |
 | `payRelativeTo` | `payments_->pay_relative_to_`, calculation period start or end |
-| `paymentDaysOffset` + `paymentDatesAdjustments` | `payments_->payment_days_offset_`, composed in that order |
+| `paymentDaysOffset` + `paymentDatesAdjustments` | `payments_->payment_dates_roll_convention_`, composed in that order |
 | `resetRelativeTo` | `resets_->reset_relative_to_`, calculation period start or end |
-| `resetDatesAdjustments` | `resets_->reset_dates_adjustments_` |
-| `fixingDates` | `resets_->fixing_dates_` (offset then its adjustment) |
-| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_` and `fixing_days_offset_` (offset then its adjustment), after reference resolution |
+| `resetDatesAdjustments` | `resets_->reset_dates_roll_convention_` |
+| `fixingDates` | `resets_->fixing_roll_convention_` (offset then its adjustment) |
+| `fxLinkedNotionalSchedule/varyingNotionalFixingDates` | `fx_resets_->fixing_relative_to_` and `fixing_roll_convention_` (offset then its adjustment), after reference resolution |
 | `fxLinkedNotionalSchedule/initialValue` | Caller retains the amount; set `initial_notional_known_ = true` |
-| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_days_offset_` (offset then its adjustment), relative to preceding coupon payment |
+| `fxLinkedNotionalSchedule/varyingNotionalInterimExchangePaymentDates` | `principal_exchanges_->intermediate_exchange_roll_convention_` (offset then its adjustment), relative to preceding coupon payment |
 | `principalExchanges` | `principal_exchanges_->initial_exchange_`, `intermediate_exchange_`, `final_exchange_` |
 | `constantNotionalScheduleReference`, `varyingNotionalCurrency`, `fxSpotRateSource` | Caller-owned amounts, currency linkage and FX source; no date-generation input |
 
@@ -353,17 +353,16 @@ entirely; legs without payment configuration generate accruals only.
 
 - `payment_calendar_offset_` is a `tenor` (for example `1M`) added to the payment anchor by
   plain date arithmetic. It is FpML `paymentDaysOffset` with `dayType = Calendar`.
-- `payment_days_offset_` is a `business_day_convention`: the business-day
-  `paymentDaysOffset` composed with `paymentDatesAdjustments`. Despite its name, it also
-  holds the adjustment.
+- `payment_dates_roll_convention_` is a `business_day_convention`: the business-day
+  `paymentDaysOffset` composed with `paymentDatesAdjustments`.
 
 The calendar offset applies first, then the business-day rule. FpML states only one
 `paymentDaysOffset`, so FpML input sets at most one of them. The DateTime FpML reader
-puts a calendar offset inside `payment_days_offset_` as a `business_day_convention_offset`.
+puts a calendar offset inside `payment_dates_roll_convention_` as a `business_day_convention_offset`.
 The Instruments resolver uses `payment_calendar_offset_`, because its string payment
 rule counts only business days.
 
-`reset_convention` has one reset adjustment, `reset_dates_adjustments_` (FpML
+`reset_convention` has one reset adjustment, `reset_dates_roll_convention_` (FpML
 `resetDatesAdjustments`). A second field, `reset_period_dates_adjustments_`, used to
 adjust the boundaries that `per_calculation_period_` divides. It was removed because
 no published standard has it:
@@ -373,7 +372,7 @@ no published standard has it:
   only one business-day convention per leg (`gs_quant/target/instrument.py`).
 - Only Strata `ResetSchedule.businessDayAdjustment` had a matching field.
 
-With `per_calculation_period_`, `reset_dates_adjustments_` now adjusts the dividing
+With `per_calculation_period_`, `reset_dates_roll_convention_` now adjusts the dividing
 boundaries, including the accrual's own ends. Null leaves them unadjusted. When a
 convention states no reset adjustment, the Instruments resolver passes the accrual's
 adjustment instead. Each boundary then becomes a reset date after a second pass of the
@@ -393,15 +392,15 @@ to the tests for the three 5.8 fixtures and the official 5.13 relative-date exam
 | FpML term | Public date control |
 | --- | --- |
 | `relativeEffectiveDate`, `relativeTerminationDate`, `dateRelativeTo` | `relative_date_convention` in the effective/termination variant; `reference_dates_` supplies named dates or reference chains |
-| `AdjustedRelativeDateOffset` | `offset_` (a `business_day_convention_offset` composed with its adjustment), then `relative_date_adjustments_` |
+| `AdjustedRelativeDateOffset` | `offset_roll_convention_` (a `business_day_convention_offset` composed with its adjustment), then `relative_date_roll_convention_` |
 | Explicit cashflow calculation dates | `explicit_unadjusted_dates_` and optional `explicit_adjusted_dates_` |
 | `firstPaymentDate`, `lastRegularPaymentDate` | Same-named snake-case members of `schedule_dates`; dates identify payment anchors before lag/adjustment |
 | `payRelativeTo` | All five values: calculation start/end, reset, valuation and last pricing |
 | `resetDatesReference`, `valuationDatesReference` | Resolve the reference to `schedule_dates::payment_reference_dates_`, one anchor per payment; reset-relative payments can also use the last reset of their group |
 | `resetFrequency` | `reset_frequency_`; omitted retains one reset per accrual, `term_` shares one observation across the leg |
 | `weeklyRollConvention` | `reset_roll_convention_`: a weekday rule such as `(NEXT_MON)`, or TBILL on the New York calendar; or externally resolved `explicit_reset_dates_` |
-| `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_dates_` rule (offset then its adjustment) |
-| `rateCutOffDaysOffset` | `rate_cut_off_days_offset_`, a shift back on the business centers of `resetDatesAdjustments`; only the final calculation period contributing to each payment is affected |
+| `initialFixingDate` | `initial_fixing_date_`, or the `initial_fixing_roll_convention_` rule (offset then its adjustment) |
+| `rateCutOffDaysOffset` | `rate_cut_off_roll_convention_`, a shift back on the business centers of `resetDatesAdjustments`; only the final calculation period contributing to each payment is affected |
 | Calculation-period FX notionals | `fx_reset_convention::frequency_ = CALCULATION_PERIOD`, independent of payment grouping |
 | `firstCompoundingPeriodEndDate` | `first_compounding_period_end_date_` with `compounding_ = true`; `compounding_frequency_` defaults to calculation frequency |
 | Principal settlement references | Resolved initial/final exchange dates, independent endpoint offsets/adjustments, and existing interim offset/adjustment |
@@ -414,7 +413,7 @@ are reserved IDs for this leg's inputs and cannot be redefined. Relative offsets
 reference their adjusted endpoint anchors. A relative endpoint is not subsequently
 readjusted using the calculation calendar unless an explicit endpoint override is
 supplied. Optional cached `adjusted_date_` values must agree with the derived date
-before `relative_date_adjustments_`. Convenience tenor
+before `relative_date_roll_convention_`. Convenience tenor
 inputs retain their old semantics: effective tenor relative to `anchor_date_`,
 termination tenor relative to the resolved effective date. XML IDs referring to
 other legs or non-date objects must be resolved/typed by the caller before they
@@ -434,7 +433,7 @@ payment references the first calculation start and the last regular payment
 references the start of its regular group. Offsets/adjustments are applied after
 group construction. Resolved valuation/pricing references are mandatory for those
 payment bases; they are never guessed from accrual dates.
-With `combine_equal_adjusted_dates_`, the payment grid counts from the stated
+With `combine_equal_adjusted_periods_`, the payment grid counts from the stated
 dates. A payment boundary that is dropped moves to the boundary it joins, and a
 payment left without accruals joins the next one.
 

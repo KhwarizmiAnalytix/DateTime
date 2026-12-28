@@ -22,7 +22,7 @@ TEST(SwapSchedule, AnnualFixedAndSemiannualFloatingLegs)
     auto builder = dt::schedule_parameters::builder();
     builder.with_effective_date(dt::date(2023, 2, 3))
         .with_termination_date(dt::date(2033, 2, 3))
-        .with_calculation_period_dates_adjustments(
+        .with_calculation_period_dates_roll_convention(
             dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
                 dt::business_day_convention_enum::MODIFIED_FOLLOWING, calendar));
     const dt::schedule   fixed(builder.with_calculation_period_frequency(dt::tenor("1Y"))
@@ -30,7 +30,7 @@ TEST(SwapSchedule, AnnualFixedAndSemiannualFloatingLegs)
                 dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ISMA))
             .create());
     dt::reset_convention resets;
-    resets.fixing_dates_ =
+    resets.fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), calendar);
     const dt::schedule floating(builder.with_calculation_period_frequency(dt::tenor("6M"))
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(

@@ -13,18 +13,19 @@
 namespace datetime
 {
 /// A date stated relative to another one: FpML RelativeDateOffset and AdjustedRelativeDateOffset.
-/// The date is reference_, moved by offset_, then by relative_date_adjustments_.
+/// The date is reference_, moved by offset_roll_convention_, then by
+/// relative_date_roll_convention_.
 struct relative_date_convention
 {
     /// The date to start from, as FpML dateRelativeTo names it.
     std::string reference_;
     /// How far to move and the adjustment that follows, as one rule: a
     /// business_day_convention_offset composed with its businessDayConvention. Null does not move.
-    ptr_const<business_day_convention> offset_;
+    ptr_const<business_day_convention> offset_roll_convention_;
     /// FpML relativeDateAdjustments, applied last. Separate because adjusted_date_ comes before it.
-    ptr_const<business_day_convention> relative_date_adjustments_;
-    /// Optional FpML cached result, checked against the date that offset_ gives, before
-    /// relative_date_adjustments_; contradictory cached dates are rejected.
+    ptr_const<business_day_convention> relative_date_roll_convention_;
+    /// Optional FpML cached result, checked against the date that offset_roll_convention_ gives,
+    /// before relative_date_roll_convention_; contradictory cached dates are rejected.
     std::optional<date> adjusted_date_;
 };
 }  // namespace datetime

@@ -39,7 +39,7 @@ struct schedule_inputs
     /// the earlier is dropped, so a period that adjusts to nothing joins its neighbour, and a
     /// stated regular boundary dropped that way no longer marks a stub. Off by default: a
     /// collapsed adjusted period is rejected.
-    bool combine_equal_adjusted_dates_ = false;
+    bool combine_equal_adjusted_periods_ = false;
     /// Strata SchedulePeriod.isRegular: a period whose length is one regular frequency step in
     /// both directions is not a stub. Off by default: a period a stated regular boundary names
     /// is a stub whatever its length.

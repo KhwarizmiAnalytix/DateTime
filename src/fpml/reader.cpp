@@ -71,7 +71,7 @@ pay_relative_to_enum relative_to(std::string_view input)
 
 // FpML RollConventionEnum FRN, TBILL or SFE. FRN and TBILL need their resolved
 // calendar; report a missing one as malformed input, like the other FpML checks.
-ptr_const<business_day_convention> fpml_roll(
+ptr_const<business_day_convention> fpml_roll_convention(
     const std::string& roll, const ptr_const<calendar>& days)
 {
     const auto convention = roll == "FRN"     ? business_day_convention_enum::FRN
@@ -145,7 +145,7 @@ public:
         return codes.empty() ? nullptr
                              : business_centers_calendar(codes, state_.options_.calendars_);
     }
-    ptr_const<business_day_convention> adjustment(const xmlNode* node) const
+    ptr_const<business_day_convention> adjustment_roll_convention(const xmlNode* node) const
     {
         if (!node)
         {
@@ -188,7 +188,7 @@ public:
     }
     tenor offset_amount(const xmlNode* node) const { return offset_tenor(offset_section(node)); }
     // @p centers_from supplies the business centers of a plain Offset, which has none.
-    ptr_const<business_day_convention> offset(
+    ptr_const<business_day_convention> offset_roll_convention(
         const xmlNode* node, const xmlNode* centers_from = nullptr) const
     {
         if (!node)
@@ -211,18 +211,18 @@ public:
         {
             result = resolved_date(resolve(state_, ref), visiting);
             // Includes relativeDateAdjustments.
-            result = offset(node)->adjust(result);
+            result = offset_roll_convention(node)->adjust(result);
         }
         else if (const auto* unadjusted = child(node, "unadjustedDate"))
         {
             result = date_value(unadjusted);
             if (const auto* rule = child(node, "dateAdjustments"))
             {
-                result = adjustment(rule)->adjust(result);
+                result = adjustment_roll_convention(rule)->adjust(result);
             }
             else if (child(node, "dateAdjustmentsReference"))
             {
-                result = adjustment(node)->adjust(result);
+                result = adjustment_roll_convention(node)->adjust(result);
             }
         }
         else
@@ -245,13 +245,14 @@ public:
     relative_date_convention relative_input(const xmlNode* node) const
     {
         relative_date_convention result;
-        result.reference_ = attribute(required(node, "dateRelativeTo"), "href");
-        const auto amount = offset_amount(node);
-        result.offset_    = business_day_convention_sequence::compose(
+        result.reference_              = attribute(required(node, "dateRelativeTo"), "href");
+        const auto amount              = offset_amount(node);
+        result.offset_roll_convention_ = business_day_convention_sequence::compose(
             util::make_ptr_const<business_day_convention_offset>(amount,
                 amount.unit() == tenor_unit_enum::BUSINESS_DAY ? calendar_for(node) : nullptr),
-            adjustment(node));
-        result.relative_date_adjustments_ = adjustment(child(node, "relativeDateAdjustments"));
+            adjustment_roll_convention(node));
+        result.relative_date_roll_convention_ =
+            adjustment_roll_convention(child(node, "relativeDateAdjustments"));
         if (const auto* cached = child(node, "adjustedDate"))
         {
             result.adjusted_date_ = date_value(cached);
@@ -266,8 +267,8 @@ public:
         schedule_parameters p;
         p.max_periods_                  = state_.options_.max_periods_;
         p.calculation_period_frequency_ = frequency(periods);
-        p.calculation_period_dates_adjustments_ =
-            adjustment(required(dates, "calculationPeriodDatesAdjustments"));
+        p.calculation_period_dates_roll_convention_ =
+            adjustment_roll_convention(required(dates, "calculationPeriodDatesAdjustments"));
         for (bool termination : {false, true})
         {
             const auto* absolute = child(dates, termination ? "terminationDate" : "effectiveDate");
@@ -275,8 +276,9 @@ public:
             if (absolute)
             {
                 destination = date_value(required(absolute, "unadjustedDate"));
-                (termination ? p.termination_date_adjustments_ : p.effective_date_adjustments_) =
-                    adjustment(required(absolute, "dateAdjustments"));
+                (termination ? p.termination_date_roll_convention_
+                             : p.effective_date_roll_convention_) =
+                    adjustment_roll_convention(required(absolute, "dateAdjustments"));
                 (void)resolved_date(absolute);
             }
             else
@@ -291,7 +293,7 @@ public:
         const auto roll = value(periods, "rollConvention");
         if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
         {
-            p.roll_convention_ = fpml_roll(roll,
+            p.roll_convention_ = fpml_roll_convention(roll,
                 roll == "TBILL" ? center("USNY")
                 : roll == "FRN" ? calendar_for(child(dates, "calculationPeriodDatesAdjustments"))
                                 : nullptr);
@@ -324,8 +326,9 @@ public:
         }
         if (const auto* first = child(dates, "firstPeriodStartDate"))
         {
-            p.first_period_start_date_             = date_value(required(first, "unadjustedDate"));
-            p.first_period_start_date_adjustments_ = adjustment(required(first, "dateAdjustments"));
+            p.first_period_start_date_ = date_value(required(first, "unadjustedDate"));
+            p.first_period_start_date_roll_convention_ =
+                adjustment_roll_convention(required(first, "dateAdjustments"));
         }
         if (const auto* first = child(dates, "firstRegularPeriodStartDate"))
         {
@@ -355,12 +358,13 @@ public:
                 "Payment calculation-period reference crosses streams");
         }
         payment_convention payments;
-        payments.payment_frequency_   = frequency(required(pay, "paymentFrequency"));
-        payments.term_                = !payments.payment_frequency_;
-        payments.pay_relative_to_     = relative_to(value(pay, "payRelativeTo"));
-        payments.payment_days_offset_ = business_day_convention_sequence::compose(
-            offset(child(pay, "paymentDaysOffset"), required(pay, "paymentDatesAdjustments")),
-            adjustment(required(pay, "paymentDatesAdjustments")));
+        payments.payment_frequency_             = frequency(required(pay, "paymentFrequency"));
+        payments.payment_term_                  = !payments.payment_frequency_;
+        payments.pay_relative_to_               = relative_to(value(pay, "payRelativeTo"));
+        payments.payment_dates_roll_convention_ = business_day_convention_sequence::compose(
+            offset_roll_convention(
+                child(pay, "paymentDaysOffset"), required(pay, "paymentDatesAdjustments")),
+            adjustment_roll_convention(required(pay, "paymentDatesAdjustments")));
         if (const auto* first = child(pay, "firstPaymentDate"))
         {
             p.first_payment_date_ = date_value(first);
@@ -387,11 +391,12 @@ public:
             {
                 terms.reset_relative_to_ = relative_to(basis);
             }
-            const auto* freq               = required(resets, "resetFrequency");
-            terms.reset_frequency_         = frequency(freq);
-            terms.term_                    = !terms.reset_frequency_;
-            terms.reset_dates_adjustments_ = adjustment(required(resets, "resetDatesAdjustments"));
-            const auto* adjustments        = child(resets, "resetDatesAdjustments");
+            const auto* freq       = required(resets, "resetFrequency");
+            terms.reset_frequency_ = frequency(freq);
+            terms.term_            = !terms.reset_frequency_;
+            terms.reset_dates_roll_convention_ =
+                adjustment_roll_convention(required(resets, "resetDatesAdjustments"));
+            const auto* adjustments = child(resets, "resetDatesAdjustments");
             if (terms.reset_frequency_ && terms.reset_frequency_->unit() == tenor_unit_enum::DAY)
             {
                 terms.reset_roll_convention_ =
@@ -420,14 +425,14 @@ public:
             const auto* fixing = required(resets, "fixingDates");
             DATETIME_CHECK_VALUE(resolve(state_, required(fixing, "dateRelativeTo")) == resets,
                 "Fixing dates must reference their reset schedule");
-            terms.fixing_dates_ = offset(fixing);
+            terms.fixing_roll_convention_ = offset_roll_convention(fixing);
             if (const auto* initial = child(resets, "initialFixingDate"))
             {
                 if (resolve(state_, required(initial, "dateRelativeTo")) == resets)
                 {
                     DATETIME_CHECK_VALUE(!child(initial, "adjustedDate"),
                         "Cached initial fixing on a schedule reference requires a resolved date");
-                    terms.initial_fixing_dates_ = offset(initial);
+                    terms.initial_fixing_roll_convention_ = offset_roll_convention(initial);
                 }
                 else
                 {
@@ -441,7 +446,7 @@ public:
                     amount.unit() == tenor_unit_enum::BUSINESS_DAY && !(amount.n() >= 0),
                     "Rate cutoff requires a negative business-day offset");
                 // Its business centers are those of resetDatesAdjustments (FpML ResetDates).
-                terms.rate_cut_off_days_offset_ = offset(cutoff, adjustments);
+                terms.rate_cut_off_roll_convention_ = offset_roll_convention(cutoff, adjustments);
             }
             p.resets_ = terms;
         }
@@ -467,22 +472,22 @@ public:
                                      resolve(state_, required(fixing, "dateRelativeTo")) == resets,
                 "FX fixing dates require their stream's reset reference");
             fx_reset_convention fx;
-            fx.frequency_          = fx_reset_frequency_enum::CALCULATION_PERIOD;
-            fx.fixing_relative_to_ = p.resets_->reset_relative_to_;
-            fx.fixing_days_offset_ = util::make_ptr_const<business_day_convention_sequence>(
+            fx.frequency_              = fx_reset_frequency_enum::CALCULATION_PERIOD;
+            fx.fixing_relative_to_     = p.resets_->reset_relative_to_;
+            fx.fixing_roll_convention_ = util::make_ptr_const<business_day_convention_sequence>(
                 std::vector<ptr_const<business_day_convention>>{
-                    p.resets_->reset_dates_adjustments_, offset(fixing)});
+                    p.resets_->reset_dates_roll_convention_, offset_roll_convention(fixing)});
             p.initial_notional_known_ = child(linked, "initialValue") != nullptr;
             p.fx_resets_              = fx;
             const auto* interim = required(linked, "varyingNotionalInterimExchangePaymentDates");
             DATETIME_CHECK_VALUE(resolve(state_, required(interim, "dateRelativeTo")) == pay,
                 "FX interim exchange dates require their payment reference");
-            DATETIME_CHECK_VALUE(
-                payments.payment_frequency_ == p.calculation_period_frequency_ && !payments.term_,
+            DATETIME_CHECK_VALUE(payments.payment_frequency_ == p.calculation_period_frequency_ &&
+                                     !payments.payment_term_,
                 "FX interim payment-relative offsets require matching calculation/payment "
                 "frequencies");
-            exchanges.intermediate_exchange_days_offset_ = offset(interim);
-            p.principal_exchanges_                       = exchanges;
+            exchanges.intermediate_exchange_roll_convention_ = offset_roll_convention(interim);
+            p.principal_exchanges_                           = exchanges;
         }
         else
         {
@@ -555,7 +560,7 @@ std::vector<date> implied_grid(const state& state, const xmlNode* stream)
     const auto roll                 = value(frequency_node, "rollConvention");
     if (roll == "FRN" || roll == "TBILL" || roll == "SFE")
     {
-        p.roll_convention_ = fpml_roll(roll,
+        p.roll_convention_ = fpml_roll_convention(roll,
             roll == "TBILL" ? parser.center("USNY")
             : roll == "FRN" ? parser.calendar_for(child(dates, "calculationPeriodDatesAdjustments"))
                             : nullptr);

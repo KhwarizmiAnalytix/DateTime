@@ -326,12 +326,12 @@ private:
         {
             amount = frequency(value);
         }
-        result.offset_ = dt::business_day_convention_sequence::compose(
+        result.offset_roll_convention_ = dt::business_day_convention_sequence::compose(
             dt::util::make_ptr_const<dt::business_day_convention_offset>(amount, days),
             adjustment(value));
         if (const auto* extra = find_child(value, "relativeDateAdjustments"))
         {
-            result.relative_date_adjustments_ = adjustment(*extra);
+            result.relative_date_roll_convention_ = adjustment(*extra);
         }
         if (const auto* cached = find_child(value, "adjustedDate"))
         {
@@ -363,7 +363,7 @@ private:
         auto        builder     = dt::schedule_parameters::builder();
         builder.with_effective_date(endpoint(dates, "effectiveDate", "relativeEffectiveDate"))
             .with_termination_date(endpoint(dates, "terminationDate", "relativeTerminationDate"))
-            .with_calculation_period_dates_adjustments(
+            .with_calculation_period_dates_roll_convention(
                 adjustment(child(dates, "calculationPeriodDatesAdjustments")))
             .with_calculation_period_frequency(frequency(periods))
             .with_roll_convention(dt::business_day_convention::from_string(roll))
@@ -371,12 +371,12 @@ private:
                 dt::from_string(text(child(calculation, "dayCountFraction")))));
         if (const auto* effective = find_child(dates, "effectiveDate"))
         {
-            builder.with_effective_date_adjustments(
+            builder.with_effective_date_roll_convention(
                 adjustment(child(*effective, "dateAdjustments")));
         }
         if (const auto* termination = find_child(dates, "terminationDate"))
         {
-            builder.with_termination_date_adjustments(
+            builder.with_termination_date_roll_convention(
                 adjustment(child(*termination, "dateAdjustments")));
         }
         if (find_child(dates, "relativeEffectiveDate") ||
@@ -422,7 +422,7 @@ private:
             payment_lag =
                 dt::business_day_convention_sequence::compose(parsed.shift_, parsed.adjustment_);
         }
-        payments.payment_days_offset_ = dt::business_day_convention_sequence::compose(
+        payments.payment_dates_roll_convention_ = dt::business_day_convention_sequence::compose(
             payment_lag, adjustment(child(pay, "paymentDatesAdjustments")));
         builder.with_payments(payments);
         const auto*                         resets = find_child(stream, "resetDates");
@@ -442,9 +442,9 @@ private:
             const auto parsed = offset(fixing);
             rate_resets.emplace();
             rate_resets->reset_relative_to_ = relative_to(child(*resets, "resetRelativeTo"));
-            rate_resets->reset_dates_adjustments_ =
+            rate_resets->reset_dates_roll_convention_ =
                 adjustment(child(*resets, "resetDatesAdjustments"));
-            rate_resets->fixing_dates_ =
+            rate_resets->fixing_roll_convention_ =
                 dt::business_day_convention_sequence::compose(parsed.shift_, parsed.adjustment_);
             const auto reset_frequency = frequency(child(*resets, "resetFrequency"));
             if (reset_frequency != frequency(periods))
@@ -480,12 +480,12 @@ private:
             dt::fx_reset_convention fx;
             fx.fixing_relative_to_ = rate_resets->reset_relative_to_;
             std::vector<dt::ptr_const<dt::business_day_convention>> steps{
-                rate_resets->reset_dates_adjustments_};
+                rate_resets->reset_dates_roll_convention_};
             if (parsed.shift_)
             {
                 steps.push_back(parsed.shift_);
             }
-            fx.fixing_days_offset_ = dt::business_day_convention_sequence::compose(
+            fx.fixing_roll_convention_ = dt::business_day_convention_sequence::compose(
                 dt::util::make_ptr_const<dt::business_day_convention_sequence>(std::move(steps)),
                 parsed.adjustment_);
             builder.with_initial_notional_known(find_child(*linked, "initialValue") != nullptr);
@@ -496,7 +496,7 @@ private:
                 throw std::invalid_argument("Interim exchanges reference another payment schedule");
             }
             const auto interim_offset = offset(interim);
-            exchanges.intermediate_exchange_days_offset_ =
+            exchanges.intermediate_exchange_roll_convention_ =
                 dt::business_day_convention_sequence::compose(
                     interim_offset.shift_, interim_offset.adjustment_);
             builder.with_principal_exchanges(exchanges);

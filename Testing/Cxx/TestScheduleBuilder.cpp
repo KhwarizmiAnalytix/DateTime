@@ -29,10 +29,10 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
     dt::payment_convention payments;
     payments.payment_frequency_ = dt::tenor("3M");
     dt::reset_convention resets;
-    resets.fixing_dates_ =
+    resets.fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1B"), cal);
     dt::fx_reset_convention fx;
-    fx.fixing_days_offset_ =
+    fx.fixing_roll_convention_ =
         dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-2B"), cal);
     dt::principal_exchange_convention exchanges;
     exchanges.initial_exchange_      = true;
@@ -45,7 +45,7 @@ TEST(ScheduleBuilder, FluentFxAndRateDatesUseIndependentPaymentGroups)
             .with_termination_date(dt::date(2025, 1, 31))
             .with_calculation_period_frequency(dt::tenor("1M"))
             .with_roll_convention(dt::business_day_convention::from_string("EOM"))
-            .with_calculation_period_dates_adjustments(following)
+            .with_calculation_period_dates_roll_convention(following)
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(
                 dt::day_count_fraction_enum::ACT_360))
             .with_payments(payments)
@@ -137,10 +137,10 @@ TEST(ScheduleBuilder, ExplicitStubsAndEndpointOverridesRetainDayCountRules)
             .with_first_period_start_date(dt::date(2024, 6, 30))
             .with_first_regular_period_start_date(dt::date(2024, 7, 31))
             .with_last_regular_period_end_date(dt::date(2024, 9, 30))
-            .with_calculation_period_dates_adjustments(following)
-            .with_effective_date_adjustments(following)
-            .with_first_period_start_date_adjustments(preceding)
-            .with_termination_date_adjustments(
+            .with_calculation_period_dates_roll_convention(following)
+            .with_effective_date_roll_convention(following)
+            .with_first_period_start_date_roll_convention(preceding)
+            .with_termination_date_roll_convention(
                 dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
                     dt::business_day_convention_enum::UNADJUSTED))
             .with_day_count_fraction(dt::util::make_ptr_const<dt::day_count_fraction>(

@@ -47,7 +47,8 @@ struct schedule_dates
     std::vector<date> payment_reference_dates_;
     /// Resolved reset dates, including TBILL auction dates, before reset adjustment.
     std::vector<date> explicit_reset_dates_;
-    /// A fully resolved initialFixingDate. Excludes reset_convention::initial_fixing_dates_.
+    /// A fully resolved initialFixingDate. Excludes
+    /// reset_convention::initial_fixing_roll_convention_.
     std::optional<date> initial_fixing_date_;
     /// Resolved principal overrides; otherwise the original initial/final anchors are used.
     std::optional<date> initial_exchange_date_;

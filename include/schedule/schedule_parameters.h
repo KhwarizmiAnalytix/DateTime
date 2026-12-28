@@ -48,7 +48,7 @@ struct schedule_parameters : calculation_period_convention, schedule_dates
     bool                 compounding_ = false;
     std::optional<tenor> compounding_frequency_;
     /// See schedule_inputs.
-    bool combine_equal_adjusted_dates_ = false;
+    bool combine_equal_adjusted_periods_ = false;
     /// See schedule_inputs.
     bool stub_by_period_length_ = false;
 };
@@ -89,9 +89,10 @@ public:
         return *this;
     }
 
-    schedule_parameters_builder& with_roll_convention(ptr_const<business_day_convention> value)
+    schedule_parameters_builder& with_roll_convention(
+        ptr_const<business_day_convention> roll_convention)
     {
-        parameters_.roll_convention_ = std::move(value);
+        parameters_.roll_convention_ = std::move(roll_convention);
         return *this;
     }
 
@@ -119,31 +120,31 @@ public:
         return *this;
     }
 
-    schedule_parameters_builder& with_calculation_period_dates_adjustments(
-        ptr_const<business_day_convention> value)
+    schedule_parameters_builder& with_calculation_period_dates_roll_convention(
+        ptr_const<business_day_convention> roll_convention)
     {
-        parameters_.calculation_period_dates_adjustments_ = std::move(value);
+        parameters_.calculation_period_dates_roll_convention_ = std::move(roll_convention);
         return *this;
     }
 
-    schedule_parameters_builder& with_effective_date_adjustments(
-        ptr_const<business_day_convention> value)
+    schedule_parameters_builder& with_effective_date_roll_convention(
+        ptr_const<business_day_convention> roll_convention)
     {
-        parameters_.effective_date_adjustments_ = std::move(value);
+        parameters_.effective_date_roll_convention_ = std::move(roll_convention);
         return *this;
     }
 
-    schedule_parameters_builder& with_termination_date_adjustments(
-        ptr_const<business_day_convention> value)
+    schedule_parameters_builder& with_termination_date_roll_convention(
+        ptr_const<business_day_convention> roll_convention)
     {
-        parameters_.termination_date_adjustments_ = std::move(value);
+        parameters_.termination_date_roll_convention_ = std::move(roll_convention);
         return *this;
     }
 
-    schedule_parameters_builder& with_first_period_start_date_adjustments(
-        ptr_const<business_day_convention> value)
+    schedule_parameters_builder& with_first_period_start_date_roll_convention(
+        ptr_const<business_day_convention> roll_convention)
     {
-        parameters_.first_period_start_date_adjustments_ = std::move(value);
+        parameters_.first_period_start_date_roll_convention_ = std::move(roll_convention);
         return *this;
     }
 
@@ -289,9 +290,9 @@ public:
         parameters_.day_count_context_ = std::move(value);
         return *this;
     }
-    schedule_parameters_builder& with_combine_equal_adjusted_dates(bool value)
+    schedule_parameters_builder& with_combine_equal_adjusted_periods(bool value)
     {
-        parameters_.combine_equal_adjusted_dates_ = value;
+        parameters_.combine_equal_adjusted_periods_ = value;
         return *this;
     }
     schedule_parameters_builder& with_trade_date(std::optional<date> value)

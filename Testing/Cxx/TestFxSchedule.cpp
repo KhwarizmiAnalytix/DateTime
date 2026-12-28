@@ -80,10 +80,11 @@ TEST(Schedule, InterimPrincipalDatesHaveIndependentOffsetsAndCalendars)
     const auto all_days   = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE);
     const auto settlement = dt::util::make_ptr_const<dt::calendar_single>(
         dt::weekend_enum::SATURDAY_SUNDAY, std::vector<dt::date>{{2024, 5, 1}});
-    exchanges.intermediate_exchange_days_offset_ = dt::business_day_convention_sequence::compose(
-        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), all_days),
-        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
-            dt::business_day_convention_enum::FOLLOWING, settlement));
+    exchanges.intermediate_exchange_roll_convention_ =
+        dt::business_day_convention_sequence::compose(
+            dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("1B"), all_days),
+            dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+                dt::business_day_convention_enum::FOLLOWING, settlement));
     const dt::schedule value(p);
     ASSERT_EQ(value.principal_exchanges().size(), 8);
     EXPECT_EQ(value.principal_exchanges()[0].payment_date_, dt::date(2024, 1, 31));
@@ -113,8 +114,8 @@ TEST(Schedule, FxConfigurationRequiresPaymentsAndAValidAnchor)
     p.fx_resets_->fixing_relative_to_ = static_cast<dt::pay_relative_to_enum>(-1);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
     // The anchor is validated even when the first (and only) FX reset is skipped.
-    p.payments_->term_        = true;
-    p.initial_notional_known_ = true;
+    p.payments_->payment_term_ = true;
+    p.initial_notional_known_  = true;
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 }  // namespace

@@ -13,10 +13,10 @@ namespace datetime
 struct fx_reset_convention
 {
     pay_relative_to_enum fixing_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-    /// The FX index's resolved offset followed by its date adjustment (each with its
-    /// own calendar), as one convention (business_day_convention_sequence::compose).
-    /// Null means no offset and UNADJUSTED.
-    ptr_const<business_day_convention> fixing_days_offset_;
+    /// FpML varyingNotionalFixingDates: the FX index's resolved offset followed by its date
+    /// adjustment (each with its own calendar), as one convention
+    /// (business_day_convention_sequence::compose). Null means no offset and UNADJUSTED.
+    ptr_const<business_day_convention> fixing_roll_convention_;
     /// PAYMENT_PERIOD preserves the original API; FpML calculation-period notionals
     /// can reset independently of payment grouping with CALCULATION_PERIOD.
     fx_reset_frequency_enum frequency_ = fx_reset_frequency_enum::PAYMENT_PERIOD;
