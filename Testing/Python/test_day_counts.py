@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import enum
 import itertools
 import random
 from typing import Any
@@ -14,18 +13,17 @@ from typing import Any
 import pytest
 
 from .conftest import (
-    cpp_enum,
     day_count,
     DAY_COUNT_TEXT,
     day_count_text,
+    enum_of,
     input_rows,
     kdt,
 )
 
 #: day_count_fraction_enum is not bound: its names come from the C++ header.
-T = enum.Enum(
-    "T",
-    cpp_enum("day_count_fraction/day_count_fraction_enum.h", "day_count_fraction_enum"),
+T = enum_of(
+    "T", "day_count_fraction/day_count_fraction_enum.h", "day_count_fraction_enum"
 )
 D = dt.date
 NOT_IN_STRATA = {"ACT_29", "ACT_3656", "B_1_2", "B_1_4", "ACT_ACT_ICMA", "INVALID"}
@@ -115,7 +113,7 @@ def test_actual_29() -> None:
     ],
     ids=lambda t: t.name,
 )
-def test_reversed_period_is_the_negative(type_: object) -> None:
+def test_reversed_period_is_the_negative(type_: Any) -> None:
     r = rule(type_)
     assert r.to_string() == day_count_text(type_.name, "DCF_WEEKDAYS")
     for start, end in random_periods(100):

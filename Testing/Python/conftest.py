@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import enum
 import importlib.util
 import os
 import re
@@ -55,7 +56,7 @@ def day(packed: str) -> dt.date:
 
 
 def input_rows(file: str, macro: str) -> list[list[str]]:
-    """The arguments of every ``macro(...)`` line of an input file of the XBench suite."""
+    """The arguments of every ``macro(...)`` line of an XBench suite input file."""
     text = (INPUTS / file).read_text(encoding="utf-8")
     return [
         [a.strip() for a in m.split(",")]
@@ -82,6 +83,11 @@ def cpp_enum(header: str, cpp: str) -> dict[str, int]:
         values[name] = int(value) if value else following
         following = values[name] + 1
     return values
+
+
+def enum_of(name: str, header: str, cpp: str) -> Any:
+    """A Python enum with the names and values that ``cpp_enum`` reads."""
+    return enum.Enum(name, cpp_enum(header, cpp))
 
 
 #: The text of each day count, by its name in day_count_fraction_enum: what

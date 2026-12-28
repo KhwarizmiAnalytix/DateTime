@@ -274,7 +274,8 @@ def test_day_count_without_a_date() -> None:
     proc = run_python(
         f"""
 names = {DAY_COUNT_TEXT!r}
-kdt.Calendar.register_calendar('EVERY_DAY', kdt.Calendar.from_holidays(kdt.Weekend.NONE))
+every_day = kdt.Calendar.from_holidays(kdt.Weekend.NONE)
+kdt.Calendar.register_calendar('EVERY_DAY', every_day)
 for name in names:
     if name != 'ACT_ACT_ICMA':
         start = dt.date(2026, 1, 1)
@@ -500,7 +501,7 @@ def test_abstract_classes() -> None:
 def test_calendar_from_its_name_is_the_registered_calendar() -> None:
     # Calendar("NAME") is Calendar.from_string("NAME"): a calendar written in Python is
     # that object itself, which the abstract class guard used to refuse.
-    mine = Weekdays()
+    mine: Any = Weekdays()
     kdt.Calendar.register_calendar("PY_NAMED", mine)
     kdt.Calendar.register_calendar(
         "CPP_NAMED", single(kdt.Weekend.NONE, [D(2026, 12, 25)])

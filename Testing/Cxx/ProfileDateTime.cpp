@@ -42,11 +42,18 @@ void workload(auto&& measure)
 #if defined(KHWARIZMI_PROFILE_ALLOCATIONS)
 // Keep allocation counting in a separate process, free of tracing overhead.
 int main()
+try
 {
     xbench::runner bench("datetime_profile", "cpp");
     xbench::count_allocations(bench);
     workload([&](const std::string& name, auto operation) { bench.run(name, operation); });
     bench.write();
+    return 0;
+}
+catch (const std::exception& error)
+{
+    std::cerr << error.what() << '\n';
+    return 1;
 }
 #else
 int main(int argc, char** argv)

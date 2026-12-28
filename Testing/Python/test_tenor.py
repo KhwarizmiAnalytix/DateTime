@@ -13,19 +13,18 @@ from __future__ import annotations
 
 import calendar as pycalendar
 import datetime as dt
-import enum
 import re
 from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
 
-from .conftest import cpp_enum, kdt
+from .conftest import cpp_enum, enum_of, kdt
 
 D = dt.date
 #: market_tenor_kind is not bound: its names come from the C++ header, and a label
 #: shows its kind by the accessors that answer.
-Kind = enum.Enum("Kind", cpp_enum("tenor/market_tenor.h", "market_tenor_kind"))
+Kind = enum_of("Kind", "tenor/market_tenor.h", "market_tenor_kind")
 parse = kdt.BusinessDayConvention.from_string
 Register = Callable[[str, object], object]
 
