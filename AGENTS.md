@@ -39,6 +39,23 @@ functions and the repository's formatter configuration for C++.
 - Member functions, type aliases and enumerators follow their own naming rules;
   the trailing underscore applies to data members. Clang-tidy enforces it.
 
+## Schedule names: dates and roll conventions
+
+These rules apply only to schedules and their conventions: `include/schedule/`, `src/schedule/` and
+code that uses those types. Everything else keeps its names, such as `business_day_convention::from_string()`,
+`compose()`, `to_business_day_convention()`, `is_date()`, `format_date()` and `days_between_dates()`.
+
+- A member, function, parameter or local variable has a name ending in `date` or `dates` only when it
+  is a date or a set of dates. A rule, flag, count or context does not: `combine_equal_adjusted_periods_`,
+  not `combine_equal_adjusted_dates_`.
+- Every variable, member, parameter or function that holds or returns a `business_day_convention`
+  has a name ending in `roll_convention` (`roll_convention_` for a member), whether the rule rolls,
+  adjusts or offsets: `fixing_roll_convention_`, not `fixing_dates_`, `fixing_days_offset_` or
+  `fixing_dates_adjustments_`.
+- Comments name the FpML element a member comes from, since the member name no longer spells it.
+- New and changed code follows both rules. The renames of older names are listed in Instruments'
+  `docs/schedule-convention-alignment-plan.md`.
+
 ## Build and verification
 
 Read the relevant shared AI-Engineering rules and skills before changing build,
