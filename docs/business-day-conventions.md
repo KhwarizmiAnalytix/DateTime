@@ -52,7 +52,7 @@ calendar and that calendar-free conventions do not receive one.
 | `MODIFIED_PRECEDING` | Yes | Apply `PRECEDING`; if the result is in a different month, apply `FOLLOWING` to the original date instead. |
 | `NEAREST_FOLLOWING` | Yes | Strata-style nearest rule: business days are unchanged; Sunday or Monday moves following, and other weekdays move preceding. The selected business day is not necessarily the geometrically nearest date. |
 | `NEAREST_PRECEDING` | Yes | Leave an existing business day unchanged. Otherwise calculate both adjacent business days and choose the preceding date if the two distances are equal or the preceding date is closer; otherwise choose the following date. |
-| `EOM` | Optional | Return the final calendar day of the month. With a calendar, return the last business day on or before that date. |
+| `EOM` | Optional | Return the final calendar day of the month (`LAST_DAY`). With a calendar, return the last business day on or before that date (`LAST_BUSINESS_DAY`). |
 | `FIRST_DAY` | No | Return the first calendar day of the date's month. |
 | `FIRST_BUSINESS_DAY` | Yes | Return the first business day on or after the first calendar day of the date's month. |
 | `IMM` | No | Return the third Wednesday of the date's month. |
@@ -192,10 +192,12 @@ Names are case-insensitive for bare factory strings.
 | `TBILL` | `TBILL` (calendar required, normally `USNY`) |
 | `MODIFIED_FOLLOWING_BI_MONTHLY`, `ModifiedFollowingBiMonthly` | `MODIFIED_FOLLOWING_BI_MONTHLY` (internal/Strata name, no FpML code) |
 | `MODPRECEDING`, `MODIFIED_PRECEDING` | `MODIFIED_PRECEDING` |
-| `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |
+| `NEAREST`, `NEAREST_FOLLOWING` | `NEAREST_FOLLOWING` |
 | `NEAREST_PRECEDING` | `NEAREST_PRECEDING` |
-| `EOM` | Last calendar day of the month |
-| `EOM,CAL` | Last business day of the month on the named calendar |
+| `EOM` | Last calendar day of the month (`LAST_DAY`) |
+| `EOM,CAL` | Last business day of the month on the named calendar (`LAST_BUSINESS_DAY`) |
+| `1` … `30` | Same as `(1)` … `(30)`. Use `EOM` for month-end; `31` is rejected. |
+| `MON` … `SUN` | Same or next weekday, as `(NEXT_MON)` … `(NEXT_SUN)` |
 | `FIRST_DAY` | `FIRST_DAY` |
 | `FIRST_BUSINESS_DAY` | `FIRST_BUSINESS_DAY` |
 | `IMM`, `IMMCDS`, `IMMCAD`, `IMMAUD`, `IMMNZD` | Matching IMM enum |
@@ -239,7 +241,7 @@ Month-day values are clamped to the month length.
 | `(d)` | Replace the day with `d`, clamped to the month's final valid day. |
 | `(d,true)` or `(d,1)` | As `(d)`, but February 29 clamps to February 28 in leap years. |
 | `(d,false)` or `(d,0)` | As `(d)`, preserving February 29 in a leap year. |
-| `(n,WD)` | Return the nth occurrence of weekday `WD` in the month. `n` is 1 through 7 in the implementation, and the nth occurrence must exist. |
+| `(n,WD)` | Return the nth occurrence of weekday `WD` in the month. `n` is 1 through 5, and the nth occurrence must exist. |
 
 Weekday names accept full names or three-letter abbreviations, for example
 `MONDAY`/`MON`, `FRIDAY`/`FRI`, and `SATURDAY`/`SAT`.

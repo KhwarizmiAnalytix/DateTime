@@ -24,13 +24,13 @@ XBind is installed.
 Select Python explicitly so the CMake build does not generate other languages:
 
 ```sh
-python3 Scripts/setup.py config.build.test.binding --python
+python3 Scripts/setup.py config.build.test.bindings --python
 ```
 
 Add analysis options as needed, for example:
 
 ```sh
-python3 Scripts/setup.py config.build.test.clangtidy.cppcheck.coverage.binding --python
+python3 Scripts/setup.py config.build.test.clangtidy.cppcheck.coverage.bindings --python
 ```
 
 These commands configure and compile the binding, then run its tests. They do

@@ -76,7 +76,8 @@ event linkage, not cashflow amounts.
 - `IMMCDS` and `FRN`, which Strata does not have.
 - `ACT_29`, `ACT_3656` (a 365.6 denominator), `B_1_2` and `B_1_4`, which have no Strata day count.
 - Annual ACT/365L and the maturity exception of 30E/360 ISDA: DateTime's two-date call cannot
-  express them. ACT/ACT ICMA needs a coupon schedule; the legacy text "ACT/ACT ICMA" still means `ISMA`.
+  express them. ACT/ACT ICMA needs a coupon schedule. The text `ACT/ACT ICMA` selects
+  `ACT_ACT_ICMA`; the legacy 30E/360 basis is `ISMA`, named `ISMA30E/360`.
 - `NEAREST_PRECEDING` and the month-start and month-end transforms, which have no Strata counterpart.
 
 ## Day counts

@@ -20,7 +20,7 @@ its own reference day, which must be in the list.
 
 Use [`calendar`](../include/calendar/calendar.h) for business days and
 `calendar_dates` for explicit events. An event on a weekend or holiday
-remains selectable. See the [C++, Python and Excel examples](#usage).
+remains selectable. See the [C++ example](#usage).
 
 In C++, the constructor takes the vector by value. Passing an lvalue copies
 it once and leaves the caller's dates unchanged. Pass a temporary or use
@@ -35,10 +35,9 @@ Supply dates in ascending calendar-day order. The
 [constructor](../src/calendar/calendar_dates.cpp) checks the sequence in one
 pass and reports the zero-based input index of the first day that precedes
 its predecessor. Unsorted input, invalid dates and lists longer than `INT_MAX`
-raise `std::invalid_argument` (Python `ValueError`, Excel `#VALUE!`).
-Repeated days count once. C++ ignores the time of day and stores dates at
-midnight. Python and Excel accept date strings and Excel serials, including
-fractional days. Calendar lookups use only the calendar day.
+raise `std::invalid_argument`. Repeated days count once. The constructor
+ignores the time of day and stores dates at midnight. Lookups use only the
+calendar day.
 
 The lookup uses binary search to find the exact calendar day in O(log n)
 time. It adds the signed index to the position using 64-bit arithmetic
@@ -57,17 +56,17 @@ supports all these calls.
 | 2027-04-29 | 1 | Out of range |
 | 2027-03-01 | 0 | Missing reference |
 
-An invalid or unlisted reference raises `std::invalid_argument` (Python
-`ValueError`), including on an empty calendar. A shift past either end
-raises `std::out_of_range` (Python `IndexError`). Excel returns `#VALUE!`
-for both errors. Use `DT.LASTERROR()` for details.
+An invalid or unlisted reference raises `std::invalid_argument`, including
+on an empty calendar. A shift past either end raises `std::out_of_range`.
 
-## Proposed central bank application
+## Central bank meeting labels
 
 Use `3ECB` or `3CB[2]` to select the third scheduled ECB policy decision
 after a date. The leading number counts decisions. The number in brackets
 identifies the central bank. Starting on 1 January 2027, both expressions
 select 29 April 2027 in the published [ECB schedule](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html).
+Callers still supply the decision dates; DateTime does not load a bank
+calendar.
 
 ### Syntax and bank identifiers
 
@@ -96,11 +95,11 @@ missing counts, zero counts and integer overflow.
 
 - A positive count starts strictly after the base date. A negative count
   starts strictly before it. On a decision date, `1ECB` skips today's decision.
-- When the base date is listed, call `relative_date(base_date, k)`.
-  Otherwise the proposed bank resolver must first find a listed date.
-  For positive counts, start at the first decision after the base and
-  shift by `k - 1`. For negative counts, start at the last decision before
-  the base and shift by `k + 1`. Report an error if that decision is absent.
+- `meeting_date` uses `nth_event`: a positive count starts at the first
+  decision strictly after the base and a negative count starts strictly
+  before it. The reference day itself is skipped even when it is listed.
+- `relative_date(base_date, k)` requires the base date to be in the list.
+  Zero returns that listed day.
 - Zero is a valid relative index. A bank tenor must have a nonzero count.
 - Count scheduled monetary policy decisions once each. Exclude minutes,
   press conferences, non-policy meetings and cancelled meetings. Include

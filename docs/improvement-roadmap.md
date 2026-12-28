@@ -1,6 +1,9 @@
 # DateTime improvement plan
 
-Reviewed on 15 December 2026
+Reviewed on 15 December 2026. Later fixes, including checked date-range
+rolls, are recorded in
+[the roll review resolution](business-day-convention-roll-review.md#resolution).
+Use the topic guides for the current API.
 
 Start with the paths that can silently change a result. Release the arithmetic and
 binding fixes with matching downstream dependencies. Then add event lookup,

@@ -94,7 +94,7 @@ Examples of useful implementation comments:
 
 ```cpp
 // ACT/ACT ISDA splits at 1 January. It is distinct from ACT/ACT ICMA,
-// which requires coupon-schedule information that this API does not accept.
+// which requires coupon-schedule information in a day_count_context.
 ```
 
 ```cpp

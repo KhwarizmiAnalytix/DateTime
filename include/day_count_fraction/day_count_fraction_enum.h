@@ -43,7 +43,7 @@ enum class day_count_fraction_enum : int
     /**< Actual/29 day count fraction. */
     ACT_29 = 7,
 
-    /**< Actual/365.25 day count fraction. */
+    /**< Actual/365.6 day count fraction. */
     ACT_3656 = 8,
 
     /**< Business/252 day count fraction. */

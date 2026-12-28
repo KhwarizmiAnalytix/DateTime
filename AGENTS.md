@@ -53,9 +53,11 @@ repository's actual scripts and CMake/Bazel definitions.
 - Preserve per-file license notices and unrelated changes.
 - Report commands actually executed, failures, and missing toolchains.
 
-`Testing/Integration/` and `Testing/LegacyPython/` preserve tests for external
-Market/PDE components and parent-project Python bindings. They are not part of
-the standalone unit suite. Do not claim they passed without those dependencies.
+`Testing/Cxx` compiles `Testing/Integration/TestHolidayGeneratorsMarket.cpp`
+and `Testing/Integration/TestSchedule.cpp` with the standalone suite. Those
+two files use DateTime calendars and schedules only. `Testing/LegacyPython/`
+still needs the parent-project Python bindings. Do not claim the legacy
+Python tests passed without those dependencies.
 
 ## Test layout
 

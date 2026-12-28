@@ -30,8 +30,7 @@ public:
     /**
      * @brief Constructs a calendar with specified weekend type and holiday dates.
      *
-     * @param weekend_type The type of weekend configuration (NONE, SATURDAY, SUNDAY, or
-     * SATURDAY_SUNDAY)
+     * @param weekend_type Weekend days from `weekend_enum`
      * @param dates A vector of date objects representing holidays or non-business days
      */
     DATETIME_API explicit calendar_single(

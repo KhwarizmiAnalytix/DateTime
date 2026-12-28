@@ -4,7 +4,8 @@ Include `schedule/schedule.h` and construct one `datetime::schedule` for each sw
 `schedule/schedule_parameters.h` contains the parameters and fluent builder;
 payment/reset configuration, period records and enums each have their own header
 under `schedule/`. The implementation lives in `src/schedule/`.
-The original `schedule.h` remains a forwarding header for existing callers.
+Include `schedule/schedule.h`. Aggregate initialization of `schedule_parameters`
+remains supported.
 The generator accepts resolved dates, frequencies, conventions and calendars;
 callers can supply parameters directly or use the optional `DateTime::Fpml`
 XML component described below. Holiday calendars remain caller-supplied.
@@ -287,9 +288,10 @@ adjustment can still roll it.
 Regular boundaries are generated from their original anchor before business-day
 adjustment. For example, a monthly grid from January 31 retains March 31 after
 clamping the February date. Supported rolls are `NONE`, `EOM`, numeric days
-1..31, `IMM`, `IMMAUD`, `IMMCAD`, `IMMNZD`, and `MON`..`SUN` for whole-week
-frequencies. IMM variants use the same registered business-centre calendars as
-the existing convention implementations.
+1..30, `IMM`, `IMMAUD`, `IMMCAD`, `IMMNZD`, and `MON`..`SUN` for whole-week
+frequencies. The factory rejects `31`; use `EOM` for month-end. IMM variants
+use the same registered business-centre calendars as the existing convention
+implementations.
 
 Short/long initial stubs generate backwards from termination; final stubs
 generate forwards from the start. A long stub absorbs the adjacent regular

@@ -1,5 +1,11 @@
 # Plan: the whole of DateTime in Python
 
+This file records the 12 December 2026 plan. For the current binding surface,
+see the [README](../README.md#language-bindings) and
+[`bindings/xbind.toml`](../bindings/xbind.toml): Python exposes calendars,
+conventions, day counts, dates and market tenors. Schedules, `calendar_dates`
+and `meeting_date` remain C++.
+
 Goal: Python users get conventions, calendars, day counts and swap schedules, with errors and
 objects that behave as they expect. The package is installed locally; it is not published.
 

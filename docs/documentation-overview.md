@@ -40,7 +40,7 @@ descriptions into generated binding code:
 - Excel function and parameter help
 
 The setup command
-`python3 Scripts/setup.py config.build.test.binding --python` builds and tests
+`python3 Scripts/setup.py config.build.test.bindings --python` builds and tests
 the Python binding. With the current XBind checkout, the generated Python
 package includes `__init__.pyi` and `py.typed` for type checkers. See
 [building binding packages](binding-packages.md) for wheel creation.

@@ -65,7 +65,8 @@ frequency and nominal reference periods covering the accrual.
 | `B_30U_360` | `30U/360 EOM` | 30U/360 with February end-of-month adjustment. The endpoint's February 29 or final February day is changed according to the US formula's February EOM rule. |
 | `B_30U_360_NOEOM` | `30U/360` | 30U/360 without February end-of-month adjustment. This implementation is identical to Bond Basis `B_30_360`. |
 | `B_30E_360` | `30E/360` | 30E/360 Eurobond Basis. Both day 31 endpoints become 30. |
-| `ISMA` | `ACT/ACT.ICMA` | Implemented as 30E/360 Eurobond Basis in the standalone two-date API. It does not perform coupon-schedule ICMA semantics. |
+| `ISMA` | `ISMA30E/360` | Legacy ISMA basis: 30E/360 Eurobond in the two-date API. `ACT/ACT.ICMA` no longer selects this value. |
+| `ACT_ACT_ICMA` | `ACT/ACT.ICMA` | Schedule-dependent ICMA actual/actual. Requires a `day_count_context` with a positive coupon frequency and contiguous nominal periods covering the accrual. The two-date `fraction(start, end)` throws `std::invalid_argument`. |
 | `B_30E_360_ISDA` | `30E/360.ISDA` | 30E/360 ISDA. Treat the last day of February as 30 for both endpoints, and treat day 31 as 30. |
 | `B_30G_360` | `30E+/360` | 30E+/360. Day 31 at the start becomes 30. Day 31 at the end becomes day 1 of the next month. February endpoints remain unchanged. Equal dates on the 31st therefore return `1/360`, as in the Strata reference, in both `fraction()` overloads. |
 | `B_1_1` | `1/1` | Forward or equal dates return `1.0`; reversed dates return `-1.0`, in both overloads. |
@@ -159,6 +160,15 @@ The implementation:
 
 Reversed periods are the negated forward fraction.
 
+### ACT/ACT ICMA
+
+`ACT_ACT_ICMA` needs `fraction(start, end, context)`. The context supplies
+`coupons_per_year_` and ordered, contiguous `reference_periods_` that cover
+the accrual. For each overlapping nominal period the contribution is the
+covered actual days divided by that period's length times the coupon
+frequency. Schedules build this context from the coupon grid. A two-date
+call without context throws.
+
 ## Strict FpML conversion
 
 `fpml/conventions.h` (target `DateTime::Fpml`) converts between FpML
@@ -218,7 +228,7 @@ aliases in the table below.
 | `Actual365Fixed`, `Act365f` | `ACT_365` |
 | `ActualActual`, `ActualActualISDA`, `ActActISDA` | `ACT_ACT` |
 | `ActualActualAFB` | `ACT_ACT_AFB` |
-| `ActualActualICMA`, `ActActICMA` | `ISMA` |
+| `ActualActualICMA`, `ActActICMA` | `ACT_ACT_ICMA` |
 | `Thirty360` | `B_30_360` |
 | `ThirtyE360` | `B_30E_360` |
 | `ThirtyE360ISDA` | `B_30E_360_ISDA` |
@@ -232,7 +242,7 @@ aliases in the table below.
 | --- | --- |
 | `ACT/365F`, `ACT/365`, `ACT/365 (Fixed)`, `Act/365F`, `Act/365 Fixed` | `ACT_365` |
 | `ACT/ACT ISDA`, `ACT/ACT`, `Act/Act ISDA`, `Act/Act` | `ACT_ACT` |
-| `ACT/ACT ICMA` | `ISMA` |
+| `ACT/ACT ICMA` | `ACT_ACT_ICMA` |
 | `ACT/ACT AFB` | `ACT_ACT_AFB` |
 | `Act/Act Year` | `ACT_ACT_YEAR` |
 | `30/360 ISDA`, `30/360` | `B_30_360` |
@@ -258,6 +268,7 @@ aliases in the table below.
 | `Actual29` | `ACT_29` |
 | `ACT/365.6`, `Actual3656` | `ACT_3656` |
 | `ACT/1230D` | `ACT_1230D` |
+| `ISMA30E/360` | `ISMA` |
 
 String parsing is case-sensitive. Unknown strings and `INVALID` throw
 `std::invalid_argument`. `to_string(enum)` returns the canonical or stable

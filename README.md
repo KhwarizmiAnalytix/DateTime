@@ -103,8 +103,10 @@ project identity intact. Embedded tests are off by default; enable
 
 DateTime separates calendar and date-adjustment rules:
 
-- `datetime::date` is the calendar-date value type. It uses
-  `std::chrono::year_month_day` and supports date arithmetic and string parsing.
+- `datetime::date` is a calendar day plus an optional time of day in whole
+  seconds. It converts from `std::chrono::year_month_day`, keeps the clock
+  through calendar arithmetic, and supports string parsing. Day-count
+  fractions and holiday calendars use the calendar day only.
 - `datetime::calendar` determines weekends and holidays.
   `datetime::calendar_single` combines a `datetime::weekend_enum` with holiday
   dates; `datetime::calendar_sequence` combines multiple calendars so a date
@@ -158,8 +160,9 @@ the fictitious 1900-02-29.
 
 Where a function expects a date, pass an Excel serial, including a fractional
 day, or text accepted by `date::from_string`. Supported formats include
-`2026-12-25`, `2026-12-25T12:00:00`, `25Dec2026` and `Dec2026` (the first of
-the month). Python also accepts `datetime.date`. Pass tenors as strings.
+`2026-12-25`, `2026-12-25T12:00:00`, `25Dec2026`, `Dec2026` (the first of
+the month), `BOCT27` and `EOCT27`. Python also accepts `datetime.date`.
+Pass tenors as strings. Binding date results contain only the calendar day.
 
 ```python
 from khwarizmi.datetime import BusinessDayConvention
@@ -173,7 +176,6 @@ In Excel, the text of a convention stands for the convention, so
 `=DT.BUSINESS_DAY_CONVENTION.ROLL("IMM","2026-12-25","3M")` works as it is. To make the
 convention once, put `=DT.BUSINESS_DAY_CONVENTION.FROM_STRING("IMM")` in A1 and use
 `=DT.BUSINESS_DAY_CONVENTION.ROLL(A1,"2026-12-25","3M")` in other cells.
-Date results contain only the calendar day in both bindings.
 
 ### Market tenors
 
@@ -329,15 +331,16 @@ name, for example `"FOLLOWING,GBLO"` or `"MODFOLLOWING,GBLO+USNY"`.
 Common conventions include `UNADJUSTED`/`NONE`, `FOLLOWING`, `PRECEDING`,
 `MODIFIED_FOLLOWING`/`MODFOLLOWING`, `MODIFIED_PRECEDING`/`MODPRECEDING`,
 `MODIFIED_FOLLOWING_BI_MONTHLY` (Strata `ModifiedFollowingBiMonthly`, no FpML code),
-`NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `FIRST_DAY` and `FIRST_BUSINESS_DAY`.
+`NEAREST`/`NEAREST_FOLLOWING`, `NEAREST_PRECEDING`, `FIRST_DAY`,
+`FIRST_BUSINESS_DAY`, `FRN`, `SFE` and `TBILL`.
 
-Use `EOM` for the last calendar day of the month or `EOM,GBLO` for the
-last business day on the registered GBLO calendar.
+Use `EOM` for the last calendar day of the month (`LAST_DAY`) or `EOM,GBLO`
+for the last business day on the registered GBLO calendar (`LAST_BUSINESS_DAY`).
 
-Special roll conventions include `(15)` for a fixed day of month,
-`(3,FRIDAY)` for the third Friday, `(LAST_FRIDAY)`, and sequences such as
-`"(15) & (LAST_FRIDAY)"`. FpML IMM rolls include `IMM`, `IMMCAD`,
-`IMMAUD`, `IMMNZD`, and `IMMCDS`.
+Special roll conventions include `(15)` or the bare FpML day `15`,
+`(3,FRIDAY)` for the third Friday, `(LAST_FRIDAY)`, `MON` for the same or
+next Monday, and sequences such as `"(15) & (LAST_FRIDAY)"`. FpML IMM rolls
+include `IMM`, `IMMCAD`, `IMMAUD`, `IMMNZD`, and `IMMCDS`.
 
 The enum `datetime::business_day_convention_enum` exposes these conventions
 for C++ configuration. Its names use `UPPER_SNAKE_CASE`; the convention
@@ -360,10 +363,10 @@ double value = act365.fraction(start, end);
 ```
 
 Supported families include actual-day fractions (`ACT_365`, `ACT_360`,
-`ACT_ACT`, `ACT_ACT_AFB`, `ACT_ACT_YEAR`, `ACT_365_A`, `ACT_365L`, `ACT_364`, `ACT_29`,
-`ACT_365_25`, `ACT_1230D`), fixed 30/360 rules (`B_30_360`,
+`ACT_ACT`, `ACT_ACT_AFB`, `ACT_ACT_YEAR`, `ACT_ACT_ICMA`, `ACT_365_A`, `ACT_365L`,
+`ACT_364`, `ACT_29`, `ACT_365_25`, `ACT_1230D`), fixed 30/360 rules (`B_30_360`,
 `B_30E_360`, `B_30E_360_ISDA`, `B_30G_360`, `B_30U_360`,
-`B_30U_360_NOEOM`, `B_30_360_1`), business-day and no-leap rules
+`B_30U_360_NOEOM`, `B_30_360_1`, `ISMA`), business-day and no-leap rules
 (`BUS_252`, `NL_365`, `NL_360`), and fixed numerators such as `B_1_1`,
 `B_1_2`, `B_1_4`, and `FIXED_360`.
 
@@ -578,7 +581,7 @@ uses Logging's LLVM-native collection and LCOV validation.
 resolved FpML swap-leg terms, using the existing calendars, BDCs and DCFs.
 The public API lives under `include/schedule/`; include `schedule/schedule.h`
 and use `schedule_parameters::builder().with_...(...).create()` to assemble
-parameters. The original `schedule.h` include and aggregate initialization remain
+parameters. Aggregate initialization of `schedule_parameters` remains
 available.
 Optional FX resets add independent fixing dates per payment period and principal
 exchange events for MTM cross-currency schedules. Amounts and valuation belong
@@ -596,7 +599,7 @@ See the [C++ example, FpML field mapping and supported rules](docs/swap-schedule
 ## Linting
 
 DateTime uses Logging's `.lintrunner.toml` and `lint_tool.adapters` approach,
-with 29 checks for C++, CMake, Python, Bazel, workflows, shell scripts,
+with 33 checks for C++, CMake, Python, Bazel, workflows, shell scripts,
 whitespace, spelling, EditorConfig, and project metadata.
 Install the pinned tooling in a virtual environment:
 
@@ -622,9 +625,8 @@ Run `MYPY` and `MYPYSTRICT` separately locally: the pinned adapter shares one
 `dmypy` daemon between configurations, which can race during simultaneous runs.
 `lintrunner init` installs pinned adapter tools and downloads actionlint using
 lint-tool's platform manifest. `clang-tidy` must be installed separately.
-Logging's logger-facade rule is omitted. Its `COPYRIGHT` rule flags existing
-notices, and its `PYPIDEP` command uses an option unsupported by the pinned
-adapter, so neither is enabled here.
+Logging's logger-facade rule is omitted. `COPYRIGHT` and `PYPIDEP` remain
+configured in `.lintrunner.toml`.
 The `lint` and `lint-init` actions are also available from either setup script;
 CMake exposes `datetime_lint`. Generated files, dependencies, and preserved
 external/legacy tests are excluded. CI runs the build-tool and script checks;
