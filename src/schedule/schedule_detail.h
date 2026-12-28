@@ -19,6 +19,15 @@ inline bool valid(const date& value) noexcept
     return day >= detail::first_day && day <= detail::last_day && date(day) == value;
 }
 
+/// The stub type in force: stated regular boundaries already place the stubs, so they win over it.
+inline stub_period_type_enum stub_period_type(const schedule_inputs& inputs)
+{
+    return inputs.dates_.first_regular_period_start_date_ ||
+                   inputs.dates_.last_regular_period_end_date_
+               ? stub_period_type_enum::NONE
+               : inputs.periods_.stub_period_type_;
+}
+
 /// One unadjusted grid between resolved dates. The accruals, payments, resets and compounding
 /// periods each have their own; frequency_ and roll_convention_ are borrowed for the call.
 struct grid_terms

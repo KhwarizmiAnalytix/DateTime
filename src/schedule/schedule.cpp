@@ -428,9 +428,6 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_inputs& inp
         "lastRegularPeriodEndDate must define a final stub");
     const bool explicit_stubs =
         p.dates_.first_regular_period_start_date_ || p.dates_.last_regular_period_end_date_;
-    DATETIME_CHECK_VALUE(
-        !explicit_stubs || p.periods_.stub_period_type_ == stub_period_type_enum::NONE,
-        "Choose explicit regular boundaries or stubPeriodType, not both");
     if (!p.dates_.explicit_unadjusted_dates_.empty())
     {
         const auto& dates = p.dates_.explicit_unadjusted_dates_;
@@ -459,7 +456,7 @@ std::vector<date> schedule::generate_unadjusted_dates(const schedule_inputs& inp
         p.dates_.last_regular_period_end_date_,
         &*p.periods_.calculation_period_frequency_,
         p.periods_.roll_convention_.get(),
-        p.periods_.stub_period_type_,
+        schedule_detail::stub_period_type(p),
         p.max_periods_});
 }
 

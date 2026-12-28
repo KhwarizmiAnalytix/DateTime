@@ -324,11 +324,10 @@ double year_fraction(const schedule_inputs& inputs,
         }
         else
         {
-            const auto& step = *frequency_terms;
-            const bool  backwards =
-                initial &&
-                inputs.periods_.stub_period_type_ != stub_period_type_enum::SHORT_FINAL &&
-                inputs.periods_.stub_period_type_ != stub_period_type_enum::LONG_FINAL;
+            const auto& step      = *frequency_terms;
+            const bool  backwards = initial &&
+                                   stub_period_type(inputs) != stub_period_type_enum::SHORT_FINAL &&
+                                   stub_period_type(inputs) != stub_period_type_enum::LONG_FINAL;
             const auto anchor =
                 backwards ? period.unadjusted_end_date_ : period.unadjusted_start_date_;
             auto current = anchor;
@@ -568,7 +567,7 @@ std::vector<std::pair<std::size_t, std::size_t>> payment_groups(const schedule_i
         "Payment frequency must be an integral multiple of the calculation frequency");
     std::optional<date> regular_start = inputs.dates_.first_regular_period_start_date_;
     std::optional<date> regular_end   = inputs.dates_.last_regular_period_end_date_;
-    auto                stub          = inputs.periods_.stub_period_type_;
+    auto                stub          = stub_period_type(inputs);
     if (inputs.dates_.first_payment_date_ || inputs.dates_.last_regular_payment_date_)
     {
         const bool in_advance =
@@ -1190,9 +1189,8 @@ business_day_convention_roll_day anchor_roll_convention(const schedule_inputs& i
     const auto& accrual = inputs.periods_.calculation_period_frequency_;
     if (!accrual || frequency(*accrual).first)
     {
-        const bool backwards =
-            inputs.periods_.stub_period_type_ == stub_period_type_enum::SHORT_INITIAL ||
-            inputs.periods_.stub_period_type_ == stub_period_type_enum::LONG_INITIAL;
+        const bool backwards = stub_period_type(inputs) == stub_period_type_enum::SHORT_INITIAL ||
+                               stub_period_type(inputs) == stub_period_type_enum::LONG_INITIAL;
         const auto                       anchor = backwards ? periods.back().unadjusted_end_date_
                                                             : inputs.dates_.first_regular_period_start_date_.value_or(
                                             periods.front().unadjusted_start_date_);

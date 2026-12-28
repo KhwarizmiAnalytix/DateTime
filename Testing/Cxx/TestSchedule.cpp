@@ -126,7 +126,56 @@ TEST(Schedule, ExplicitInitialAndFinalStubBoundaries)
     EXPECT_EQ(dt::schedule(p).unadjusted_dates(),
         (std::vector<dt::date>{
             {2024, 1, 10}, {2024, 3, 31}, {2024, 6, 30}, {2024, 9, 30}, {2024, 12, 10}}));
-    p.stub_period_type_ = dt::stub_period_type_enum::SHORT_INITIAL;
+}
+
+TEST(Schedule, StatedRegularBoundariesWinOverTheStubType)
+{
+    using enum dt::stub_period_type_enum;
+    // An ICMA stub counts nominal periods from its regular side; the first one, from 10 January
+    // to 31 March, is 81 days of the 91 between 31 December and 31 March, a quarter of a year.
+    auto p = parameters({2024, 1, 10}, {2024, 12, 10});
+    p.day_count_fraction_ =
+        dt::util::make_ptr_const<dt::day_count_fraction>(dt::day_count_fraction_enum::ACT_ACT_ICMA);
+    p.first_regular_period_start_date_       = dt::date(2024, 3, 31);
+    p.payments_.emplace().payment_frequency_ = dt::tenor("6M");
+    // The regular periods must then reach the end: a stub type does not supply a missing boundary.
+    for (const auto stub : {NONE, SHORT_INITIAL, LONG_INITIAL, SHORT_FINAL, LONG_FINAL})
+    {
+        p.stub_period_type_ = stub;
+        EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
+    }
+    p.last_regular_period_end_date_ = dt::date(2024, 9, 30);
+    p.stub_period_type_             = NONE;
+    // 10 January is off the month-end compounding grid, so the first end is stated.
+    p.compounding_                       = true;
+    p.compounding_frequency_             = dt::tenor("1M");
+    p.first_compounding_period_end_date_ = dt::date(2024, 1, 31);
+    const dt::schedule expected(p);
+    EXPECT_DOUBLE_EQ(expected.periods().front().year_fraction_, 81.0 / 91.0 / 4.0);
+    for (const auto stub : {SHORT_INITIAL, LONG_INITIAL, SHORT_FINAL, LONG_FINAL})
+    {
+        p.stub_period_type_ = stub;
+        const dt::schedule value(p);
+        EXPECT_EQ(value.unadjusted_dates(), expected.unadjusted_dates());
+        for (std::size_t i = 0; i < value.periods().size(); ++i)
+        {
+            EXPECT_EQ(value.periods()[i].is_stub_, expected.periods()[i].is_stub_);
+            EXPECT_EQ(value.periods()[i].year_fraction_, expected.periods()[i].year_fraction_);
+        }
+        ASSERT_EQ(value.payments().size(), expected.payments().size());
+        for (std::size_t i = 0; i < value.payments().size(); ++i)
+        {
+            EXPECT_EQ(value.payments()[i].period_count_, expected.payments()[i].period_count_);
+        }
+        ASSERT_EQ(value.compounding_periods().size(), expected.compounding_periods().size());
+        for (std::size_t i = 0; i < value.compounding_periods().size(); ++i)
+        {
+            EXPECT_EQ(value.compounding_periods()[i].unadjusted_end_date_,
+                expected.compounding_periods()[i].unadjusted_end_date_);
+        }
+    }
+    // An unknown stub type is still an error.
+    p.stub_period_type_ = static_cast<dt::stub_period_type_enum>(-1);
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 

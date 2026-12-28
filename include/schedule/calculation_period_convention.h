@@ -21,7 +21,9 @@ struct calculation_period_convention
     /// FpML rollConvention: places the regular dates, which the other rules then adjust.
     /// Null means no rolling (NONE). Use business_day_convention::from_string for EOM, IMM, etc.
     ptr_const<business_day_convention> roll_convention_;
-    stub_period_type_enum              stub_period_type_ = stub_period_type_enum::NONE;
+    /// Where an irregular remainder goes. Ignored when schedule_dates states a regular boundary,
+    /// which already places the stubs.
+    stub_period_type_enum stub_period_type_ = stub_period_type_enum::NONE;
     /// FpML calculationPeriodDatesAdjustments. Null means UNADJUSTED.
     ptr_const<business_day_convention> calculation_period_dates_roll_convention_;
     /// FpML effectiveDate/dateAdjustments. Null means not set (falls back to

@@ -271,7 +271,7 @@ Class and struct data members, including public configuration fields, end in
 | `calculationPeriodFrequency` | `calculation_period_frequency_ = tenor("3M")`, etc. |
 | Frequency `T` | Leave `calculation_period_frequency_` unspecified |
 | `rollConvention` | `roll_convention_` |
-| `stubPeriodType` | `stub_period_type_`: `NONE`, `SHORT_INITIAL`, `LONG_INITIAL`, `SHORT_FINAL`, `LONG_FINAL` |
+| `stubPeriodType` | `stub_period_type_`: `NONE`, `SHORT_INITIAL`, `LONG_INITIAL`, `SHORT_FINAL`, `LONG_FINAL`; ignored when a regular boundary is stated |
 | `firstPeriodStartDate` | `first_period_start_date_` and its optional adjustment |
 | `firstRegularPeriodStartDate` | `first_regular_period_start_date_` |
 | `lastRegularPeriodEndDate` | `last_regular_period_end_date_` |
@@ -324,8 +324,9 @@ Short/long initial stubs generate backwards from termination; final stubs
 generate forwards from the start. A long stub absorbs the adjacent regular
 period only when there is an irregular remainder. Alternatively, explicit
 regular-start/end dates can specify initial and final stubs together. Explicit
-boundaries must enclose at least one regular period, and cannot be mixed with
-`stub_period_type_`. With `NONE`, an irregular remainder is an error; stubs are never
+boundaries must enclose at least one regular period. They win over
+`stub_period_type_`, which is then ignored everywhere, including ICMA nominal periods,
+payment grouping and compounding. With `NONE`, an irregular remainder is an error; stubs are never
 introduced silently. `first_period_start_date_` can precede the effective date.
 `max_periods_` bounds generation work and output size, with a default of 100,000.
 
