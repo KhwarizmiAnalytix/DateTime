@@ -416,20 +416,6 @@ void test_holidays_list_function()
     }
 }
 
-/**
- * @brief Test the TestingDataSerializer::createCalendar function for all available calendars
- *
- * Creates calendars for all available calendar entries using TestingDataSerializer::createCalendar
- * and verifies that they are created successfully and recognize holidays correctly.
- */
-
-/**
- * @brief Test the currency-to-calendar mapping
- *
- * Tests the currency-to-calendar mapping using TestingDataSerializer::currencyCalendarMapping
- * and verifies that the mapping works correctly with createCalendar.
- */
-
 }  // namespace
 
 /**

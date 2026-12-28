@@ -55,8 +55,6 @@ public:
      */
     DATETIME_API business_day_convention_roll_nth_weekday(int n, std::chrono::weekday weekday);
 
-private:
-public:
     /**
      * @brief Returns the date of the nth specified day of the week of the month of the base date.
      *
@@ -95,12 +93,10 @@ private:
      */
     void initialize() { validate(); }
 
-    // Default constructor for serialization
-    business_day_convention_roll_nth_weekday() = default;
-
     /**
      * @brief Default constructor for serialization support.
      */
+    business_day_convention_roll_nth_weekday() = default;
 
     /**
      * @brief The occurrence number (1-5).
