@@ -656,6 +656,8 @@ void build_resets_per_period(const schedule_inputs& inputs,
             "Month-based resets require a month-based calculation period frequency");
         divided = !accrual || !same_frequency(*reset.reset_frequency_, *accrual);
     }
+    const auto* reset_dates_roll_convention =
+        inherited_roll_convention(reset.reset_dates_roll_convention_, inputs);
     std::size_t                        observations = 0;
     std::vector<std::pair<date, date>> intervals;
     for (std::size_t i = 0; i < periods.size(); ++i)
@@ -673,9 +675,8 @@ void build_resets_per_period(const schedule_inputs& inputs,
                 !combine && accrual ? inputs.periods_.roll_convention_.get() : nullptr);
             for (auto& value : dates)
             {
-                value = reset.reset_dates_roll_convention_
-                            ? reset.reset_dates_roll_convention_->adjust(value)
-                            : value;
+                value = reset_dates_roll_convention ? reset_dates_roll_convention->adjust(value)
+                                                    : value;
             }
             if (combine && dates.front() != dates.back())
             {
@@ -701,9 +702,8 @@ void build_resets_per_period(const schedule_inputs& inputs,
         {
             DATETIME_CHECK_VALUE(
                 ++observations <= inputs.max_periods_, "Reset schedule exceeds max_periods");
-            const auto reset_date =
-                adjust(reset.reset_dates_roll_convention_, in_advance ? start : end);
-            auto fixing = adjust(reset.fixing_roll_convention_, reset_date);
+            const auto reset_date = adjust(reset_dates_roll_convention, in_advance ? start : end);
+            auto       fixing     = adjust(reset.fixing_roll_convention_, reset_date);
             if (i == 0 && period.reset_periods_.empty())
             {
                 if (inputs.dates_.initial_fixing_date_)
@@ -894,6 +894,8 @@ void build_resets(const schedule_inputs& inputs, std::vector<calculation_period>
             }
         }
     }
+    const auto* reset_dates_roll_convention =
+        inherited_roll_convention(reset.reset_dates_roll_convention_, inputs);
     // Sorted by reset date. Adjusted resets normally ascend, so a new one is appended.
     std::vector<std::pair<date, date>> known_fixings;
     std::size_t                        observations      = 0;
@@ -951,7 +953,7 @@ void build_resets(const schedule_inputs& inputs, std::vector<calculation_period>
                 anchor = in_advance ? periods.front().adjusted_start_date_
                                     : periods.back().adjusted_end_date_;
             }
-            const auto reset_date = adjust(reset.reset_dates_roll_convention_, anchor);
+            const auto reset_date = adjust(reset_dates_roll_convention, anchor);
             // Preserve the first fixing (including its override) on duplicate reset dates.
             auto known = known_fixings.end();
             if (!known_fixings.empty() && reset_date <= known_fixings.back().first)
@@ -982,7 +984,7 @@ void build_resets(const schedule_inputs& inputs, std::vector<calculation_period>
                     DATETIME_CHECK_VALUE(valid(fixing), "Initial fixing date is invalid");
                     first_observation = false;
                 }
-                if (reset.reset_dates_roll_convention_)
+                if (reset_dates_roll_convention)
                 {
                     known_fixings.insert(known, {reset_date, fixing});
                 }

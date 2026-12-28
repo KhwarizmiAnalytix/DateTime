@@ -348,6 +348,22 @@ business-day fixing offset and fixing adjustment. A separate reset frequency
 can produce several observation intervals within one accrual. Fixed legs can omit resets
 entirely; legs without payment configuration generate accruals only.
 
+### Unstated adjustments
+
+One rule covers every adjustment left null: it inherits
+`calculation_period_dates_roll_convention_`.
+
+| Field | Null means | Stated `NONE` means |
+| --- | --- | --- |
+| `effective_date_roll_convention_`, `termination_date_roll_convention_`, `first_period_start_date_roll_convention_` | The accrual rule | Unadjusted |
+| `payment_dates_roll_convention_`, `reset_dates_roll_convention_` | The accrual rule | Unadjusted |
+| `fixing_roll_convention_`, exchange and cut-off rules, relative-date rules | No move | No move |
+
+An endpoint stated relative to another date is already adjusted, so it inherits nothing.
+A stated payment offset without an adjustment is complete and inherits nothing either:
+compose it with the adjustment it needs. Build a stated `NONE` with
+`business_day_convention::from_string("NONE")`.
+
 ### Payment and reset adjustment fields
 
 `payment_convention` has two payment offsets because they are different kinds of value:
@@ -374,9 +390,8 @@ no published standard has it:
 - Only Strata `ResetSchedule.businessDayAdjustment` had a matching field.
 
 With `per_calculation_period_`, `reset_dates_roll_convention_` now adjusts the dividing
-boundaries, including the accrual's own ends. Null leaves them unadjusted. When a
-convention states no reset adjustment, the Instruments resolver passes the accrual's
-adjustment instead. Each boundary then becomes a reset date after a second pass of the
+boundaries, including the accrual's own ends. Null inherits the accrual's adjustment.
+Each boundary then becomes a reset date after a second pass of the
 same rule, which changes nothing for the usual conventions (FOLLOWING, MODFOLLOWING,
 PRECEDING).
 

@@ -625,6 +625,8 @@ schedule::schedule(const schedule_inputs& inputs)
         const auto  groups  = schedule_detail::payment_groups(
             p, combined.kept_.empty() ? unadjusted : combined.stated_, combined.kept_, periods_);
         payments_.reserve(groups.size());
+        const auto* payment_dates_roll_convention =
+            schedule_detail::inherited_roll_convention(payment.payment_dates_roll_convention_, p);
         DATETIME_CHECK_VALUE(p.dates_.payment_reference_dates_.empty() ||
                                  p.dates_.payment_reference_dates_.size() == groups.size(),
             "Payment reference dates must contain one date per payment");
@@ -661,9 +663,8 @@ schedule::schedule(const schedule_inputs& inputs)
             DATETIME_CHECK_VALUE(valid(base), "Invalid payment anchor date");
             const auto offset_base =
                 payment.payment_calendar_offset_ ? base + *payment.payment_calendar_offset_ : base;
-            const auto payment_date =
-                do_adjust(payment.payment_dates_roll_convention_.get(), offset_base);
-            const auto                 index = payments_.size();
+            const auto payment_date = do_adjust(payment_dates_roll_convention, offset_base);
+            const auto index        = payments_.size();
             payment_calculation_period output;
             output.first_period_ = first;
             output.period_count_ = group;

@@ -23,7 +23,8 @@ struct payment_convention
     pay_relative_to_enum pay_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_END_DATE;
     /// paymentDaysOffset followed by paymentDatesAdjustments, as one convention.
     /// Build it with business_day_convention_sequence::compose(offset, adjustment).
-    /// Null means no offset and UNADJUSTED.
+    /// Null means no offset and the leg's calculation_period_dates_roll_convention_; a stated NONE
+    /// means UNADJUSTED. A stated offset without an adjustment is complete and inherits nothing.
     ptr_const<business_day_convention> payment_dates_roll_convention_;
     /// Strata PaymentSchedule, instead of a generated payment grid: the existing calculation
     /// periods are grouped. An initial or final stub (is_stub_) is paid alone, and a partial

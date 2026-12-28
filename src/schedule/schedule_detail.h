@@ -19,6 +19,15 @@ inline bool valid(const date& value) noexcept
     return day >= detail::first_day && day <= detail::last_day && date(day) == value;
 }
 
+/// The payment or reset rule @p stated_roll_convention, else the accrual rule. A stated NONE is not
+/// null and so is kept.
+inline const business_day_convention* inherited_roll_convention(
+    const ptr_const<business_day_convention>& stated_roll_convention, const schedule_inputs& inputs)
+{
+    return stated_roll_convention ? stated_roll_convention.get()
+                                  : inputs.periods_.calculation_period_dates_roll_convention_.get();
+}
+
 /// The stub type in force: stated regular boundaries already place the stubs, so they win over it.
 inline stub_period_type_enum stub_period_type(const schedule_inputs& inputs)
 {

@@ -16,7 +16,8 @@ namespace datetime
 struct reset_convention
 {
     pay_relative_to_enum reset_relative_to_ = pay_relative_to_enum::CALCULATION_PERIOD_START_DATE;
-    /// FpML resetDatesAdjustments. Null means UNADJUSTED.
+    /// FpML resetDatesAdjustments. Null means the leg's calculation_period_dates_roll_convention_;
+    /// a stated NONE means UNADJUSTED.
     ptr_const<business_day_convention> reset_dates_roll_convention_;
     /// FpML fixingDates: offset from the adjusted reset date followed by its date
     /// adjustment, as one convention (business_day_convention_sequence::compose).

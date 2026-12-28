@@ -179,6 +179,62 @@ TEST(Schedule, StatedRegularBoundariesWinOverTheStubType)
     EXPECT_THROW((void)dt::schedule(p), std::invalid_argument);
 }
 
+TEST(Schedule, UnstatedPaymentAndResetAdjustmentsInheritTheAccrualRule)
+{
+    const auto cal =
+        dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::SATURDAY_SUNDAY);
+    const auto none = dt::business_day_convention::from_string("NONE");
+    ASSERT_TRUE(none);
+    // 31 March and 30 June 2024 are Sundays, and the endpoints stay on them.
+    auto p = parameters({2024, 3, 31}, {2024, 6, 30});
+    p.calculation_period_dates_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_from_convention>(
+            dt::business_day_convention_enum::FOLLOWING, cal);
+    p.effective_date_roll_convention_   = none;
+    p.termination_date_roll_convention_ = none;
+    auto&      payments                 = p.payments_.emplace();
+    auto&      resets                   = p.resets_.emplace();
+    const auto payment = [&p] { return dt::schedule(p).payments().front().payment_date_; };
+    const auto reset   = [&p]
+    { return dt::schedule(p).periods().front().reset_periods_.front().reset_date_; };
+
+    EXPECT_EQ(
+        dt::schedule(p).adjusted_dates(), (std::vector<dt::date>{{2024, 3, 31}, {2024, 6, 30}}));
+    EXPECT_EQ(payment(), dt::date(2024, 7, 1));
+    EXPECT_EQ(reset(), dt::date(2024, 4, 1));
+    // An unstated fixing offset is no offset, from the inherited reset date.
+    EXPECT_EQ(dt::schedule(p).periods().front().reset_periods_.front().fixing_date_,
+        dt::date(2024, 4, 1));
+
+    // Per accrual, the inherited rule also adjusts the dividing boundaries.
+    resets.per_calculation_period_ = true;
+    resets.reset_frequency_        = dt::tenor("1M");
+    const auto divided             = dt::schedule(p).periods().front().reset_periods_;
+    ASSERT_EQ(divided.size(), 3U);
+    EXPECT_EQ(divided.front().start_date_, dt::date(2024, 4, 1));
+    EXPECT_EQ(divided.back().end_date_, dt::date(2024, 7, 1));
+
+    // A stated NONE does not inherit.
+    payments.payment_dates_roll_convention_ = none;
+    resets.reset_dates_roll_convention_     = none;
+    EXPECT_EQ(payment(), dt::date(2024, 6, 30));
+    EXPECT_EQ(reset(), dt::date(2024, 3, 31));
+    EXPECT_EQ(
+        dt::schedule(p).periods().front().reset_periods_.back().end_date_, dt::date(2024, 6, 30));
+
+    // Neither does a stated offset without an adjustment: 29 June is a Saturday.
+    payments.payment_dates_roll_convention_ =
+        dt::util::make_ptr_const<dt::business_day_convention_offset>(dt::tenor("-1D"));
+    EXPECT_EQ(payment(), dt::date(2024, 6, 29));
+
+    // Without an accrual rule there is nothing to inherit.
+    p.calculation_period_dates_roll_convention_ = nullptr;
+    payments.payment_dates_roll_convention_     = nullptr;
+    resets.reset_dates_roll_convention_         = nullptr;
+    EXPECT_EQ(payment(), dt::date(2024, 6, 30));
+    EXPECT_EQ(reset(), dt::date(2024, 3, 31));
+}
+
 TEST(Schedule, NoImplicitStubsAndRegularAnchorMustMatchRoll)
 {
     EXPECT_THROW(

@@ -24,7 +24,8 @@ struct calculation_period_convention
     /// Where an irregular remainder goes. Ignored when schedule_dates states a regular boundary,
     /// which already places the stubs.
     stub_period_type_enum stub_period_type_ = stub_period_type_enum::NONE;
-    /// FpML calculationPeriodDatesAdjustments. Null means UNADJUSTED.
+    /// FpML calculationPeriodDatesAdjustments. Null means UNADJUSTED. Every endpoint, payment and
+    /// reset adjustment left null inherits it.
     ptr_const<business_day_convention> calculation_period_dates_roll_convention_;
     /// FpML effectiveDate/dateAdjustments. Null means not set (falls back to
     /// calculation_period_dates_roll_convention_).
