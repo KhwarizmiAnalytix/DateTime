@@ -589,10 +589,9 @@ The resolved schedule API additionally supports payment stubs and all FpML payme
 anchor types, relative-date chains, daily/weekly reset observations and cut-offs,
 calculation-period FX resets, independent principal settlement dates, compounding
 subperiods and schedule-dependent day counts. These controls target FpML 5.13
-Confirmation date terms. The optional `DateTime::Fpml` component adds a production
-XML reader, the official 5.13 Recommendation 2 Confirmation schemas, typed-reference
-checks and implemented business rules. Complete business-rule coverage remains
-unfinished; `validation_report::fully_valid()` does not certify partial coverage.
+Confirmation date terms. The optional `DateTime::Fpml` component converts FpML
+codes and standalone adjustment sections. Callers supply resolved schedule
+parameters; DateTime does not read a Confirmation document.
 See the [C++ example, FpML field mapping and supported rules](docs/swap-schedules.md).
 
 ## Linting

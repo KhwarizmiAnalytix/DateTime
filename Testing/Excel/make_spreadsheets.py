@@ -289,16 +289,21 @@ def day_counts() -> Workbook:
         "from ACT/360", '=DT.DAY_COUNT_FRACTION.FROM_STRING("ACT/360")'
     )
 
-    # Both Excel names, with and without the optional context
-    for name in ("DT.YEARFRAC", "DT.DAY_COUNT_FRACTION.FRACTION"):
-        book.test(f"{name}: two dates", f"{name}({act360},{start},{end})", days / 360)
-        book.test(
-            f"{name}: blank context", f"{name}({act360},{start},{end},)", days / 360
-        )
-        book.test(
-            f"{name}: reversed dates", f"{name}({act360},{end},{start})", -days / 360
-        )
-        book.test(f"{name}: equal dates", f"{name}({act360},{start},{start})", 0)
+    # DT.YEARFRAC is fraction() in Excel, with and without the optional context
+    book.test(
+        "DT.YEARFRAC: two dates", f"DT.YEARFRAC({act360},{start},{end})", days / 360
+    )
+    book.test(
+        "DT.YEARFRAC: blank context",
+        f"DT.YEARFRAC({act360},{start},{end},)",
+        days / 360,
+    )
+    book.test(
+        "DT.YEARFRAC: reversed dates",
+        f"DT.YEARFRAC({act360},{end},{start})",
+        -days / 360,
+    )
+    book.test("DT.YEARFRAC: equal dates", f"DT.YEARFRAC({act360},{start},{start})", 0)
     book.test(
         "FROM_STRING object", f"DT.YEARFRAC({from_text},{start},{end})", days / 360
     )
@@ -364,13 +369,14 @@ def day_counts() -> Workbook:
     maturity = book.setup(
         "maturity context", f'=DT.DAY_COUNT_CONTEXT.MAKE("maturity_date",{feb})'
     )
-    for name in ("DT.YEARFRAC", "DT.DAY_COUNT_FRACTION.FRACTION"):
-        book.test(f"{name}: 30E/360 ISDA", f"{name}({isda},{jan31},{feb})", 30 / 360)
-        book.test(
-            f"{name}: 30E/360 ISDA at maturity",
-            f"{name}({isda},{jan31},{feb},{maturity})",
-            29 / 360,
-        )
+    book.test(
+        "DT.YEARFRAC: 30E/360 ISDA", f"DT.YEARFRAC({isda},{jan31},{feb})", 30 / 360
+    )
+    book.test(
+        "DT.YEARFRAC: 30E/360 ISDA at maturity",
+        f"DT.YEARFRAC({isda},{jan31},{feb},{maturity})",
+        29 / 360,
+    )
 
     # ACT/ACT ICMA needs the coupon periods
     icma = rule("ACT_ACT_ICMA")
@@ -386,14 +392,19 @@ def day_counts() -> Workbook:
     p0 = book.setup("coupon date", D(2025, 7, 15))
     p1 = book.setup("next coupon date", D(2026, 1, 15))
     p2 = book.setup("coupon date after", D(2026, 7, 15))
-    for name in ("DT.YEARFRAC", "DT.DAY_COUNT_FRACTION.FRACTION"):
-        book.test(
-            f"{name}: ICMA one period", f"{name}({icma},{p1},{p2},{semiannual})", 0.5
-        )
-        book.test(
-            f"{name}: ICMA two periods", f"{name}({icma},{p0},{p2},{semiannual})", 1
-        )
-        book.test(f"{name}: ICMA without context", f"{name}({icma},{p1},{p2})", ERROR)
+    book.test(
+        "DT.YEARFRAC: ICMA one period",
+        f"DT.YEARFRAC({icma},{p1},{p2},{semiannual})",
+        0.5,
+    )
+    book.test(
+        "DT.YEARFRAC: ICMA two periods",
+        f"DT.YEARFRAC({icma},{p0},{p2},{semiannual})",
+        1,
+    )
+    book.test(
+        "DT.YEARFRAC: ICMA without context", f"DT.YEARFRAC({icma},{p1},{p2})", ERROR
+    )
 
     book.test(
         "Unknown day count name",

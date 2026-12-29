@@ -1,9 +1,1 @@
 # Data contracts for lint-tool. Keep the original delimiters and reference bytes.
-xml_manifests = ["Testing/Reference/fpml/validation/manifest.tsv"]
-
-[pins]
-"src/fpml/embedded_schemas.inc" = "2feb88078b8fa7488e0caf78edfce806b64326286f73f6e3b86968556cf9a773"
-"src/fpml/schema_model.inc" = "da6fc46d82afdd1ee637c0b980860cf2129c676f9a0ee16cfa6a714c110eda00"
-
-[tables]
-"Testing/Reference/fpml/validation/manifest.tsv" = 4

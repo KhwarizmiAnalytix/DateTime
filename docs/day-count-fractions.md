@@ -36,7 +36,8 @@ dates produce zero except for the fixed-ratio conventions `B_1_1`, `B_1_2` and
 day-31 roll can make an equal date on the 31st return `1/360`.
 
 In Python and Java, use `fraction(start, end)` or pass a `DayCountContext`
-as the third argument. Excel's `DT.YEARFRAC` accepts a blank context.
+as the third argument. Excel exposes the same overloads as `DT.YEARFRAC`,
+which accepts a blank context.
 For ACT/ACT ICMA, supply a context with a positive coupon
 frequency and nominal reference periods covering the accrual.
 
@@ -173,7 +174,7 @@ call without context throws.
 
 `fpml/conventions.h` (target `DateTime::Fpml`) converts between FpML
 day-count-fraction codes and `day_count_fraction_enum`, in both directions,
-accepting exact codes only. The FpML document reader uses it.
+accepting exact codes only.
 
 | FpML code | Enum |
 | --- | --- |

@@ -60,22 +60,6 @@ public:
     DATETIME_API double fraction(
         const date& start, const date& end, const day_count_context& context) const;
 
-    // Excel also offers both overloads of fraction() as DT.YEARFRAC. A method has one Excel
-    // name, so these forward; without them only DT.DAY_COUNT_FRACTION.FRACTION exists.
-
-    /// Year fraction from start to end; negative when end is earlier.
-    double year_fraction(const date& start, const date& end) const { return fraction(start, end); }
-
-    /**
-     * @brief Year fraction from @p start to @p end; negative when @p end is earlier.
-     *
-     * @param context Coupon terms of the accrual; required by ACT/ACT ICMA.
-     */
-    double year_fraction(const date& start, const date& end, const day_count_context& context) const
-    {
-        return fraction(start, end, context);
-    }
-
     day_count_fraction_enum type() const noexcept { return type_; }
 
     /**

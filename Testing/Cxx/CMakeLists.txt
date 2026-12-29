@@ -12,7 +12,6 @@ list(APPEND test_sources ../Integration/TestHolidayGeneratorsMarket.cpp
 )
 if(NOT DATETIME_ENABLE_FPML)
   list(REMOVE_ITEM test_sources
-       "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlDocument.cpp"
        "${CMAKE_CURRENT_SOURCE_DIR}/TestFpmlConventions.cpp"
   )
 endif()
@@ -99,6 +98,19 @@ set_property(
   PROPERTY TEST_INCLUDE_FILES
            "${CMAKE_CURRENT_BINARY_DIR}/DateTimeTestLabels.cmake"
 )
+
+add_executable(BenchmarkDateTime BenchmarkDateTime.cpp)
+target_include_directories(
+  BenchmarkDateTime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.."
+)
+target_link_libraries(BenchmarkDateTime PRIVATE DateTime::DateTime)
+datetime_apply_options(BenchmarkDateTime)
+set_target_properties(
+  BenchmarkDateTime PROPERTIES CXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY
+                                                  "${CMAKE_BINARY_DIR}/bin"
+)
+datetime_target_apply_cache(BenchmarkDateTime)
+datetime_target_apply_lto(BenchmarkDateTime)
 
 if(KHWARIZMI_ENABLE_PROFILER)
   add_executable(ProfileDateTime ProfileDateTime.cpp)

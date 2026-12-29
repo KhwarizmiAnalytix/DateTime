@@ -13,17 +13,18 @@
 #include "schedule/schedule.h"
 #include "tenor/tenor.h"
 #ifdef DATETIME_EXAMPLE_FPML
-#include "fpml/document.h"
+#include "fpml/conventions.h"
 #endif
 
 int main()
 try
 {
 #ifdef DATETIME_EXAMPLE_FPML
-    const datetime::fpml::document xml(
-        R"(<dataDocument xmlns="http://www.fpml.org/FpML-5/confirmation" fpmlVersion="5-13"/>)");
-    if (!xml.validate().schema_valid_)
+    if (datetime::fpml::business_day_convention_from_fpml("MODFOLLOWING") !=
+        datetime::business_day_convention_enum::MODIFIED_FOLLOWING)
+    {
         return 1;
+    }
 #endif
     using namespace datetime;
     const auto      from = ::datetime::date(2026, 11, 16);

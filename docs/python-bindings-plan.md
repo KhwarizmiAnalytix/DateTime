@@ -92,7 +92,7 @@ Other Python goals include keyword arguments for plain structs
 | Day count name of a type: `to_string` | Annotate, with a clearer name, because Python puts it at module level |
 | Date tools: month ends, nth weekday, leap days | Small free functions, because a C++ `date` is a `datetime.date` in Python |
 | Schedules: 11 structs, 4 enums, builder, `schedule` | Annotate, after step 2 |
-| FpML reading | Last, and optional: it adds libxml2 to the wheel |
+| FpML conventions | Last, and optional: it adds libxml2 to the wheel |
 
 Schedules were tried in a scratch copy with the three gaps worked around. All 13 Strata reference
 swap schedules came out right from Python: dates, payments, fixings and year fractions. The

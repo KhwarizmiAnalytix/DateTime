@@ -59,7 +59,7 @@ These differences are small relative to the main gains. The automatic ICMA case 
 - **Business days.** [Combined calendars](../src/calendar/calendar_combination.h#L20) check the current members on each query. Exact built-in singles with the same weekend rule use one calendar's week count, then correct for holidays. For two members the code merges only the sorted holidays in the requested interval. [Long shifts](../src/calendar/calendar_combination.h#L118) jump whole weeks and finish on a business day. Short shifts still step directly. Mixed weekends, nested combinations, subclasses and script calendars retain their existing virtual behavior.
 - **Schedules.** [ACT/ACT ICMA](../src/schedule/schedule_extensions.cpp#L243) validates the entire supplied grid on the first accrual. Later periods binary-search the overlapping slice. For P periods, R references and K total overlaps, this reduces O(P × R) work to O(R + P log R + K). [Daily resets](../src/schedule/schedule_extensions.cpp#L634) reuse interior anchors, reserve output, and remember the last fixing for ordered observations. Custom reset adjustments retain a map because they can repeat a date out of order.
 - **Text.** [ISO parsing](../src/date.cpp#L575) reads numeric fields directly and validates the calendar and clock. [Formatting and validation](../src/date.cpp#L675) avoid streams and regex compilation on standard ISO operations. The strict validator and the broader parser still accept different forms. Offsets remain unapplied and fractional seconds are discarded by the parser. Custom formats and years outside 0000–9999 keep the generic formatter.
-- **FpML.** [Business rules](../src/fpml/rules.cpp#L285) resolve the schema type ancestry once per node. [Rule shared-11](../src/fpml/rules.cpp#L441) walks each trade's own subtree. Schema validation and reference checks still run.
+- **FpML.** The Confirmation XML reader measured in that session has since been removed. The remaining `DateTime::Fpml` component converts codes and standalone adjustment sections.
 - **Lookup and hashing.** [Simple registry expressions](../src/calendar/calendar_registry.cpp#L171) avoid allocating a full expression tree. Registry replacements stay visible. [Calendar hashing](../src/day_count_fraction/day_count_fraction.cpp#L617) computes the holiday hash on first use. Concurrent readers share it via an atomic. Copy and assignment start with an empty cache. The first hash still traverses the holidays.
 
 **Compatibility.** Public method signatures are unchanged. Private storage in [calendar_single](../include/calendar/calendar_single.h#L208) changed. Rebuild C++ consumers, bindings and add-ins together before distribution. No installed binaries were replaced.
@@ -70,7 +70,7 @@ The [standalone benchmark](../Testing/Cxx/BenchmarkDateTime.cpp) was compiled tw
 
 Each executable calibrated batches to at least 6 ms and reported the median of seven timed batches using `steady_clock`. Three paired runs on Windows used the same logical processor (16), reversing the execution order for the middle pair. For each build the main result is the median of those three process medians. Setup is excluded except where named. Schedule timings include destruction. These are warmed, single-threaded measurements. They do not establish application-wide throughput, cold schema initialization, Excel recalculation time or production latency percentiles.
 
-- The [published FpML example](../Testing/Reference/fpml/ird-ex30-fpml-5-13.xml) is schema-valid with the expected `ird-57` diagnostic. For leg generation the benchmark follows [the repository test](../Testing/Cxx/TestFpmlDocument.cpp#L40), setting the roll to day 2 and removing supplied cashflows. Reading includes parsing, validation, mapping, both schedules and checks for 4 fixed periods, 8 floating periods, 4 floating payments and 24 observations. Both centres use weekend-only calendars. The 16-trade validation workload repeats the corrected trade with unique local IDs and shared parties. It reuses an already parsed document.
+- The measured session also timed Confirmation XML validation and swap-leg reading from the published FpML 5.13 example. Those workloads left the harness when the Confirmation XML reader was removed.
 - Quarterly schedules start 2 January 2026 with no payment or roll rules. The two Saturday/Sunday calendars each use 396 synthetic holidays from 2025–2057 with four shared dates per year. BUS/252 uses the actual sequence in both builds. Daily resets use the same single calendar in both builds, without BUS/252. The full ICMA grid has one nominal interval per quarter.
 - The timestamp batch validates, parses, formats and checks 4,096 different inputs created before timing. The individual string microbenchmarks repeat a fixed input. Regex costs are particularly sensitive to the standard library implementation.
 
@@ -87,21 +87,11 @@ Each executable calibrated batches to at least 6 ms and reported the median of s
 Run the following from a DateTime checkout in an x64 Visual Studio Developer PowerShell with Ninja. For a baseline, use a separate checkout at `e172a62` and point `$harness` at the same benchmark source in the updated checkout. Build each version against its own headers and libraries. The local runs supplied existing pinned dependency trees through `FETCHCONTENT_SOURCE_DIR_GOOGLETEST`, `FETCHCONTENT_SOURCE_DIR_DATETIME_TINYXML2` and `FETCHCONTENT_SOURCE_DIR_DATETIME_LIBXML2`. The commands below allow CMake to resolve them normally.
 
 ```powershell
-$harness = (Resolve-Path Testing/Cxx/BenchmarkDateTime.cpp).Path
-$fixture = (Resolve-Path Testing/Reference/fpml/ird-ex30-fpml-5-13.xml).Path
-$headers = (Resolve-Path include).Path
 python3 Scripts/setup.py --help
 python3 Scripts/setup.py config.build.test.release --build-dir build-perf --compiler msvc --generator Ninja --shared=OFF --parallel 5 --cache-backend none -- -DKHWARIZMI_ENABLE_LOGGING=OFF
 if ($LASTEXITCODE -ne 0) { throw 'Build or tests failed' }
-Push-Location build-perf
-try {
-    cl /nologo /std:c++20 /Zc:__cplusplus /EHsc /MD /O2 /DNDEBUG /DDATETIME_STATIC_DEFINE /utf-8 "/I$headers" $harness DateTimeFpml.lib lib/DateTime.lib _deps/datetime_libxml2-build/libxml2s.lib bcrypt.lib /Fe:assess.exe
-    if ($LASTEXITCODE -ne 0) { throw 'Benchmark build failed' }
-    .\assess.exe $fixture
-    if ($LASTEXITCODE -ne 0) { throw "Benchmark failed with exit code $LASTEXITCODE" }
-} finally {
-    Pop-Location
-}
+.\build-perf\bin\BenchmarkDateTime.exe
+if ($LASTEXITCODE -ne 0) { throw "Benchmark failed with exit code $LASTEXITCODE" }
 ```
 
 The benchmark is standalone and adds no timing threshold to the unit tests. The measured sessions set the benchmark shell's processor affinity to mask 65536 before launching both versions. Use the same available logical processor on the target system.

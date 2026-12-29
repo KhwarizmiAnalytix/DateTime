@@ -4,8 +4,3 @@
 *.bazel text eol=lf
 *.BUILD text eol=lf
 MODULE.bazel.lock text eol=lf
-
-# Preserve the reference bytes validated by lint-tool.
-Testing/Reference/fpml/validation/*.xml text eol=lf
-src/fpml/embedded_schemas.inc text eol=lf
-src/fpml/schema_model.inc text eol=lf

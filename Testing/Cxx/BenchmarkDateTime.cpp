@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
 
 // Standalone release benchmark. See docs/performance-review.md for build and run commands.
-#include "Testing/schedule_terms.h"
 #include "business_day_convention/business_day_convention_from_convention.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
@@ -10,13 +9,11 @@
 #include "calendar/calendar_union.h"
 #include "date.h"
 #include "day_count_fraction/day_count_fraction.h"
-#include "fpml/document.h"
 #include "schedule/schedule.h"
+#include "schedule_terms.h"
 #include <algorithm>
 #include <chrono>
-#include <fstream>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -49,129 +46,10 @@ template <class F> void measure(const std::string& label, F f)
     std::cout << label << " " << samples[3] << " ns [" << samples.front() << "," << samples.back()
               << "] n=" << n << " sum=" << sum << '\n';
 }
-// Apply the same two edits as TestFpmlDocument's corrected_fixture.
-void benchmark_swap(const char* path)
-{
-    std::ifstream      file(path);
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    auto xml = buffer.str();
-    if (xml.empty())
-    {
-        throw std::runtime_error("Missing FpML 5.13 input");
-    }
-    fpml::read_options options;
-    auto               cal = std::make_shared<calendar_single>(weekend_enum::SATURDAY_SUNDAY);
-    options.calendars_     = {{"GBLO", cal}, {"USNY", cal}};
-    auto validate          = [&](int)
-    { return fpml::document(xml, options).validate().diagnostics_.size(); };
-    auto report = fpml::document(xml, options).validate();
-    if (!report.schema_valid_ ||
-        std::none_of(report.diagnostics_.begin(),
-            report.diagnostics_.end(),
-            [](const auto& diagnostic) { return diagnostic.rule_id_ == "ird-57"; }))
-    {
-        throw std::runtime_error("Unexpected FpML validation result");
-    }
-    measure("FpML parse and validate", validate);
-    const std::string roll = "<rollConvention>NONE</rollConvention>";
-    for (auto i = xml.find(roll); i != std::string::npos; i = xml.find(roll))
-    {
-        xml.replace(i, roll.size(), "<rollConvention>2</rollConvention>");
-    }
-    const std::string close = "</cashflows>";
-    for (auto i = xml.find("<cashflows>"); i != std::string::npos; i = xml.find("<cashflows>"))
-    {
-        const auto end = xml.find(close, i);
-        if (end == std::string::npos)
-        {
-            throw std::runtime_error("Missing cashflows end tag");
-        }
-        xml.erase(i, end + close.size() - i);
-    }
-    auto build_legs = [&](int)
-    {
-        const auto legs = fpml::document(xml, options).read_swap_legs();
-        if (legs.size() != 2)
-        {
-            throw std::runtime_error("Unexpected leg count");
-        }
-        const auto leg_schedule = [](const fpml::swap_leg& leg)
-        {
-            const auto part = [](const auto& rules) { return rules ? &*rules : nullptr; };
-            return schedule(leg.calculation_period_convention_,
-                leg.schedule_dates_,
-                leg.day_count_fraction_.get(),
-                part(leg.payment_convention_),
-                part(leg.reset_convention_),
-                part(leg.fx_reset_convention_),
-                part(leg.principal_exchange_convention_),
-                leg.initial_notional_known_,
-                false,
-                false,
-                leg.compounding_,
-                std::nullopt,
-                leg.max_periods_);
-        };
-        const auto  fixed    = leg_schedule(legs[0]);
-        const auto  floating = leg_schedule(legs[1]);
-        std::size_t resets   = 0;
-        for (const auto& period : floating.periods())
-        {
-            resets += period.reset_periods_.size();
-        }
-        if (fixed.periods().size() != 4 || floating.periods().size() != 8 ||
-            floating.payments().size() != 4 || resets != 24)
-        {
-            throw std::runtime_error("Unexpected swap schedule");
-        }
-        return resets;
-    };
-    measure("FpML read and build both legs", build_legs);
-
-    // Repeat the same corrected trade with unique local IDs. Party references
-    // stay shared across trades, as in a portfolio with common counterparties.
-    const auto  start     = xml.find("<trade>");
-    const auto  end       = xml.find("</trade>") + std::string_view("</trade>").size();
-    const auto  trade     = xml.substr(start, end - start);
-    std::string portfolio = xml.substr(0, start);
-    for (int i = 0; i < 16; ++i)
-    {
-        auto copy = trade;
-        for (const std::string_view key : {" id=\"", " href=\""})
-        {
-            std::size_t pos = 0;
-            while ((pos = copy.find(key, pos)) != std::string::npos)
-            {
-                pos += key.size();
-                if (copy.compare(pos, 5, "party") != 0)
-                {
-                    copy.insert(pos, "t" + std::to_string(i) + "_");
-                }
-            }
-        }
-        portfolio += copy;
-    }
-    portfolio += xml.substr(end);
-    const fpml::document book(portfolio, options);
-    const auto           checked = book.validate();
-    if (!checked.schema_valid_ || !checked.diagnostics_.empty())
-    {
-        throw std::runtime_error("Unexpected portfolio diagnostics");
-    }
-    measure(
-        "FpML validate 16 trades", [&](int) { return book.validate().evaluated_rule_ids_.size(); });
-}
-
 namespace
 {
-int run(int argc, char** argv)
+int run(int, char**)
 {
-    if (argc != 2)
-    {
-        throw std::runtime_error("Supply the path to ird-ex30-fpml-5-13.xml");
-    }
-    benchmark_swap(argv[1]);
     const std::string iso = "2026-12-18", stamp = "2026-12-18T13:24:05";
     for (const auto& s : {iso, stamp})
     {

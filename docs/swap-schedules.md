@@ -3,9 +3,8 @@
 Include `schedule/schedule.h` and construct one `datetime::schedule` for each swap leg.
 The conventions, the dates, period records and enums each have their own header
 under `schedule/`. The implementation lives in `src/schedule/`.
-The generator accepts resolved dates, frequencies, conventions and calendars;
-callers can supply parameters directly or use the optional `DateTime::Fpml`
-XML component described below. Holiday calendars remain caller-supplied.
+The generator accepts resolved dates, frequencies, conventions and calendars.
+Callers supply those parameters directly. Holiday calendars remain caller-supplied.
 Fixed and IBOR legs share the accrual/payment generator; a
 floating leg additionally supplies reset/fixing rules.
 Optional FX reset and principal exchange schedules support MTM cross-currency
@@ -389,11 +388,10 @@ PRECEDING).
 ## FpML 5.13 Confirmation date controls
 
 The target is the resolved swap-leg date components of FpML 5.13 Confirmation.
-The core library generates dates and weights. `DateTime::Fpml` additionally reads
-5.13 Confirmation XML and validates it against the official Recommendation 2
-schemas and implemented semantic checks. Complete business-rule coverage is still
-unfinished. Passing the unit suite is not a claim of 100% FpML conformance.
-The older adapter, which reads XML through the Serialization library, remains local
+The core library generates dates and weights. `DateTime::Fpml` converts FpML
+codes and standalone adjustment sections. Passing the unit suite is not a claim
+of 100% FpML conformance.
+The test adapter, which reads XML through the Serialization library, remains local
 to the tests for the three 5.8 fixtures and the official 5.13 relative-date example.
 
 | FpML term | Public date control |
@@ -508,93 +506,28 @@ Historical business-centre holiday data and monetary rate/notional calculation
 remain external to the date API. Complete FpML business-rule conformance requires
 additional rule implementations and validation beyond the checks below.
 
-## Production FpML XML component
+## FpML conventions component
 
-Include `fpml/document.h` and link `DateTime::Fpml` with CMake or `//:Fpml` with
-Bazel. `DATETIME_ENABLE_FPML=OFF` builds the CMake core without an XML dependency.
+Include `fpml/conventions.h` and link `DateTime::Fpml` with CMake or `//:Fpml`
+with Bazel. `DATETIME_ENABLE_FPML=OFF` builds the CMake core without libxml2.
 The CMake component is enabled by default and exports its own target; libxml2
-2.15.4 is pinned in both build systems. An exact installed package is used when
-available; otherwise CMake fetches the hash-pinned upstream archive. Installed
-static consumers also receive the libxml2 dependency through the package config.
-The Bazel archive/install distribution currently packages the core library;
-use the Bazel `//:Fpml` target directly for XML support.
+2.15.4 is pinned in both build systems because the standalone XML section
+readers parse `businessDayAdjustments`, `dateOffset` and `adjustableDate`.
+An exact installed package is used when available; otherwise CMake fetches the
+hash-pinned upstream archive. Installed static consumers also receive the
+libxml2 dependency through the package config. The Bazel archive/install
+distribution currently packages the core library; use the Bazel `//:Fpml`
+target directly for conventions support.
 
 ```cpp
-#include "fpml/document.h"
-#include "schedule/schedule.h"
+#include "fpml/conventions.h"
 
-datetime::fpml::read_options options;
-options.calendars_["GBLO"] = london_calendar;
-options.calendars_["USNY"] = new_york_calendar;
-datetime::fpml::document input(xml_text, options);
-const auto report = input.validate();
-// schema_valid_ is only the XSD result. Inspect diagnostics_, incomplete_checks_
-// and fully_valid() separately before treating the document as fully validated.
-const auto legs = input.read_swap_legs();
-const auto& leg = legs.front();
-const auto part = [](const auto& rules) { return rules ? &*rules : nullptr; };
-const datetime::schedule dates(leg.calculation_period_convention_,
-    leg.schedule_dates_,
-    leg.day_count_fraction_.get(),
-    part(leg.payment_convention_),
-    part(leg.reset_convention_),
-    part(leg.fx_reset_convention_),
-    part(leg.principal_exchange_convention_),
-    leg.initial_notional_known_,
-    /*combine_equal_adjusted_periods=*/false,
-    /*stub_by_period_length=*/false,
-    leg.compounding_,
-    /*compounding_frequency=*/std::nullopt,
-    leg.max_periods_);
+const auto roll = datetime::fpml::business_day_convention_from_fpml("MODFOLLOWING");
 ```
 
-The reader accepts namespace prefixes, resolves same-document references and
-requires the Confirmation namespace and `fpmlVersion="5-13"`. All 36 XSD files
-from the official release are embedded, retaining their license notices. Input
-schema locations are ignored. XML DTDs and external resources are rejected;
-byte/node/work limits constrain parsing and date generation. Validation copies
-the input tree before XSD processing, so repeated and concurrent validation do
-not modify the indexed document. A private `fpml513:///` libxml2 input scheme
-serves only immutable embedded schemas; caller XML uses a deny-all resource loader.
-
-`read_swap_legs()` returns the conventions and dates of supported parametric swap streams after
-XSD and implemented-rule checks. It maps relative endpoints, endpoint adjustments,
-stubs, payment anchors/lags, reset frequencies/weekly rolls/cutoffs/initial fixings,
-FX fixing/interim settlement rules, notional step dates and compounding dates.
-It rejects missing holiday calendars, unsupported civil-date representations,
-unresolved valuation/pricing schedules, unsupported FX payment-reference
-combinations and cashflows marked `cashflowsMatchParameters=false`. Explicit
-cashflows must not be silently replaced with regenerated dates.
-
-Semantic checks use schema-derived types, including inheritance and `xsi:type`,
-and report FpML rule IDs. Implemented checks cover reference target types,
-shared offset/convention consistency, party/account/reference-bank uniqueness,
-date/time ordering, calculation/payment/reset frequency relationships, payment
-and step-date alignment, stub requirements, early termination and roll restrictions.
-The official 5.13 example is XSD-valid but violates `ird-57` because it uses
-monthly frequency with `NONE` roll. The production test checks that failure and
-uses an explicitly modified parameter-only version for schedule generation.
-
-**Full validation remains unfinished.** `business_rules_complete_` remains false:
-the business-process, messaging and other product rule sets are not implemented
-in full, and the date/grid checks do not cover every representation or context.
-`incomplete_checks_` records this coverage gap. Coding schemes are checked through
-the caller's `coding_scheme_validator_(uri, code)`, which returns `true`/`false`
-for checked values and `nullopt` for unavailable schemes. Scheme defaults come
-from the pinned XSD metadata. The caller must supply authoritative, versioned
-code data; unknown schemes keep `coding_schemes_complete_` false. A document with
-no detected errors is not automatically fully valid.
-
-Regenerate schema/type data and official negative fixtures from the pinned archive:
-
-```sh
-python3 Scripts/embed_fpml_schemas.py confirmation-5-13_xml.zip --negative-tests
-```
-
-The generator verifies the release archive SHA-256 and normalizes whitespace.
-`Testing/Reference/fpml/validation/manifest.tsv` records original and normalized
-checksums. The regression corpus contains 144 active reference/shared/IRD cases;
-its exclusions and source provenance are documented in the fixture README.
+Callers resolve schedule dates, frequencies, conventions and calendars, then
+build `datetime::schedule` themselves. DateTime does not read a Confirmation
+document.
 
 ## Verification
 

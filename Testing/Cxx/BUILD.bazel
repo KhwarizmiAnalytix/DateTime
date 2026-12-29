@@ -10,6 +10,13 @@ cc_test(name = "DateTimeCxxTests", srcs = glob(["Test*.cpp"]) + ["//Testing:inte
 cc_library(name = "binding_annotations_check", srcs = ["binding_annotations_check.cpp"], copts = datetime_copts() + select({"@platforms//os:windows": [], "//conditions:default": ["-Werror=ignored-attributes"]}), local_defines = ["__XSIGMA_WRAP__"], deps = ["//:DateTime"])
 
 cc_binary(
+    name = "BenchmarkDateTime",
+    srcs = ["BenchmarkDateTime.cpp"],
+    copts = datetime_copts(),
+    deps = ["//:DateTime", "//Testing:test_support"],
+)
+
+cc_binary(
     name = "ProfileDateTime",
     srcs = ["ProfileDateTime.cpp"],
     copts = datetime_copts(),

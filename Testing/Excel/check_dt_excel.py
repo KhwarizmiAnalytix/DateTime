@@ -130,6 +130,11 @@ call("DT.CALENDAR.UNREGISTER_CALENDAR", "XLSUN")
 
 # Day counts, BUS/252 equality by content
 act = call("DT.DAY_COUNT_FRACTION.NEW", "ACT/360", cell=(2, 1))
+ok("DT.YEARFRAC" in xl.functions, "Excel exposes fraction() as DT.YEARFRAC")
+ok(
+    "DT.DAY_COUNT_FRACTION.FRACTION" not in xl.functions,
+    "Excel has one name for fraction()",
+)
 yf = call("DT.YEARFRAC", act, day(2026, 1, 1), day(2026, 7, 1))
 ok(abs(yf - 181 / 360) < 1e-12, f"ACT/360 YEARFRAC {yf}")
 ok(

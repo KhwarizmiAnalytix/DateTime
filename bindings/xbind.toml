@@ -59,8 +59,9 @@ day_count_context = ["excel_handle=DayCountContext {time}"]
 "day_count_fraction::day_count_fraction" = ["hide"]
 "day_count_fraction::type" = ["hide"]  # day_count_fraction_enum is not bound
 "day_count_fraction::holiday_list" = ["property"]
-"day_count_fraction::year_fraction(const date &, const date &)" = ["only=excel", "excel=DT.YEARFRAC"]
-"day_count_fraction::year_fraction(const date &, const date &, const day_count_context &)" = ["only=excel", "excel=DT.YEARFRAC"]
+# Excel names fraction() DT.YEARFRAC. Python and Java keep fraction().
+"day_count_fraction::fraction(const date &, const date &)" = ["excel=DT.YEARFRAC"]
+"day_count_fraction::fraction(const date &, const date &, const day_count_context &)" = ["excel=DT.YEARFRAC"]
 
 [python]
 package = "khwarizmi.datetime"
