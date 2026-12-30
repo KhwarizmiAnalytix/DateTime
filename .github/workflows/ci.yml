@@ -12,7 +12,8 @@ concurrency:
 jobs:
   cmake:
     name: CMake / ${{ matrix.os }} / ${{ matrix.shared }} / ${{ matrix.standard }}
-    runs-on: ${{ matrix.os }}
+    # The C++ library on windows-latest needs a newer Clang than the image ships.
+    runs-on: ${{ matrix.os == 'windows-latest' && 'windows-2022' || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -161,9 +162,11 @@ jobs:
         with:
           repository: KhwarizmiAnalytix/XBind
           path: deps/XBind
+      # The mock Excel host loads the add-in, so Python must match its bitness.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.arch }}
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.toolset }}

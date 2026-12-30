@@ -32,20 +32,21 @@ namespace datetime::fpml
 {
 /// FpML BusinessDayConventionEnum -> business_day_convention_enum.
 /// `NotApplicable` throws: it means the adjustment is defined elsewhere.
-DATETIME_NODISCARD DATETIME_API business_day_convention_enum business_day_convention_from_fpml(
+DATETIME_NODISCARD DATETIME_FPML_API business_day_convention_enum business_day_convention_from_fpml(
     std::string_view code);
 
 /// business_day_convention_enum -> FpML BusinessDayConventionEnum.
-DATETIME_NODISCARD DATETIME_API std::string_view to_fpml(business_day_convention_enum convention);
+DATETIME_NODISCARD DATETIME_FPML_API std::string_view to_fpml(
+    business_day_convention_enum convention);
 
 /// FpML day-count-fraction coding scheme -> day_count_fraction_enum.
 /// `ACT/ACT.ISMA` (the scheme's older name) reads as ACT_ACT_ICMA.
-DATETIME_NODISCARD DATETIME_API day_count_fraction_enum day_count_fraction_from_fpml(
+DATETIME_NODISCARD DATETIME_FPML_API day_count_fraction_enum day_count_fraction_from_fpml(
     std::string_view code);
 
 /// day_count_fraction_enum -> FpML day-count-fraction code.
 /// ACT_ACT_ICMA writes `ACT/ACT.ICMA`; ISMA (legacy 30E/360) writes `30E/360`.
-DATETIME_NODISCARD DATETIME_API std::string_view to_fpml(day_count_fraction_enum fraction);
+DATETIME_NODISCARD DATETIME_FPML_API std::string_view to_fpml(day_count_fraction_enum fraction);
 
 /// An FpML BusinessDayAdjustments section, such as <dateAdjustments>,
 /// <calculationPeriodDatesAdjustments> or <paymentDatesAdjustments>.
@@ -68,7 +69,7 @@ struct business_day_adjustments
 /// </dateAdjustments>`. The element name is not checked. Elements must be in
 /// the FpML 5 confirmation namespace or in no namespace. Unknown, repeated or
 /// empty fields throw std::invalid_argument.
-DATETIME_NODISCARD DATETIME_API business_day_adjustments read_business_day_adjustments(
+DATETIME_NODISCARD DATETIME_FPML_API business_day_adjustments read_business_day_adjustments(
     std::string_view xml);
 
 /// Converts a BusinessDayAdjustments section into the business day convention it
@@ -78,7 +79,7 @@ DATETIME_NODISCARD DATETIME_API business_day_adjustments read_business_day_adjus
 /// Throws std::invalid_argument when the convention code is not FpML, a center
 /// has no calendar, an adjusting convention has no centers, or
 /// business_centers_reference_ is still unresolved.
-DATETIME_NODISCARD DATETIME_API ptr_const<business_day_convention> to_business_day_convention(
+DATETIME_NODISCARD DATETIME_FPML_API ptr_const<business_day_convention> to_business_day_convention(
     const business_day_adjustments&                   adjustments,
     const std::map<std::string, ptr_const<calendar>>& calendars);
 
@@ -119,26 +120,26 @@ struct adjustable_date
 /// namespace and strictness rules as read_business_day_adjustments.
 /// RelativeDates fields (periodSkip, scheduleBounds) are rejected. adjustedDate
 /// is a cached result and is ignored.
-DATETIME_NODISCARD DATETIME_API date_offset read_date_offset(std::string_view xml);
+DATETIME_NODISCARD DATETIME_FPML_API date_offset read_date_offset(std::string_view xml);
 
 /// Reads one AdjustableDate section given as standalone XML. adjustedDate is a
 /// cached result and is ignored.
-DATETIME_NODISCARD DATETIME_API adjustable_date read_adjustable_date(std::string_view xml);
+DATETIME_NODISCARD DATETIME_FPML_API adjustable_date read_adjustable_date(std::string_view xml);
 
 /// Converts an Offset-based section into one business day convention. It applies
 /// the shift first, then businessDayConvention on the businessCenters, then
 /// relativeDateAdjustments. Business-day shifts count on the business centers
 /// and need businessDayConvention NONE or none at all. Throws
 /// std::invalid_argument when FpML forbids the section or a calendar is missing.
-DATETIME_NODISCARD DATETIME_API ptr_const<business_day_convention> to_business_day_convention(
+DATETIME_NODISCARD DATETIME_FPML_API ptr_const<business_day_convention> to_business_day_convention(
     const date_offset& offset, const std::map<std::string, ptr_const<calendar>>& calendars);
 
 /// The business day convention of an AdjustableDate: its dateAdjustments.
-DATETIME_NODISCARD DATETIME_API ptr_const<business_day_convention> to_business_day_convention(
+DATETIME_NODISCARD DATETIME_FPML_API ptr_const<business_day_convention> to_business_day_convention(
     const adjustable_date& value, const std::map<std::string, ptr_const<calendar>>& calendars);
 
 /// The AdjustableDate's unadjustedDate after its dateAdjustments.
-DATETIME_NODISCARD DATETIME_API date to_adjusted_date(
+DATETIME_NODISCARD DATETIME_FPML_API date to_adjusted_date(
     const adjustable_date& value, const std::map<std::string, ptr_const<calendar>>& calendars);
 }  // namespace datetime::fpml
 

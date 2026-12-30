@@ -30,7 +30,8 @@ cc_library(
     hdrs = ["include/fpml/conventions.h"],
     copts = datetime_copts(),
     includes = ["include"],
-    local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}),
+    # Always static, also next to a shared DateTime.
+    defines = ["DATETIME_FPML_STATIC"],
     deps = [":DateTime"],
     # Keep libxml2's version file off consumers' C++ <version> search path.
     implementation_deps = ["@libxml2//:xml2"],

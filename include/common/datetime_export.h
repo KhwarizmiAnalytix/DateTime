@@ -44,6 +44,14 @@
 #define DATETIME_IMPORT
 #define DATETIME_HIDDEN
 #endif
+// DateTime::Fpml is a library of its own. A build that links it statically next to
+// a shared DateTime defines DATETIME_FPML_STATIC.
+#if defined(DATETIME_FPML_STATIC)
+#define DATETIME_FPML_API
+#else
+#define DATETIME_FPML_API DATETIME_API
+#endif
+
 #ifndef DATETIME_EXPORT
 #define DATETIME_EXPORT DATETIME_VISIBILITY
 #endif
