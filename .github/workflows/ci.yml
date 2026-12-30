@@ -69,8 +69,11 @@ jobs:
         run: |
           BAZEL_BIN=$(bazel --batch --output_user_root="${{ runner.temp }}/datetime-bazel" info -c dbg bazel-bin)
           echo "DATETIME_PACKAGE=$BAZEL_BIN/datetime_pkg_tar.tar" >> "$GITHUB_ENV"
+      # The package is a dbg build, and MSVC cannot mix debug and release runtimes.
       - name: Verify relocated installed consumer
-        run: python Testing/CMake/verify_integration.py --package="${{ env.DATETIME_PACKAGE }}"
+        run: >-
+          python Testing/CMake/verify_integration.py --config=Debug
+          --package="${{ env.DATETIME_PACKAGE }}"
 
   sanitizer:
     runs-on: ${{ matrix.os }}
@@ -162,11 +165,17 @@ jobs:
         with:
           repository: KhwarizmiAnalytix/XBind
           path: deps/XBind
-      # The mock Excel host loads the add-in, so Python must match its bitness.
+      # The mock Excel host loads the add-in, so it needs a Python of the same bitness.
+      # XBind's generator needs the 64-bit one, set up last to be the default.
+      - uses: actions/setup-python@v5
+        if: matrix.arch == 'x86'
+        id: python_x86
+        with:
+          python-version: '3.12'
+          architecture: x86
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          architecture: ${{ matrix.arch }}
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.toolset }}
@@ -190,7 +199,20 @@ jobs:
       - name: Build
         run: cmake --build build
       - name: Test
+        if: matrix.arch == 'x64'
         run: ctest --test-dir build --output-on-failure
+      - name: Test with the 32-bit mock Excel host
+        if: matrix.arch == 'x86'
+        env:
+          XBIND_MOCK_EXCEL_DIR: ${{ github.workspace }}/deps/XBind/src/xbind/testing
+        run: |
+          ctest --test-dir build --output-on-failure -LE excel
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($check in Get-ChildItem Testing/Excel/check_*.py) {
+            & '${{ steps.python_x86.outputs.python-path }}' $check.FullName `
+              build/xbind/excel/datetime.xll build/xbind/excel
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: datetime-excel-${{ matrix.arch }}
