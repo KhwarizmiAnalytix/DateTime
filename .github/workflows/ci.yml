@@ -62,10 +62,11 @@ jobs:
           python Scripts/setup_bazel.py build.test --batch
           --linkage=${{ matrix.linkage }} --target=//...
           --output-root=${{ runner.temp }}/datetime-bazel
+      # setup_bazel.py builds in dbg mode; bazel-bin differs between modes.
       - name: Locate distribution
         shell: bash
         run: |
-          BAZEL_BIN=$(bazel --batch --output_user_root="${{ runner.temp }}/datetime-bazel" info bazel-bin)
+          BAZEL_BIN=$(bazel --batch --output_user_root="${{ runner.temp }}/datetime-bazel" info -c dbg bazel-bin)
           echo "DATETIME_PACKAGE=$BAZEL_BIN/datetime_pkg_tar.tar" >> "$GITHUB_ENV"
       - name: Verify relocated installed consumer
         run: python Testing/CMake/verify_integration.py --package="${{ env.DATETIME_PACKAGE }}"

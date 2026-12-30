@@ -28,7 +28,11 @@ bazel = importlib.import_module("helpers.bazel")
 
 class CopiedSetupTests(unittest.TestCase):
     def test_flags_use_only_datetime_cmake_options(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()):
+        # Only the flag translation is under test: coverage-tool need not be installed.
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(setup.importlib.util, "find_spec", return_value=Mock()),
+        ):
             flags = setup.DateTimeFlags(
                 setup.parse_args(
                     [
