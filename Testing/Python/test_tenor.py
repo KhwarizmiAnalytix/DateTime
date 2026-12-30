@@ -774,6 +774,7 @@ def test_roll_is_the_only_method_that_adds_a_tenor_to_a_date() -> None:
     assert public(kdt.MarketTenor) == {
         "from_string",
         "hash",
+        "meeting_date",
         "month",
         "month_boundary",
         "settlement_end",
@@ -826,12 +827,12 @@ def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
                 )
                 if takes_date and takes_tenor and gives_date and "->" in signature:
                     takers.add(f"{name}.{member}")
-    # roll adds a tenor to a date. The three methods of a market tenor do not add it:
-    # they find the date a label names (spot, a settlement interval) from inputs that a
-    # label cannot hold, so they take a date, a calendar and a lag. (meeting_date, which
-    # takes a schedule of meetings, stays in C++ with the schedule class.)
+    # roll adds a tenor to a date. The methods of a market tenor do not add it: they find
+    # the date a label names (spot, a settlement interval, a policy meeting) from inputs
+    # that a label cannot hold: a calendar and a lag, or the dates of the meetings.
     assert takers == {
         "BusinessDayConvention.roll",
+        "MarketTenor.meeting_date",
         "MarketTenor.settlement_end",
         "MarketTenor.settlement_start",
         "MarketTenor.spot_date",

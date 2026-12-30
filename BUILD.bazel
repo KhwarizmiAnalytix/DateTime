@@ -22,6 +22,7 @@ cc_library(
     local_defines = select({"//bazel:shared_libs": ["DATETIME_BUILDING_DLL"], "//conditions:default": []}) + select({":profile": ["KHWARIZMI_ENABLE_PROFILER=1"], "//conditions:default": []}),
     deps = ["@logging//:Logging"] if HAS_LOGGING else [],
     implementation_deps = _PROFILER,
+    linkopts = select({"@platforms//os:linux": ["-ldl"], "//conditions:default": []}),
     linkstatic = True,
 )
 cc_library(

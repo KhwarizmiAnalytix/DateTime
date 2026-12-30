@@ -34,6 +34,27 @@ target_compile_definitions(
   PRIVATE
     DATETIME_FPML_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Reference/fpml"
 )
+# A module that TestModulePin.cpp loads, pins and closes.
+if(UNIX)
+  add_library(DateTimePinProbe MODULE pin_probe.cpp
+                                      ../../src/calendar/process_shared.cpp)
+  target_include_directories(DateTimePinProbe PRIVATE ../..)
+  target_compile_features(DateTimePinProbe PRIVATE cxx_std_20)
+  target_link_libraries(DateTimePinProbe PRIVATE ${CMAKE_DL_LIBS})
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT APPLE)
+    # A "unique" symbol would keep the module loaded without any pin.
+    target_compile_options(DateTimePinProbe PRIVATE -fno-gnu-unique)
+  endif()
+  set_target_properties(DateTimePinProbe PROPERTIES CXX_EXTENSIONS OFF
+                                                    CXX_VISIBILITY_PRESET hidden)
+  datetime_target_apply_cache(DateTimePinProbe)
+  add_dependencies(DateTimeCxxTests DateTimePinProbe)
+  target_link_libraries(DateTimeCxxTests PRIVATE ${CMAKE_DL_LIBS})
+  target_compile_definitions(
+    DateTimeCxxTests
+    PRIVATE DATETIME_PIN_PROBE="$<TARGET_FILE:DateTimePinProbe>"
+  )
+endif()
 if(MSVC)
   target_compile_options(DateTimeCxxTests PRIVATE /bigobj)
 endif()

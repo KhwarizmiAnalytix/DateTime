@@ -82,10 +82,12 @@ date calendar_union::next_business_day(const date& date) const
     {
         return date;
     }
-    datetime::date result = calendars_.front()->next_business_day(date);
+    datetime::date result =
+        detail::checked_step(date, calendars_.front()->next_business_day(date), 1);
     for (auto it = std::next(calendars_.begin()); it != calendars_.end(); ++it)
     {
-        const datetime::date candidate = (*it)->next_business_day(date);
+        const datetime::date candidate =
+            detail::checked_step(date, (*it)->next_business_day(date), 1);
         if (candidate.to_sys_days() < result.to_sys_days())
         {
             result = candidate;
@@ -102,10 +104,12 @@ date calendar_union::previous_business_day(const date& date) const
     {
         return date;
     }
-    datetime::date result = calendars_.front()->previous_business_day(date);
+    datetime::date result =
+        detail::checked_step(date, calendars_.front()->previous_business_day(date), -1);
     for (auto it = std::next(calendars_.begin()); it != calendars_.end(); ++it)
     {
-        const datetime::date candidate = (*it)->previous_business_day(date);
+        const datetime::date candidate =
+            detail::checked_step(date, (*it)->previous_business_day(date), -1);
         if (candidate.to_sys_days() > result.to_sys_days())
         {
             result = candidate;
@@ -139,10 +143,9 @@ int calendar_union::number_of_business_days(const date& from_date, const date& t
     }
 
     int count = 0;
-    for (date d = next_business_day(from_date); d.to_sys_days() < to_date.to_sys_days();
-        d       = next_business_day(d + 1))
+    for (date d = from_date; d.to_sys_days() < to_date.to_sys_days(); ++d)
     {
-        ++count;
+        count += is_business_day(d) ? 1 : 0;
     }
     return count;
 }

@@ -64,6 +64,19 @@ constexpr std::int64_t minimum_span(std::int64_t count, int per_week) noexcept
     const std::int64_t open = per_week < 1 ? 1 : (per_week > 7 ? 7 : per_week);
     return 7 * ((count - 1) / open) + (count - 1) % open + 1;
 }
+
+/// @p found, a calendar's next (@p direction 1) or previous (-1) business day from @p asked.
+/// A custom calendar that answers with an invalid date or one on the wrong side of @p asked
+/// would make the searches of the combined calendars loop or give wrong dates.
+inline date checked_step(const date& asked, const date& found, int direction)
+{
+    DATETIME_CHECK_VALUE(
+        !found.invalid() && (direction > 0 ? found.to_sys_days() >= asked.to_sys_days()
+                                           : found.to_sys_days() <= asked.to_sys_days()),
+        "A calendar returned a {} business day on the wrong side of the date asked",
+        direction > 0 ? "next" : "previous");
+    return found;
+}
 }  // namespace datetime::detail
 
 #endif  // DATETIME_SRC_DATE_RANGE_H

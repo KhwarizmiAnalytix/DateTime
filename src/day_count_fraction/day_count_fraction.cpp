@@ -12,6 +12,7 @@
 
 // for DATETIME_SERIAL...
 #include "calendar/calendar.h"  // for calendar
+#include "calendar/calendar_bounded.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
@@ -624,6 +625,14 @@ std::size_t day_count_fraction::hash_calendar(const calendar* value) noexcept
     {
         hash_combine(seed, 2);
         members = &combined->calendars();
+    }
+    else if (const auto* bounded = dynamic_cast<const calendar_bounded*>(value))
+    {
+        hash_combine(seed, 3);
+        hash_combine(seed, bounded->first_date());
+        hash_combine(seed, bounded->last_date());
+        hash_combine(seed, hash_calendar(bounded->holidays().get()));
+        return seed;
     }
     if (members == nullptr)
     {

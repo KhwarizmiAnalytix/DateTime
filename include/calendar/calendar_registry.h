@@ -5,6 +5,7 @@
 #define DATETIME_CALENDAR_CALENDAR_REGISTRY_H
 
 #include <string>
+#include <vector>
 
 #include "calendar/calendar.h"
 #include "common/datetime_export.h"
@@ -38,6 +39,10 @@ public:
      */
     DATETIME_API static void register_calendar(const std::string& name, ptr_const<calendar> value);
 
+    /// calendar::register_calendars: registers several calendars at once, or none.
+    DATETIME_API static void register_calendars(
+        const std::vector<std::string>& names, const std::vector<ptr_const<calendar>>& values);
+
     /**
      * @brief Removes the calendar registered under @p name; does nothing if there is none.
      *
@@ -61,13 +66,19 @@ public:
      *   calendar, as Strata's HolidayCalendarId "GBLO~USNY".
      *
      * '+' binds tighter than '~': "GBLO+USNY~JPTO" is the union of the
-     * sequence GBLO+USNY and JPTO. Spaces around names are ignored.
+     * sequence GBLO+USNY and JPTO. Spaces around names are ignored. The names of
+     * one expression are read together, never half before and half after a
+     * register_calendars() call.
      *
      * @throws if the expression or a name in it is empty, or a name is not
      * registered.
      */
     DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> from_string(
         const std::string& registered_names);
+
+private:
+    /// Gives @p value the text calendar::to_string() returns, unless it has one still valid.
+    static void keep_text(const std::string& name, const calendar& value);
 };
 
 }  // namespace datetime

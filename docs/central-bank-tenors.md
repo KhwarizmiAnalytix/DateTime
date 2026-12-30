@@ -1,7 +1,7 @@
 # Calendar dates and central bank tenors
 
-[`calendar_dates`](../include/calendar/calendar_dates.h) is available in C++
-only; the bindings expose `Calendar` alone, and not `market_tenor::meeting_date`. Callers supply
+[`calendar_dates`](../include/calendar/calendar_dates.h) holds the event dates. Python,
+Java, C# and Excel see it as `CalendarDates`, and pass it to `meeting_date`. Callers supply
 the dates. The [market tenor parser](../include/tenor/market_tenor.h)
 supports the bank identifiers and signed meeting counts below. The data
 registry and automatic schedule loading remain proposals.

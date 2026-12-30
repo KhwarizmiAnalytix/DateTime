@@ -174,7 +174,6 @@ def test_only_the_calendar_class_is_bound() -> None:
         "CalendarSequence",
         "CalendarUnion",
         "CalendarRegistry",
-        "CalendarDates",
         "CalendarGenerator",
     ):
         assert not hasattr(kdt, hidden), hidden
@@ -208,3 +207,16 @@ def test_invalid_arguments(call: Callable[[], object]) -> None:
     with pytest.raises(expected_errors):
         call()
     assert not kdt.Calendar.is_registered("A")
+
+
+def test_coverage_and_registering_together() -> None:
+    days = [dt.date(2027, 1, 1)]
+    plain = kdt.Calendar.from_holidays(kdt.Weekend.SATURDAY_SUNDAY, days)
+    bounded = kdt.Calendar.with_coverage(plain, dt.date(2027, 1, 1), dt.date(2027, 12, 31))
+    assert not bounded.is_business_day(dt.date(2027, 1, 1))
+    with pytest.raises(ValueError):
+        bounded.is_business_day(dt.date(2028, 1, 3))
+    kdt.Calendar.register_calendars(["TOGETHER_A", "TOGETHER_B"], [plain, bounded])
+    assert kdt.Calendar.from_string("TOGETHER_B") is bounded
+    for name in ("TOGETHER_A", "TOGETHER_B"):
+        kdt.Calendar.unregister_calendar(name)

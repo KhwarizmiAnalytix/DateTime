@@ -228,3 +228,89 @@ same morning, the first run showed calendars without holidays up to 2.0x slower
 on business-day counts. Those now use the direct arithmetic again. After the
 fix, the median time against the original is 0.99 (C++) and 1.02 (Python), and
 no case is more than 8% slower. Each side is a single run.
+
+## Phase 3 results, 30 December 2026
+
+Implemented in the working tree; nothing is committed. D07 was already fixed in phase 2.
+
+### What changed
+
+- **D08:** the combined calendars and `calendar::business_days` throw `std::invalid_argument` when a
+  custom calendar returns an invalid date or one on the wrong side of the date asked. A sequence also
+  throws after 36,600 moves, so members that never agree no longer loop. Still not detected: a custom
+  calendar that returns a day which is not a business day.
+- **D03:** on Linux and macOS, `pin_this_module` reopens its module with `RTLD_NODELETE`. Every copy
+  of DateTime that shares the registry is now pinned, including one that only registers calendars.
+
+On Linux the old code often stayed loaded anyway, because GCC's unique symbols or a symbol taken by
+libstdc++ pin a module by accident. A module with its own static libstdc++ did unload.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| New tests on the old code | failed (two by hanging) |
+| CMake Release tests, shared and static | 257 of 257 each |
+| CMake Debug with AddressSanitizer and UndefinedBehaviorSanitizer | 258 of 258 passed |
+| Bazel `build.test` | 2 of 2 test targets passed |
+| Python bindings tests and XBench | 258 of 258 passed; XBench passed, no value file changed |
+| Instruments tests against this tree | 313 of 313 passed |
+| `verify_integration.py`, shared and static installs | passed |
+| Pin mechanism on Linux (Docker, Ubuntu 24.04 arm64) | old module unloads, new one stays loaded |
+| clang-tidy on changed lines | no finding |
+
+The unload test is built by CMake only; Bazel compiles it as empty. Not run: the full test suite on
+Linux, Windows, Java, C# and Excel.
+
+### Performance
+
+`BenchmarkDateTime` against the phase 2 commit, five alternated runs: median ratio 1.00 over 54 rows.
+One row is above 1.05: `union count 1`, 15.9 to 17.1 ns. Its code path did not change; not
+investigated.
+
+## Later items, 30 December 2026
+
+Implemented in the working tree; nothing is committed.
+
+- **D13, done:** `calendar_dates` is bound as `CalendarDates`, and `market_tenor::meeting_date` is no
+  longer hidden. This reverses the earlier choice to keep both in C++; three Python tests that listed
+  the bound surface were updated. No event registry or data provider was added: the caller supplies
+  the dates, as the review suggests.
+- **Daily reset speed, no change:** a 30-year daily schedule takes about 87 to 92 us, about 12 ns per
+  reset. Sampling shows the time spread over `build_resets` (about 45%), one-day business shifts
+  (26%), storing rows (11%) and convention calls (9%). No single hotspot justifies a special path
+  that would bypass the convention interfaces.
+- **Calendar snapshots (rest of D04):** built afterwards; see below.
+
+Verification: the Release build with Python bindings passed 258 of 258 tests (476 Python tests
+inside one of them). The Java bindings built with JDK 27, and a `meetingDate` call returned the
+expected date. Excel and C# were not built; one assertion in `check_dt_excel.py` was updated for the
+`DT.CALENDAR_DATES.*` names and has not been run.
+
+### Coverage and reloading (rest of D04)
+
+- `calendar::with_coverage(calendar, first_date, last_date)` returns a `calendar_bounded`, which
+  throws `std::invalid_argument` where an answer depends on a day outside the range. Calendars
+  without coverage are unchanged.
+- `calendar::register_calendars(names, calendars)` registers all or none, and `from_string` reads
+  the names of one expression under one lock. The registry table version is now 3, so a module built
+  with an older DateTime keeps its own registry.
+- Counting and listing the business days of a calendar, sequence or union now looks day by day when
+  it has no fast path, so it never looks past the end of the interval. This replaces the D08 check in
+  `business_days` added in phase 3.
+- Not added: calendar versions, digests or provenance. Market owns the holiday data. A reload that
+  registers names one at a time can still be read half done.
+
+| Check | Result |
+|---|---|
+| CMake Release with Python bindings, and XBench | 263 of 263; XBench passed, no value file changed |
+| AddressSanitizer and UndefinedBehaviorSanitizer | 263 of 263 passed |
+| Static Release | 262 of 262 passed |
+| Bazel `build.test` | 2 of 2 test targets passed |
+| ThreadSanitizer, registration and input-contract tests | no report |
+| Instruments tests against this tree | 313 of 313 passed |
+| `verify_integration.py`, install; clang-tidy on changed lines | passed; no finding |
+| Java bindings | built, with `registerCalendars` and `withCoverage` |
+
+`BenchmarkDateTime` against the phase 2 commit: median ratio 1.00 over 54 rows. One row is above
+1.05, `union count 1` (16.0 to 17.0 ns). Not run: Excel, C#, Windows, and the full suite on Linux.

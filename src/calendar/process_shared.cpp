@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <sched.h>
 #include <sys/mman.h>
@@ -191,7 +192,17 @@ void** process_shared_slot(const char* key) noexcept
     }
 }
 
-void pin_this_module() noexcept {}
+void pin_this_module() noexcept
+{
+    // Reopen the module holding this code with RTLD_NODELETE and keep the handle, so that no
+    // dlclose unloads it. Where this code is in the executable there is nothing to keep.
+    Dl_info info = {};
+    if (dladdr(reinterpret_cast<const void*>(&pin_this_module), &info) != 0 &&
+        info.dli_fname != nullptr)
+    {
+        dlopen(info.dli_fname, RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE);
+    }
+}
 
 #else
 

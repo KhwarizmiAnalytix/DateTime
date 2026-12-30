@@ -738,3 +738,61 @@ TEST(CalendarDayByDayReference, UnionOfUnlikeWeekendsOpensEveryDayNearTheLimit)
         util::make_ptr_const<calendar_single>(weekend_enum::THURSDAY_FRIDAY)});
     EXPECT_EQ(either.add_business_days(date(32767, 12, 23), 8), date(32767, 12, 31));
 }
+
+namespace
+{
+// A custom calendar whose "next" and "previous" business days are a fixed number of days
+// from the date asked: every one of these breaks the calendar contract.
+class broken_calendar final : public calendar
+{
+public:
+    explicit broken_calendar(int next_offset) : next_offset_(next_offset) {}
+
+    date add_business_days(const date& from, int /*n*/) const override { return from; }
+    bool is_business_day(const date& /*date*/) const override { return false; }
+    date next_business_day(const date& date) const override { return date + next_offset_; }
+    date previous_business_day(const date& date) const override { return date - next_offset_; }
+    int  number_of_business_days(const date& /*from*/, const date& /*to*/) const override
+    {
+        return 0;
+    }
+    bool is_weekend(const date& /*date*/) const override { return false; }
+    bool has_weekends() const override { return false; }
+    bool has_holidays() const override { return false; }
+
+private:
+    int next_offset_;
+};
+
+ptr_const<calendar> broken(int next_offset)
+{
+    return util::make_ptr_const<broken_calendar>(next_offset);
+}
+}  // namespace
+
+TEST(CalendarContract, ASequenceFailsWhenAMemberStepsTheWrongWay)
+{
+    const calendar_sequence sequence(
+        {calendar::from_holidays(weekend_enum::SATURDAY_SUNDAY), broken(-1)});
+    const date monday(2024, 1, 1);
+    EXPECT_THROW((void)sequence.next_business_day(monday), std::invalid_argument);
+    EXPECT_THROW((void)sequence.previous_business_day(monday), std::invalid_argument);
+    EXPECT_THROW((void)sequence.add_business_days(monday, 3), std::invalid_argument);
+}
+
+TEST(CalendarContract, ASequenceFailsWhenItsMembersNeverAgree)
+{
+    const calendar_sequence sequence({broken(1)});
+    const date              monday(2024, 1, 1);
+    EXPECT_THROW((void)sequence.next_business_day(monday), std::invalid_argument);
+    EXPECT_THROW((void)sequence.previous_business_day(monday), std::invalid_argument);
+}
+
+TEST(CalendarContract, AUnionFailsWhenAMemberStepsTheWrongWay)
+{
+    const calendar_union combined(
+        {calendar::from_holidays(weekend_enum::SATURDAY_SUNDAY), broken(-1)});
+    const date monday(2024, 1, 1);
+    EXPECT_THROW((void)combined.next_business_day(monday), std::invalid_argument);
+    EXPECT_THROW((void)combined.previous_business_day(monday), std::invalid_argument);
+}

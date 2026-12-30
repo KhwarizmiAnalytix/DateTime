@@ -12,6 +12,7 @@ include = ["include"]
 headers = [
     "include/business_day_convention/business_day_convention.h",
     "include/calendar/calendar.h",
+    "include/calendar/calendar_dates.h",
     "include/calendar/weekend_enum.h",
     "include/date.h",
     "include/day_count_fraction/day_count_context.h",
@@ -22,6 +23,7 @@ headers = [
 
 # Scripts see three classes: business_day_convention, day_count_fraction and calendar, each
 # made from its text by from_string (the binding constructor), and the values they take.
+# calendar_dates is one of those values: the event dates that market_tenor::meeting_date reads.
 # calendar's static functions register calendars and build a single one; the classes that
 # implement conventions and calendars stay in C++. Of the enums, only weekend_enum is bound
 # (calendar::from_holidays takes it): a day count and a market tenor are read and written as
@@ -30,6 +32,7 @@ headers = [
 classes = [
     "business_day_convention",
     "calendar",
+    "calendar_dates",
     "date",
     "day_count_context",
     "day_count_fraction",
@@ -50,10 +53,10 @@ business_day_convention = ["excel_handle=BusinessDayConvention[{to_string}] {tim
 day_count_fraction = ["excel_handle=DayCountFraction[{to_string}] {time}"]
 market_tenor = ["excel_handle=MarketTenor[{to_string}] {time}"]
 day_count_context = ["excel_handle=DayCountContext {time}"]
+calendar_dates = ["excel_handle=CalendarDates {time}"]
 "business_day_convention::roll(const date &, const market_tenor &)" = ["excel=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR"]
 "market_tenor::get" = ["hide"]
 "market_tenor::as_duration" = ["hide"]
-"market_tenor::meeting_date" = ["hide"]  # takes calendar_dates, which stays in C++
 "market_tenor::market_tenor_kind" = ["hide"]  # the kind stays in C++
 "market_tenor::kind" = ["hide"]  # market_tenor_kind is not bound
 "day_count_fraction::day_count_fraction" = ["hide"]

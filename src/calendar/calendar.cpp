@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "calendar/calendar_bounded.h"
 #include "calendar/calendar_registry.h"
 #include "calendar/calendar_sequence.h"
 #include "calendar/calendar_single.h"
@@ -56,6 +57,12 @@ bool detail::same_calendar(const ptr_const<calendar>& lhs, const ptr_const<calen
         const auto* b = dynamic_cast<const calendar_union*>(rhs.get());
         return b != nullptr && same_members(*a, *b);
     }
+    if (const auto* a = dynamic_cast<const calendar_bounded*>(lhs.get()))
+    {
+        const auto* b = dynamic_cast<const calendar_bounded*>(rhs.get());
+        return b != nullptr && a->first_date() == b->first_date() &&
+               a->last_date() == b->last_date() && same_calendar(a->holidays(), b->holidays());
+    }
     return false;
 }
 
@@ -72,6 +79,20 @@ ptr_const<calendar> calendar::from_string(const std::string& registered_names)
 ptr_const<calendar> calendar::from_holidays(weekend_enum weekend, const std::vector<date>& holidays)
 {
     return util::make_ptr_const<calendar_single>(weekend, holidays);
+}
+
+//-----------------------------------------------------------------------------
+ptr_const<calendar> calendar::with_coverage(
+    ptr_const<calendar> holidays, const date& first_date, const date& last_date)
+{
+    return util::make_ptr_const<calendar_bounded>(std::move(holidays), first_date, last_date);
+}
+
+//-----------------------------------------------------------------------------
+void calendar::register_calendars(
+    const std::vector<std::string>& names, const std::vector<ptr_const<calendar>>& values)
+{
+    calendar_registry::register_calendars(names, values);
 }
 
 //-----------------------------------------------------------------------------
@@ -103,10 +124,13 @@ std::vector<date> calendar::business_days(const date& from_date, const date& to_
     {
         return days;
     }
-    for (date day = next_business_day(from_date); day.to_sys_days() < end;
-        day       = next_business_day(day + 1))
+    // Day by day: a search for the next business day could look past to_date.
+    for (date day = from_date; day.to_sys_days() < end; ++day)
     {
-        days.push_back(day);
+        if (is_business_day(day))
+        {
+            days.push_back(day);
+        }
     }
     return days;
 }

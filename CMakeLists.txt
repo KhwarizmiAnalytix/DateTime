@@ -105,6 +105,8 @@ if(KHWARIZMI_ENABLE_LOGGING AND TARGET Logging::Logging)
   target_compile_definitions(DateTime PUBLIC DATETIME_HAS_LOGGING=1)
   set(DATETIME_HAS_LOGGING ON)
 endif()
+# dlopen and dladdr, for calendar/process_shared.cpp; empty where libc has them.
+target_link_libraries(DateTime PRIVATE ${CMAKE_DL_LIBS})
 target_compile_features(DateTime PUBLIC cxx_std_${DATETIME_CXX_STANDARD})
 # Public headers use __VA_OPT__, which cl only expands with its conforming
 # preprocessor, so consumers need the flag too. clang-cl always conforms.

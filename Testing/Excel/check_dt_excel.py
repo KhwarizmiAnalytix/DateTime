@@ -64,8 +64,12 @@ ok(
     f"calendar handle {cal}",
 )
 ok(
-    not [f for f in xl.functions if f.startswith("DT.CALENDAR_")],
-    "Calendar is the only calendar class",
+    not [
+        f
+        for f in xl.functions
+        if f.startswith("DT.CALENDAR_") and not f.startswith("DT.CALENDAR_DATES.")
+    ],
+    "Calendar is the only calendar class; CalendarDates holds event dates",
 )
 ok(
     call("DT.CALENDAR.IS_BUSINESS_DAY", cal, xmas) is False,

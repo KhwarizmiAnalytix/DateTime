@@ -29,3 +29,14 @@ def test_spot_next() -> None:
     sn = kdt.MarketTenor("S/N")
     assert sn.settlement_start(friday, cal, 2) == spot == date(2027, 1, 12)
     assert sn.settlement_end(friday, cal, 2) == date(2027, 1, 13)
+
+
+def test_policy_meeting_dates() -> None:
+    decisions = kdt.CalendarDates([date(2027, 2, 4), date(2027, 3, 18), date(2027, 4, 29)])
+    assert decisions.relative_date(date(2027, 2, 4), 1) == date(2027, 3, 18)
+    assert decisions.nth_event(date(2027, 3, 1), -1) == date(2027, 2, 4)
+    assert kdt.MarketTenor("2ECB").meeting_date(date(2027, 1, 1), 2, decisions) == date(2027, 3, 18)
+    with pytest.raises(ValueError):
+        kdt.CalendarDates([date(2027, 3, 18), date(2027, 2, 4)])
+    with pytest.raises(IndexError):
+        decisions.nth_event(date(2027, 1, 1), 4)

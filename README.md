@@ -240,6 +240,9 @@ const auto next_ecb = market_tenor("1ECB").meeting_date(date(2027, 2, 4), 2, dec
 assert(next_ecb == date(2027, 3, 18));
 ```
 
+Python, Java, C# and Excel make the dates with `CalendarDates`, from a sorted list, and pass
+them to `meeting_date`.
+
 `meeting_date` and `calendar_dates` are C++ only; the bindings do not expose them.
 
 ### Date calendars
@@ -307,6 +310,14 @@ kdt.Calendar.register_calendar("MINE", kdt.Calendar.from_holidays(kdt.Weekend.SA
 calendar = kdt.Calendar.from_string("MINE")
 assert not calendar.is_business_day(date(2023, 4, 7))
 ```
+
+**Coverage.** `Calendar.with_coverage(calendar, first_date, last_date)` states the dates the
+holidays are known for. An answer that depends on a day outside them raises an error instead of
+taking an unknown holiday for an open day. A calendar without coverage answers for any date.
+
+**Reloading.** `Calendar.register_calendars(names, calendars)` registers several calendars at
+once. `from_string` reads the names of one expression together, so `"GBLO+USNY"` never mixes a
+calendar from before a reload with one from after it.
 
 Use one rule per line. Keywords and English weekdays are case insensitive.
 Weekdays accept full names or three-letter abbreviations. Months run from

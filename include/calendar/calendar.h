@@ -24,9 +24,15 @@ namespace datetime
  *   a business day in all of them (Strata CombinedHolidayCalendar).
  * - calendar_union (calendar/calendar_union.h): several calendars, a
  *   business day in any of them.
+ * - calendar_bounded (calendar/calendar_bounded.h): a calendar whose holidays
+ *   are known over a range of dates only.
  *
  * An invalid date is propagated by every function returning a date;
  * number_of_business_days rejects it.
+ *
+ * A custom calendar's next_business_day must return a valid business day on or
+ * after the date asked, and previous_business_day one on or before it. The
+ * combined calendars throw std::invalid_argument otherwise.
  *
  * Calendars are passed as ptr_const<calendar>. Named calendars live in
  * calendar_registry (calendar/calendar_registry.h); the static functions
@@ -60,6 +66,29 @@ public:
      */
     DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> from_holidays(
         weekend_enum weekend, const std::vector<date>& holidays = {});
+
+    /**
+     * @brief @p holidays, known from @p first_date to @p last_date only (calendar_bounded).
+     *
+     * Where an answer depends on a day outside that range, the calendar throws
+     * std::invalid_argument instead of taking an unknown holiday for an open day.
+     *
+     * @throws std::invalid_argument if @p holidays is null, a date is invalid or
+     *         @p last_date is before @p first_date.
+     */
+    DATETIME_NODISCARD DATETIME_API static ptr_const<calendar> with_coverage(
+        ptr_const<calendar> holidays, const date& first_date, const date& last_date);
+
+    /**
+     * @brief Registers each of @p values under the name at the same place in @p names, all at
+     * once: from_string() reads either every new calendar or none. Use it to reload calendars
+     * that are combined.
+     *
+     * @throws std::invalid_argument, registering nothing, if the lists differ in length, a
+     *         name is repeated, or a name or calendar is one register_calendar() rejects.
+     */
+    DATETIME_API static void register_calendars(
+        const std::vector<std::string>& names, const std::vector<ptr_const<calendar>>& values);
 
     /**
      * @brief Registers @p value under @p name, so that from_string and

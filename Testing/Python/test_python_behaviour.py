@@ -108,6 +108,7 @@ def test_everything_in_the_model_is_there() -> None:
     assert set(kdt.__all__) == {
         "BusinessDayConvention",
         "Calendar",
+        "CalendarDates",
         "DayCountContext",
         "DayCountFraction",
         "MarketTenor",

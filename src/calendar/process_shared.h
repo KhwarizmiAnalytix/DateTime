@@ -19,8 +19,7 @@ namespace datetime::detail
  */
 void** process_shared_slot(const char* key) noexcept;
 
-/// Keeps the module holding this code loaded until the process ends (Windows; elsewhere a
-/// module that published state is not unloaded by the hosts in use: Python, Java).
+/// Keeps the module holding this code loaded until the process ends (Windows, Linux, macOS).
 void pin_this_module() noexcept;
 }  // namespace datetime::detail
 
