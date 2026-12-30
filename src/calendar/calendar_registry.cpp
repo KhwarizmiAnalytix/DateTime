@@ -190,7 +190,7 @@ const registry_table& registry()
             &local_name_of,
             &local_find_many,
             &local_put_many};
-        void** const slot = detail::process_shared_slot("dtcal");
+        void** const                slot = detail::process_shared_slot("dtcal");
         if (slot == nullptr)
         {
             return &own;

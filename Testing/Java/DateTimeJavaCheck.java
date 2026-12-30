@@ -85,7 +85,7 @@ public class DateTimeJavaCheck {
 
         // Registered and combined calendars: Calendar is the only calendar class
         for (var hidden : List.of("CalendarSingle", "CalendarSequence", "CalendarUnion", "CalendarRegistry",
-                "CalendarDates", "CalendarGenerator", "BusinessDayConventionFromConvention", "DayCountFractionType")) {
+                "CalendarGenerator", "BusinessDayConventionFromConvention", "DayCountFractionType")) {
             boolean found = true;
             try { Class.forName("khwarizmi.datetime." + hidden); } catch (ClassNotFoundException e) { found = false; }
             check(!found, hidden + " is not bound");

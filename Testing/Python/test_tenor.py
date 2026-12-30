@@ -827,9 +827,9 @@ def test_no_other_function_takes_both_a_date_and_a_tenor() -> None:
                 )
                 if takes_date and takes_tenor and gives_date and "->" in signature:
                     takers.add(f"{name}.{member}")
-    # roll adds a tenor to a date. The methods of a market tenor do not add it: they find
-    # the date a label names (spot, a settlement interval, a policy meeting) from inputs
-    # that a label cannot hold: a calendar and a lag, or the dates of the meetings.
+    # roll adds a tenor to a date. The methods of a market tenor do not add it: they
+    # find the date a label names (spot, a settlement interval, a policy meeting) from
+    # inputs that a label cannot hold: a calendar and a lag, or the meeting dates.
     assert takers == {
         "BusinessDayConvention.roll",
         "MarketTenor.meeting_date",

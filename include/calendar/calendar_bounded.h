@@ -20,9 +20,10 @@ namespace datetime
  * taken for an open day. is_weekend() reads a rule, not holiday data, so it
  * needs no range. calendar::with_coverage builds one.
  *
- * In a calendar_sequence or calendar_union, a member is not asked about a day
- * that another member decides. next_business_day, previous_business_day and
- * shifts ask every member, so each must reach its own answer within its range.
+ * The range applies to the calendar used on its own. A calendar_sequence or
+ * calendar_union takes its members' holidays to cover every date it is asked
+ * about: it does not check their ranges, and a holiday missing from a member's
+ * data is an open day there.
  */
 class DATETIME_VISIBILITY calendar_bounded : public calendar
 {

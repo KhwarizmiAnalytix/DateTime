@@ -1,6 +1,6 @@
 # DateTime — independent technical review, 30 December 2026
 
-Repository: https://github.com/KhwarizmiAnalytix/DateTime  
+Repository: https://github.com/KhwarizmiAnalytix/DateTime
 Branch: main; inspected commit [134a06150bf2ca45aa75dc3f76a6ec34c31a1086](https://github.com/KhwarizmiAnalytix/DateTime/commit/134a06150bf2ca45aa75dc3f76a6ec34c31a1086), committed 29 December 2026, 21:57 CET.
 
 ## 1. Executive conclusion

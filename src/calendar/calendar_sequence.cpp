@@ -6,6 +6,7 @@
 #include "calendar_combination.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace datetime
@@ -30,7 +31,7 @@ date common_business_day(
         moved = false;
         for (const auto& cal : calendars)
         {
-            const date next = step(*cal, d);
+            const date next = step(detail::data_of(*cal), d);
             if (next != d)
             {
                 detail::checked_step(d, next, direction);
@@ -70,7 +71,7 @@ bool calendar_sequence::is_business_day(const date& date) const
 {
     return std::all_of(calendars_.begin(),
         calendars_.end(),
-        [&date](const auto& cal) { return cal->is_business_day(date); });
+        [&date](const auto& cal) { return detail::data_of(*cal).is_business_day(date); });
 }
 
 //-----------------------------------------------------------------------------
@@ -130,11 +131,16 @@ int calendar_sequence::number_of_business_days(const date& from_date, const date
         return -number_of_business_days(to_date, from_date);
     }
 
-    if (detail::indexed_members(*this))
+    int        words   = 0;
+    const bool indexed = detail::with_words(*this,
+        [&](const auto& members)
+        {
+            words = detail::count_words<calendar_sequence>(
+                members, detail::epoch_day(from_date), detail::epoch_day(to_date));
+        });
+    if (indexed)
     {
-        return detail::count_words(*this,
-            from_date.to_sys_days().time_since_epoch().count(),
-            to_date.to_sys_days().time_since_epoch().count());
+        return words;
     }
 
     int count = 0;

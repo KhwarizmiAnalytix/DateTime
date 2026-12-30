@@ -417,6 +417,11 @@ public class TenorJavaCheck {
             check(label("1CB[" + (i + 1) + "]").toString().equals("1" + banks[i]), banks[i] + " prints by name");
             check(label("2" + banks[i]).toString().equals("2" + banks[i]), banks[i] + " is a meeting");
         }
+
+        var decisions = new CalendarDates(List.of(d(2027, 2, 4), d(2027, 3, 18), d(2027, 4, 29)));
+        check(label("2ECB").meetingDate(d(2027, 1, 1), 2, decisions).equals(d(2027, 3, 18)), "second ECB meeting");
+        check(label("-1ECB").meetingDate(d(2027, 3, 18), 2, decisions).equals(d(2027, 2, 4)), "previous ECB meeting");
+        throwsA(IllegalArgumentException.class, () -> label("1ECB").meetingDate(d(2027, 1, 1), 3, decisions), "another bank's meetings");
     }
 
     // ---- the only way to add a tenor to a date ----
@@ -453,11 +458,10 @@ public class TenorJavaCheck {
                     || parameters.contains(String.class);
                 if (date && tenor && method.getReturnType() == LocalDate.class) takers.add(type.getSimpleName() + "." + method.getName());
             }
-        // roll adds a tenor. The three methods of a market tenor find the date a label names (spot, a
-        // settlement interval) from inputs a label cannot hold; they do not add it. (meetingDate, which
-        // takes a schedule of meetings, stays in C++ with the schedule class.)
+        // roll adds a tenor. The methods of a market tenor find the date a label names (spot, a
+        // settlement interval, a policy meeting) from inputs a label cannot hold; they do not add it.
         var expected = new TreeSet<>(List.of("BusinessDayConvention.roll",
-            "MarketTenor.settlementEnd", "MarketTenor.settlementStart", "MarketTenor.spotDate"));
+            "MarketTenor.meetingDate", "MarketTenor.settlementEnd", "MarketTenor.settlementStart", "MarketTenor.spotDate"));
         check(takers.equals(expected), "methods taking a date and a tenor: " + takers);
         int rolls = 0;
         for (Method method : BusinessDayConvention.class.getMethods())

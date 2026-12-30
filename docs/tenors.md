@@ -189,8 +189,8 @@ assert sn.settlement_start(trade, cal, 2) == date(2027, 1, 12)
 assert sn.settlement_end(trade, cal, 2) == date(2027, 1, 13)
 ```
 
-`meeting_date` takes a `calendar_dates` schedule, which stays in C++, so the bindings do not
-expose it.
+`meeting_date` takes a `calendar_dates` schedule, which the bindings expose as
+`CalendarDates`.
 
 ### Excel
 

@@ -6,6 +6,7 @@
 #include "calendar_combination.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <utility>
 
@@ -37,7 +38,7 @@ bool calendar_union::is_business_day(const date& date) const
 {
     return std::any_of(calendars_.begin(),
         calendars_.end(),
-        [&date](const auto& cal) { return cal->is_business_day(date); });
+        [&date](const auto& cal) { return detail::data_of(*cal).is_business_day(date); });
 }
 
 //-----------------------------------------------------------------------------
@@ -83,11 +84,11 @@ date calendar_union::next_business_day(const date& date) const
         return date;
     }
     datetime::date result =
-        detail::checked_step(date, calendars_.front()->next_business_day(date), 1);
+        detail::checked_step(date, detail::data_of(*calendars_.front()).next_business_day(date), 1);
     for (auto it = std::next(calendars_.begin()); it != calendars_.end(); ++it)
     {
         const datetime::date candidate =
-            detail::checked_step(date, (*it)->next_business_day(date), 1);
+            detail::checked_step(date, detail::data_of(**it).next_business_day(date), 1);
         if (candidate.to_sys_days() < result.to_sys_days())
         {
             result = candidate;
@@ -104,12 +105,12 @@ date calendar_union::previous_business_day(const date& date) const
     {
         return date;
     }
-    datetime::date result =
-        detail::checked_step(date, calendars_.front()->previous_business_day(date), -1);
+    datetime::date result = detail::checked_step(
+        date, detail::data_of(*calendars_.front()).previous_business_day(date), -1);
     for (auto it = std::next(calendars_.begin()); it != calendars_.end(); ++it)
     {
         const datetime::date candidate =
-            detail::checked_step(date, (*it)->previous_business_day(date), -1);
+            detail::checked_step(date, detail::data_of(**it).previous_business_day(date), -1);
         if (candidate.to_sys_days() > result.to_sys_days())
         {
             result = candidate;
@@ -135,11 +136,16 @@ int calendar_union::number_of_business_days(const date& from_date, const date& t
         return -number_of_business_days(to_date, from_date);
     }
 
-    if (detail::indexed_members(*this))
+    int        words   = 0;
+    const bool indexed = detail::with_words(*this,
+        [&](const auto& members)
+        {
+            words = detail::count_words<calendar_union>(
+                members, detail::epoch_day(from_date), detail::epoch_day(to_date));
+        });
+    if (indexed)
     {
-        return detail::count_words(*this,
-            from_date.to_sys_days().time_since_epoch().count(),
-            to_date.to_sys_days().time_since_epoch().count());
+        return words;
     }
 
     int count = 0;

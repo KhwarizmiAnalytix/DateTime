@@ -793,6 +793,9 @@ class DateTimeFlags:
             # XBind must be installed in the Python that runs this script; pin
             # CMake's FindPython3 to it instead of the first interpreter found.
             # A later -DPython3_EXECUTABLE=... on the command line still wins.
+            # FindPython3 keeps the headers of an earlier interpreter in its
+            # private cache entries, so drop them when reconfiguring.
+            cmake_cmd_flags.append("-U_Python3_*")
             cmake_cmd_flags.append(f"-DPython3_EXECUTABLE={sys.executable}")
 
         cmake_cmd_flags.append("-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")

@@ -613,6 +613,32 @@ for index, bank in enumerate(BANKS, start=1):
         f"{bank} prints by name",
     )
 
+decisions = call(
+    "DT.CALENDAR_DATES.NEW",
+    [[serial(d)] for d in (D(2027, 2, 4), D(2027, 3, 18), D(2027, 4, 29))],
+    cell=cell(),
+)
+for text, reference, expected in (
+    ("2ECB", D(2027, 1, 1), D(2027, 3, 18)),
+    ("-1ECB", D(2027, 3, 18), D(2027, 2, 4)),
+):
+    got = call(
+        "DT.MARKET_TENOR.MEETING_DATE", label(text), serial(reference), 2, decisions
+    )
+    ok(got == serial(expected), f"{text} from {reference}: {got}")
+ok(
+    is_error(
+        call(
+            "DT.MARKET_TENOR.MEETING_DATE",
+            label("1ECB"),
+            serial(D(2027, 1, 1)),
+            3,
+            decisions,
+        )
+    ),
+    "another bank's meetings",
+)
+
 # ---- the only way to add a tenor to a date ----
 
 takers = {
@@ -625,15 +651,15 @@ takers = {
     )
     and any(a in entry["arguments"] for a in ("t", "market_tenor", "frequency", "step"))
 }
-# ROLL and ROLL_MARKET_TENOR add a tenor. The three functions of a market tenor find the
-# date a label names (spot, a settlement interval) from inputs a label cannot hold; they
-# do not add it. (MEETING_DATE, which takes a schedule of meetings, stays in C++ with
-# the schedule class.)
+# ROLL and ROLL_MARKET_TENOR add a tenor. The functions of a market tenor find the date
+# a label names (spot, a settlement interval, a policy meeting) from inputs a label
+# cannot hold; they do not add it.
 ok(
     takers
     == {
         "DT.BUSINESS_DAY_CONVENTION.ROLL",
         "DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR",
+        "DT.MARKET_TENOR.MEETING_DATE",
         "DT.MARKET_TENOR.SETTLEMENT_END",
         "DT.MARKET_TENOR.SETTLEMENT_START",
         "DT.MARKET_TENOR.SPOT_DATE",
@@ -656,7 +682,7 @@ ok(
     tenor_functions
     == sorted(
         "NEW FROM_STRING TO_STRING SETTLEMENT_START SETTLEMENT_END SPOT_DATE "
-        "YEAR MONTH MONTH_BOUNDARY EQUAL_TO HASH".split()
+        "YEAR MONTH MONTH_BOUNDARY MEETING_DATE EQUAL_TO HASH".split()
     ),
     f"the market tenor functions: {tenor_functions}",
 )

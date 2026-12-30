@@ -49,7 +49,7 @@ The convention workbook covers all 20 valid enum values, including IMMCAD
 and IMMAUD. The workbooks test cell references as well as literal arguments.
 Examples include rolling 31 January 2027 by `3M` to 30 April, reading
 `1ECB` as a policy-meeting label and rejecting `3Q` with `#VALUE!`.
-`MEETING_DATE` stays in C++ with `calendar_dates`.
+`MEETING_DATE` takes the meeting dates that `DT.CALENDAR_DATES.NEW` makes.
 
 ## Reproduce the checks
 

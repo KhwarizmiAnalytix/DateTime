@@ -243,8 +243,6 @@ assert(next_ecb == date(2027, 3, 18));
 Python, Java, C# and Excel make the dates with `CalendarDates`, from a sorted list, and pass
 them to `meeting_date`.
 
-`meeting_date` and `calendar_dates` are C++ only; the bindings do not expose them.
-
 ### Date calendars
 
 Create a single calendar with a weekend rule and optional holiday dates:
@@ -314,6 +312,8 @@ assert not calendar.is_business_day(date(2023, 4, 7))
 **Coverage.** `Calendar.with_coverage(calendar, first_date, last_date)` states the dates the
 holidays are known for. An answer that depends on a day outside them raises an error instead of
 taking an unknown holiday for an open day. A calendar without coverage answers for any date.
+The range applies to the calendar used on its own: a combination such as `"GBLO+USNY"` takes its
+members' holidays to cover every date and does not check their ranges.
 
 **Reloading.** `Calendar.register_calendars(names, calendars)` registers several calendars at
 once. `from_string` reads the names of one expression together, so `"GBLO+USNY"` never mixes a
