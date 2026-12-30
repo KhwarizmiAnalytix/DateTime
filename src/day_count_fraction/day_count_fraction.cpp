@@ -244,6 +244,12 @@ void day_count_fraction::validate() const
 void day_count_fraction::initialize()
 {
     validate();
+    // Only BUS/252 reads a calendar. Keeping another would change equality, the
+    // hash and the text, which from_string() would then reject.
+    if (type_ != day_count_fraction_enum::BUS_252)
+    {
+        calendar_.reset();
+    }
 
     switch (type_)
     {

@@ -86,6 +86,8 @@ public:
 
     /// Complete a generated schedule with one benchmark schedule per coupon.
     /// The caller resolves the benchmark on its captured index calendars.
+    /// @throws std::invalid_argument if there is not one schedule per coupon, or a row has an
+    ///   invalid date, an empty or reversed interval or a year fraction that is not finite.
     DATETIME_NODISCARD DATETIME_API schedule with_rate_periods(std::vector<rate_schedule> rates) &&;
     /// The immutable observations of one coupon, also usable by detached pricing requests.
     const rate_schedule& coupon_rates(std::size_t payment, std::size_t accrual) const

@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -650,4 +652,89 @@ TEST(Calendar, BusinessDaysListsTheOpenDaysOfAHalfOpenInterval)
         EXPECT_THROW((void)calendar->business_days(date(), first), std::invalid_argument);
         EXPECT_THROW((void)calendar->business_days(first, date()), std::invalid_argument);
     }
+}
+
+// Counts and shifts skip over days; a walk over every day is the reference. Weekends differ
+// between members, ranges leave the span of the holidays, and one calendar spans too many
+// years for a bit per day.
+TEST(CalendarDayByDayReference, CountsAndShiftsAgreeWithAWalkOverEveryDay)
+{
+    using namespace datetime;
+    // A fixed seed, so that a failure reproduces.
+    std::mt19937 random(20261230);  // NOLINT(bugprone-random-generator-seed)
+    const auto   draw = [&random](int low, int high)
+    { return std::uniform_int_distribution<int>(low, high)(random); };
+    const date origin(2024, 1, 1);
+
+    const auto single = [&](bool sparse) -> ptr_const<calendar>
+    {
+        std::vector<date> holidays;
+        const int         count = draw(0, 120);
+        holidays.reserve(static_cast<std::size_t>(count) + 2);
+        for (int i = 0; i < count; ++i)
+        {
+            holidays.push_back(origin + draw(-700, 1400));
+        }
+        if (sparse)
+        {
+            holidays.push_back(date(1500, 3, 1));
+            holidays.push_back(date(2500, 3, 1));
+        }
+        return util::make_ptr_const<calendar_single>(
+            static_cast<weekend_enum>(draw(0, 9)), holidays);
+    };
+
+    for (int round = 0; round < 200; ++round)
+    {
+        std::vector<ptr_const<calendar>> members;
+        const int                        size = draw(1, 3);
+        members.reserve(static_cast<std::size_t>(size));
+        for (int i = 0; i < size; ++i)
+        {
+            members.push_back(single(round % 17 == 0 && i == 0));
+        }
+        const std::vector<ptr_const<calendar>> calendars{members.front(),
+            util::make_ptr_const<calendar_sequence>(members),
+            util::make_ptr_const<calendar_union>(members)};
+        for (const auto& cal : calendars)
+        {
+            const date from     = origin + draw(-1500, 2200);
+            const date to       = from + draw(-900, 900);
+            int        expected = 0;
+            for (date day = std::min(from, to); day < std::max(from, to); ++day)
+            {
+                expected += cal->is_business_day(day) ? 1 : 0;
+            }
+            ASSERT_EQ(cal->number_of_business_days(from, to), to < from ? -expected : expected)
+                << round << " " << from.to_string() << " " << to.to_string();
+
+            // A sequence of unlike weekends can open no day at all.
+            if (cal->number_of_business_days(from, from + 800) < 100 ||
+                cal->number_of_business_days(from - 800, from) < 100)
+            {
+                continue;
+            }
+            const int n         = draw(-60, 60);
+            const int direction = n < 0 ? -1 : 1;
+            date      walked    = from;
+            for (int left = std::abs(n); left > 0;)
+            {
+                walked += direction;
+                left -= cal->is_business_day(walked) ? 1 : 0;
+            }
+            ASSERT_EQ(cal->add_business_days(from, n), walked)
+                << round << " " << from.to_string() << " " << n;
+        }
+    }
+}
+
+// Saturday/Sunday and Thursday/Friday together open every day of the week, so eight days fit
+// into the eight that are left.
+TEST(CalendarDayByDayReference, UnionOfUnlikeWeekendsOpensEveryDayNearTheLimit)
+{
+    using namespace datetime;
+    const calendar_union either(std::vector<ptr_const<calendar>>{
+        util::make_ptr_const<calendar_single>(weekend_enum::SATURDAY_SUNDAY),
+        util::make_ptr_const<calendar_single>(weekend_enum::THURSDAY_FRIDAY)});
+    EXPECT_EQ(either.add_business_days(date(32767, 12, 23), 8), date(32767, 12, 31));
 }

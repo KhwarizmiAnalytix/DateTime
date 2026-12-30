@@ -211,8 +211,9 @@ date business_day_convention_from_convention::adjust_valid(const date& d) const
             month = 3;
             ++year;
         }
+        const date twentieth(year, static_cast<int>(month), 20);
         // Whole days from d keep its time of day.
-        return d + (date(year, static_cast<int>(month), 20) - d);
+        return twentieth.invalid() ? twentieth : d + (twentieth - d);
     }
 
     case business_day_convention_enum::SFE:

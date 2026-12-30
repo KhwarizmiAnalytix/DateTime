@@ -97,7 +97,9 @@ public:
      * @brief Builds a date at midnight from integer components.
      *
      * Out-of-range months and days roll: (2020, 13, 1) is 2021-01-01 and
-     * (2020, 3, 0) is 2020-02-29.
+     * (2020, 3, 0) is 2020-02-29. The date is invalid if the year, after the
+     * months roll, or the final day is outside the years -32767 to 32767.
+     * Arithmetic on an existing date is not range checked.
      */
     DATETIME_API date(int y, int m, int d) noexcept;
 

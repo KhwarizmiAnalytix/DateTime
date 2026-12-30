@@ -164,7 +164,7 @@ if(DATETIME_ENABLE_FPML)
   datetime_apply_options(DateTimeFpml)
   install(
     TARGETS DateTimeFpml
-    EXPORT DateTimeTargets
+    EXPORT DateTimeFpmlTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -193,6 +193,15 @@ install(
   NAMESPACE DateTime::
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
 )
+# Exported apart from the core, so that a core-only consumer needs no LibXml2.
+if(DATETIME_ENABLE_FPML)
+  install(
+    EXPORT DateTimeFpmlTargets
+    FILE DateTimeFpmlTargets.cmake
+    NAMESPACE DateTime::
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"
+  )
+endif()
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfig.cmake"
               "${CMAKE_CURRENT_BINARY_DIR}/DateTimeConfigVersion.cmake"
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/DateTime"

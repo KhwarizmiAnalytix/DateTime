@@ -482,6 +482,87 @@ TEST(InputContracts, SignedTenorNumbersAreRejectedWithInvalidArgument)
 }
 
 //-----------------------------------------------------------------------------
+// A year, month or day that a constructor cannot hold gives the invalid date in
+// every build type, not another day. Arithmetic is not range checked.
+//-----------------------------------------------------------------------------
+TEST(InputContracts, DateConstructionNeverWrapsIntoAnotherDay)
+{
+    constexpr int lowest  = std::numeric_limits<int>::min();
+    constexpr int highest = std::numeric_limits<int>::max();
+    EXPECT_TRUE(dt::date(67562, 1, 1).invalid());
+    EXPECT_TRUE(dt::date(32768, 1, 1).invalid());
+    EXPECT_TRUE(dt::date(-32768, 12, 31).invalid());
+    EXPECT_TRUE(dt::date(32767, 12, 32).invalid());
+    EXPECT_TRUE(dt::date(-32767, 1, 0).invalid());
+    for (const int extreme : {lowest, highest})
+    {
+        EXPECT_TRUE(dt::date(extreme, 1, 1).invalid()) << extreme;
+        EXPECT_TRUE(dt::date(2026, extreme, 1).invalid()) << extreme;
+        EXPECT_TRUE(dt::date(2026, 1, extreme).invalid()) << extreme;
+        EXPECT_TRUE(dt::date(extreme, extreme, extreme, extreme, extreme, extreme).invalid());
+    }
+    EXPECT_TRUE(dt::date(32767, 12, 31, 24, 0, 0).invalid());
+    EXPECT_EQ(dt::date(32767, 12, 32, 0, 0, 0), dt::date{});
+    EXPECT_EQ(dt::date(32767, 12, 31).to_string(), "32767-12-31");
+    EXPECT_FALSE(dt::date(-32767, 1, 1).invalid());
+}
+
+TEST(InputContracts, CalendarsRejectInvalidDates)
+{
+    EXPECT_THROW((void)weekends({dt::date{}}), std::invalid_argument);
+    EXPECT_THROW((void)weekends({dt::date(2026, 1, 1), dt::date{}}), std::invalid_argument);
+    const auto single = weekends();
+    const auto none   = dt::util::make_ptr_const<dt::calendar_single>(dt::weekend_enum::NONE);
+    EXPECT_THROW((void)single->is_weekend(dt::date{}), std::invalid_argument);
+    EXPECT_THROW((void)none->is_weekend(dt::date{}), std::invalid_argument);
+    EXPECT_THROW((void)combined(single, none)->is_weekend(dt::date{}), std::invalid_argument);
+    const dt::calendar_union either(std::vector<dt::ptr_const<dt::calendar>>{single, none});
+    EXPECT_THROW((void)either.is_weekend(dt::date{}), std::invalid_argument);
+}
+
+TEST(InputContracts, OnlyBusinessDayFractionsKeepACalendar)
+{
+    dt::calendar_registry::register_calendar("DCF_DROP", weekends());
+    const auto cal = dt::calendar_registry::from_string("DCF_DROP");
+    for (int value = 0; value <= static_cast<int>(dt::day_count_fraction_enum::ACT_ACT_YEAR);
+        ++value)
+    {
+        const auto type = static_cast<dt::day_count_fraction_enum>(value);
+        if (type == dt::day_count_fraction_enum::BUS_252)
+        {
+            continue;
+        }
+        const dt::day_count_fraction with(type, cal);
+        const dt::day_count_fraction without(type);
+        EXPECT_EQ(with, without) << value;
+        EXPECT_EQ(with.hash(), without.hash()) << value;
+        EXPECT_EQ(dt::day_count_fraction::from_string(with.to_string()), without) << value;
+    }
+    dt::calendar_registry::unregister_calendar("DCF_DROP");
+}
+
+TEST(InputContracts, ASecondNameDoesNotRenameAnEarlierRegistration)
+{
+    using registry = dt::calendar_registry;
+    const auto cal = weekends();
+    registry::register_calendar("ALIAS_FIRST", cal);
+    registry::register_calendar("ALIAS_SECOND", cal);
+    EXPECT_EQ(registry::from_string("ALIAS_FIRST")->to_string(), "ALIAS_FIRST");
+
+    // Once the first name is gone, the text must still read back.
+    registry::unregister_calendar("ALIAS_FIRST");
+    registry::register_calendar("ALIAS_SECOND", cal);
+    EXPECT_EQ(cal->to_string(), "ALIAS_SECOND");
+    registry::unregister_calendar("ALIAS_SECOND");
+
+    for (const auto* padded : {" PAD", "PAD ", "\tPAD", " ", "\t"})
+    {
+        EXPECT_THROW(registry::register_calendar(padded, weekends()), std::invalid_argument)
+            << '\'' << padded << '\'';
+    }
+}
+
+//-----------------------------------------------------------------------------
 // Parser fuzzing: deterministic, so a failure reproduces. A parser may accept or
 // reject an input, but a rejection must always be std::invalid_argument.
 //-----------------------------------------------------------------------------

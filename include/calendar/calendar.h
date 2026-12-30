@@ -151,7 +151,8 @@ public:
     /**
      * @brief The text from_string() reads back to this calendar; empty for any other.
      *
-     * A registered calendar gives the name it was last registered under, such as "GBLO".
+     * A registered calendar gives its registered name, such as "GBLO". One registered under
+     * several names keeps the first for as long as that name still refers to it.
      * A combination that from_string() built gives its expression, such as "GBLO+USNY".
      * A calendar built otherwise has no text, because a calendar object has no name.
      */

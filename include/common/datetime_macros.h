@@ -28,17 +28,17 @@
 // ============================================================================
 // Minimum compiler version (DateTime targets C++20+)
 // ============================================================================
-#if defined(_MSC_VER) && _MSC_VER < 1910
-#error DATETIME requires MSVC++ 15.0 (Visual Studio 2017) or newer for C++17 support
+#if defined(_MSC_VER) && _MSC_VER < 1929
+#error DATETIME requires MSVC++ 16.10 (Visual Studio 2019) or newer for C++20 support
 #endif
 
 #if !defined(__clang__) && defined(__GNUC__) &&                                                    \
     (__GNUC__ < 7 || (__GNUC__ == 7 && __GNUC_MINOR__ < 1))
-#error DATETIME requires GCC 7.1 or newer for C++17 support
+#error DATETIME requires GCC 7.1 or newer for C++20 support
 #endif
 
 #if defined(__clang__) && (__clang_major__ < 5)
-#error DATETIME requires Clang 5.0 or newer for C++17 support
+#error DATETIME requires Clang 5.0 or newer for C++20 support
 #endif
 
 //----------------------------------------------------------------------------

@@ -139,14 +139,29 @@ int leap_days_through(const date& d) noexcept
     return leap_years_through(y - 1) + static_cast<int>(ymd.year().is_leap() && past_feb_29);
 }
 
-std::chrono::sys_days from_civil(int y, int m, int d) noexcept
+// The invalid date if the year, after the months roll, or the day is outside the supported
+// range: chrono would wrap such a year into another one.
+date from_civil(int y, int m, int d) noexcept
 {
-    const int  months_from_jan = m - 1;
-    const int  year_shift      = floor_div(months_from_jan, 12);
-    const auto month_index     = static_cast<unsigned>(months_from_jan - 12 * year_shift + 1);
-    return std::chrono::sys_days{std::chrono::year{y + year_shift} /
-                                 std::chrono::month{month_index} / std::chrono::day{1}} +
-           std::chrono::days{d - 1};
+    const std::int64_t months     = std::int64_t{m} - 1;
+    const std::int64_t year_shift = months / 12 - (months % 12 < 0 ? 1 : 0);
+    const std::int64_t year       = y + year_shift;
+    if (year < static_cast<int>(std::chrono::year::min()) ||
+        year > static_cast<int>(std::chrono::year::max()))
+    {
+        return {};
+    }
+    const std::chrono::sys_days first{
+        std::chrono::year{static_cast<int>(year)} /
+        std::chrono::month{static_cast<unsigned>(months - 12 * year_shift + 1)} /
+        std::chrono::day{1}};
+    const std::int64_t day = first.time_since_epoch().count() + (std::int64_t{d} - 1);
+    if (day < detail::first_day.time_since_epoch().count() ||
+        day > detail::last_day.time_since_epoch().count())
+    {
+        return {};
+    }
+    return std::chrono::sys_days{std::chrono::days{static_cast<int>(day)}};
 }
 }  // namespace
 
@@ -172,16 +187,26 @@ date::date(double serial)
         static_cast<int>(std::round((serial - day) * seconds_per_day)), seconds_per_day - 1);
 }
 
-date::date(int y, int m, int d) noexcept : days_(from_civil(y, m, d)) {}
+date::date(int y, int m, int d) noexcept : date(from_civil(y, m, d)) {}
 
 date::date(int y, int m, int d, int hour, int minute, int second) noexcept : date(y, m, d)
 {
+    if (invalid())
+    {
+        return;
+    }
     const auto tod = std::chrono::seconds{
         static_cast<std::int64_t>(hour) * date_constant::SECONDS_PER_HOUR +
         static_cast<std::int64_t>(minute) * date_constant::SECONDS_PER_MINUTE + second};
-    const auto tp = std::chrono::sys_seconds{days_} + tod;
-    days_         = std::chrono::floor<std::chrono::days>(tp);
-    seconds_      = static_cast<int>((tp - days_).count());
+    const auto tp  = std::chrono::sys_seconds{days_} + tod;
+    const auto day = std::chrono::floor<std::chrono::days>(tp);
+    if (day < detail::first_day || day > detail::last_day)
+    {
+        *this = date{};  // The clock rolled past a limit.
+        return;
+    }
+    days_    = day;
+    seconds_ = static_cast<int>((tp - day).count());
 }
 
 //-----------------------------------------------------------------------------

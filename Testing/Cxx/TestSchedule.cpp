@@ -11,6 +11,8 @@
 
 #include <charconv>
 #include <gtest/gtest.h>
+#include <utility>
+#include <vector>
 
 #include <limits>
 #include <stdexcept>
@@ -69,6 +71,57 @@ TEST(Schedule, EndOfMonthAndDayRollDoNotDrift)
     }
 }
 
+// Every member with_rate_periods() reads.
+dt::rate_period complete_rate_period()
+{
+    return {.fixing_date_      = dt::date(2024, 4, 26),
+        .publication_date_     = dt::date(2024, 4, 29),
+        .start_date_           = dt::date(2024, 4, 30),
+        .end_date_             = dt::date(2024, 7, 31),
+        .year_fraction_        = 0.25,
+        .effective_date_       = dt::date(2024, 4, 30),
+        .maturity_date_        = dt::date(2024, 7, 30),
+        .fixing_year_fraction_ = 0.25};
+}
+
+TEST(Schedule, RejectsAnIncompleteOrDisorderedRatePeriod)
+{
+    const auto terms  = parameters({2024, 1, 31}, {2024, 7, 31});
+    const auto attach = [&](const dt::rate_period& row)
+    {
+        const auto                     schedule = dt::testing::make_schedule(terms);
+        std::vector<dt::rate_schedule> rates(schedule.periods().size());
+        rates.back() = dt::rate_schedule(std::vector{complete_rate_period(), row});
+        (void)dt::testing::make_schedule(terms).with_rate_periods(std::move(rates));
+    };
+    // A lockout repeats a row, and a weight interval may differ from the projection.
+    EXPECT_NO_THROW(attach(complete_rate_period()));
+
+    for (const auto member : {&dt::rate_period::fixing_date_,
+             &dt::rate_period::publication_date_,
+             &dt::rate_period::start_date_,
+             &dt::rate_period::end_date_,
+             &dt::rate_period::effective_date_,
+             &dt::rate_period::maturity_date_})
+    {
+        auto row    = complete_rate_period();
+        row.*member = dt::date{};
+        EXPECT_THROW(attach(row), std::invalid_argument);
+    }
+    auto row      = complete_rate_period();
+    row.end_date_ = row.start_date_;
+    EXPECT_THROW(attach(row), std::invalid_argument);
+    row                = complete_rate_period();
+    row.maturity_date_ = row.effective_date_ - 1;
+    EXPECT_THROW(attach(row), std::invalid_argument);
+    row                = complete_rate_period();
+    row.year_fraction_ = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_THROW(attach(row), std::invalid_argument);
+    row                       = complete_rate_period();
+    row.fixing_year_fraction_ = std::numeric_limits<double>::infinity();
+    EXPECT_THROW(attach(row), std::invalid_argument);
+}
+
 TEST(Schedule, CouponAndRatePeriodsShareThePaymentGrid)
 {
     auto terms                                  = parameters({2024, 1, 31}, {2024, 7, 31});
@@ -76,7 +129,7 @@ TEST(Schedule, CouponAndRatePeriodsShareThePaymentGrid)
     terms.payments_->group_calculation_periods_ = true;
     terms.trade_date_                           = dt::date(2024, 1, 29);
     terms.value_date_                           = dt::date(2024, 8, 1);
-    const dt::rate_schedule rates({dt::rate_period{.fixing_date_ = dt::date(2024, 4, 26)}});
+    const dt::rate_schedule rates({complete_rate_period()});
     const auto schedule = dt::testing::make_schedule(terms).with_rate_periods({{}, rates});
     EXPECT_EQ(schedule.trade_date(), terms.trade_date_);
     EXPECT_EQ(schedule.value_date(), terms.value_date_);

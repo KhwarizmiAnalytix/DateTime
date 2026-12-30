@@ -7,142 +7,116 @@
 #include "calendar/calendar_single.h"
 #include "calendar/calendar_union.h"
 #include "src/date_range.h"
-#include "weekend_days.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <type_traits>
 #include <typeinfo>
 
 namespace datetime::detail
 {
-// Only exact built-in types have the weekend/holiday semantics below.
-// Inspect live members on each call: a caller may retain a mutable alias.
-template <class Combined> bool common_weekend(const Combined& combined)
+/// Access to the closed-day bits of exact calendar_single objects.
+struct closed_day_words
+{
+    // Only exact built-in types close the days their bits say.
+    static bool indexed(const calendar& cal) noexcept
+    {
+        return typeid(cal) == typeid(calendar_single) &&
+               !static_cast<const calendar_single&>(cal).search_dates_;
+    }
+
+    /// Closed days among the 64 that start on epoch day 64 * @p index.
+    static std::uint64_t word(const calendar_single& cal, std::int64_t index) noexcept
+    {
+        const std::int64_t offset = index - cal.first_closed_day_ / 64;
+        if (offset >= 0 && offset < static_cast<std::int64_t>(cal.closed_days_.size()))
+        {
+            return cal.closed_days_[static_cast<std::size_t>(offset)];
+        }
+        return cal.weekend_word(64 * index);
+    }
+
+    static std::uint64_t weekend_days(const calendar_single& cal) noexcept
+    {
+        return cal.weekend_days_;
+    }
+};
+
+// Whether count_words() applies. Inspect live members on each call: a caller may
+// retain a mutable alias.
+template <class Combined> bool indexed_members(const Combined& combined)
 {
     const auto& members = combined.calendars();
-    if (typeid(combined) != typeid(Combined) || members.empty())
-    {
-        return false;
-    }
-    const calendar& first = *members.front();
-    if (typeid(first) != typeid(calendar_single))
-    {
-        return false;
-    }
-    const auto weekend = static_cast<const calendar_single&>(first).weekend_type();
-    for (auto it = members.begin() + 1; it != members.end(); ++it)
-    {
-        const calendar& cal = **it;
-        if (typeid(cal) != typeid(calendar_single) ||
-            static_cast<const calendar_single&>(cal).weekend_type() != weekend)
-        {
-            return false;
-        }
-    }
-    return true;
+    return typeid(combined) == typeid(Combined) && !members.empty() &&
+           std::all_of(members.begin(),
+               members.end(),
+               [](const auto& member) { return closed_day_words::indexed(*member); });
 }
 
-// For matching weekends only weekday holidays can change the first calendar's
-// count. A sequence loses each additional closure once. A union recovers a
-// closure of the first member if at least one other member is open.
+// Business days of the combination in [from, to), epoch days with from <= to, 64 days
+// at a time: a sequence is closed when any member is, a union when all are.
 template <class Combined>
-int count_common(const Combined& combined, const date& from, const date& to)
+int count_words(const Combined& combined, std::int64_t from, std::int64_t to)
 {
     constexpr bool any_open = std::is_same_v<Combined, calendar_union>;
-    const auto&    members  = combined.calendars();
-    const auto&    first    = static_cast<const calendar_single&>(*members.front());
-    int            result   = first.number_of_business_days(from, to);
-    if (members.size() == 1)
+    if (from >= to)
     {
-        return result;
+        return 0;
     }
-    const date begin{from.to_sys_days()};
-    const date end{to.to_sys_days()};
-    if (members.size() == 2)
+    // Floor division: epoch days before 1970 are negative.
+    const auto         word_of = [](std::int64_t day) { return day / 64 - (day % 64 < 0 ? 1 : 0); };
+    const std::int64_t first   = word_of(from);
+    const std::int64_t last    = word_of(to - 1);
+    int                count   = 0;
+    for (std::int64_t index = first; index <= last; ++index)
     {
-        // Merge just the two sorted slices. Count a holiday in the source
-        // only if the other centre is open that day.
-        const auto& second    = static_cast<const calendar_single&>(*members[1]);
-        const auto& source    = any_open ? first.dates() : second.dates();
-        const auto& other     = any_open ? second.dates() : first.dates();
-        auto        candidate = std::lower_bound(source.begin(), source.end(), begin);
-        auto        match     = std::lower_bound(other.begin(), other.end(), begin);
-        for (; candidate != source.end() && *candidate < end; ++candidate)
+        std::uint64_t closed = any_open ? ~std::uint64_t{0} : 0;
+        for (const auto& member : combined.calendars())
         {
-            while (match != other.end() && *match < *candidate)
-            {
-                ++match;
-            }
-            if ((match == other.end() || *match != *candidate) && !first.is_weekend(*candidate))
-            {
-                result += any_open ? 1 : -1;
-            }
+            const auto bits =
+                closed_day_words::word(static_cast<const calendar_single&>(*member), index);
+            closed = any_open ? closed & bits : closed | bits;
         }
-    }
-    else if constexpr (any_open)
-    {
-        const auto& holidays = first.dates();
-        for (auto it = std::lower_bound(holidays.begin(), holidays.end(), begin);
-            it != holidays.end() && *it < end;
-            ++it)
+        std::uint64_t open = ~closed;
+        if (index == first)
         {
-            if (std::any_of(members.begin() + 1,
-                    members.end(),
-                    [&](const auto& member) { return member->is_business_day(*it); }))
-            {
-                ++result;
-            }
+            open &= ~std::uint64_t{0} << static_cast<unsigned>(from - 64 * first);
         }
-    }
-    else
-    {
-        for (auto member = members.begin() + 1; member != members.end(); ++member)
+        if (index == last)
         {
-            const auto& holidays = static_cast<const calendar_single&>(**member).dates();
-            for (auto it = std::lower_bound(holidays.begin(), holidays.end(), begin);
-                it != holidays.end() && *it < end;
-                ++it)
-            {
-                if (std::all_of(members.begin(),
-                        member,
-                        [&](const auto& earlier) { return earlier->is_business_day(*it); }))
-                {
-                    --result;
-                }
-            }
+            open &= ~std::uint64_t{0} >> static_cast<unsigned>(63 - (to - 1 - 64 * last));
         }
+        count += std::popcount(open);
     }
-    return result;
-}
-
-// Most weekdays an exact calendar_single opens in any 7 days; 7 for any other calendar.
-inline int weekly_business_days(const calendar& cal)
-{
-    if (typeid(cal) != typeid(calendar_single))
-    {
-        return 7;
-    }
-    return business_days_per_week(static_cast<const calendar_single&>(cal).weekend_type());
+    return count;
 }
 
 // Most days in any 7 that the combination can open, from its members' weekends
-// alone: a sequence opens only when every member does, a union when any does.
+// alone; 7 where another kind of calendar leaves that unknown.
 template <class Combined> int weekly_business_days(const Combined& combined)
 {
     constexpr bool any_open = std::is_same_v<Combined, calendar_union>;
-    const auto&    members  = combined.calendars();
-    if (typeid(combined) != typeid(Combined) || members.empty())
+    if (typeid(combined) != typeid(Combined) || combined.calendars().empty())
     {
         return 7;
     }
-    int result = any_open ? 0 : 7;
-    for (const auto& member : members)
+    std::uint64_t closed = any_open ? 0x7F : 0;
+    for (const auto& member : combined.calendars())
     {
-        const int open = weekly_business_days(*member);
-        result         = any_open ? std::max(result, open) : std::min(result, open);
+        const calendar& cal = *member;
+        if (typeid(cal) == typeid(calendar_single))
+        {
+            const auto weekend =
+                closed_day_words::weekend_days(static_cast<const calendar_single&>(cal));
+            closed = any_open ? closed & weekend : closed | weekend;
+        }
+        else if (any_open)
+        {
+            return 7;  // It may open any weekday.
+        }
     }
-    return result;
+    return 7 - std::popcount(closed);
 }
 
 template <class Combined> date shift_combined(const Combined& combined, date current, int n)
@@ -153,22 +127,25 @@ template <class Combined> date shift_combined(const Combined& combined, date cur
     }
     const int direction = n > 0 ? 1 : -1;
     auto      remaining = std::int64_t{n} * direction;
+    const int per_week  = remaining > 7 ? weekly_business_days(combined) : 0;
     if (remaining > 7)
     {
         // Reject an out-of-range target before a long iteration.
-        checked_shift(current, direction * minimum_span(remaining, weekly_business_days(combined)));
+        checked_shift(current, direction * minimum_span(remaining, per_week));
     }
-    if (remaining > 7 && common_weekend(combined))
+    // No jump when no weekday is ever open: nothing bounds the weeks to take.
+    if (per_week > 0 && indexed_members(combined))
     {
-        const auto& first    = static_cast<const calendar_single&>(*combined.calendars().front());
-        const int   per_week = business_days_per_week(first.weekend_type());
+        const auto day = [](const date& value)
+        { return std::int64_t{value.to_sys_days().time_since_epoch().count()}; };
         // Leave a final step so a jump ending on a holiday cannot be returned.
         while (remaining > per_week)
         {
             const auto weeks = (remaining - 1) / per_week;
             const auto next  = checked_shift(current, std::int64_t{direction} * 7 * weeks);
-            remaining -= direction > 0 ? count_common(combined, current + 1, next + 1)
-                                       : count_common(combined, next, current);
+            // Business days in (current, next] going forward, [next, current) going back.
+            remaining -= direction > 0 ? count_words(combined, day(current) + 1, day(next) + 1)
+                                       : count_words(combined, day(next), day(current));
             current = next;
         }
     }

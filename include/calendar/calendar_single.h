@@ -18,6 +18,10 @@
 
 namespace datetime
 {
+namespace detail
+{
+struct closed_day_words;  // Lets combined calendars read the closed-day bits.
+}
 /**
  * @brief A single holiday calendar: a weekend rule plus a list of holidays.
  *
@@ -207,6 +211,16 @@ private:
     /// Builds the bits that closed() reads from dates_ and weekend_type_.
     void index_closed_days();
 
+    /// Weekend days in [@p anchor, @p day), both epoch days; negative if @p day is earlier.
+    std::int64_t weekend_days_between(std::int64_t anchor, std::int64_t day) const noexcept;
+
+    /// Days closed by the bits or the weekend in [first_closed_day_, @p day), an epoch day;
+    /// negative if @p day is earlier. Holidays of a search_dates_ calendar are not included.
+    std::int64_t closed_before(std::int64_t day) const noexcept;
+
+    /// The weekend repeated over 64 days that start on epoch day @p day.
+    std::uint64_t weekend_word(std::int64_t day) const noexcept;
+
     std::vector<date> dates_{};                           ///< List of holiday/non-business dates
     weekend_enum      weekend_type_{weekend_enum::NONE};  ///< Weekend type configuration
 
@@ -215,7 +229,8 @@ private:
         7};  ///< Number of business days per week (depends on weekend_type)
 
     std::vector<std::uint64_t> closed_days_;          ///< Empty without holidays
-    std::int64_t               first_closed_day_{0};  ///< Epoch day of the first bit
+    std::vector<std::uint32_t> closed_before_;        ///< Closed days before each word, then all
+    std::int64_t               first_closed_day_{0};  ///< Epoch day of the first bit, 64 aligned
     std::uint64_t              weekend_days_{0};      ///< Bit c_encoding() of each weekend day
     bool search_dates_{false};  ///< The holidays span too many years for one bit per day
 
@@ -234,6 +249,7 @@ private:
         std::atomic<std::size_t> value_{0};
     };
     friend class day_count_fraction;
+    friend struct detail::closed_day_words;
     mutable hash_cache content_hash_;
 };
 }  // namespace datetime

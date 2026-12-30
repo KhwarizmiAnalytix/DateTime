@@ -12,6 +12,7 @@
 #include "day_count_fraction/day_count_fraction.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -486,6 +487,24 @@ schedule schedule::with_rate_periods(std::vector<rate_schedule> rates) &&
     DATETIME_SCOPE("attach_rates");
     DATETIME_CHECK_VALUE(
         rates.size() == periods_.size(), "Expected one rate schedule per coupon period");
+    // A coupon may have no rows. A row that is present must be usable by a pricer on its own.
+    // Fixing dates may repeat (lockout) and weights may differ from the projection (lookback).
+    for (const auto& coupon : rates)
+    {
+        for (const auto& row : coupon.periods())
+        {
+            DATETIME_CHECK_VALUE(!row.fixing_date_.invalid() && !row.publication_date_.invalid(),
+                "A rate period requires its fixing and publication dates");
+            DATETIME_CHECK_VALUE(
+                !row.start_date_.invalid() && !row.end_date_.invalid() &&
+                    row.start_date_ < row.end_date_ && !row.effective_date_.invalid() &&
+                    !row.maturity_date_.invalid() && row.effective_date_ < row.maturity_date_,
+                "A rate period requires ordered accrual and projection intervals");
+            DATETIME_CHECK_VALUE(
+                std::isfinite(row.year_fraction_) && std::isfinite(row.fixing_year_fraction_),
+                "A rate period requires finite year fractions");
+        }
+    }
     rates_ = std::move(rates);
     return std::move(*this);
 }

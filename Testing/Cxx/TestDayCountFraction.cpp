@@ -59,8 +59,8 @@ DATETIMETEST_VOID(DayCountConventionTest, ConstructorAndBasicFunctionality)
         auto               cal = util::make_ptr_const<calendar_single>();
         day_count_fraction conv_with_cal(day_count_fraction_enum::ACT_365, cal);
 
-        EXPECT_TRUE(conv_with_cal.holiday_list() != nullptr);
-        EXPECT_EQ(conv_with_cal.holiday_list(), cal);
+        // Only BUS/252 reads a calendar, so no other convention keeps one.
+        EXPECT_TRUE(conv_with_cal.holiday_list() == nullptr);
 
         DATETIME_LOG_INFO("Constructor with calendar test passed");
     }

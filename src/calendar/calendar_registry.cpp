@@ -166,7 +166,23 @@ void calendar_registry::register_calendar(const std::string& name, ptr_const<cal
         "Invalid calendar name '{}'",
         name);
     DATETIME_CHECK_VALUE(value != nullptr, "Calendar '{}' is null", name);
-    value->source_text_ = name;
+    DATETIME_CHECK_VALUE(detail::trim_calendar_name(name) == name,
+        "Calendar name '{}' has leading or trailing spaces",
+        name);
+    {
+        // A calendar keeps its text while that text still reads back to it, so a
+        // second name never renames an earlier registration. The calendar found
+        // is declared first, to be released after the lock.
+        static std::mutex           naming_mutex;
+        ptr_const<calendar>         current;
+        std::lock_guard<std::mutex> lock(naming_mutex);
+        const std::string&          text = value->source_text_;
+        if (text.empty() || !registry().find_(text.data(), text.size(), &current) ||
+            current != value)
+        {
+            value->source_text_ = name;
+        }
+    }
     if (!registry().put_(name.data(), name.size(), &value))
     {
         throw std::bad_alloc();

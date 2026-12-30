@@ -8,6 +8,7 @@
 #include "weekend_days.h"
 
 #include <algorithm>
+#include <bit>
 
 #include "date.h"
 
@@ -19,6 +20,12 @@ namespace
 bool earlier_calendar_day(const date& lhs, const date& rhs) noexcept
 {
     return lhs.to_sys_days() < rhs.to_sys_days();
+}
+
+// Out of line: is_weekend() runs once per holiday of a count, and stays small without the throw.
+[[noreturn]] void reject_invalid_weekend_query()
+{
+    DATETIME_THROW_VALUE("Weekend queries require a valid date");
 }
 }  // namespace
 
@@ -123,6 +130,10 @@ bool calendar_single::is_listed(date::sys_days day) const noexcept
  */
 bool calendar_single::is_weekend(const date& date) const
 {
+    if (date.invalid()) [[unlikely]]
+    {
+        reject_invalid_weekend_query();
+    }
     std::chrono::weekday day = date.weekday();
 
     switch (weekend_type_)
@@ -192,73 +203,78 @@ int calendar_single::number_of_business_days(const date& from_date, const date& 
 {
     // Convention: half-open interval [from_date, to_date) — from_date included,
     // to_date excluded, as Strata HolidayCalendar::daysBetween and QuantLib
-    // businessDaysBetween (includeFirst = true, includeLast = false).
+    // businessDaysBetween (includeFirst = true, includeLast = false). A reversed
+    // interval gives the negated count, which the subtractions below do by themselves.
     DATETIME_CHECK_VALUE(
         !from_date.invalid() && !to_date.invalid(), "Business-day counts require valid dates");
-    if (from_date.to_sys_days() == to_date.to_sys_days())
+
+    const std::int64_t from  = from_date.to_sys_days().time_since_epoch().count();
+    const std::int64_t to    = to_date.to_sys_days().time_since_epoch().count();
+    std::int64_t       count = to - from;
+    if (!closed_days_.empty())
     {
-        return 0;
+        count -= closed_before(to) - closed_before(from);
+    }
+    else if (weekend_days_ != 0)  // Without bits, one weekly pattern covers the whole interval.
+    {
+        count -= weekend_days_between(from, to);
     }
 
-    // Always compute ascending; negate for descending.
-    if (from_date.to_sys_days() > to_date.to_sys_days())
+    // Without bits, subtract the weekday holidays of the interval one by one.
+    if (search_dates_)
     {
-        return -calendar_single::number_of_business_days(to_date, from_date);
-    }
-
-    // Fast path: no holidays, no weekends — every calendar day is a business day.
-    if (dates_.empty() && !use_weekends_)
-    {
-        return (to_date - from_date).count();
-    }
-
-    // Closed interval [a, b] = [from_date, to_date) where b = to_date - 1.
-    const date a = from_date;
-    const date b = to_date - 1;
-
-    int total_days = (b - a).count() + 1;
-    int count      = 0;
-
-    if (!use_weekends_)
-    {
-        // No weekend rule: all calendar days count before holiday subtraction.
-        count = total_days;
-    }
-    else
-    {
-        // Week-based fast path: each complete 7-day span contains exactly
-        // number_of_business_days_per_week_ business days.
-        int complete_weeks = total_days / 7;
-        int partial        = total_days % 7;
-
-        count = complete_weeks * number_of_business_days_per_week_;
-
-        // Count business days in the remaining partial week starting at a.
-        for (int i = 0; i < partial; ++i)
-        {
-            if (!calendar_single::is_weekend(a + i))
-            {
-                ++count;
-            }
-        }
-    }
-
-    // Subtract holidays in [a, b].  A holiday on a weekend day was already not counted
-    // by the weekend logic, so only subtract weekday holidays.
-    if (!dates_.empty())
-    {
-        auto lower = std::lower_bound(dates_.begin(), dates_.end(), a, earlier_calendar_day);
-        auto upper = std::upper_bound(dates_.begin(), dates_.end(), b, earlier_calendar_day);
+        const date& lo   = from <= to ? from_date : to_date;
+        const date& hi   = from <= to ? to_date : from_date;
+        const auto lower = std::lower_bound(dates_.begin(), dates_.end(), lo, earlier_calendar_day);
+        const auto upper = std::lower_bound(lower, dates_.end(), hi, earlier_calendar_day);
         for (auto itr = lower; itr != upper; ++itr)
         {
-            if (!use_weekends_ || !calendar_single::is_weekend(*itr))
+            if (((weekend_days_ >> itr->weekday().c_encoding()) & 1U) == 0)
             {
-                --count;
+                count -= from <= to ? 1 : -1;
             }
         }
     }
+    return static_cast<int>(count);
+}
 
-    return count;
+//-----------------------------------------------------------------------------
+std::int64_t calendar_single::weekend_days_between(
+    std::int64_t anchor, std::int64_t day) const noexcept
+{
+    const std::int64_t  span       = day - anchor;
+    const std::int64_t  weeks      = span / 7 - (span % 7 < 0 ? 1 : 0);
+    const auto          rest       = static_cast<unsigned>(span - 7 * weeks);
+    const std::uint64_t first_days = weekend_word(anchor) & ((std::uint64_t{1} << rest) - 1);
+    return weeks * std::popcount(weekend_days_) + std::popcount(first_days);
+}
+
+//-----------------------------------------------------------------------------
+std::uint64_t calendar_single::weekend_word(std::int64_t day) const noexcept
+{
+    const auto weekday =
+        std::chrono::weekday{date::sys_days{date::days{static_cast<int>(day)}}}.c_encoding();
+    // Bit 0 is the weekend bit of @p day; a word holds 64 = 9 * 7 + 1 days.
+    const auto week = ((weekend_days_ >> weekday) | (weekend_days_ << (7 - weekday))) & 0x7FU;
+    return week * 0x8102040810204081;
+}
+
+//-----------------------------------------------------------------------------
+std::int64_t calendar_single::closed_before(std::int64_t day) const noexcept
+{
+    const std::int64_t offset = day - first_closed_day_;
+    const auto         end    = 64 * static_cast<std::int64_t>(closed_days_.size());
+    if (offset < 0 || closed_days_.empty())
+    {
+        return weekend_days_between(first_closed_day_, day);
+    }
+    if (offset >= end)
+    {
+        return closed_before_.back() + weekend_days_between(first_closed_day_ + end, day);
+    }
+    const auto word  = static_cast<std::size_t>(offset / 64);
+    const auto below = (std::uint64_t{1} << static_cast<unsigned>(offset % 64)) - 1;
+    return closed_before_[word] + std::popcount(closed_days_[word] & below);
 }
 
 //-----------------------------------------------------------------------------
@@ -297,6 +313,7 @@ void calendar_single::initialize()
     {
         for (date& holiday : dates_)
         {
+            DATETIME_CHECK_VALUE(!holiday.invalid(), "Holidays must be valid dates");
             holiday = date{holiday.to_sys_days()};
         }
         std::sort(dates_.begin(), dates_.end());
@@ -332,35 +349,43 @@ void calendar_single::index_closed_days()
         }
     }
     closed_days_.clear();
-    search_dates_ = false;
+    closed_before_.clear();
+    search_dates_     = false;
+    first_closed_day_ = 0;
     if (dates_.empty())
     {
         return;
     }
-    const auto             first    = dates_.front().to_sys_days();
-    const std::int64_t     span     = std::int64_t{(dates_.back() - dates_.front()).count()} + 1;
-    constexpr std::int64_t max_span = std::int64_t{400} * 366;  // 18 KiB
+    // Words start at multiples of 64 days, so that the words of two calendars line up.
+    const std::int64_t first_holiday = dates_.front().to_sys_days().time_since_epoch().count();
+    const std::int64_t first         = first_holiday - (first_holiday % 64 + 64) % 64;
+    const std::int64_t span = dates_.back().to_sys_days().time_since_epoch().count() - first + 1;
+    constexpr std::int64_t max_span = std::int64_t{400} * 366;  // 18 KiB of bits
     if (span > max_span)
     {
         search_dates_ = true;
         return;
     }
-    first_closed_day_ = first.time_since_epoch().count();
+    first_closed_day_ = first;
     closed_days_.resize(static_cast<std::size_t>((span + 63) / 64));
-    // The weekend repeats every 7 bits. A word holds 64 = 9 * 7 + 1 days, so each one starts a
-    // weekday later than the one before.
-    constexpr std::uint64_t every_week = 0x8102040810204081;
-    auto                    weekday    = std::chrono::weekday{first}.c_encoding();
+    std::int64_t day = first;
     for (auto& word : closed_days_)
     {
-        const auto week = ((weekend_days_ >> weekday) | (weekend_days_ << (7 - weekday))) & 0x7FU;
-        word            = week * every_week;
-        weekday         = (weekday + 1) % 7;
+        word = weekend_word(day);
+        day += 64;
     }
     for (const date& holiday : dates_)
     {
-        const auto offset = static_cast<std::size_t>((holiday.to_sys_days() - first).count());
+        const auto offset =
+            static_cast<std::size_t>(holiday.to_sys_days().time_since_epoch().count() - first);
         closed_days_[offset / 64] |= std::uint64_t{1} << (offset % 64);
+    }
+    closed_before_.reserve(closed_days_.size() + 1);
+    closed_before_.push_back(0);
+    for (const auto word : closed_days_)
+    {
+        closed_before_.push_back(
+            closed_before_.back() + static_cast<std::uint32_t>(std::popcount(word)));
     }
 }
 

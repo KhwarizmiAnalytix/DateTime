@@ -40,7 +40,9 @@ enum class day_count_fraction_enum : int
     /**< 30/360 (U.S. Municipal) day count fraction. */
     B_30_360_1 = 6,
 
-    /**< Actual/29 day count fraction. */
+    /**< Actual/29 day count fraction. Legacy rule: 366 if the period holds the 29 February of
+         one leap year, the start's if it is a leap year, else the end's; otherwise 365. A
+         29 February of a leap year strictly between them is not seen. */
     ACT_29 = 7,
 
     /**< Actual/365.6 day count fraction. */
@@ -54,8 +56,7 @@ enum class day_count_fraction_enum : int
 
     /**< Actual/365A day count fraction: denominator is 366 when any Feb-29 falls in
          the period (start, end], otherwise 365. This is Strata ACT_365_ACTUAL /
-         "Act/365 Actual". The FpML name "ACT/365L" describes a different rule
-         (denominator 366 when end-date's year is a leap year) and is an alias only. */
+         "Act/365 Actual". FpML "ACT/365L" is a different rule, ACT_365L. */
     ACT_365_A = 11,
 
     /**< No leap year 365 day count fraction. */

@@ -131,9 +131,11 @@ int calendar_union::number_of_business_days(const date& from_date, const date& t
         return -number_of_business_days(to_date, from_date);
     }
 
-    if (detail::common_weekend(*this))
+    if (detail::indexed_members(*this))
     {
-        return detail::count_common(*this, from_date, to_date);
+        return detail::count_words(*this,
+            from_date.to_sys_days().time_since_epoch().count(),
+            to_date.to_sys_days().time_since_epoch().count());
     }
 
     int count = 0;

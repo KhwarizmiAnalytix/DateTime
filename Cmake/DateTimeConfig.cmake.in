@@ -12,17 +12,29 @@ if(@DATETIME_HAS_LOGGING@ AND NOT TARGET Logging::Logging)
   include(CMakeFindDependencyMacro)
   find_dependency(Logging CONFIG)
 endif()
-if(@DATETIME_ENABLE_FPML@ AND NOT @BUILD_SHARED_LIBS@)
-  include(CMakeFindDependencyMacro)
-  find_dependency(
-    LibXml2
-    2.15.4
-    EXACT
-    CONFIG
-    NAMES
-    LibXml2
-    libxml2
-  )
-endif()
 include("${CMAKE_CURRENT_LIST_DIR}/DateTimeTargets.cmake")
+
+# DateTime::Fpml is defined when it was built and, for a static build, LibXml2 is found. A
+# consumer of the core needs no LibXml2; one that needs the component can require it:
+# find_package(DateTime REQUIRED COMPONENTS Fpml).
+if(@DATETIME_ENABLE_FPML@)
+  if(@BUILD_SHARED_LIBS@)
+    set(DateTime_Fpml_FOUND TRUE)
+  else()
+    find_package(
+      LibXml2
+      2.15.4
+      EXACT
+      QUIET
+      CONFIG
+      NAMES
+      LibXml2
+      libxml2
+    )
+    set(DateTime_Fpml_FOUND ${LibXml2_FOUND})
+  endif()
+  if(DateTime_Fpml_FOUND)
+    include("${CMAKE_CURRENT_LIST_DIR}/DateTimeFpmlTargets.cmake")
+  endif()
+endif()
 check_required_components(DateTime)
