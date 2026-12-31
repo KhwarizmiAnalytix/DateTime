@@ -216,7 +216,7 @@ static void grouped_case_CovBDC_RollNthWeekday_FirstMonday()
 static void grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023()
 {
     dt::business_day_convention_roll_weekday last_fri(
-        dt::business_day_convention_roll_weekday::mode::LAST, std::chrono::Friday);
+        dt::business_day_convention_roll_weekday::mode_enum::LAST, std::chrono::Friday);
     dt::date base(2023, 7, 10);
     dt::date result = last_fri.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);
@@ -227,7 +227,7 @@ static void grouped_case_CovBDC_RollLastWeekday_LastFridayJuly2023()
 static void grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023()
 {
     dt::business_day_convention_roll_weekday last_mon(
-        dt::business_day_convention_roll_weekday::mode::LAST, std::chrono::Monday);
+        dt::business_day_convention_roll_weekday::mode_enum::LAST, std::chrono::Monday);
     dt::date base(2023, 2, 10);
     dt::date result = last_mon.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -238,7 +238,7 @@ static void grouped_case_CovBDC_RollLastWeekday_LastMondayFeb2023()
 static void grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday()
 {
     dt::business_day_convention_roll_weekday same_mon(
-        dt::business_day_convention_roll_weekday::mode::SAME, std::chrono::Monday);
+        dt::business_day_convention_roll_weekday::mode_enum::SAME, std::chrono::Monday);
     dt::date wed(2023, 7, 19);
     dt::date result = same_mon.adjust(wed);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -248,7 +248,7 @@ static void grouped_case_CovBDC_RollSameWeekday_WednesdayToMonday()
 static void grouped_case_CovBDC_RollSameWeekday_SameDay()
 {
     dt::business_day_convention_roll_weekday same_wed(
-        dt::business_day_convention_roll_weekday::mode::SAME, std::chrono::Wednesday);
+        dt::business_day_convention_roll_weekday::mode_enum::SAME, std::chrono::Wednesday);
     dt::date wed(2023, 7, 19);
     dt::date result = same_wed.adjust(wed);
     EXPECT_EQ(result, wed);
@@ -257,7 +257,7 @@ static void grouped_case_CovBDC_RollSameWeekday_SameDay()
 static void grouped_case_CovBDC_RollAfterWeekday_MondayOnOrAfter15th()
 {
     dt::business_day_convention_roll_weekday after(
-        dt::business_day_convention_roll_weekday::mode::AFTER, 15, std::chrono::Monday);
+        dt::business_day_convention_roll_weekday::mode_enum::AFTER, 15, std::chrono::Monday);
     dt::date base(2023, 7, 1);
     dt::date result = after.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Monday);
@@ -268,7 +268,7 @@ static void grouped_case_CovBDC_RollAfterWeekday_MondayOnOrAfter15th()
 static void grouped_case_CovBDC_RollBeforeWeekday_FridayOnOrBefore15th()
 {
     dt::business_day_convention_roll_weekday before(
-        dt::business_day_convention_roll_weekday::mode::BEFORE, 15, std::chrono::Friday);
+        dt::business_day_convention_roll_weekday::mode_enum::BEFORE, 15, std::chrono::Friday);
     dt::date base(2023, 7, 1);
     dt::date result = before.adjust(base);
     EXPECT_EQ(result.weekday(), std::chrono::Friday);

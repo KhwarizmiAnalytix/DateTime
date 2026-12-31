@@ -32,7 +32,7 @@ class DATETIME_VISIBILITY business_day_convention_roll_weekday
     : public business_day_convention_weekday
 {
 public:
-    enum class mode : int
+    enum class mode_enum : int
     {
         SAME,             ///< Same ISO week
         PREVIOUS,         ///< Nearest WD on or before base date
@@ -48,22 +48,22 @@ public:
 
     /**
      * @brief Constructs a SAME, PREVIOUS, NEXT, or LAST mode convention (no month-day anchor).
-     * @param m        Must be mode::SAME, mode::PREVIOUS, mode::NEXT, or mode::LAST.
+     * @param m        Must be mode_enum::SAME, mode_enum::PREVIOUS, mode_enum::NEXT, or mode_enum::LAST.
      * @param weekday  Target weekday.
      * @throws std::invalid_argument if m requires a month-day or weekday is invalid.
      */
-    DATETIME_API business_day_convention_roll_weekday(mode m, std::chrono::weekday weekday);
+    DATETIME_API business_day_convention_roll_weekday(mode_enum m, std::chrono::weekday weekday);
 
     /**
      * @brief Constructs a BEFORE, AFTER, STRICTLY_BEFORE or STRICTLY_AFTER convention.
-     * @param m          Must be mode::BEFORE, AFTER, STRICTLY_BEFORE or STRICTLY_AFTER.
+     * @param m          Must be mode_enum::BEFORE, AFTER, STRICTLY_BEFORE or STRICTLY_AFTER.
      * @param month_day  Anchor day of the month (1–31).
      * @param weekday    Target weekday.
      * @throws std::invalid_argument if m does not accept a month-day,
      *         month_day is out of range, or weekday is invalid.
      */
     DATETIME_API business_day_convention_roll_weekday(
-        mode m, int month_day, std::chrono::weekday weekday);
+        mode_enum m, int month_day, std::chrono::weekday weekday);
 
     DATETIME_API date adjust(const date& base_date) const override;
 
@@ -72,7 +72,7 @@ private:
     void initialize() { validate(); }
     business_day_convention_roll_weekday() = default;
 
-    mode mode_      = mode::SAME;
+    mode_enum mode_      = mode_enum::SAME;
     int  month_day_ = 0;
 };
 

@@ -14,14 +14,14 @@ namespace datetime
 struct named_month
 {
     /// Which boundary of the month the label refers to.
-    enum class month_qualifier : int
+    enum class month_qualifier_enum : int
     {
         BEGINNING = 1,  ///< First day of the month.
         END       = 2   ///< Last day of the month.
     };
 
     std::chrono::month month_;
-    month_qualifier    qualifier_;
+    month_qualifier_enum    qualifier_;
 
     /// Resolve the calendar boundary in the supplied year before holiday adjustments.
     /// @throws std::invalid_argument for an invalid month, qualifier or year outside 1-32767.
@@ -30,7 +30,7 @@ struct named_month
     bool operator==(const named_month&) const = default;
 };
 
-using month_qualifier = named_month::month_qualifier;
+using month_qualifier_enum = named_month::month_qualifier_enum;
 }  // namespace datetime
 
 #endif  // DATETIME_TENOR_NAMED_MONTH_H

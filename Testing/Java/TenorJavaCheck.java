@@ -119,7 +119,7 @@ public class TenorJavaCheck {
 
     // ---- labels ----
 
-    /** market_tenor_kind is not bound: a label shows its kind by the accessors that answer. */
+    /** market_tenor_kind_enum is not bound: a label shows its kind by the accessors that answer. */
     enum Kind { DURATION, SETTLEMENT, IMM, FUTURE, NAMED_MONTH, POLICY_MEETING }
 
     record Label(String text, Kind kind, String canonical) {}

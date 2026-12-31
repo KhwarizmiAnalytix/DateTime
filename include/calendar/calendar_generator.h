@@ -38,7 +38,7 @@ public:
     DATETIME_NODISCARD DATETIME_API std::vector<date> generate(int start_year, int end_year) const;
 
 private:
-    enum class observance : int
+    enum class observance_enum : int
     {
         NONE,
         FOLLOWING,
@@ -49,7 +49,7 @@ private:
     struct rule
     {
         std::function<date(int)> in_year_;
-        observance               observe_;
+        observance_enum               observe_;
     };
 
     calendar_single   weekends_;

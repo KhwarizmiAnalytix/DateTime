@@ -799,7 +799,7 @@ def tenors() -> Workbook:
     book.test("Invalid tenor from a cell", f"{t}TO_STRING({invalid})", ERROR)
     book.test("Canonical duration case", f'EXACT({t}TO_STRING({duration}),"3m")', True)
 
-    # market_tenor_kind is not bound: a label shows its kind by the functions that read
+    # market_tenor_kind_enum is not bound: a label shows its kind by the functions that read
     # it. A duration, an IMM offset and a policy meeting have none of them: OTHER.
     saturday_sunday = book.setup(
         "calendar", '=DT.CALENDAR.FROM_HOLIDAYS("SATURDAY_SUNDAY")'

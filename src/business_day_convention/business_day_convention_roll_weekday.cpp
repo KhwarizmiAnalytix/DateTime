@@ -13,12 +13,12 @@ namespace datetime
 
 namespace
 {
-using mode = business_day_convention_roll_weekday::mode;
+using mode_enum = business_day_convention_roll_weekday::mode_enum;
 
-constexpr bool has_anchor(mode m) noexcept
+constexpr bool has_anchor(mode_enum m) noexcept
 {
-    return m == mode::BEFORE || m == mode::AFTER || m == mode::STRICTLY_BEFORE ||
-           m == mode::STRICTLY_AFTER;
+    return m == mode_enum::BEFORE || m == mode_enum::AFTER || m == mode_enum::STRICTLY_BEFORE ||
+           m == mode_enum::STRICTLY_AFTER;
 }
 }  // namespace
 
@@ -27,25 +27,25 @@ business_day_convention_roll_weekday::~business_day_convention_roll_weekday() = 
 
 //-----------------------------------------------------------------------------
 business_day_convention_roll_weekday::business_day_convention_roll_weekday(
-    mode m, std::chrono::weekday weekday)
+    mode_enum m, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), mode_(m)
 {
     DATETIME_CHECK_VALUE(
-        m == mode::SAME || m == mode::PREVIOUS || m == mode::NEXT || m == mode::LAST,
+        m == mode_enum::SAME || m == mode_enum::PREVIOUS || m == mode_enum::NEXT || m == mode_enum::LAST,
         "business_day_convention_roll_weekday: "
-        "mode::SAME, mode::PREVIOUS, mode::NEXT, or mode::LAST expected "
+        "mode_enum::SAME, mode_enum::PREVIOUS, mode_enum::NEXT, or mode_enum::LAST expected "
         "for the two-argument constructor");
     initialize();
 }
 
 //-----------------------------------------------------------------------------
 business_day_convention_roll_weekday::business_day_convention_roll_weekday(
-    mode m, int month_day, std::chrono::weekday weekday)
+    mode_enum m, int month_day, std::chrono::weekday weekday)
     : business_day_convention_weekday(weekday), mode_(m), month_day_(month_day)
 {
     DATETIME_CHECK_VALUE(has_anchor(m),
         "business_day_convention_roll_weekday: "
-        "mode::BEFORE, AFTER, STRICTLY_BEFORE or STRICTLY_AFTER expected "
+        "mode_enum::BEFORE, AFTER, STRICTLY_BEFORE or STRICTLY_AFTER expected "
         "for the three-argument constructor");
     initialize();
 }
@@ -76,7 +76,7 @@ date business_day_convention_roll_weekday::adjust(const date& base_date) const
 
     switch (mode_)
     {
-    case mode::SAME:
+    case mode_enum::SAME:
     {
         // Offset within the ISO week to reach the target weekday.
         const int offset = static_cast<int>(weekday_.iso_encoding()) -
@@ -84,30 +84,30 @@ date business_day_convention_roll_weekday::adjust(const date& base_date) const
         return detail::debug_checked_date(base_date + offset);
     }
 
-    case mode::PREVIOUS:
+    case mode_enum::PREVIOUS:
         return detail::debug_checked_date(base_date.previous_or_same(weekday_));
 
-    case mode::NEXT:
+    case mode_enum::NEXT:
         return detail::debug_checked_date(base_date.next_or_same(weekday_));
 
-    case mode::LAST:
+    case mode_enum::LAST:
         return detail::debug_checked_date(base_date.last_weekday(weekday_));
 
-    case mode::AFTER:
+    case mode_enum::AFTER:
         // First target weekday on or after the (clamped) anchor day.
         return detail::debug_checked_date(base_date.with_day(month_day_).next_or_same(weekday_));
 
-    case mode::STRICTLY_AFTER:
+    case mode_enum::STRICTLY_AFTER:
         // First target weekday strictly after the (clamped) anchor day.
         return detail::debug_checked_date(
             (base_date.with_day(month_day_) + 1).next_or_same(weekday_));
 
-    case mode::STRICTLY_BEFORE:
+    case mode_enum::STRICTLY_BEFORE:
         // Last target weekday strictly before the (clamped) anchor day.
         return detail::debug_checked_date(
             (base_date.with_day(month_day_) - 1).previous_or_same(weekday_));
 
-    case mode::BEFORE:
+    case mode_enum::BEFORE:
         // Last target weekday on or before the (clamped) anchor day.
         return detail::debug_checked_date(
             base_date.with_day(month_day_).previous_or_same(weekday_));

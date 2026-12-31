@@ -46,9 +46,9 @@ date business_day_convention::roll(const date& d, const market_tenor& t) const
 {
     switch (t.kind())
     {
-    case market_tenor_kind::DURATION:
+    case market_tenor_kind_enum::DURATION:
         return roll(d, t.get<tenor>());
-    case market_tenor_kind::IMM:
+    case market_tenor_kind_enum::IMM:
     {
         DATETIME_CHECK_VALUE(!d.invalid(), "Invalid IMM reference");
         // An explicit IMM convention picks the IMM day of the target month itself.
@@ -294,13 +294,13 @@ ConventionAndCalendars split_calendars(std::string_view sv)
     return {sv, {}};
 }
 
-using mode = business_day_convention_roll_weekday::mode;
+using mode_enum = business_day_convention_roll_weekday::mode_enum;
 
 // Parses "LAST_FRIDAY", "NEXT_MONDAY", "PREVIOUS_FRI", "WEDNESDAY" → {mode, weekday}.
-// No prefix → mode::SAME.
+// No prefix → mode_enum::SAME.
 struct PrefixedWeekday
 {
-    mode                 m_;
+    mode_enum                 m_;
     std::chrono::weekday wd_;
 };
 
@@ -309,8 +309,8 @@ PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
     const std::string up = to_upper(trim(sv));
     DATETIME_CHECK_VALUE(!up.empty(), "business_day_convention::from_string: empty weekday string");
 
-    static constexpr std::pair<std::string_view, mode> prefixes[] = {
-        {"LAST_", mode::LAST}, {"NEXT_", mode::NEXT}, {"PREVIOUS_", mode::PREVIOUS}};
+    static constexpr std::pair<std::string_view, mode_enum> prefixes[] = {
+        {"LAST_", mode_enum::LAST}, {"NEXT_", mode_enum::NEXT}, {"PREVIOUS_", mode_enum::PREVIOUS}};
 
     const std::string_view view = up;
     for (const auto& [prefix, m] : prefixes)
@@ -320,14 +320,14 @@ PrefixedWeekday parse_prefixed_weekday(std::string_view sv)
             return {m, parse_weekday(view.substr(prefix.size()))};
         }
     }
-    return {mode::SAME, parse_weekday(up)};
+    return {mode_enum::SAME, parse_weekday(up)};
 }
 
 // Parses "MONDAY>=15" (on/after), "MONDAY>15" (strictly after),
 // "FRIDAY<=15" (on/before) or "FRIDAY<15" (strictly before).
 struct RelationalWeekday
 {
-    mode                 m_;
+    mode_enum                 m_;
     std::chrono::weekday wd_;
     int                  anchor_;
 };
@@ -348,14 +348,14 @@ std::optional<RelationalWeekday> try_parse_relational_weekday(std::string_view s
         return std::nullopt;
     }
 
-    mode m;
+    mode_enum m;
     if (is_after)
     {
-        m = inclusive ? mode::AFTER : mode::STRICTLY_AFTER;
+        m = inclusive ? mode_enum::AFTER : mode_enum::STRICTLY_AFTER;
     }
     else
     {
-        m = inclusive ? mode::BEFORE : mode::STRICTLY_BEFORE;
+        m = inclusive ? mode_enum::BEFORE : mode_enum::STRICTLY_BEFORE;
     }
     return RelationalWeekday{m, parse_weekday(sv.substr(0, pos)), *anchor};
 }
@@ -512,7 +512,7 @@ ptr_const<business_day_convention> business_day_convention::from_string(std::str
             if (p.type_ == weekday)
             {
                 return keep(util::make_ptr_const<business_day_convention_roll_weekday>(
-                    mode::NEXT, parse_weekday(weekday)));
+                    mode_enum::NEXT, parse_weekday(weekday)));
             }
         }
     }

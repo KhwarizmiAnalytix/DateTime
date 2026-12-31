@@ -14,9 +14,9 @@
 using namespace datetime;
 
 static_assert(std::is_same_v<tenor::tenor_unit_enum, tenor_unit_enum>);
-static_assert(std::is_same_v<market_tenor::market_tenor_kind, market_tenor_kind>);
-static_assert(std::is_same_v<settlement_tenor::settlement_code, settlement_code>);
-static_assert(std::is_same_v<named_month::month_qualifier, month_qualifier>);
+static_assert(std::is_same_v<market_tenor::market_tenor_kind_enum, market_tenor_kind_enum>);
+static_assert(std::is_same_v<settlement_tenor::settlement_code_enum, settlement_code_enum>);
+static_assert(std::is_same_v<named_month::month_qualifier_enum, month_qualifier_enum>);
 
 TEST(MarketTenor, ImmOffsets)
 {
@@ -116,7 +116,7 @@ TEST(MarketTenor, ContractAliases)
 
 TEST(MarketTenor, NamedMonths)
 {
-    static_assert(static_cast<int>(month_qualifier::BEGINNING) == 1);
+    static_assert(static_cast<int>(month_qualifier_enum::BEGINNING) == 1);
     for (const auto* label : {"BOCT", "EOCT"})
     {
         EXPECT_EQ(market_tenor(label).to_string(), label);
@@ -230,7 +230,7 @@ TEST(MarketTenor, RoundTripsEveryKind)
     EXPECT_EQ(market_tenor("BOCT").month_boundary(2027), date(2027, 10, 1));
     EXPECT_EQ(market_tenor("EOCT").month_boundary(2027), date(2027, 10, 31));
     EXPECT_EQ(market_tenor("boct").get<named_month>(), market_tenor("BOCT").get<named_month>());
-    EXPECT_EQ(market_tenor("Z27").kind(), market_tenor_kind::FUTURE);
+    EXPECT_EQ(market_tenor("Z27").kind(), market_tenor_kind_enum::FUTURE);
 }
 
 TEST(MarketTenor, HashesFieldsOfEveryKind)
@@ -263,9 +263,9 @@ TEST(MarketTenor, DurationFastPathLeavesOtherKindsAlone)
     EXPECT_EQ(market_tenor("-3m").as_duration(), tenor(-3, tenor_unit_enum::MONTH));
     EXPECT_EQ(market_tenor("+10D").as_duration(), tenor(10, tenor_unit_enum::DAY));
     EXPECT_EQ(market_tenor("1b").as_duration(), tenor(1, tenor_unit_enum::BUSINESS_DAY));
-    EXPECT_EQ(market_tenor("3IM").kind(), market_tenor_kind::IMM);
-    EXPECT_EQ(market_tenor("2ECB").kind(), market_tenor_kind::POLICY_MEETING);
-    EXPECT_EQ(market_tenor("M27").kind(), market_tenor_kind::FUTURE);
+    EXPECT_EQ(market_tenor("3IM").kind(), market_tenor_kind_enum::IMM);
+    EXPECT_EQ(market_tenor("2ECB").kind(), market_tenor_kind_enum::POLICY_MEETING);
+    EXPECT_EQ(market_tenor("M27").kind(), market_tenor_kind_enum::FUTURE);
     EXPECT_THROW((void)market_tenor("QUARTERLY"), std::invalid_argument);
     for (const auto* text : {"+-3M", "--3M", "3", "M", "3X", "2147483648M"})
     {

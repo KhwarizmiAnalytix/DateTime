@@ -10,9 +10,9 @@ date named_month::boundary(int year) const
 {
     DATETIME_CHECK_VALUE(
         month_.ok() && year >= 1 && year <= 32767 &&
-            (qualifier_ == month_qualifier::BEGINNING || qualifier_ == month_qualifier::END),
+            (qualifier_ == month_qualifier_enum::BEGINNING || qualifier_ == month_qualifier_enum::END),
         "Invalid named month or year");
     const date first(year, static_cast<int>(static_cast<unsigned>(month_)), 1);
-    return qualifier_ == month_qualifier::BEGINNING ? first : first.end_of_month();
+    return qualifier_ == month_qualifier_enum::BEGINNING ? first : first.end_of_month();
 }
 }  // namespace datetime

@@ -32,14 +32,14 @@
 
 namespace datetime::regression
 {
-enum class calendar_id : int
+enum class calendar_id_enum : int
 {
 #define INPUT_CALENDAR(name, weekend, ...) name,
 #include "Testing/Reference/xbench/inputs/calendars.inc"
 #undef INPUT_CALENDAR
 };
 
-enum class roll_operation : int
+enum class roll_operation_enum : int
 {
     ADJUST,
     NEXT,
@@ -50,8 +50,8 @@ enum class roll_operation : int
 namespace
 {
 namespace dt = datetime;
-using dt::regression::calendar_id;
-using dt::regression::roll_operation;
+using dt::regression::calendar_id_enum;
+using dt::regression::roll_operation_enum;
 
 dt::date unpack(int packed)
 {
@@ -75,7 +75,7 @@ dt::ptr_const<dt::calendar> make_calendar(
     return dt::util::make_ptr_const<dt::calendar_single>(weekend, dates);
 }
 
-const dt::ptr_const<dt::calendar>& reference_calendar(calendar_id id)
+const dt::ptr_const<dt::calendar>& reference_calendar(calendar_id_enum id)
 {
     static const std::array calendars{
 #define INPUT_CALENDAR(name, weekend, ...) make_calendar(dt::weekend_enum::weekend, {__VA_ARGS__}),
@@ -88,7 +88,7 @@ const dt::ptr_const<dt::calendar>& reference_calendar(calendar_id id)
 // The rows of one convention, with a rule for each of its calendars.
 template <class Rule, class Input> struct rule_cases
 {
-    std::map<calendar_id, Rule>                rules_;
+    std::map<calendar_id_enum, Rule>                rules_;
     std::vector<std::pair<const Rule*, Input>> rows_;
 };
 
@@ -96,14 +96,14 @@ struct day_count_row
 {
     std::string_view            name_;
     dt::day_count_fraction_enum convention_;
-    calendar_id                 calendar_;
+    calendar_id_enum                 calendar_;
     int                         start_;
     int                         end_;
 };
 
 constexpr day_count_row kDayCountRows[] = {
 #define INPUT_DAY_COUNT(convention, calendar, start, end)                                          \
-    {#convention, dt::day_count_fraction_enum::convention, calendar_id::calendar, start, end},
+    {#convention, dt::day_count_fraction_enum::convention, calendar_id_enum::calendar, start, end},
 #include "Testing/Reference/xbench/inputs/day_counts.inc"
 #undef INPUT_DAY_COUNT
 };
@@ -112,13 +112,13 @@ struct business_day_row
 {
     std::string_view                 name_;
     dt::business_day_convention_enum convention_;
-    calendar_id                      calendar_;
+    calendar_id_enum                      calendar_;
     int                              input_;
 };
 
 constexpr business_day_row kBusinessDayRows[] = {
 #define INPUT_BUSINESS_DAY(convention, calendar, input)                                            \
-    {#convention, dt::business_day_convention_enum::convention, calendar_id::calendar, input},
+    {#convention, dt::business_day_convention_enum::convention, calendar_id_enum::calendar, input},
 #include "Testing/Reference/xbench/inputs/business_days.inc"
 #undef INPUT_BUSINESS_DAY
 };
@@ -186,7 +186,7 @@ struct roll_row
 {
     std::string_view                 name_;
     dt::business_day_convention_enum convention_;
-    roll_operation                   operation_;
+    roll_operation_enum                   operation_;
     const char*                      frequency_;
     int                              input_;
 };
@@ -196,7 +196,7 @@ constexpr roll_row kRollRows[] = {
 #define INPUT_ROLL(convention, operation, frequency, input)                                        \
     {#convention,                                                                                  \
         dt::business_day_convention_enum::convention,                                              \
-        roll_operation::operation,                                                                 \
+        roll_operation_enum::operation,                                                                 \
         frequency,                                                                                 \
         input},
 #include "Testing/Reference/xbench/inputs/rolls.inc"
@@ -248,12 +248,12 @@ void run_rolls(xbench::runner& bench)
 {
     register_centers();
     using rows = std::vector<std::pair<dt::date, dt::tenor>>;
-    std::map<std::string_view, std::map<roll_operation, rows>>              cases;
+    std::map<std::string_view, std::map<roll_operation_enum, rows>>              cases;
     std::map<std::string_view, dt::business_day_convention_from_convention> rules;
     for (const auto& row : kRollRows)
     {
         rules.try_emplace(row.name_, row.convention_);
-        const bool step = row.operation_ != roll_operation::ADJUST;
+        const bool step = row.operation_ != roll_operation_enum::ADJUST;
         cases[row.name_][row.operation_].emplace_back(
             unpack(row.input_), step ? dt::tenor(row.frequency_) : dt::tenor());
     }
@@ -262,14 +262,14 @@ void run_rolls(xbench::runner& bench)
         const auto&       rule   = rules.at(name);
         const std::string suffix = "/" + std::string(name);
         bench.run("roll_adjust" + suffix,
-            roll_dates(operations.at(roll_operation::ADJUST),
+            roll_dates(operations.at(roll_operation_enum::ADJUST),
                 [&rule](const dt::date& date, const dt::tenor&) { return rule.adjust(date); }));
         bench.run("roll_next" + suffix,
-            roll_dates(operations.at(roll_operation::NEXT),
+            roll_dates(operations.at(roll_operation_enum::NEXT),
                 [&rule](const dt::date& date, const dt::tenor& step)
                 { return rule.next(date, step); }));
         bench.run("roll_previous" + suffix,
-            roll_dates(operations.at(roll_operation::PREVIOUS),
+            roll_dates(operations.at(roll_operation_enum::PREVIOUS),
                 [&rule](const dt::date& date, const dt::tenor& step)
                 { return rule.previous(date, step); }));
     }
@@ -279,14 +279,14 @@ void run_rolls(xbench::runner& bench)
 struct business_day_count_row
 {
     std::string_view name_;
-    calendar_id      calendar_;
+    calendar_id_enum      calendar_;
     int              start_;
     int              shift_;
     int              end_;
 };
 
 constexpr business_day_count_row kShiftRows[] = {
-#define INPUT_SHIFT(calendar, start, days) {#calendar, calendar_id::calendar, start, days, 0},
+#define INPUT_SHIFT(calendar, start, days) {#calendar, calendar_id_enum::calendar, start, days, 0},
 #define INPUT_COUNT(...)
 #include "Testing/Reference/xbench/inputs/business_day_counts.inc"
 #undef INPUT_COUNT
@@ -295,7 +295,7 @@ constexpr business_day_count_row kShiftRows[] = {
 
 constexpr business_day_count_row kCountRows[] = {
 #define INPUT_SHIFT(...)
-#define INPUT_COUNT(calendar, start, end) {#calendar, calendar_id::calendar, start, 0, end},
+#define INPUT_COUNT(calendar, start, end) {#calendar, calendar_id_enum::calendar, start, 0, end},
 #include "Testing/Reference/xbench/inputs/business_day_counts.inc"
 #undef INPUT_COUNT
 #undef INPUT_SHIFT
@@ -303,7 +303,7 @@ constexpr business_day_count_row kCountRows[] = {
 
 void run_calendars(xbench::runner& bench)
 {
-    std::map<std::string_view, calendar_id>                                calendars;
+    std::map<std::string_view, calendar_id_enum>                                calendars;
     std::map<std::string_view, std::vector<std::pair<dt::date, int>>>      shifts;
     std::map<std::string_view, std::vector<std::pair<dt::date, dt::date>>> counts;
     for (const auto& row : kShiftRows)

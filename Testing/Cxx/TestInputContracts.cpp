@@ -45,7 +45,7 @@
 namespace
 {
 namespace dt    = datetime;
-using roll_mode = dt::business_day_convention_roll_weekday::mode;
+using roll_mode = dt::business_day_convention_roll_weekday::mode_enum;
 
 dt::ptr_const<dt::calendar> weekends(const std::vector<dt::date>& holidays = {})
 {

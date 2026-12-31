@@ -190,7 +190,7 @@ LABELS = [
 
 
 def answers(form: object) -> set[str]:
-    """The kinds whose own functions read the label: market_tenor_kind is not bound,
+    """The kinds whose own functions read the label: market_tenor_kind_enum is not bound,
     so there is no DT.MARKET_TENOR.KIND. A duration, an IMM offset and a policy
     meeting have none of them."""
     day = serial(D(2027, 1, 8))

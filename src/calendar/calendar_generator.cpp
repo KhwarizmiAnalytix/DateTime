@@ -128,22 +128,22 @@ calendar_generator::calendar_generator(std::string script, weekend_enum weekend_
                 (words[0] == "DATE" ? additions_ : exclusions_).push_back(day);
                 continue;
             }
-            auto observe = observance::NONE;
+            auto observe = observance_enum::NONE;
             if (words.size() > 1)
             {
                 if (words.back() == "FOLLOWING")
                 {
-                    observe = observance::FOLLOWING;
+                    observe = observance_enum::FOLLOWING;
                 }
                 else if (words.back() == "PRECEDING")
                 {
-                    observe = observance::PRECEDING;
+                    observe = observance_enum::PRECEDING;
                 }
                 else if (words.back() == "NEAREST")
                 {
-                    observe = observance::NEAREST;
+                    observe = observance_enum::NEAREST;
                 }
-                if (observe != observance::NONE)
+                if (observe != observance_enum::NONE)
                 {
                     words.pop_back();
                 }
@@ -165,7 +165,7 @@ std::vector<date> calendar_generator::generate(int start_year, int end_year) con
     // Reserve actual closures first, then assign substitutes in nominal date order.
     // Include neighbouring years for December/January substitutions and Easter offsets.
     std::set<date>                        holidays(additions_.begin(), additions_.end());
-    std::set<std::pair<date, observance>> substitutes;
+    std::set<std::pair<date, observance_enum>> substitutes;
     for (int year = std::max(1, start_year - 1); year <= std::min(9999, end_year + 1); ++year)
     {
         for (const auto& rule : rules_)
@@ -175,7 +175,7 @@ std::vector<date> calendar_generator::generate(int start_year, int end_year) con
             {
                 continue;
             }
-            if (rule.observe_ != observance::NONE && weekends_.is_weekend(day))
+            if (rule.observe_ != observance_enum::NONE && weekends_.is_weekend(day))
             {
                 substitutes.emplace(day, rule.observe_);
             }
@@ -192,12 +192,12 @@ std::vector<date> calendar_generator::generate(int start_year, int end_year) con
     {
         for (int distance = 1;; ++distance)
         {
-            if (observe != observance::PRECEDING && available(day + distance))
+            if (observe != observance_enum::PRECEDING && available(day + distance))
             {
                 holidays.insert(day + distance);
                 break;
             }
-            if (observe != observance::FOLLOWING && available(day - distance))
+            if (observe != observance_enum::FOLLOWING && available(day - distance))
             {
                 holidays.insert(day - distance);
                 break;

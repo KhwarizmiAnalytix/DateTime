@@ -390,7 +390,7 @@ the calendar's own `calendar::to_string()` (its registered name, or the expressi
 `calendar_registry::from_string` built it from), so `from_string(to_string())` rebuilds it. Python, Java, C# and
 Excel make a day count from this text only: `DayCountFraction("ACT/360")`,
 `DayCountFraction("BUS/252,BRBD")`; `to_string()` gives the text back. `day_count_fraction_enum`, the enum constructor and `type()` are C++ only. The same goes
-for `tenor_unit_enum`, `market_tenor_kind` and `market_tenor::kind()`: `weekend_enum` is the only
+for `tenor_unit_enum`, `market_tenor_kind_enum` and `market_tenor::kind()`: `weekend_enum` is the only
 enum the bindings expose. ACT/ACT ICMA aliases are recognized, but they do not supply
 coupon-schedule semantics in the two-date API. ACT/ACT.ICMA now has a distinct
 ACT_ACT_ICMA basis requiring coupon context; the schedule supplies this context.

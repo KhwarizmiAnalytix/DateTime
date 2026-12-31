@@ -20,7 +20,7 @@ namespace datetime
 class DATETIME_VISIBILITY market_tenor
 {
 public:
-    enum class market_tenor_kind : int
+    enum class market_tenor_kind_enum : int
     {
         DURATION,
         SETTLEMENT,
@@ -33,9 +33,9 @@ public:
     DATETIME_API explicit market_tenor(std::string_view text);
     static market_tenor from_string(std::string_view text) { return market_tenor(text); }
     DATETIME_API std::string to_string() const;
-    market_tenor_kind        kind() const noexcept
+    market_tenor_kind_enum        kind() const noexcept
     {
-        return static_cast<market_tenor_kind>(value_.index());
+        return static_cast<market_tenor_kind_enum>(value_.index());
     }
     /// Return a copy so that accessing a temporary parsed label is safe.
     template <class T> T get() const
@@ -69,23 +69,23 @@ private:
     // kind() is the variant index: the static_asserts below keep the two in step.
     using value_type = std::
         variant<tenor, settlement_tenor, imm_tenor, futures_contract, named_month, policy_meeting>;
-    template <market_tenor_kind K, class T>
+    template <market_tenor_kind_enum K, class T>
     static constexpr bool holds_at =
         std::is_same_v<std::variant_alternative_t<static_cast<std::size_t>(K), value_type>, T>;
     static_assert(std::variant_size_v<value_type> ==
-                  static_cast<std::size_t>(market_tenor_kind::POLICY_MEETING) + 1);
-    static_assert(holds_at<market_tenor_kind::DURATION, tenor>);
-    static_assert(holds_at<market_tenor_kind::SETTLEMENT, settlement_tenor>);
-    static_assert(holds_at<market_tenor_kind::IMM, imm_tenor>);
-    static_assert(holds_at<market_tenor_kind::FUTURE, futures_contract>);
-    static_assert(holds_at<market_tenor_kind::NAMED_MONTH, named_month>);
-    static_assert(holds_at<market_tenor_kind::POLICY_MEETING, policy_meeting>);
+                  static_cast<std::size_t>(market_tenor_kind_enum::POLICY_MEETING) + 1);
+    static_assert(holds_at<market_tenor_kind_enum::DURATION, tenor>);
+    static_assert(holds_at<market_tenor_kind_enum::SETTLEMENT, settlement_tenor>);
+    static_assert(holds_at<market_tenor_kind_enum::IMM, imm_tenor>);
+    static_assert(holds_at<market_tenor_kind_enum::FUTURE, futures_contract>);
+    static_assert(holds_at<market_tenor_kind_enum::NAMED_MONTH, named_month>);
+    static_assert(holds_at<market_tenor_kind_enum::POLICY_MEETING, policy_meeting>);
 
     static value_type parse(std::string_view text);
     value_type        value_;
 };
 
-using market_tenor_kind = market_tenor::market_tenor_kind;
+using market_tenor_kind_enum = market_tenor::market_tenor_kind_enum;
 }  // namespace datetime
 
 template <> struct std::hash<datetime::market_tenor>

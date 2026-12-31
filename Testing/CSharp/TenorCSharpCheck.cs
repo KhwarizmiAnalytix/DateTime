@@ -120,7 +120,7 @@ public static class TenorCSharpCheck
 
     // ---- labels ----
 
-    /// <summary>market_tenor_kind is not bound: a label shows its kind by the accessors that answer.</summary>
+    /// <summary>market_tenor_kind_enum is not bound: a label shows its kind by the accessors that answer.</summary>
     enum Kind { Duration, Settlement, Imm, Future, NamedMonth, PolicyMeeting }
 
     /// <summary>The kinds whose own accessors the label answers; a duration, an IMM offset and a meeting have none.</summary>

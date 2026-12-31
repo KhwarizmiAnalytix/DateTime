@@ -17,7 +17,7 @@ namespace datetime
 struct settlement_tenor
 {
     /// Settlement code. OVERNIGHT, TOM_NEXT and SPOT_NEXT are intervals; SPOT is a date.
-    enum class settlement_code : int
+    enum class settlement_code_enum : int
     {
         OVERNIGHT,  ///< ON: trade date to next business day.
         TOM_NEXT,   ///< TN: one business day after trade to the following business day.
@@ -32,7 +32,7 @@ struct settlement_tenor
         date end_date_;    ///< Next business day after `start_date_`.
     };
 
-    settlement_code code_;
+    settlement_code_enum code_;
 
     /// Spot date: `trade` plus `spot_lag` business days on `cal`.
     /// @throws std::invalid_argument if the code is not SPOT, `trade` is invalid or
@@ -50,7 +50,7 @@ struct settlement_tenor
     bool operator==(const settlement_tenor&) const = default;
 };
 
-using settlement_code     = settlement_tenor::settlement_code;
+using settlement_code_enum     = settlement_tenor::settlement_code_enum;
 using settlement_interval = settlement_tenor::settlement_interval;
 }  // namespace datetime
 

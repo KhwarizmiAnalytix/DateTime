@@ -57,8 +57,8 @@ calendar_dates = ["excel_handle=CalendarDates {time}"]
 "business_day_convention::roll(const date &, const market_tenor &)" = ["excel=DT.BUSINESS_DAY_CONVENTION.ROLL_MARKET_TENOR"]
 "market_tenor::get" = ["hide"]
 "market_tenor::as_duration" = ["hide"]
-"market_tenor::market_tenor_kind" = ["hide"]  # the kind stays in C++
-"market_tenor::kind" = ["hide"]  # market_tenor_kind is not bound
+"market_tenor::market_tenor_kind_enum" = ["hide"]  # the kind stays in C++
+"market_tenor::kind" = ["hide"]  # market_tenor_kind_enum is not bound
 "day_count_fraction::day_count_fraction" = ["hide"]
 "day_count_fraction::type" = ["hide"]  # day_count_fraction_enum is not bound
 "day_count_fraction::holiday_list" = ["property"]

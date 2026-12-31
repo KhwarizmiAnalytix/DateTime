@@ -26,7 +26,7 @@ namespace datetime
 {
 namespace
 {
-enum class dcc_30_360_type : int
+enum class dcc_30_360_type_enum : int
 {
     US            = 0,  // 30/360 ISDA (Bond Basis): no February rule
     EUROPEAN      = 1,
@@ -59,7 +59,7 @@ bool before_calendar_day(const date& lhs, const date& rhs) noexcept
 }
 
 DATETIME_NODISCARD double days_between_dates_30_360(
-    const date& start_date, const date& end_date, dcc_30_360_type meth) noexcept
+    const date& start_date, const date& end_date, dcc_30_360_type_enum meth) noexcept
 {
     // Match relativeYearFraction: apply the convention in chronological order,
     // then negate. The asymmetric endpoint rules must not be applied backwards.
@@ -77,7 +77,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
     int d1 = start_date.day();
     int d2 = end_date.day();
 
-    if (meth == dcc_30_360_type::US_EOM)
+    if (meth == dcc_30_360_type_enum::US_EOM)
     {
         // Strata THIRTY_U_360 (two-arg yearFraction uses EOM = true), applied
         // before the ISDA rules: if d1 is the last day of February, d1 = 30, and
@@ -92,7 +92,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
         }
     }
 
-    if (meth == dcc_30_360_type::EUROPEAN_ISDA)
+    if (meth == dcc_30_360_type_enum::EUROPEAN_ISDA)
     {
         // ISDA 2006 §4.16(h): last day of February is treated as 30 for both endpoints,
         // regardless of whether the other endpoint is also last-of-February. The exception
@@ -114,7 +114,7 @@ DATETIME_NODISCARD double days_between_dates_30_360(
 
     switch (meth)
     {
-    case dcc_30_360_type::EUROPEAN_PLUS:
+    case dcc_30_360_type_enum::EUROPEAN_PLUS:
         // 30E+/360 (not an ISDA fraction): d2=31 rolls to 1st of next month.
         if (d2 == 31)
         {
@@ -122,15 +122,15 @@ DATETIME_NODISCARD double days_between_dates_30_360(
             m2 += 1;
         }
         break;
-    case dcc_30_360_type::EUROPEAN:
-    case dcc_30_360_type::EUROPEAN_ISDA:
+    case dcc_30_360_type_enum::EUROPEAN:
+    case dcc_30_360_type_enum::EUROPEAN_ISDA:
         if (d2 == 31)
         {
             d2 = 30;
         }
         break;
-    case dcc_30_360_type::US:
-    case dcc_30_360_type::US_EOM:
+    case dcc_30_360_type_enum::US:
+    case dcc_30_360_type_enum::US_EOM:
         // US 30/360: only set d2=30 when d1 was already set to 30 (i.e. d1 was 31).
         if (d1 == 30 && d2 == 31)
         {
@@ -323,26 +323,26 @@ double day_count_fraction::days_between_dates(const date& start_date, const date
     {
     case day_count_fraction_enum::B_30_360:
     case day_count_fraction_enum::B_30_360_1:
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::US);
 
     case day_count_fraction_enum::B_30U_360:
         // 30U/360 EOM: Bond Basis plus February end-of-month rule.
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US_EOM);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::US_EOM);
 
     case day_count_fraction_enum::B_30U_360_NOEOM:
         // 30U/360 (no EOM): identical to Bond Basis — no February adjustment.
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::US);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::US);
 
     case day_count_fraction_enum::B_30E_360:
     case day_count_fraction_enum::ISMA:
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::EUROPEAN);
 
     case day_count_fraction_enum::B_30E_360_ISDA:
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_ISDA);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::EUROPEAN_ISDA);
 
     case day_count_fraction_enum::B_30G_360:
         // 30E+/360: d2=31 becomes d2=1, m2 advances. February is unchanged.
-        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type::EUROPEAN_PLUS);
+        return days_between_dates_30_360(start_date, end_date, dcc_30_360_type_enum::EUROPEAN_PLUS);
 
     case day_count_fraction_enum::ACT_ACT_AFB:
         return year_fraction_afb(start_date, end_date);

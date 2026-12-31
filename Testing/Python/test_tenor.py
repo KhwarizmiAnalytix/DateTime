@@ -22,9 +22,9 @@ import pytest
 from .conftest import cpp_enum, enum_of, kdt
 
 D = dt.date
-#: market_tenor_kind is not bound: its names come from the C++ header, and a label
+#: market_tenor_kind_enum is not bound: its names come from the C++ header, and a label
 #: shows its kind by the accessors that answer.
-Kind = enum_of("Kind", "tenor/market_tenor.h", "market_tenor_kind")
+Kind = enum_of("Kind", "tenor/market_tenor.h", "market_tenor_kind_enum")
 parse = kdt.BusinessDayConvention.from_string
 Register = Callable[[str, object], object]
 

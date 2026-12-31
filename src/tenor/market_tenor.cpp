@@ -102,7 +102,7 @@ market_tenor::value_type market_tenor::parse(std::string_view text)
             (i < 3 && token.size() == 3 && token.front() == settlements[i].front() &&
                 token.substr(1) == "/N"))
         {
-            return settlement_tenor{static_cast<settlement_code>(i)};
+            return settlement_tenor{static_cast<settlement_code_enum>(i)};
         }
     }
     if (token.ends_with("IM"))
@@ -136,7 +136,7 @@ market_tenor::value_type market_tenor::parse(std::string_view text)
     {
         const int m = month_number(token.substr(1));
         return named_month{std::chrono::month(static_cast<unsigned>(m)),
-            token.front() == 'B' ? month_qualifier::BEGINNING : month_qualifier::END};
+            token.front() == 'B' ? month_qualifier_enum::BEGINNING : month_qualifier_enum::END};
     }
     if ((token.size() == 3 || token.size() == 5) && token.front() >= 'A' && token.front() <= 'Z' &&
         token.substr(token.size() - 2).find_first_not_of("0123456789") == std::string_view::npos)
@@ -195,29 +195,29 @@ std::size_t market_tenor::hash() const noexcept
     std::size_t seed = value_.index();
     switch (kind())
     {
-    case market_tenor_kind::DURATION:
+    case market_tenor_kind_enum::DURATION:
         hash_combine(seed, *std::get_if<tenor>(&value_));
         break;
-    case market_tenor_kind::SETTLEMENT:
+    case market_tenor_kind_enum::SETTLEMENT:
         hash_combine(seed, static_cast<int>(std::get_if<settlement_tenor>(&value_)->code_));
         break;
-    case market_tenor_kind::IMM:
+    case market_tenor_kind_enum::IMM:
         hash_combine(seed, std::get_if<imm_tenor>(&value_)->months_);
         break;
-    case market_tenor_kind::FUTURE:
+    case market_tenor_kind_enum::FUTURE:
     {
         const auto* f = std::get_if<futures_contract>(&value_);
         hash_combine(seed, f->year() * 12 + f->month());
         break;
     }
-    case market_tenor_kind::NAMED_MONTH:
+    case market_tenor_kind_enum::NAMED_MONTH:
     {
         const auto* m = std::get_if<named_month>(&value_);
         hash_combine(seed, static_cast<unsigned>(m->month_));
         hash_combine(seed, static_cast<int>(m->qualifier_));
         break;
     }
-    case market_tenor_kind::POLICY_MEETING:
+    case market_tenor_kind_enum::POLICY_MEETING:
     {
         const auto* p = std::get_if<policy_meeting>(&value_);
         hash_combine(seed, p->bank_);
@@ -232,26 +232,26 @@ std::string market_tenor::to_string() const
 {
     switch (kind())
     {
-    case market_tenor_kind::DURATION:
+    case market_tenor_kind_enum::DURATION:
         return get<tenor>().to_string();
-    case market_tenor_kind::SETTLEMENT:
+    case market_tenor_kind_enum::SETTLEMENT:
         return std::string(settlements[static_cast<std::size_t>(get<settlement_tenor>().code_)]);
-    case market_tenor_kind::IMM:
+    case market_tenor_kind_enum::IMM:
         return std::to_string(get<imm_tenor>().months_) + "IM";
-    case market_tenor_kind::FUTURE:
+    case market_tenor_kind_enum::FUTURE:
     {
         const auto f = get<futures_contract>();
         return std::string(1, codes[static_cast<std::size_t>(f.month() - 1)]) +
                std::to_string(f.year()).substr(2);
     }
-    case market_tenor_kind::NAMED_MONTH:
+    case market_tenor_kind_enum::NAMED_MONTH:
     {
         const auto  m   = get<named_month>();
-        std::string out = m.qualifier_ == month_qualifier::BEGINNING ? "B" : "E";
+        std::string out = m.qualifier_ == month_qualifier_enum::BEGINNING ? "B" : "E";
         out += months[static_cast<unsigned>(m.month_) - 1];
         return out;
     }
-    case market_tenor_kind::POLICY_MEETING:
+    case market_tenor_kind_enum::POLICY_MEETING:
     {
         const auto p = get<policy_meeting>();
         return std::to_string(p.count_) + std::string(banks[static_cast<std::size_t>(p.bank_ - 1)]);
