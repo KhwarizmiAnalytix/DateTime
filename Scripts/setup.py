@@ -947,19 +947,12 @@ class DateTimeConfiguration:
         self.__compiler_user_specified = True
 
     def __is_visual_studio(self, arg: str) -> bool:
-        return (
-            arg in ["vs17", "vs19", "vs22", "vs26"]
-            and self.__value["system"] == "Windows"
-        )
+        return arg in cli_helper.VISUAL_STUDIO and self.__value["system"] == "Windows"
 
     def __set_visual_studio(self, arg: str) -> None:
-        vs_versions = {
-            "vs17": ("Visual Studio 15 2017 Win64", "build_vs17"),
-            "vs19": ("Visual Studio 16 2019", "build_vs19"),
-            "vs22": ("Visual Studio 17 2022", "build_vs22"),
-            "vs26": ("Visual Studio 18 2026", "build_vs26"),
-        }
-        self.__value["cmake_generator"], base_build_folder = vs_versions[arg]
+        self.__value["cmake_generator"], base_build_folder = cli_helper.VISUAL_STUDIO[
+            arg
+        ]
         self.__value["builder"] = "cmake"
         self.__value["build_folder"] = (
             f"{base_build_folder}{self.__datetime_flags.builder_suffix}"

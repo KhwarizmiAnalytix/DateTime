@@ -19,6 +19,12 @@ endif()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Cmake")
+# A CMAKE_CXX_FLAGS given by the user replaces CMake's MSVC defaults, /EHsc
+# among them. Without it a throw skips the destructors, so a lock is never
+# released.
+if(MSVC AND NOT CMAKE_CXX_FLAGS MATCHES "[/-]EH")
+  string(APPEND CMAKE_CXX_FLAGS " /EHsc")
+endif()
 if(DATETIME_STANDALONE)
   option(BUILD_SHARED_LIBS "Build shared libraries" ON)
   set(datetime_testing_default "${BUILD_TESTING}")

@@ -79,6 +79,88 @@ class CopiedSetupTests(unittest.TestCase):
         self.assertIn("-DDATETIME_CXX_STANDARD=23", command)
         self.assertFalse(any("LOGGING_" in arg for arg in command))
 
+    def test_bindings_combine_with_a_named_option(self) -> None:
+        # bindings adds -U_Python3_*, a flag without a value.
+        with patch.object(
+            setup.cli_helper.subprocess, "run", return_value=Mock(returncode=0)
+        ) as run:
+            result = setup.cli_helper.dispatch(
+                [
+                    "config.bindings",
+                    "--source-dir=" + str(ROOT),
+                    "--build-dir=/tmp/datetime-copy-test-unused",
+                ],
+                ROOT,
+                setup.DateTimeFlags,
+                setup.DateTimeConfiguration,
+                setup.parse_args,
+            )
+        self.assertEqual(result, 0)
+        command = run.call_args.args[0]
+        self.assertIn("-DDATETIME_ENABLE_BINDINGS=ON", command)
+        self.assertIn("-DPython3_EXECUTABLE=" + sys.executable, command)
+        self.assertIn("-U_Python3_*", command)
+        self.assertNotIn("-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", command)
+
+    def configure_command(self, *arguments: str) -> list[str]:
+        """The cmake command that setup.py runs on Windows for these arguments."""
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(setup.platform, "system", return_value="Windows"),
+            patch.object(
+                setup.cli_helper.subprocess, "run", return_value=Mock(returncode=0)
+            ) as run,
+            patch("helpers.datetime_cli.check_cache"),
+            patch.object(setup.cli_helper, "check_target"),
+            patch.object(setup.cli_helper, "cmake_flags", return_value=[]),
+        ):
+            result = setup.cli_helper.dispatch(
+                list(arguments),
+                ROOT,
+                setup.DateTimeFlags,
+                setup.DateTimeConfiguration,
+                setup.parse_args,
+            )
+        self.assertEqual(result, 0)
+        command: list[str] = run.call_args.args[0]
+        return command
+
+    def test_visual_studio_shortcuts_work_with_named_options(self) -> None:
+        for token, generator in (
+            ("vs17", "Visual Studio 15 2017 Win64"),
+            ("vs19", "Visual Studio 16 2019"),
+            ("vs22", "Visual Studio 17 2022"),
+            ("vS26", "Visual Studio 18 2026"),
+        ):
+            for option in ("--build-dir=/tmp/datetime-unused", "--bits=32"):
+                with self.subTest(token=token, option=option):
+                    command = self.configure_command("config." + token, option)
+                    self.assertEqual(command[command.index("-G") + 1], generator)
+                    # Visual Studio takes its own cl, as without named options.
+                    self.assertFalse(any("_COMPILER=" in arg for arg in command))
+                    self.assertNotIn("-T", command)
+
+    def test_visual_studio_shortcut_keeps_its_build_folder(self) -> None:
+        for action, folder in (
+            ("config.bindings.vs26", "build_vs26_bindings"),
+            ("config.bindings.vs26.debug", "build_vs26_bindings_debug"),
+            ("config.vs22.static", "build_vs22_static"),
+        ):
+            with self.subTest(action=action):
+                command = self.configure_command(action, "--parallel=8")
+                self.assertEqual(command[command.index("-B") + 1], str(ROOT / folder))
+
+    def test_named_options_override_visual_studio_shortcut(self) -> None:
+        command = self.configure_command(
+            "config.vs26", "--generator=Ninja", "--build-dir=/tmp/datetime-unused"
+        )
+        self.assertEqual(command[command.index("-G") + 1], "Ninja")
+        self.assertIn("-DCMAKE_CXX_COMPILER=clang++", command)
+        command = self.configure_command(
+            "config.vs26", "--compiler=clang-cl", "--build-dir=/tmp/datetime-unused"
+        )
+        self.assertEqual(command[command.index("-T") + 1], "ClangCL")
+
     def test_native_command_exit_status_is_preserved(self) -> None:
         with patch.object(
             setup.cli_helper.subprocess,

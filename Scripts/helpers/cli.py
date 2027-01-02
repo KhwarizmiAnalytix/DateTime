@@ -37,6 +37,13 @@ GENERATORS = (
     "Visual Studio 17 2022",
     "Visual Studio 18 2026",
 )
+# Dotted shortcut: generator and the start of the build folder's name.
+VISUAL_STUDIO = {
+    "vs17": ("Visual Studio 15 2017 Win64", "build_vs17"),
+    "vs19": ("Visual Studio 16 2019", "build_vs19"),
+    "vs22": ("Visual Studio 17 2022", "build_vs22"),
+    "vs26": ("Visual Studio 18 2026", "build_vs26"),
+}
 COMPILERS = ("default", "msvc", "clang", "clang-cl", "gcc")
 
 
@@ -264,10 +271,7 @@ def validate_legacy(
             "minsizerel",
             "ninja",
             "xcode",
-            "vs17",
-            "vs19",
-            "vs22",
-            "vs26",
+            *VISUAL_STUDIO,
             "clang",
             "clang-cl",
             "gcc",
@@ -428,12 +432,17 @@ def _explicit_legacy_definitions(
         selected_flags: list[str] = []
         baseline.create_cmake_flags(baseline_flags, "Release", os.name)
         selected.create_cmake_flags(selected_flags, "Release", os.name)
-    defaults = dict(flag.split("=", 1) for flag in baseline_flags)
-    return [
-        flag
-        for flag in selected_flags
-        if defaults.get(flag.split("=", 1)[0]) != flag.split("=", 1)[1]
-    ]
+    return [flag for flag in selected_flags if flag not in baseline_flags]
+
+
+def _default_folder(
+    tokens: list[str], configuration_factory: Callable[[list[str]], Any]
+) -> str:
+    """Build folder of the same dotted tokens without named options."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        configuration = configuration_factory(tokens)
+    values = getattr(configuration, "_" + type(configuration).__name__ + "__value")
+    return str(values["build_folder"])
 
 
 def _configuration(build: Path, requested: Optional[str]) -> str:
@@ -552,11 +561,19 @@ def dispatch(
         parser.error("specify an action such as config.build.test")
     root = Path(root or Path(__file__).resolve().parents[2]).resolve()
     source = Path(options.source_dir).resolve() if options.source_dir else root
-    build = (
-        Path(options.build_dir).resolve()
-        if options.build_dir
-        else build_directory(root, options.bits, "build_ninja")
-    )
+    # As without named options, the last Visual Studio shortcut counts.
+    visual_studio = next((t for t in reversed(tokens) if t in VISUAL_STUDIO), None)
+    if options.generator not in (None, "default"):
+        visual_studio = None
+    if options.build_dir:
+        build = Path(options.build_dir).resolve()
+    else:
+        folder = (
+            _default_folder(tokens, configuration_factory)
+            if visual_studio
+            else "build_ninja"
+        )
+        build = build_directory(root, options.bits, folder)
     requested_type = options.build_type or next(
         (
             canonical_build_type(token)
@@ -568,10 +585,15 @@ def dispatch(
     compiler = options.compiler or next(
         (token for token in tokens if token in COMPILERS), None
     )
-    if options.bits and compiler in (None, "default"):
+    if visual_studio and compiler in (None, "default"):
+        compiler = "msvc"
+    elif options.bits and compiler in (None, "default"):
         compiler = "clang-cl"
     compiler = compiler or "clang"
-    generator = options.generator or ("Xcode" if "xcode" in tokens else "Ninja")
+    if visual_studio:
+        generator = VISUAL_STUDIO[visual_studio][0]
+    else:
+        generator = options.generator or ("Xcode" if "xcode" in tokens else "Ninja")
     if options.bits and generator == "default":
         generator = os.environ.get("CMAKE_GENERATOR", "Ninja")
     try:
@@ -624,6 +646,8 @@ def dispatch(
                 "msvc": ("cl", "cl"),
             }
             cc, cxx = compilers.get(compiler, (None, None))
+            if visual_studio and compiler == "msvc":
+                cc, cxx = None, None  # Visual Studio takes its own cl.
             cc, cxx = options.c_compiler or cc, options.cxx_compiler or cxx
             if generator.startswith("Visual Studio") and compiler == "clang-cl":
                 command.extend(["-T", "ClangCL"])
